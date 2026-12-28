@@ -39,7 +39,23 @@
       "duplicateScene": "Duplicate scene",
       "frame": "Frame",
       "removeFrame": "Remove frame",
-      "duplicateLayer": "Duplicate layer"
+      "duplicateLayer": "Duplicate layer",
+      "rename": "Rename…",
+      "bringToFront": "Bring to front",
+      "sendToBack": "Send to back",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "lock3d": "Lock 3D",
+      "unlock3d": "Unlock 3D",
+      "hide": "Hide",
+      "show": "Show",
+      "group": "Group selection",
+      "ungroup": "Ungroup",
+      "groupBlocked": {
+        "parent": "Only layers with the same parent can be grouped. Move them next to each other first.",
+        "locked": "A locked layer can't be grouped. Unlock it first.",
+        "composite": "The parts of a composite stay where they are. Dissolve the composite first."
+      }
     },
     "duplicateName": "{{name}} (copy)",
     "errors": {
@@ -77,7 +93,20 @@
       "centresV": "Even centres vertically",
       "sameWidth": "Same width (average)",
       "sameHeight": "Same height (average)"
-    }
+    },
+    "foldTitle": "Fold: hide the layers inside",
+    "unfoldTitle": "Unfold: show the layers inside",
+    "layerCount_one": "{{count}} layer",
+    "layerCount_other": "{{count}} layers",
+    "clipCount_zero": "no clips",
+    "clipCount_one": "{{count}} clip",
+    "clipCount_other": "{{count}} clips",
+    "logicCount_zero": "no logic",
+    "logicCount_one": "{{count}} logic graph",
+    "logicCount_other": "{{count}} logic graphs",
+    "openInProperties": "Show in Properties",
+    "more": "More",
+    "nameLabel": "Layer name"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",
@@ -85,10 +114,21 @@
     "layerCount_other": "{{count}} layers",
     "uploading": "Uploading…",
     "resolutionHint": "Fixed compose resolution (px). The stage scales to fit.",
-    "snapOn": "Snapping on — layers snap to the parent's edges & centre. Click to disable (or hold Alt while dragging).",
+    "snapOn": "Snapping on — layers snap to the parent's edges & centre and to the other layers at the same level. Click to disable (or hold Alt while dragging).",
     "snapOff": "Snapping off. Click to enable.",
     "attachOn": "Attach mode on — drag a 3D object onto a model to bind it to the bone under the drop; drop it clear of any model to send it back to top level. Click to disable (or hold Shift while dragging).",
-    "attachOff": "Attach mode off. Click to enable (or hold Shift while dragging a 3D object)."
+    "attachOff": "Attach mode off. Click to enable (or hold Shift while dragging a 3D object).",
+    "toolbar": "Compose preview",
+    "sceneSettings": "Scene settings",
+    "snap": "Snap",
+    "attach": "Attach to bone",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "zoom100": "Zoom to 100 % (one stage pixel per screen pixel)",
+    "zoomLevel": "Zoom {{percent}} %, click for 100 %",
+    "fit": "Fit",
+    "fitHint": "Fit the whole stage into the preview",
+    "viewer": "Viewer"
   },
   "sceneProps": {
     "resolution": "Resolution",
@@ -106,8 +146,6 @@
     "obsWindowUnavailable": "OBS window capture is not available in this installation."
   },
   "properties": {
-    "scopeAllCameras": "Scene-wide (all cameras)",
-    "scopeCamera": "Camera · {{name}}",
     "scopeUnknown": "unknown",
     "pickBtn": "Pick…",
     "pickBtnTitle": "Pick from the asset drawer",
@@ -189,6 +227,7 @@
     },
     "sectionTextLook": "Text look",
     "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole.",
+    "groupHint": "Group selection (Ctrl+G) puts selected layers into a new group; Ungroup (Ctrl+Shift+G) takes them out again. Neither moves them on the canvas.",
     "sectionImageLook": "Image look",
     "visNormal": "Normal",
     "visNormalTip": "How visible the element is normally. Multiplies its opacity above.",
@@ -208,6 +247,8 @@
     "coloursSingle_one": "Change single colours (1 changed)",
     "coloursSingle_other": "Change single colours ({{count}} changed)",
     "coloursSingleHide": "Hide single colours",
+    "coloursSingleHideCount_one": "Hide single colours (1 changed)",
+    "coloursSingleHideCount_other": "Hide single colours ({{count}} changed)",
     "colourSetInheritedHint": "The set its look names, else its group’s or scene’s, else the theme’s default",
     "blendModes": {
       "normal": "Normal",
@@ -232,7 +273,9 @@
     "fitContain": "Fit inside",
     "fitFill": "Stretch",
     "weightNormal": "Normal",
-    "weightBold": "Bold"
+    "weightBold": "Bold",
+    "sectionClips": "Clips",
+    "sectionLogic": "Logic"
   },
   "stack": {
     "noCamera": "No camera",
@@ -244,7 +287,8 @@
     "noUrl": "no URL",
     "emptyTemplate": "empty template",
     "templateSyntaxError": "template syntax error",
-    "noFrameImage": "no frame image"
+    "noFrameImage": "no frame image",
+    "modelTag": "{{name}} · 3D in {{view}}"
   },
   "help": {
     "compose": "Learn about Compose: what it is, scenes, and how layers build your stream layout.",
@@ -255,9 +299,11 @@
     "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks",
     "textLook": "Text looks: font, colour, outline, shadow and panel",
     "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
+    "group": "Grouping layers: Group selection and Ungroup",
     "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour",
     "elementVisibility": "Visibility: normal, idle and after a change",
-    "colours": "Colour sets: help"
+    "colours": "Colour sets: help",
+    "canvasView": "Learn how to zoom and pan the preview."
   },
   "addToObs": {
     "header": "Add to OBS",

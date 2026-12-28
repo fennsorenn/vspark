@@ -83,6 +83,8 @@
   "lengthTip": "Eine Größe: an eine reine Zahl wird px angehängt; em, %, rem und andere Einheiten gehen auch.",
   "noImage": "(kein Bild)",
   "editCode": "Lösen und Code bearbeiten …",
+  "editLook": "Design bearbeiten",
+  "editLookTip": "„{{look}}“ im Design-Editor öffnen",
   "detach": {
     "title": "Vom Design lösen?",
     "message": "Dieses Element folgt „{{look}}“ dann nicht mehr und bekommt eine eigene Kopie des Codes (Eigenes); Änderungen am Design erreichen es nicht mehr. Rückgängig oder erneutes Auswählen des Designs verbindet es wieder.",
@@ -143,9 +145,8 @@
     "image": "Bild"
   },
   "editor": {
-    "theme": "Theme",
-    "look": "Design",
-    "builtinLook": "Mitgeliefertes Design",
+    "restyling": "So funktioniert das Umgestalten ›",
+    "restylingTip": "Themes, Designs, Farbsets und Elemente: woher ein Wert und eine Farbe kommen (öffnet die Hilfe)",
     "name": "Name",
     "kind": "Für",
     "inTheme": "Theme",
@@ -158,7 +159,6 @@
     "values": "Werte",
     "builtinHint": "Mitgelieferte Designs lassen sich nicht ändern — dupliziere eines, um ein eigenes zu machen.",
     "editVars": "Variablen bearbeiten",
-    "hideVars": "Variablen ausblenden",
     "newVarKey": "neue Variable",
     "keyRule": "Ein Name, der mit einem Buchstaben beginnt (Buchstaben, Ziffern, - und _), noch nicht vergeben",
     "addVar": "Hinzufügen",
@@ -202,7 +202,36 @@
     "frameLook": "Rahmen",
     "frameNoPref": "Keine Vorgabe",
     "frameTip": "Der Rahmen, für den dieses Design gemacht ist. Elemente, deren Rahmen auf „Vom Design“ steht, tragen ihn; die Werte darunter füllen den Rahmen aus.",
-    "slotsHint": "Die Standardfarben (blasser: hier nicht gesetzt) teilen sich alle Themes, damit eingebaute Designs und Bildfarben sie nutzen können. Abgeleitete folgen ihrer Formel, bis du sie setzt."
+    "editLink": "Bearbeiten ›",
+    "editThemeTip": "Dieses Theme bearbeiten",
+    "editSetTip": "Dieses Farbset bearbeiten",
+    "code": "Code",
+    "codeSummary": "CSS · Template",
+    "varsSummary": "Typen, Theme-Verknüpfungen",
+    "varsSummaryFound_one": "Typen, Theme-Verknüpfungen, {{count}} im Code verwendet, nicht deklariert",
+    "varsSummaryFound_other": "Typen, Theme-Verknüpfungen, {{count}} im Code verwendet, nicht deklariert",
+    "palerHint": "Blasser: von diesem Theme nicht gesetzt (Standardfarbe oder Formel).",
+    "moreSlots_one": "{{count}} weitere Standardfarbe",
+    "moreSlots_other": "{{count}} weitere Standardfarben",
+    "ownVars": "Eigene Werte",
+    "themeColours": "Farben dieses Themes",
+    "trail": {
+      "label": "Bearbeitungspfad",
+      "back": "Einen Schritt zurück",
+      "originTip": "Editor schließen und {{name}} zeigen",
+      "gone": "(entfernt)",
+      "esc": "Esc",
+      "escTip": "Escape schließt den Editor",
+      "editingTheme": "Theme bearbeiten",
+      "editingLook": "Design bearbeiten · {{kind}}",
+      "editingBuiltin": "Mitgeliefertes Design · {{kind}} (nur lesen)",
+      "editingSet": "Farbset bearbeiten"
+    },
+    "setUsedByLooks_one": "{{count}} Design",
+    "setUsedByLooks_other": "{{count}} Designs",
+    "setDefaultOf": "Standard-Set von {{names}}",
+    "setFallbackOf": "Ersatzset von {{names}}",
+    "slotsFromSet": "Aus dem Farbset {{name}}: Die Standardfarben änderst du dort."
   },
   "remove": {
     "title": "Noch in Verwendung",
@@ -283,7 +312,10 @@
     "confirmTitle": "Designs löschen?",
     "confirmOne": "„{{name}}“ löschen?",
     "confirmMany": "{{count}} Designs löschen?",
-    "confirmLabel": "Löschen"
+    "confirmLabel": "Löschen",
+    "confirmSetPicked_one": "„{{name}}“ löschen? 1 Element oder Design verwendet dieses Farbset.",
+    "confirmSetPicked_other": "„{{name}}“ löschen? {{count}} Elemente oder Designs verwenden dieses Farbset.",
+    "confirmSetThemes": "Es ist das Standard-Set oder Ersatzset von {{names}}: Alles, was deren Standardfarben verwendet, ändert seine Farben."
   },
   "frameKind": {
     "image": "Bilder",
@@ -297,7 +329,11 @@
     "toFormula": "Als Formel schreiben (aus anderen Farben abgeleitet)",
     "toPlain": "Zurück zu einer festen Farbe (behält, was sie gerade zeigt)",
     "tip": "Eine Farbe in CSS-Schreibweise, von vspark berechnet: z. B. oklch(from var(--accent) calc(l - 0.1) c h), color-mix(in oklch, var(--accent) 30%, var(--surface)), contrast-color(var(--surface))",
-    "adjust": "Anpassen: die Formel mit Schiebereglern bauen",
+    "adjust": "Anpassen: die Formel mit Schiebereglern bauen, in einem eigenen Fenster",
+    "windowTitle": "Farbformel – {{name}}",
+    "before": "Vorher",
+    "after": "Nachher",
+    "formula": "Formel",
     "base": "Aus",
     "baseOwn": "Diese Farbe ({{value}})",
     "lightness": "Helligkeit",
@@ -393,7 +429,6 @@
     "lookSetTip": "Das Farbset dieses Designs. Geerbt: das Set seiner Gruppe oder Szene, sonst das Standard-Set des Themes.",
     "inherited": "Geerbt",
     "theme": {
-      "section": "Farben",
       "colours": "Farbset",
       "colours_fallback": "Ersatzset",
       "fallbackTip": "Für Sets, die einem Bild folgen, solange es keins gibt – außer sie nennen ein eigenes. Wählbar sind nur Sets, die nichts folgen."
@@ -402,7 +437,9 @@
       "explicit": "Du setzt jede Farbe selbst",
       "harmonic": "Farben aus einer Harmonie und einem Farbton, den du auf dem Kreis wählst",
       "dynamic": "Wie Harmonie, aber ein Bild wählt den Farbton – das eigene des Elements oder eins, das ein Plugin anbietet (Spotifys aktueller Song)"
-    }
+    },
+    "now": "jetzt {{name}}",
+    "newSet": "+ Neues Farbset …"
   },
   "chooser": {
     "search": "Suchen …",

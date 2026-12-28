@@ -1,18 +1,68 @@
 {
   "loading": "Wird geladen…",
+  "project": {
+    "rename": "Projekt „{{name}}“ umbenennen",
+    "renameTip": "Klicken, um das Projekt umzubenennen",
+    "nameField": "Projektname"
+  },
   "media": {
-    "label": "Medien",
+    "label": "Medien · Mikrofon, Kamera",
     "title": "Medieneingänge (Mikrofon / Kamera)",
-    "openNewTab": "Medieneingang in neuem Tab öffnen"
+    "openNewTab": "Medieneingang in neuem Tab öffnen",
+    "runningTip": "Mikrofon oder Kamera läuft: Klicke, um das Fenster zu zeigen oder auszublenden oder alles zu stoppen",
+    "dot": "Mikrofon oder Kamera läuft",
+    "running": {
+      "title": "Medien laufen",
+      "text": "Mikrofon und Kamera laufen weiter, während dieses Fenster ausgeblendet ist. Der rote Punkt zeigt es an.",
+      "show": "Fenster zeigen",
+      "hide": "Fenster ausblenden",
+      "stopAll": "Alle stoppen",
+      "help": "Über die Medien-Schaltfläche"
+    }
   },
   "connections": {
-    "label": "Verbindungen",
-    "title": "Mehrspieler-Verbindungen (mit anderen Servern koppeln & verbinden)",
+    "label": "Mehrspieler",
+    "title": "Mehrspieler: mit anderen Servern koppeln und verbinden",
     "none": "Keine aktiven Verbindungen"
   },
-  "status": {
-    "connected": "Verbunden",
-    "disconnected": "Getrennt"
+  "output": {
+    "label": "Ausgabe",
+    "labelConnected": "Ausgabe · OBS verbunden",
+    "labelOffline": "Ausgabe · OBS offline",
+    "title": "Ausgabe: Compose-Szenen und Kameras in OBS bringen",
+    "heading": "Ausgabe",
+    "help": "So kommt der Stream in OBS",
+    "obs": {
+      "connected": "OBS verbunden",
+      "none": "Keine OBS-Verbindung",
+      "setup": "Einrichten…",
+      "connection": "Verbindung…",
+      "status": {
+        "connecting": "OBS offline · verbinde…",
+        "reconnecting": "OBS offline · verbinde neu…",
+        "disconnected": "OBS offline",
+        "error": "OBS offline · die Verbindung ist fehlgeschlagen"
+      }
+    },
+    "composeScenes": "Compose-Szenen",
+    "noComposeScenes": "Noch keine Compose-Szenen. Lege eine im Tab „Komposition“ an.",
+    "cameras": "Kameras",
+    "noCameras": "Noch keine Kameras.",
+    "cameraOnly": "nur 3D-Ansicht",
+    "addToObsTip": "„{{name}}“ zur Szene hinzufügen, die OBS gerade zeigt",
+    "addToObsOffline": "Verbinde zuerst OBS, um diese Szene von hier aus zu OBS hinzuzufügen",
+    "open": "Öffnen",
+    "openOf": "„{{name}}“ in neuem Tab öffnen",
+    "copyLink": "Link kopieren",
+    "copyLinkOf": "Link zu „{{name}}“ kopieren"
+  },
+  "server": {
+    "online": "Server online",
+    "onlineTip": "Der Editor ist mit dem vspark-Server verbunden. Er verbindet sich von selbst neu.",
+    "offline": "Server offline · verbinde neu…",
+    "offlineTip": "Der Editor hat die Verbindung zum vspark-Server verloren. Er versucht weiter, sich neu zu verbinden.",
+    "refused": "Server offline",
+    "refusedTip": "Der vspark-Server läuft in einer anderen Version als diese Seite. Lade die Seite neu."
   },
   "undo": {
     "label": "Rückgängig",
@@ -28,7 +78,11 @@
     "availableTitle": "Ein Update ist verfügbar"
   },
   "help": {
-    "tip": "Hilfe & Dokumentation öffnen"
+    "menu": "Hilfe",
+    "screen": "Hilfe zu dieser Ansicht",
+    "start": "Erste Schritte",
+    "keyboard": "Tastatur und Maus",
+    "all": "Alle Hilfeseiten"
   },
   "plugins": {
     "badge": "Plugin-Updates oder ein Neustart warten"
@@ -41,12 +95,14 @@
   },
   "settings": {
     "label": "Einstellungen",
-    "buttonTitle": "Einstellungen: Video, Audio, Konten, Updates, Plugins",
+    "buttonTitle": "Einstellungen: Allgemein, Video, Audio, Konten, Updates, Plugins",
     "title": "Einstellungen",
     "close": "Einstellungen schließen",
     "busy": "Ein Update wird heruntergeladen und nach dem Download installiert: Warte bis dahin",
+    "busyPill": "Update läuft · Esc und Klick daneben sind aus",
     "help": "Was die Einstellungs-Tabs enthalten",
     "tab": {
+      "general": "Allgemein",
       "video": "Video",
       "audio": "Audio",
       "accounts": "Konten",
@@ -56,6 +112,11 @@
     "badge": {
       "updates": "Ein Update ist verfügbar",
       "plugins": "Plugin-Updates oder ein Neustart warten"
+    },
+    "general": {
+      "language": "Sprache",
+      "languageHelp": "Die Sprache ändern",
+      "languageHint": "English oder Deutsch. Von der oberen Leiste des Editors hierher verschoben; die Startseite hat ihre eigene Auswahl."
     }
   }
 }

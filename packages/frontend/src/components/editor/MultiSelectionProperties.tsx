@@ -297,5 +297,7 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
 
 function MultiLayerPanel({ id }: { id: string }) {
   const layer = useComposeLayers().find((l) => l.id === id);
-  return layer ? <ComposeLayerProperties layer={layer} multi /> : null;
+  return layer ? (
+    <ComposeLayerProperties key={layer.id} layer={layer} multi />
+  ) : null;
 }

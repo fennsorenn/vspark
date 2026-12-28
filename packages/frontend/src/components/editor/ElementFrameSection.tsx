@@ -63,6 +63,7 @@ export function ElementFrameSection({ layer }: { layer: ComposeLayerRecord }) {
         own={frame ?? {}}
         name={layer.name}
         vsPrefix="vs-element-frame"
+        origin={{ kind: 'compose_layer', id: layer.id }}
         onPick={(id) => pickElementFrame(layer, id, looks)}
         onNone={() => setElementFrame(layer.id, null)}
         onWrite={(path, v) => writeElementFrame(layer, framePath(path), v)}

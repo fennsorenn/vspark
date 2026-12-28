@@ -65,12 +65,19 @@ describe('compose scene delete (U105)', () => {
     const native = vi.spyOn(window, 'confirm');
     confirmMock.mockResolvedValue(false);
     const { container } = renderWithProviders(<ComposeTree />);
-    const x = await waitFor(() => {
-      const el = container.querySelector('.vs-compose-scene-delete');
+    const more = await waitFor(() => {
+      const el = container.querySelector('.vs-compose-scene-more');
       expect(el).toBeTruthy();
       return el!;
     });
-    await userEvent.setup().click(x);
+    // Delete scene sits in the row's ⋯ menu (TREE-16), not on the row.
+    expect(container.querySelector('.vs-compose-scene-delete')).toBeNull();
+    const user = userEvent.setup();
+    const openDelete = async () => {
+      await user.click(more);
+      await user.click(document.querySelector('.vs-compose-scene-delete')!);
+    };
+    await openDelete();
     expect(native).not.toHaveBeenCalled();
     expect(confirmMock.mock.calls[0][0]).toMatchObject({
       danger: true,
@@ -80,7 +87,7 @@ describe('compose scene delete (U105)', () => {
     expect(deleteMock).not.toHaveBeenCalled();
 
     confirmMock.mockResolvedValue(true);
-    await userEvent.setup().click(x);
+    await openDelete();
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('cs'));
   });
 });

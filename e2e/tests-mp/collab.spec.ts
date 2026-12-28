@@ -421,8 +421,9 @@ test('undo brings a removed mount back', async ({ browser }) => {
 
   // Delete the mounted scene in the scene graph and confirm.
   const row = tabB.locator('.vs-scene-row').filter({ hasText: mountName });
-  await row.hover();
-  await row.locator('.vs-scene-delete').click();
+  // Delete scene sits in the scene row's ⋯ menu ("Remove" for a mount).
+  await row.locator('.vs-scene-more').click();
+  await tabB.locator('.vs-scene-delete').click();
   await tabB.locator('.vs-dialog-confirm').click();
   await expect(lamp).toHaveCount(0, { timeout: 20_000 });
   await expect

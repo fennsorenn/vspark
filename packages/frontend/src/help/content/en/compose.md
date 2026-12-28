@@ -19,7 +19,43 @@ To start a new layout from an existing one, right-click the scene and choose
 such as alerts with their logic and animations, and works on its own: changes
 to the copy don't affect the original.
 
-To rename a scene, select it and click its name at the top of its settings.
+To rename a scene, select it and click its name at the top of its settings
+(or open **Scene settings** in the preview toolbar).
+
+## The preview toolbar {#canvas-view}
+
+The bar above the preview always shows, whatever is selected:
+
+- The scene's **name**, its **resolution** (for example **1920 × 1080**) and how
+  many layers it has. Click the resolution to open the scene settings.
+- **Scene settings** — the scene's name, resolution, OBS window capture, Add to
+  OBS and preview background, in a panel under the button. Your layer
+  selection stays as it is.
+- **Add to OBS** — puts this scene into OBS (see [Add to OBS](#add-to-obs)).
+- **Snap** and **Attach to bone** — switch [snapping](#positioning) and
+  [attach mode](#attach-bone) on and off. A highlighted button is on.
+- **−**, the zoom level, **+** and **Fit** — zoom the preview. **Fit** shows
+  the whole stage and follows the panel's size; the zoom level is the real
+  size, so **100 %** is one stage pixel per screen pixel (click the
+  percentage to jump there). A zoom you chose stays the same when the panel
+  is resized. Switching to another scene goes back to **Fit**.
+- **↗ Viewer** — opens what your viewers see (the same page OBS shows) in a
+  new tab. The **↗** on the scene row in the tree does the same.
+
+With the mouse over the preview:
+
+- **Alt + scroll** zooms in or out around the mouse pointer.
+- Hold **Space** and drag, or drag with the **middle mouse button**, to move
+  the stage around.
+- The layer a click would select gets a thin outline, and over the selected
+  layer the cursor turns into a move cursor.
+
+Zoom and position are only for you while editing; they don't change the
+output.
+
+On a scene row, **+** adds a layer (it opens the Create palette), the arrow
+icon opens the scene's broadcast viewer, and **⋯** holds **Delete scene**.
+Right-click the row for everything else.
 
 ## Layers {#layers}
 
@@ -42,7 +78,26 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right. To rename it, click its name at the top of the settings.
+the right. To rename it, click its name at the top of the settings, or choose
+**Rename…** in its right-click menu (or press **F2** with the layer selected):
+the name turns into a field right in its row. **Enter** or clicking elsewhere
+keeps the new name, **Esc** the old one.
+
+Each layer row shows its name and, below it, its kind — with the camera of a
+camera view, the scene a scene include shows, or how many layers a group holds.
+The lock, eye and **trash** buttons show when you point at the row, move to it
+with **Tab**, or select it (also when several are selected): the lock keeps the
+layer from being moved in the preview, the eye hides or shows it, and the trash
+deletes it. When idle, a locked layer keeps a grey lock, and a hidden layer
+its red crossed eye and a dimmed name. On a camera view, the **3D** lock stays
+in view: gold while 3D objects in it can't be clicked. A layer with layers
+inside has an arrow to fold them away; the tree remembers it. Shift-click and
+**Ctrl+A** skip the layers of a folded group, and dropping a layer into a
+folded group unfolds it.
+
+The selected row also reads, for example, **1 clip · no logic**: click either
+to jump to the layer's **Clips** or **Logic** section at the bottom of its
+Properties, where you add, paste and open its clips and logic graphs.
 
 A hidden layer can't be clicked in the preview, and neither can a layer inside a
 hidden group or a hidden included scene — select it in the tree instead. A
@@ -56,6 +111,39 @@ layer of the same kind — an image onto an image layer — it **replaces** that
 layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
 group, it goes into the group. Tiles from the Create palette can be dropped onto
 the preview too, and the new layer appears where you drop it.
+
+## The layer menu {#layer-menu}
+
+Right-click a layer — its row in the tree **or** the layer itself in the
+preview — for its menu. Both places show the same menu. In the preview it
+belongs to the front-most layer under the pointer that a click could select
+(locked layers are skipped, as by a click), and that layer becomes selected.
+Over the 3D objects of a camera view it is the camera view layer's menu.
+Over an empty part of the canvas nothing opens.
+
+- **Rename…** (**F2**) edits the name in the layer's row.
+- **Copy layer**, **Duplicate layer**, **Paste layer as child** (when a layer
+  is copied), **Paste logic here** (when logic is copied) and **Dissolve
+  composite** (on a composite).
+- **Bring to front** (**Ctrl+]**) and **Send to back** (**Ctrl+[**) move the
+  layer to the top or the bottom of its level (see [Layer ordering](#ordering)).
+- **Group selection** (**Ctrl+G**) puts the layer into a new group, and on a
+  group **Ungroup** (**Ctrl+Shift+G**) takes its layers out again (see
+  [Grouping layers](#group)).
+- **Frame** picks a frame look, **Remove frame** takes it off (see
+  [Frames on elements](#element-frames)).
+- **Lock** / **Unlock**, **Lock 3D** / **Unlock 3D** (camera views) and
+  **Hide** / **Show** do the same as the lock, 3D and eye buttons on the row.
+  A layer you lock from the preview stops reacting to clicks there at once;
+  select it in the tree to unlock it.
+- **Send to 3D** (see below) and **Delete**.
+
+With several layers selected, right-click one of them for the menu of the whole
+selection: **Copy N layers**, **Duplicate N layers**, **Arrange** (see
+[Arranging layers](#arrange)), **Group selection** (and **Ungroup** when a
+group is among them), **Lock**, **Lock 3D**, **Hide** and **Delete N
+layers**. Lock and Hide act on all of them: if every one is locked (or hidden)
+already they unlock (show) them all, otherwise they lock (hide) them all.
 
 ## Selecting several layers {#select-layers}
 
@@ -113,6 +201,28 @@ others in the same group (layers in different groups each with their own
 group), a rotated layer by the box around it. Locked layers are left out.
 **Ctrl+Z** undoes an arrangement in one step.
 
+## Grouping layers {#group}
+
+**Group selection** (**Ctrl+G**, **⌘+G** on a Mac) puts the selected layers
+into a new group layer. The group's box fits around them, and nothing moves
+on the canvas: each layer keeps its units (px or %) and its anchor, only its
+numbers change to measure from the group. The group takes the place of the
+front-most of them in the list, and they keep their order inside it. The new
+group is selected, so you can move, turn or hide them together right away.
+
+**Ungroup** (**Ctrl+Shift+G**) does the opposite for the selected groups:
+their layers move out into the group's place in the list, again without
+moving on the canvas, and the group itself is deleted. If the group was
+turned, its layers keep its turn. What was set on the group itself (its
+opacity, colour set or logic) goes with it.
+
+Both are in the [layer menu](#layer-menu) too, and **Ctrl+Z** undoes either
+in one step. Only layers with the same parent can be grouped (all at the top
+level, or all in the same group); a layer inside another selected one goes
+along with it. Locked layers and the parts of a composite can't be grouped,
+and a composite can't be ungrouped. When grouping isn't possible the menu
+entry is greyed out; point at it to see why.
+
 ## Layer ordering {#ordering}
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)
@@ -129,7 +239,11 @@ instead of moving.
 
 The **Stack order** buttons in a layer's Properties do the same without
 dragging: **Front** and **Back** move it to the top or bottom of its level,
-**Forward** and **Backward** one step.
+**Forward** and **Backward** one step. **Bring to front** and **Send to back**
+in the [layer menu](#layer-menu) do the same as Front and Back, and so do
+**Ctrl+]** and **Ctrl+[** (**⌘** on a Mac) with one layer selected. These keys
+go by where the key sits, not by the character it types: on a German keyboard
+they are **Ctrl++** and **Ctrl+Ü**.
 
 The 3D scene is not a fixed backdrop: it reaches the output through a
 **Camera View** layer, which sorts like any other layer. Put an overlay above
@@ -164,11 +278,15 @@ centre, and a pink guide line shows each active snap. It also snaps to the other
 layers at the same level (in the same group, or other top-level layers): their
 edges and centres line up with yours. Hidden layers don't count; a rotated layer
 counts by the box around it. Hold **Alt** while dragging
-to move freely without snapping, or toggle snapping off entirely with the magnet
-button in the compose toolbar (top-right).
+to move freely without snapping, or toggle snapping off entirely with the **Snap**
+button in the preview toolbar.
 
 You can lock a layer in 2D so it cannot be accidentally dragged in the preview,
-or lock its 3D interaction if it overlaps the 3D viewport.
+or lock its 3D interaction if it overlaps the 3D viewport. A locked layer looks
+in the preview exactly as your viewers see it: clicks pass through it, and even
+when you select it in the tree it gets no outline and no handles (the lock
+shows in the layer list). That way you can lock away whatever you don't need
+to touch while live.
 
 ### Keys while placing layers {#layer-keys}
 
@@ -179,6 +297,11 @@ or lock its 3D interaction if it overlaps the 3D viewport.
   15° steps.
 - **Esc** while dragging, resizing or rotating cancels it: the layer goes back
   to where it was.
+- **Ctrl+]** brings the selected layer to the front of its level, **Ctrl+[**
+  sends it to the back (on a German keyboard **Ctrl++** and **Ctrl+Ü**).
+- **Ctrl+G** groups the selected layers, **Ctrl+Shift+G** ungroups the
+  selected groups (see [Grouping layers](#group)).
+- **F2** renames the selected layer in its row.
 
 When an image or video layer overlaps a **camera view** layer, right-clicking it
 (in the layer list **or** in the preview) offers **Send to 3D**: this creates a
@@ -194,7 +317,13 @@ move.
 ## Editing 3D objects in a camera view {#camera-view-editing}
 
 Click a 3D object shown inside a **camera view** layer to select it, then
-manipulate it right there without leaving compose:
+manipulate it right there without leaving compose. The selected model gets a
+warm orange glow behind it, a thin orange outline around it and a small tag
+above it, for example **Avatar · 3D in Camera View**, however you selected it
+(on the canvas, in the Stage tree, or elsewhere). Solid 3D scenery around the
+model, such as a room or a floor behind it, can hide the glow; the outline and
+the tag stay visible. They only show in the editor; your viewers and OBS never
+see them.
 
 - **Drag** — move it on the plane facing the camera.
 - **Ctrl + drag** — rotate it around its own axes: drag left/right to spin around
@@ -208,11 +337,12 @@ manipulate it right there without leaving compose:
 ## Attach to a bone {#attach-bone}
 
 Inside a **camera view** layer you can drag the 3D objects it shows. Turn on
-**Attach mode** with the bone button next to the snap toggle in the compose
-toolbar (or hold **Shift** while dragging), then drag an object onto a model and
+**Attach mode** with the **Attach to bone** button next to **Snap** in the
+preview toolbar (or hold **Shift** while dragging), then drag an object onto a model and
 release it over the body part you want. The object binds to the bone that drives
 that part — the one with the strongest influence there — so drop it on a hand and
-it follows the hand, drop it on the head and it follows the head. Its on-screen
+it follows the hand, drop it on the head and it follows the head. While you
+drag, that bone lights up on the model. Its on-screen
 position is preserved, and from then on its Transform is measured relative to that
 bone. Drop it clear of any model and it returns to the scene's top level, again
 keeping its position. This is the quickest way to put a sword in a hand or a hat
@@ -390,9 +520,14 @@ source when not visible** on Browser Sources you don't need in every scene.
 
 ## Add to OBS {#add-to-obs}
 
-Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the compose scene's
-settings can put the scene into OBS for you — no copying links or picking
+Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the **Add to OBS**
+button in the preview toolbar (or the same section in the compose scene's
+settings) puts the scene into OBS for you — no copying links or picking
 windows by hand.
+
+For a quick add, the top bar's [Output button](topic:obs#output-button) has an
+**Add to OBS** button for every compose scene: it always adds into the scene
+OBS is showing right now.
 
 1. Choose where it goes: **Into the current OBS scene** (the scene OBS is
    showing right now) or **Into a new OBS scene**, and give the new scene a

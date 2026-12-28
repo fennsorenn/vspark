@@ -178,10 +178,14 @@ export function ComposeSelectionOverlay({
     }
   }
 
+  // A locked layer draws as a viewer sees it: no outline, no handles, and it
+  // stays out of the selection's box (COMP-6). The lock shows in the list.
+  const isLocked = (l: ComposeLayerRecord) => l.config?.locked === true;
+  const primaryLocked = isLocked(effectiveLayer);
   const otherOutlines = (selectedIds ?? [])
     .filter((id) => id !== layer.id)
     .map((id) => byId.get(id))
-    .filter((l): l is ComposeLayerRecord => !!l)
+    .filter((l): l is ComposeLayerRecord => !!l && !isLocked(l))
     .map((l) => {
       const of = layerFrame(canonViewport, l, byId);
       return [
@@ -194,8 +198,9 @@ export function ComposeSelectionOverlay({
 
   // The box around the whole selection (screen-aligned).
   const groupBox = (() => {
-    if (otherOutlines.length === 0) return null;
-    const pts = [...corners, ...otherOutlines.flat()];
+    const boxed = primaryLocked ? otherOutlines : [corners, ...otherOutlines];
+    if (boxed.length < 2) return null;
+    const pts = boxed.flat();
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
     return {
@@ -242,6 +247,9 @@ export function ComposeSelectionOverlay({
   };
   const topMid = pointAt(f, 0, -1);
 
+  if (primaryLocked && otherOutlines.length === 0 && guideSegments.length === 0)
+    return null;
+
   return (
     <div style={baseStyle}>
       {/* SVG outline so rotation comes for free. */}
@@ -257,17 +265,18 @@ export function ComposeSelectionOverlay({
       >
         {/* Container ancestor bounds (dashed, dimmer) — drawn under the
             selected layer's outline so the selection stays visually primary. */}
-        {ancestorOutlines.map((pts, i) => (
-          <polygon
-            key={i}
-            points={pts.map((c) => `${c.x},${c.y}`).join(' ')}
-            fill="none"
-            stroke="#4a9eff"
-            strokeOpacity={0.4}
-            strokeWidth={strokeW}
-            strokeDasharray={`${5 / s} ${4 / s}`}
-          />
-        ))}
+        {!primaryLocked &&
+          ancestorOutlines.map((pts, i) => (
+            <polygon
+              key={i}
+              points={pts.map((c) => `${c.x},${c.y}`).join(' ')}
+              fill="none"
+              stroke="#4a9eff"
+              strokeOpacity={0.4}
+              strokeWidth={strokeW}
+              strokeDasharray={`${5 / s} ${4 / s}`}
+            />
+          ))}
         {/* Snap guide lines (parent edges / centre) — drawn while dragging. */}
         {guideSegments.map(([a, b], i) => (
           <line
@@ -305,20 +314,24 @@ export function ComposeSelectionOverlay({
             strokeWidth={strokeW}
           />
         ))}
-        <polygon
-          points={corners.map((c) => `${c.x},${c.y}`).join(' ')}
-          fill="none"
-          stroke="#4a9eff"
-          strokeWidth={strokeW}
-        />
-        <line
-          x1={topMid.x}
-          y1={topMid.y}
-          x2={rotPos.x}
-          y2={rotPos.y}
-          stroke="#4a9eff"
-          strokeWidth={strokeW}
-        />
+        {!primaryLocked && (
+          <>
+            <polygon
+              points={corners.map((c) => `${c.x},${c.y}`).join(' ')}
+              fill="none"
+              stroke="#4a9eff"
+              strokeWidth={strokeW}
+            />
+            <line
+              x1={topMid.x}
+              y1={topMid.y}
+              x2={rotPos.x}
+              y2={rotPos.y}
+              stroke="#4a9eff"
+              strokeWidth={strokeW}
+            />
+          </>
+        )}
       </svg>
 
       {/* Drag-move is handled by the capture overlay underneath this chrome.
@@ -326,53 +339,59 @@ export function ComposeSelectionOverlay({
           body flow through the capture overlay's unified routing. */}
 
       {/* Resize handles */}
-      {(Object.keys(EDGE_OFFSETS) as ResizeEdge[]).map((edge) => {
-        const [sx, sy] = EDGE_OFFSETS[edge];
-        const pt = pointAt(f, sx, sy);
-        return (
-          <div
-            key={edge}
-            style={handleStyleAt(pt, cursorFor(edge))}
-            onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              e.preventDefault();
-              e.stopPropagation();
-              // startResize uses screen-space deltas and writes into
-              // width/height/x/y. The parent frame supplies the '%' basis and
-              // the parent's rotation so nested layers resize relative to it.
-              startResize(
-                { clientX: e.clientX, clientY: e.clientY },
-                layer,
-                edge,
-                apply,
-                parentFrame
-              );
-            }}
-          />
-        );
-      })}
+      {!primaryLocked &&
+        (Object.keys(EDGE_OFFSETS) as ResizeEdge[]).map((edge) => {
+          const [sx, sy] = EDGE_OFFSETS[edge];
+          const pt = pointAt(f, sx, sy);
+          return (
+            <div
+              key={edge}
+              style={handleStyleAt(pt, cursorFor(edge))}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                // startResize uses screen-space deltas and writes into
+                // width/height/x/y. The parent frame supplies the '%' basis and
+                // the parent's rotation so nested layers resize relative to it.
+                startResize(
+                  { clientX: e.clientX, clientY: e.clientY },
+                  layer,
+                  edge,
+                  apply,
+                  parentFrame
+                );
+              }}
+            />
+          );
+        })}
 
       {/* Rotation handle (white circle) */}
-      <div
-        style={handleStyleAt(rotPos, 'grab', {
-          background: '#fff',
-          borderColor: '#4a9eff',
-          borderRadius: '50%',
-        })}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          e.stopPropagation();
-          startRotate(
-            { clientX: e.clientX, clientY: e.clientY },
-            layer,
+      {!primaryLocked && (
+        <div
+          style={handleStyleAt(rotPos, 'grab', {
+            background: '#fff',
+            borderColor: '#4a9eff',
+            borderRadius: '50%',
+          })}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
             // f.cx/f.cy are canonical; map to on-screen client coords (the
-            // space startRotate compares the pointer against).
-            { x: viewportRect.left + f.cx * s, y: viewportRect.top + f.cy * s },
-            apply
-          );
-        }}
-      />
+            // space startRotate compares the pointer against). Measured now:
+            // a pan moves the stage without resizing it.
+            const r =
+              viewportRef.current?.getBoundingClientRect() ?? viewportRect;
+            startRotate(
+              { clientX: e.clientX, clientY: e.clientY },
+              layer,
+              { x: r.left + f.cx * s, y: r.top + f.cy * s },
+              apply
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,29 @@ You add behaviors from the **Behaviors** tab and attach them to a node. A single
 avatar can have several behaviors running at once — for example tracking *and*
 lip sync.
 
+## A behavior's settings {#settings}
+
+Click a behavior under its node in the **Stage** tree to open its settings:
+they take over the Properties panel. The line at the top (**← node name /
+behavior name**) takes you back to the node the behavior belongs to.
+
+The top of the settings shows:
+
+- **?** — opens the help section for this kind of behavior.
+- **On / Off** — switches the behavior on or off, the same as the dot at the
+  end of its row in the tree. A behavior that is off keeps its settings but
+  does nothing.
+- **Status** — for behaviors that receive something, whether it arrives:
+  *Waiting for a connection* until the sending app connects, then
+  *Receiving · tracking* while a face or body is being tracked. Lip sync
+  capturing on the server shows whether audio arrives.
+
+Tracking receivers fold their settings into **Gaze**, **Face mappers** and
+**Calibration**; each section remembers whether you left it open.
+
+An avatar's own panel ends with a **Behaviors** list: every behavior on it
+with its status dots, and **Settings ›** to open that behavior's settings.
+
 ## A behavior's graph {#graph}
 
 Under the hood every behavior (except **API control**) runs a
@@ -186,10 +209,6 @@ joint angles. It's experimental: it can keep hands apart when they should touch.
 It takes effect immediately, so you can switch it on and off to compare. It
 needs an avatar loaded from a VRM file.
 
-**Camera preview** opens a floating window with what the runtime's camera sees:
-the picture, the detected landmarks, or both. The runtime only sends it while
-the window is open.
-
 **Frame rate** sets how many camera frames per second the runtime processes.
 Higher rates respond faster (at 20 fps about twice as fast as at 10) but use
 more CPU (about twice as much at 20 fps) and show a little more shake; the
@@ -206,6 +225,13 @@ tracker uses noticeably more CPU than the others.
 
 The avatar follows only while a body is in view; the avatar's idle fallback
 takes over after that. Calibration works like the VMC receiver's.
+
+### Camera preview {#learned-preview}
+
+**Camera preview** opens a floating window with what the runtime's camera sees:
+the picture, the detected landmarks, or both, at the size you pick. The runtime
+only sends it while the window is open. Close it with **✕**, or with **Esc**
+while you are working in it.
 
 ## Lip sync {#lipsync}
 
@@ -520,6 +546,11 @@ The **Media** window is where you choose which webcam and microphone vspark
 uses. Open it from the toolbar; it can also run in a separate browser tab so
 it stays active while you switch windows.
 
+Its title bar shows what is running (lip sync, tracking, or that tracking
+stopped). **−** folds the window down to its title bar. **✕**, or **Esc**
+while you are working in the window, only hides it: the microphone and the
+camera keep running until you stop them.
+
 **Choosing devices.** Use the drop-down menus to pick the camera or
 microphone you want. The list is populated the first time a capture session
 starts. If a device doesn't appear, check that it is connected and not in use
@@ -537,6 +568,27 @@ block (see [Calibration](topic:avatar#calibration)): it teaches vspark your
 neutral posture and, for the arms, your reach, so the avatar lines up. For lip sync,
 speaking a few vowels while the meter is visible lets the system learn your
 voice levels.
+
+### The Media button {#media-button}
+
+The **Media** button in the top bar only shows while the project has a
+**Lipsync** or **MediaPipe Tracking** behavior that is switched on: those are
+the only things the Media window serves. Add one and the button comes back.
+
+While the microphone or the camera runs, the button shows a **red dot**, even
+when the window is hidden. The green outline still only means that the window
+is open. Clicking the button then opens a small menu instead of the window:
+
+- **Show window** / **Hide window** shows or hides the Media window.
+- **Stop all** stops the microphone and the camera.
+
+When nothing runs, clicking the button opens or hides the window straight
+away. If you delete the last lip sync or tracking behavior while capture still
+runs, the button stays until you stop it.
+
+The red dot only covers the Media window of this browser tab. Capture that
+runs on the separate Media page (the arrow next to the button) is not shown
+here.
 
 ## API control {#api}
 

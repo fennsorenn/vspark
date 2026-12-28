@@ -10,27 +10,61 @@
     "effects": "Effects",
     "clips": "Timeline",
     "presets": "Presets",
-    "looks": "Looks"
+    "looks": "Looks",
+    "layers": "Layers",
+    "fitsSelection": "Fits the selected object"
+  },
+  "tabGroups": {
+    "add": "Add",
+    "files": "Files",
+    "attach": "Attach",
+    "libraries": "Libraries"
   },
   "search": {
-    "placeholder": "Search…"
+    "placeholder": "Search…",
+    "placeholderTab": "Search {{tab}}…",
+    "disabledHint": "Search filters the file tabs: Models, Animations, Images, Videos and Audio."
   },
   "upload": {
+    "button": "Upload…",
+    "buttonTitle": "Upload files — vspark works out the type (models, animations, images, videos, audio, zipped Live2D models)",
+    "moreOptions": "More upload options",
+    "files": "Files…",
+    "filesHint": "Models, animations, images, videos, audio — the type is worked out",
     "uploading": "Uploading…",
-    "model": "Upload Model",
-    "animation": "Upload Animation",
-    "image": "Upload Image",
-    "video": "Upload Video",
-    "audio": "Upload Audio",
     "dropFiles": "⬆ Drop files to upload",
     "live2d": "Upload Live2D",
     "live2dTitle": "Upload a Live2D model folder (.model3.json + .moc3 + textures)",
     "live2dZip": "Live2D Zip",
     "live2dZipTitle": "Upload a zipped Live2D model — vspark unpacks it for you",
-    "uploadingCount": "Uploading {{current}} of {{total}}…"
+    "uploadingCount": "Uploading {{current}} of {{total}}…",
+    "help": "? How uploading works",
+    "helpHint": "Which files go where, and what to do with Live2D models"
   },
   "empty": {
-    "noAssets": "No {{tab}} yet. Upload one above.",
+    "drop": {
+      "models": {
+        "title": "No models yet",
+        "text": "Drop .vrm, .glb or Live2D files here — vspark works out the type."
+      },
+      "animations": {
+        "title": "No animations yet",
+        "text": "Drop .fbx or .bvh files here — vspark works out the type."
+      },
+      "images": {
+        "title": "No images yet",
+        "text": "Drop .png, .jpg, .webp, .gif or .svg files here — vspark works out the type."
+      },
+      "videos": {
+        "title": "No videos yet",
+        "text": "Drop .mp4, .webm or .mov files here — vspark works out the type."
+      },
+      "audio": {
+        "title": "No audio yet",
+        "text": "Drop .mp3, .wav, .ogg or .m4a files here — vspark works out the type."
+      }
+    },
+    "getModel": "Where do I get a model?",
     "noMatch": "No {{tab}} match \"{{query}}\".",
     "selectNode": "Select an object in the scene to add behaviors.",
     "selectCamera": "Select a camera node to add effects.",
@@ -44,11 +78,11 @@
     "added": "✓ Added",
     "add": "+ Add",
     "remove": "Delete file…",
+    "more": "More actions",
     "missing": "File missing",
     "missingHint": "The file was deleted from the project's uploads folder. Put it back at the same place and everything that uses it works again."
   },
   "actions": {
-    "addToScene": "Add to Scene",
     "applyToNode": "Apply to {{name}}",
     "applyToNodeTitle": "Set as model for \"{{name}}\"",
     "applyAnimTitle": "Apply to \"{{name}}\"",
@@ -56,8 +90,8 @@
     "applyAnimIdleTitle": "Set as the idle animation for \"{{name}}\"",
     "applyAnimBase": "Set as base",
     "applyAnimBaseTitle": "Set as the base animation for \"{{name}}\" — the loop live tracking stacks onto",
-    "addAsLayer": "Add as Layer",
-    "addAsBillboard": "Add as Billboard",
+    "addTo3d": "Add to 3D scene",
+    "addToCompose": "Add to Compose scene",
     "addAsBillboardTitle": "Add as an image layer in the active compose scene",
     "addAsBillboard3dTitle": "Add as a billboard in the 3D scene",
     "applyTexture": "Apply to {{name}}",
@@ -66,12 +100,12 @@
     "setAsBgTitle": "Set as background for \"{{name}}\"",
     "applyToLayer": "Apply to {{name}}",
     "applyToLayerTitle": "Apply to \"{{name}}\"",
-    "addAsVideo": "Add as Video",
     "addAsVideoLayerTitle": "Add as a video layer in the active compose scene",
     "addAsVideo3dTitle": "Add as a 3D video node in the scene",
-    "addAsAudio": "Add as Audio",
     "applyVideoTitle": "Apply to \"{{name}}\"",
-    "applyAudioTitle": "Apply to \"{{name}}\""
+    "applyAudioTitle": "Apply to \"{{name}}\"",
+    "addAsAudioLayerTitle": "Add as an audio layer in the active compose scene",
+    "addAsAudio3dTitle": "Add as an audio node in the 3D scene"
   },
   "behaviors": {
     "otherBehaviors": "Other behaviors (not typical for {{kind}})"
@@ -110,12 +144,13 @@
     "behaviors": "Learn how to connect VMC motion capture and other behaviors to your nodes.",
     "models": "Learn how to load VRM and 3D model assets into your scene.",
     "clips": "Learn how to automate scene changes using the timeline and trigger clips.",
-    "assets": "Learn what assets are and how to upload and use files in your project.",
     "create": "Learn how to add objects (avatars, cameras, lights, props) to your scene.",
     "effects": "Learn what camera effects do and how to add them.",
     "presets": "Learn how to save and reuse building blocks as presets.",
     "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files.",
-    "looks": "Looks and themes"
+    "looks": "Looks and themes",
+    "layers": "Learn how to add layers (text, images, video, camera views, widgets) to your compose scene.",
+    "tabs": "Learn how the dock's tabs are grouped, what the yellow dot means and where hidden tabs go."
   },
   "live2d": {
     "report": {

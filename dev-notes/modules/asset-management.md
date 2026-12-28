@@ -174,25 +174,47 @@ for audio. The `BottomDockTab` store field gained `'videos'` | `'audio'`.
 
 ### Asset-to-scene actions
 
+Each file card has one main button and a **⋯** (`MenuButton`, `vs-asset-more`) — B12,
+DOCK-6/7. The ⋯ opens the same menu as right-click: the apply actions that fit the
+selection first (`applyEntries`, passed to `ThemeSections` as `leadMenuItems`), then
+Move to / Copy to, then **Delete file…** (`vs-asset-delete`). Where the card used to
+show an inline "select … first" hint, the menu has a disabled entry with the hint as its
+tooltip (`ContextMenuItem.title`). The menu-entry handles keep the old button names
+(`vs-asset-apply-*`, `vs-asset-set-camera-bg`).
+
+The main button's label names where the file goes: "Add to 3D scene" while the left dock
+shows Stage, "Add to Compose scene" while it shows Compose (models and Live2D always go
+to the 3D scene; their tab is hidden on Compose).
+
 **Models (VRM/GLB/GLTF)**:
-- "Add to scene" → `POST /scenes/:sceneId/nodes` with `kind: 'avatar'` (VRM) or `kind: 'model'` (GLB/GLTF), `filePath` set to the stored path
+- Main: add → creates an `avatar` (VRM) or `model` (GLB/GLTF) node with `filePath`
+- ⋯: Apply to the selected avatar/model
 
 **Animations (FBX/BVH)**:
-- "Apply to node" → `PUT /scene-nodes/:nodeId` with `components.animation.idleUrl` set
-- Requires an avatar or model node to be selected
+- Main: "Set as idle" (`vs-asset-apply-animation`) → `components.animation.idleUrl`;
+  disabled (`aria-disabled`, hint tooltip) until an avatar or model is selected
+  (**Decided**, plan D77)
+- ⋯: "Set as base" → `properties.animation.base`
 
 **Images**:
-- "Add as billboard" → creates a `billboard` node with the image path
-- "Apply texture" → updates selected billboard or particle node's texture
-- "Set background" → updates selected camera node's `camera.backgroundImage`
+- Main: a `billboard` node on Stage, an image layer on Compose
+- ⋯: Apply texture (billboard/particle), Set as BG (camera), Apply to the selected
+  image/frame layer
 
 **Videos**:
-- "Add as Video" → creates a `video` scene node with the video source
-- apply-source action onto a selected `video` node / compose layer
+- Main: a `video` scene node on Stage, a video layer on Compose
+- ⋯: apply-source onto a selected `video` node / compose layer
 
 **Audio**:
-- "Add as Audio" → creates an `audio` scene node with the audio source
-- apply-source action onto a selected `audio` node
+- Main: an `audio` scene node on Stage, an audio layer on Compose (**Decided**, plan
+  D78; the layer starts like one made from the palette)
+- ⋯: apply-source onto a selected `audio` node / compose layer
+
+**Empty file tabs** (DOCK-9): a tab with no files at all (not a search without hits)
+shows a dashed drop area (`vs-empty-drop`) with a per-tab line (`empty.drop.<tab>`),
+**Upload…** (`vs-empty-upload`, the main picker) and, on Models only, "Where do I get a
+model?" (`vs-empty-help-link` → `avatar#get-a-model`). The drop itself stays on the dock
+root.
 
 See [media.md](media.md) for the `video`/`audio` node kinds, the compose video layer,
 and how playback is driven.
@@ -255,13 +277,16 @@ Phase 2 of [../plans/multi-select.md](../plans/multi-select.md); the selection m
   array of ids) next to the single-file `DND_ASSET`; a theme section drop moves (or
   Ctrl/⌘-copies) all of them.
 - **Menu** — `ThemeSections` takes optional `onItemMenu`, `menuCount` (the submenus read
-  "Move N items to" / "Copy N items to") and `extraMenuItems`.
+  "Move N items to" / "Copy N items to"), `leadMenuItems` (before Move/Copy) and
+  `extraMenuItems` (after). `renderItem(item, menu)` gets a `menu()` that runs
+  `onItemMenu` and returns the same entries right-click shows, so a button on the item
+  (the file cards' ⋯) can open them.
 - **Batch helpers** (`frontend/src/mesh/themeAssets.ts`): `moveAssets(ids, to)` writes
   every ownership change in one `meshBatch` (one undo step). `copyAssets(ids, to)` sends
   `library_command` `copy_assets`, then records an undo step with
   `meshRecordUndoStep` (undo → `delete_assets` of the copies, redo → `copy_assets` again
   with the same ids) in the same batch as the theme-ownership writes for the copies.
-  `deleteAssets(ids)` sends `delete_assets`; the card's × button uses it too.
+  `deleteAssets(ids)` sends `delete_assets`; the card's ⋯ → Delete file… uses it too.
   **Decided** (user, 2026-12-17): batch copy is undoable; delete asks for confirmation
   and is not undoable. **Decided** (user): the copy's undo is a custom mesh undo step
   ([mesh.md](mesh.md#undo--redo-per-peer)) rather than asset documents authored by the tab.

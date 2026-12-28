@@ -55,8 +55,12 @@ test('track-clip creation: "+ Add Clip" button creates a clip in UI and backend'
   await row.click();
 
   // Open the inline components panel via the ⚙ "Show components" toggle.
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // Clips are created from the merged section's shared "+ Add…" menu.
   const addBtn = page.locator('.vs-merged-add').first();
@@ -112,13 +116,17 @@ test('track-clip render: REST-seeded clip is visible in the inline ClipsSection'
   await row.click();
 
   // Open the inline components panel.
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // The seeded clip name is visible in the ClipsSection.
-  await expect(
-    page.getByText('SeededClip', { exact: true })
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('SeededClip', { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -145,8 +153,12 @@ test('track-clip deletion: right-click Delete removes clip from UI and backend',
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // Wait for the clip to appear in the section.
   const clipEntry = page.getByText('ToDelete', { exact: true });

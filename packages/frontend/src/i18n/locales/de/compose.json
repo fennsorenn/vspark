@@ -39,7 +39,23 @@
       "duplicateScene": "Szene duplizieren",
       "frame": "Rahmen",
       "removeFrame": "Rahmen entfernen",
-      "duplicateLayer": "Ebene duplizieren"
+      "duplicateLayer": "Ebene duplizieren",
+      "rename": "Umbenennen…",
+      "bringToFront": "In den Vordergrund",
+      "sendToBack": "In den Hintergrund",
+      "lock": "Sperren",
+      "unlock": "Entsperren",
+      "lock3d": "3D sperren",
+      "unlock3d": "3D entsperren",
+      "hide": "Ausblenden",
+      "show": "Einblenden",
+      "group": "Auswahl gruppieren",
+      "ungroup": "Gruppierung aufheben",
+      "groupBlocked": {
+        "parent": "Nur Ebenen mit derselben übergeordneten Ebene lassen sich gruppieren. Bring sie zuerst auf dieselbe Stufe.",
+        "locked": "Eine gesperrte Ebene lässt sich nicht gruppieren. Entsperre sie zuerst.",
+        "composite": "Die Teile eines Widgets bleiben, wo sie sind. Löse das Widget zuerst auf."
+      }
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -77,7 +93,20 @@
       "centresV": "Mitten vertikal gleichmäßig",
       "sameWidth": "Gleiche Breite (Durchschnitt)",
       "sameHeight": "Gleiche Höhe (Durchschnitt)"
-    }
+    },
+    "foldTitle": "Einklappen: Ebenen darin ausblenden",
+    "unfoldTitle": "Aufklappen: Ebenen darin zeigen",
+    "layerCount_one": "{{count}} Ebene",
+    "layerCount_other": "{{count}} Ebenen",
+    "clipCount_zero": "keine Clips",
+    "clipCount_one": "{{count}} Clip",
+    "clipCount_other": "{{count}} Clips",
+    "logicCount_zero": "keine Logik",
+    "logicCount_one": "{{count}} Logikgraph",
+    "logicCount_other": "{{count}} Logikgraphen",
+    "openInProperties": "In den Eigenschaften zeigen",
+    "more": "Mehr",
+    "nameLabel": "Name der Ebene"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",
@@ -85,10 +114,21 @@
     "layerCount_other": "{{count}} Ebenen",
     "uploading": "Wird hochgeladen…",
     "resolutionHint": "Feste Compose-Auflösung (px). Die Bühne wird eingepasst.",
-    "snapOn": "Einrasten aktiv — Ebenen rasten an den Kanten und der Mitte des übergeordneten Elements ein. Zum Deaktivieren klicken (oder beim Ziehen Alt halten).",
+    "snapOn": "Einrasten aktiv — Ebenen rasten an den Kanten und der Mitte des übergeordneten Elements und an den anderen Ebenen derselben Stufe ein. Zum Deaktivieren klicken (oder beim Ziehen Alt halten).",
     "snapOff": "Einrasten aus. Zum Aktivieren klicken.",
     "attachOn": "Anheften-Modus aktiv — ein 3D-Objekt auf ein Modell ziehen, um es an den Knochen unter dem Ablagepunkt zu binden; frei von jedem Modell ablegen, um es auf die oberste Ebene zurückzusetzen. Zum Deaktivieren klicken (oder beim Ziehen die Umschalttaste halten).",
-    "attachOff": "Anheften-Modus aus. Zum Aktivieren klicken (oder beim Ziehen eines 3D-Objekts die Umschalttaste halten)."
+    "attachOff": "Anheften-Modus aus. Zum Aktivieren klicken (oder beim Ziehen eines 3D-Objekts die Umschalttaste halten).",
+    "toolbar": "Compose-Vorschau",
+    "sceneSettings": "Szeneneinstellungen",
+    "snap": "Einrasten",
+    "attach": "An Knochen anheften",
+    "zoomOut": "Verkleinern",
+    "zoomIn": "Vergrößern",
+    "zoom100": "Auf 100 % zoomen (ein Bühnenpixel pro Bildschirmpixel)",
+    "zoomLevel": "Zoom {{percent}} %, klicken für 100 %",
+    "fit": "Einpassen",
+    "fitHint": "Die ganze Fläche in die Vorschau einpassen",
+    "viewer": "Viewer"
   },
   "sceneProps": {
     "resolution": "Auflösung",
@@ -106,8 +146,6 @@
     "obsWindowUnavailable": "OBS-Fensteraufnahme ist in dieser Installation nicht verfügbar."
   },
   "properties": {
-    "scopeAllCameras": "Szenenweit (alle Kameras)",
-    "scopeCamera": "Kamera · {{name}}",
     "scopeUnknown": "unbekannt",
     "pickBtn": "Auswählen …",
     "pickBtnTitle": "Aus der Asset-Leiste auswählen",
@@ -189,6 +227,7 @@
     },
     "sectionTextLook": "Textdesign",
     "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum.",
+    "groupHint": "Auswahl gruppieren (Strg+G) legt ausgewählte Ebenen in eine neue Gruppe; Gruppierung aufheben (Strg+Umschalt+G) holt sie wieder heraus. Auf der Leinwand bewegt sich dabei nichts.",
     "sectionImageLook": "Bilddesign",
     "visNormal": "Normal",
     "visNormalTip": "Wie sichtbar das Element normalerweise ist. Wird mit seiner Deckkraft oben multipliziert.",
@@ -208,6 +247,8 @@
     "coloursSingle_one": "Einzelne Farben ändern (1 geändert)",
     "coloursSingle_other": "Einzelne Farben ändern ({{count}} geändert)",
     "coloursSingleHide": "Einzelne Farben ausblenden",
+    "coloursSingleHideCount_one": "Einzelne Farben ausblenden (1 geändert)",
+    "coloursSingleHideCount_other": "Einzelne Farben ausblenden ({{count}} geändert)",
     "colourSetInheritedHint": "Das Set, das sein Design nennt, sonst das seiner Gruppe oder Szene, sonst das Standard-Set des Themes",
     "blendModes": {
       "normal": "Normal",
@@ -232,7 +273,9 @@
     "fitContain": "Einpassen",
     "fitFill": "Strecken",
     "weightNormal": "Normal",
-    "weightBold": "Fett"
+    "weightBold": "Fett",
+    "sectionClips": "Clips",
+    "sectionLogic": "Logik"
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -244,7 +287,8 @@
     "noUrl": "keine URL",
     "emptyTemplate": "leere Vorlage",
     "templateSyntaxError": "Vorlagen-Syntaxfehler",
-    "noFrameImage": "kein Rahmenbild"
+    "noFrameImage": "kein Rahmenbild",
+    "modelTag": "{{name}} · 3D in {{view}}"
   },
   "help": {
     "compose": "Mehr zu Compose: was es ist, Szenen und wie Ebenen dein Stream-Layout aufbauen.",
@@ -255,9 +299,11 @@
     "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
     "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
     "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
+    "group": "Ebenen gruppieren: Auswahl gruppieren und Gruppierung aufheben",
     "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
     "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung",
-    "colours": "Farbsets: Hilfe"
+    "colours": "Farbsets: Hilfe",
+    "canvasView": "Mehr dazu, wie du die Vorschau zoomst und verschiebst."
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

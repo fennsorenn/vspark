@@ -11,9 +11,61 @@ Füge der Szene einen Avatar-Knoten hinzu und wähle dann eine `.vrm`-Datei zum
 Laden aus. Die Datei wird mit deinem Projekt gespeichert und beim nächsten Mal
 automatisch wieder geladen.
 
+Solange der Avatar kein Modell hat, zeigt sein Abschnitt **Modell** eine
+Ablagefläche: Zieh eine Modellkarte aus dem Tab **Modelle** darauf oder lege
+eine `.vrm`-Datei von deinem Computer ab, die zuerst ins Projekt hochgeladen
+wird. **Tab „Modelle“ öffnen** daneben bringt dich zu deinen hochgeladenen
+Modellen.
+
 Ein frisch geladener Avatar steht in einer neutralen Ruhepose. Er beginnt sich
 erst zu bewegen, wenn ihn ein [Verhalten](topic:behaviors) mit Bewegung
 versorgt — zum Beispiel Webcam-Tracking oder eine VMC-Verbindung.
+
+## Die Einstellungen des Avatars {#settings}
+
+Wähle den Avatar aus, um seine Einstellungen im Eigenschaften-Panel zu sehen,
+neben seinem Symbol, seinem Namen und einem **?**, das diese Seite öffnet. Sie
+sind in Abschnitte gegliedert; ein Klick auf den Titel eines Abschnitts klappt
+ihn zu oder wieder auf, und das Panel merkt sich, welche du offen lässt:
+
+- **Modell** — die `.vrm`-Datei, darunter ihr Pfad.
+- **Animation** — Leerlauf- und Basis-Animation, unter **Wechsel** die
+  Überblendzeit und **Zurück zum Leerlauf nach** (siehe [Animation](#animation)).
+- **Transformation** — Position, Rotation, Skalierung, Deckkraft und Schatten.
+- **Tracking** — der [Bewegungsfilter](#motion-filter) und der
+  [Tracking-Mix](#tracking-mix).
+- **Gesicht** — die [Standard-Mimik](#expressions) und die Morph-Targets des
+  Modells.
+- **Materialien** — die Liste der [Materialien](#materials) des Modells;
+  **Materialien bearbeiten…** öffnet das Materialien-Fenster.
+- **Erweitert** — [Unterarm-Drehung](#twist) und eine Debug-Ansicht des
+  FBX-Animationsmodells, die nur in deinem eigenen Editor erscheint.
+- **Verhalten** — die [Verhalten](topic:behaviors#settings) des Avatars, jedes
+  mit **Einstellungen ›**, um seine Einstellungen zu öffnen. Erscheint, sobald
+  der Avatar eines hat.
+
+Modell, Transformation, Materialien und Verhalten sind zu Beginn offen, die
+anderen zugeklappt.
+## Woher bekomme ich ein Modell? {#get-a-model}
+
+Jede Figur im **VRM**-Format (`.vrm`) funktioniert als Avatar; `.glb`- und
+`.gltf`-Dateien funktionieren als Requisiten.
+
+- **Selbst erstellen** — [VRoid Studio](https://vroid.com/en/studio) ist ein
+  kostenloses Programm, mit dem du eine Figur im Anime-Stil baust und als
+  `.vrm` exportierst.
+- **Herunterladen** — auf [VRoid Hub](https://hub.vroid.com/en) und anderen
+  Modell-Seiten gibt es viele fertige VRM-Figuren. Live2D-Modelle (für eine
+  flache 2D-Figur) lädst du über **Live2D hochladen** hoch (siehe
+  [Live2D](topic:live2d#uploading)).
+- **Lizenz prüfen** — jedes heruntergeladene Modell kommt mit
+  Nutzungsbedingungen seiner Erstellerin oder seines Erstellers. Sieh sie dir
+  an, bevor du damit streamst: Manche Modelle dürfen nicht kommerziell, nicht
+  zum Streamen oder nicht verändert genutzt werden. VRM-Dateien tragen diese
+  Bedingungen in sich, und Modell-Seiten zeigen sie auf der Seite des Modells.
+
+Sobald du eine Datei hast, lege sie im Tab **Modelle** des Docks ab oder nutze
+**Hochladen…** (siehe [Dateien hochladen](topic:assets#uploading)).
 
 ## Animation {#animation}
 
@@ -32,7 +84,9 @@ sodass alle Betrachter — auch Mitbearbeiter — sie an derselben Stelle der
 Schleife sehen.
 
 Wenn beides aktiv ist, überblendet vspark sie, damit der Übergang sanft wirkt
-statt zu springen. Die Überblendzeit lässt sich pro Avatar einstellen.
+statt zu springen. Die Überblendzeit lässt sich pro Avatar einstellen:
+**Überblendzeit** in der Gruppe **Wechsel** des Animations-Abschnitts, in
+Sekunden.
 
 Tracking ist selten perfekt: Das Signal kann kurz einfrieren oder ein paar Pakete
 können ausbleiben, ohne dass die Verbindung tatsächlich abbricht. **Zurück zum
@@ -46,6 +100,18 @@ Tracking-Quellen des Avatars (VMC, Kamera-Tracking) nutzen dieselbe Einstellung.
 
 > Tipp: Wirkt dein Avatar eingefroren, prüfe, ob ein Motion-Capture-Verhalten
 > angehängt und verbunden ist — siehe [Verhalten](topic:behaviors).
+
+## Tracking {#tracking}
+
+Der Abschnitt **Tracking** des Avatars bestimmt, was mit der Bewegung geschieht,
+die deine Tracking-Verhalten senden. Er hat zwei Gruppen:
+
+- **Bewegungsfilter** — wie sich der Avatar zwischen den Tracking-Updates
+  bewegt: gleitend, beruhigt oder federnd. Siehe
+  [Bewegungsfilter](#motion-filter).
+- **Tracking-Mix** — wie stark jede Quelle (die Animation und jedes
+  Tracking-Verhalten) jeden Teil des Avatars bewegt. Siehe
+  [Tracking-Mix](#tracking-mix).
 
 ## Bewegungsfilter {#motion-filter}
 
@@ -67,8 +133,8 @@ Wähle eine **Voreinstellung**:
   ein lebendigeres Gefühl.
 - **Eigene**: deine eigenen Werte.
 
-Unter **Erweitert** kannst du die vier Regler selbst einstellen (eine Änderung
-schaltet die Voreinstellung auf Eigene):
+Unter **Glättung, Tempo, Dämpfung, Reaktion** kannst du die vier Regler selbst
+einstellen (eine Änderung schaltet die Voreinstellung auf Eigene):
 
 - **Glättung**: 0 gleitet nur zwischen den Updates; höhere Werte beruhigen
   Zittern im Stillstand stärker.
@@ -161,8 +227,10 @@ auf den Leerlauf zurück. Ohne gesetzte Basis-Animation dient der Leerlauf als
 Basis.
 
 Beide Schleifen lassen sich direkt im **Assets**-Panel zuweisen: bei
-ausgewähltem Avatar zeigt jeder Animations-Clip die Schaltflächen **Als Idle
-setzen** und **Als Basis setzen**.
+ausgewähltem Avatar ist die Hauptschaltfläche jeder Animationskarte **Als Idle
+setzen**, **Als Basis setzen** findest du in ihrem **⋯**-Menü (oder per
+Rechtsklick auf die Karte). Siehe
+[Ein Asset in der Szene verwenden](topic:assets#using).
 
 > Hinweis: Beine per Tracking brauchen eine Ganzkörperquelle (ein Ganzkörper-
 > VMC-Sender). Webcam-Tracking sendet noch keine Beine — mit einer Webcam folgen
@@ -179,6 +247,11 @@ Mundformen für Vokale. Sie werden getrennt von der Körperbewegung gesteuert:
 - **Standard-Mimik** legt ein Ruhegesicht fest, das der Avatar hält, wenn nichts
   anderes es überschreibt.
 
+Die Standard-Mimik steht im Abschnitt **Gesicht** des Avatars, sobald das Modell
+geladen ist. Er zeigt die ersten fünf Mimiken; ein Klick auf **… weitere** zeigt
+den Rest. Darunter öffnet **Liste anzeigen** die Namen der Morph-Targets des
+Modells.
+
 ## Materialien {#materials}
 
 Materialien bestimmen, wie die Oberfläche des Avatars im Licht aussieht. Jedes
@@ -190,7 +263,10 @@ Material des Modells kann einen von mehreren Stilen verwenden:
   einen physikalischeren Look.
 
 Du kannst den Stil pro Material wechseln und jederzeit auf den ursprünglich
-erstellten Zustand zurücksetzen.
+erstellten Zustand zurücksetzen. Das Eigenschaften-Panel listet die Materialien
+mit ihrem Stil auf; die Einstellungen selbst stehen im
+[Materialien-Fenster](topic:materials#window), das **Materialien bearbeiten…**
+öffnet.
 
 ## Kalibrierung {#calibration}
 

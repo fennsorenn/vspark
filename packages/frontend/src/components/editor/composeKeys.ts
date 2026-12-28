@@ -1,6 +1,8 @@
 /**
  * Compose view keys: Arrow nudges the selected layers 1 px (Shift: 10 px),
- * Escape clears the layer selection. A gesture in progress takes Escape
+ * Escape clears the layer selection, Ctrl+] / Ctrl+[ bring the selected
+ * layer to the front / send it to the back of its level, Ctrl+G groups the
+ * selected layers and Ctrl+Shift+G ungroups the selected groups. A gesture in progress takes Escape
  * itself (composeLayerInteractions cancels it), so this only sees Escape when
  * nothing is being dragged.
  */
@@ -14,7 +16,9 @@ import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { isTypingTarget } from '../../lib/keys';
-import { overlayOpen } from '../../hooks/useEscapeKey';
+import { inEscapeScope, overlayOpen } from '../../hooks/useEscapeKey';
+import { restackLayer } from './composeOrder';
+import { groupLayers, selectedLayerIds, ungroupLayers } from './composeGroup';
 import {
   movedLayerPosition,
   type ComposeFrame,
@@ -35,9 +39,39 @@ const ARROWS: Record<string, [number, number]> = {
 function keyBelongsElsewhere(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return true;
   if (isTypingTarget(e.target) || overlayOpen()) return true;
+  // Focus inside a floating window: Escape closes it, arrows stay with it.
+  if (inEscapeScope(e.target)) return true;
   const el = e.target as HTMLElement | null;
   // Menus, list boxes and the logic graph canvas use the arrows themselves.
   return !!el?.closest?.('[role="menu"], [role="listbox"], .react-flow');
+}
+
+/** Ctrl+] / Ctrl+[ (⌘ on a Mac), matched by the physical key (`e.code`) so
+ *  they work on layouts where the brackets need AltGr: on German QWERTZ the
+ *  keys are + and Ü. Returns where to move, or null for any other key. */
+export function restackKey(e: KeyboardEvent): 'front' | 'back' | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return null;
+  if (e.code === 'BracketRight') return 'front';
+  if (e.code === 'BracketLeft') return 'back';
+  return null;
+}
+
+/** Ctrl+G / Ctrl+Shift+G (⌘ on a Mac), matched by the physical key like
+ *  the restack keys. Returns which, or null for any other key. */
+export function groupKey(e: KeyboardEvent): 'group' | 'ungroup' | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyG') return null;
+  return e.shiftKey ? 'ungroup' : 'group';
+}
+
+/** Bring to front / send to back for one selected layer (with several
+ *  selected, the keys do nothing). True when the key was used. */
+function restackSelected(to: 'front' | 'back'): boolean {
+  const st = useEditorStore.getState();
+  const many = st.selections.compose_layer?.ids ?? [];
+  const id = st.selectedComposeLayerId;
+  if (!id || many.length > 1) return false;
+  restackLayer(id, to);
+  return true;
 }
 
 /** The layers a nudge moves: the selection (only the outermost of nested
@@ -115,6 +149,26 @@ export function useComposeKeys(
   useEffect(() => {
     const nudger = createNudger(frameFor);
     const onKey = (e: KeyboardEvent) => {
+      const grouping = groupKey(e);
+      if (grouping) {
+        if (e.defaultPrevented || isTypingTarget(e.target) || overlayOpen())
+          return;
+        const ids = selectedLayerIds();
+        if (!ids.length) return;
+        // With layers selected the key is ours, even when it can't group
+        // them (the menu entry says why): no browser "find next".
+        e.preventDefault();
+        if (grouping === 'group') groupLayers(ids);
+        else ungroupLayers(ids);
+        return;
+      }
+      const restack = restackKey(e);
+      if (restack) {
+        if (e.defaultPrevented || isTypingTarget(e.target) || overlayOpen())
+          return;
+        if (restackSelected(restack)) e.preventDefault();
+        return;
+      }
       if (keyBelongsElsewhere(e)) return;
       const dir = ARROWS[e.key];
       if (dir) {

@@ -11,9 +11,12 @@ import { useEditorStore, type StageObject } from '../src/store/editorStore';
 
 // PropertiesPanel pulls in network + media + 3D-adjacent modules; stub the ones
 // that aren't relevant to rendering a plain node's inspector.
-vi.mock('../src/api/client', () => ({
+vi.mock('../src/api/client', async (importOriginal) => ({
   // any api.* call resolves to a no-op promise
   api: new Proxy({}, { get: () => () => Promise.resolve({}) }),
+  // Logic documents → records (the node inspector reads the open graph).
+  mapLogic: (await importOriginal<typeof import('../src/api/client')>())
+    .mapLogic,
   fireSignalEvent: vi.fn(),
   updateScene: vi.fn(),
 }));
@@ -49,15 +52,17 @@ import { foldOpen } from '../src/lib/folds';
  *  remembers its state between renders, lib/folds.ts). */
 function openRigSection(container: HTMLElement): HTMLElement {
   if (!foldOpen('section:stylizedTracking.rigSection', false))
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
   return container;
 }
 
 const tp = (key: string) => i18n.t(key, { ns: 'properties' });
+
+/** The rig section's header button; its name carries the bone count. */
+const rigHeader = () =>
+  screen.getByRole('button', {
+    name: new RegExp(`^${tp('stylizedTracking.rigSection')} ?\\(\\d+\\)$`),
+  });
 
 const makeNode = (over: Partial<StageObject> = {}): StageObject => ({
   id: 'node-1',
@@ -134,6 +139,37 @@ describe('PropertiesPanel — selection branches', () => {
     seed({ leftTab: 'graphs', activeLogicId: null });
     renderWithProviders(<PropertiesPanel />);
     expect(screen.getByText(tp('emptyState.graphsTabNoGraph'))).toBeTruthy();
+  });
+
+  it('graphs tab: one selected logic node shows the node inspector', () => {
+    seed({ leftTab: 'graphs', activeLogicId: 'g1' });
+    testPeer()
+      .collection('logic')
+      .create({
+        id: 'g1',
+        ownerKind: 'project',
+        ownerId: 'proj-1',
+        name: 'Hug',
+        enabled: true,
+        descriptor: {
+          id: 'g1',
+          label: 'Hug',
+          readonly: false,
+          nodes: { a: { id: 'a', kind: 'demo', position: { x: 0, y: 0 } } },
+          edges: {},
+        },
+      });
+    useEditorStore.setState({ selectedSignalNodeId: 'a' });
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    expect(container.querySelector('.vs-signal-inspector')).toBeTruthy();
+    expect(screen.queryByText(tp('emptyState.graphsTab'))).toBeNull();
+  });
+
+  it('graphs tab: no single node selected (none, or several) keeps the hint', () => {
+    seed({ leftTab: 'graphs', activeLogicId: 'g1' });
+    useEditorStore.setState({ selectedSignalNodeId: null });
+    renderWithProviders(<PropertiesPanel />);
+    expect(screen.getByText(tp('emptyState.graphsTab'))).toBeTruthy();
   });
 
   it('delegates to ComposeLayerProperties for a selected compose layer', () => {
@@ -231,11 +267,7 @@ describe('PropertiesPanel — Stylized Tracking behavior', () => {
       screen.getByText(tp('stylizedTracking.responseSection'))
     ).toBeTruthy();
     // The rig section header carries the bone count.
-    expect(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    ).toBeTruthy();
+    expect(rigHeader()).toBeTruthy();
   });
 
   it('defaults amount to fully stylized and follow-through to 0.08s', () => {
@@ -289,11 +321,7 @@ describe('PropertiesPanel — Stylized Tracking behavior', () => {
   it('lists the stock rig bones and reveals a bone’s drivers when expanded', () => {
     seedStylizer();
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
 
     const headRow = container.querySelector('.vs-stylize-bone-head');
     expect(headRow).toBeTruthy();
@@ -309,11 +337,7 @@ describe('PropertiesPanel — Stylized Tracking behavior', () => {
   it('stores ONLY the edited bone as an override, seeded from the stock entry', () => {
     seedStylizer();
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     fireEvent.click(container.querySelector('.vs-stylize-bone-head')!);
 
     // X / Y / Z — Y is the yaw column.
@@ -342,11 +366,7 @@ describe('PropertiesPanel — Stylized Tracking behavior', () => {
       },
     });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     fireEvent.click(container.querySelector('.vs-stylize-reset-rig')!);
     expect(cfgOf().rig).toBeNull();
   });
@@ -444,11 +464,7 @@ describe('PropertiesPanel — presets that reach past the rig', () => {
   it('headOnly drops the body-driven bones from the rig editor', () => {
     seedStylizer({ preset: 'headOnly' });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     // The forearms exist only for body follow-through, so headOnly loses them.
     expect(container.querySelector('.vs-stylize-bone-leftLowerArm')).toBeNull();
     expect(container.querySelector('.vs-stylize-bone-chest')).toBeTruthy();
@@ -457,11 +473,7 @@ describe('PropertiesPanel — presets that reach past the rig', () => {
   it('shows only head drivers on a headOnly bone', () => {
     seedStylizer({ preset: 'headOnly' });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     fireEvent.click(container.querySelector('.vs-stylize-bone-chest')!);
     expect(
       container.querySelector('.vs-stylize-drv-chest-headYaw')
@@ -584,11 +596,7 @@ describe('PropertiesPanel — contrapposto head-only preset', () => {
   it('re-baselines the rig editor on headOnlyCounter', () => {
     seedStylizer({ preset: 'headOnlyCounter' });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     fireEvent.click(container.querySelector('.vs-stylize-bone-chest')!);
     // Torso counters the head turn → negative yaw.
     const chestYaw = container.querySelectorAll(
@@ -602,11 +610,7 @@ describe('PropertiesPanel — contrapposto head-only preset', () => {
   it('shows the nod weaker on the torso than the turn', () => {
     seedStylizer({ preset: 'headOnlyCounter' });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+    fireEvent.click(rigHeader());
     fireEvent.click(container.querySelector('.vs-stylize-bone-chest')!);
     const nodX = parseFloat(
       (
@@ -875,7 +879,7 @@ describe('PropertiesPanel — kind badge (U51)', () => {
     await i18n.changeLanguage('de');
     try {
       renderWithProviders(<PropertiesPanel />);
-      expect(screen.getAllByText('Punktlicht').length).toBeGreaterThan(0);
+      expect(screen.getByRole('img', { name: 'Punktlicht' })).toBeTruthy();
     } finally {
       await i18n.changeLanguage('en');
     }
@@ -889,7 +893,8 @@ describe('PropertiesPanel — kind badge (U51)', () => {
         <PropertiesPanel />
       </DialogProvider>
     );
-    expect(screen.getByText('Plain Text')).toBeTruthy();
+    // The kind is the icon's name (its tooltip), beside the name field.
+    expect(screen.getByRole('img', { name: 'Plain Text' })).toBeTruthy();
     expect(container.textContent).not.toContain('text_troika');
   });
 });

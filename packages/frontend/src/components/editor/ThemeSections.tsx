@@ -4,7 +4,9 @@
  * target: dropping an item moves it there, holding Ctrl (⌘ on a Mac)
  * copies. An item's context menu moves or copies it too. A section's header
  * collapses it (remembered per theme). Used by the file tabs of the asset
- * manager and by the preset library.
+ * manager and by the preset library. `renderItem` gets the item's menu too,
+ * so a button on the item (the file cards' ⋯) can open the same entries as
+ * right-click.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,10 @@ import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 
 export interface ThemeSectionsProps<T> {
   sections: Section<T>[];
-  renderItem: (item: T) => ReactNode;
+  /** `menu` returns the item's context-menu entries (the same ones
+   *  right-click shows), after running `onItemMenu`; empty when there are
+   *  none. */
+  renderItem: (item: T, menu: () => ContextMenuItem[]) => ReactNode;
   /** Whether a drag carries something these sections take. */
   accepts: (types: readonly string[]) => boolean;
   /** An item dropped on a section: `to` is the theme's id, null the project. */
@@ -33,6 +38,9 @@ export interface ThemeSectionsProps<T> {
   /** How many items the menu acts on (the selection, when the item is in
    *  it); above 1 the entries say so. */
   menuCount?: (item: T) => number;
+  /** Menu entries for an item before Move to / Copy to (e.g. apply
+   *  actions). */
+  leadMenuItems?: (item: T) => ContextMenuItem[];
   /** More menu entries for an item (e.g. delete), after Move to / Copy to. */
   extraMenuItems?: (item: T) => ContextMenuItem[];
   labels: {
@@ -66,6 +74,7 @@ export function ThemeSections<T>({
   itemKey,
   onItemMenu,
   menuCount,
+  leadMenuItems,
   extraMenuItems,
   labels,
   minColumn = 150,
@@ -94,13 +103,16 @@ export function ThemeSections<T>({
       key={itemKey(it)}
       style={{ display: 'contents' }}
       onContextMenu={(e) => {
-        if (themes.length === 0 && !extraMenuItems?.(it).length) return;
+        if (menuItems(it, from).length === 0) return;
         e.preventDefault();
         onItemMenu?.(it);
         setMenu({ x: e.clientX, y: e.clientY, item: it, from });
       }}
     >
-      {renderItem(it)}
+      {renderItem(it, () => {
+        onItemMenu?.(it);
+        return menuItems(it, from);
+      })}
     </div>
   );
   const menuItems = (it: T, from: string | null): ContextMenuItem[] => {
@@ -117,9 +129,17 @@ export function ThemeSections<T>({
           onClick: () => onPlace(it, p.key, copy),
         }));
     const count = menuCount?.(it) ?? 1;
+    const lead = leadMenuItems?.(it) ?? [];
     const extra = extraMenuItems?.(it) ?? [];
-    if (themes.length === 0) return extra;
-    return [
+    const joined = (rest: ContextMenuItem[]): ContextMenuItem[] =>
+      lead.length === 0
+        ? rest
+        : rest.length === 0
+          ? lead
+          : [...lead, { kind: 'divider' }, ...rest];
+    if (themes.length === 0)
+      return joined(extra[0]?.kind === 'divider' ? extra.slice(1) : extra);
+    return joined([
       {
         kind: 'submenu',
         label:
@@ -133,7 +153,7 @@ export function ThemeSections<T>({
         items: entries(true),
       },
       ...extra,
-    ];
+    ]);
   };
   const contextMenu = menu && (
     <ContextMenu

@@ -8,10 +8,6 @@
     "tracking": "Tracking",
     "trackingStopped": "Tracking stopped"
   },
-  "titleBar": {
-    "collapse": "Collapse",
-    "expand": "Expand"
-  },
   "lipsync": {
     "sectionTitle": "LIPSYNC",
     "deviceLabel": "Device",

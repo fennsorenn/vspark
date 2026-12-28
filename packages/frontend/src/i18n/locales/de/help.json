@@ -1,9 +1,7 @@
 {
   "window": {
     "title": "Hilfe & Dokumentation",
-    "popOut": "In separatem Fenster öffnen",
-    "close": "Schließen",
-    "resize": "Zum Ändern der Größe ziehen"
+    "popOut": "In separatem Fenster öffnen"
   },
   "nav": {
     "topics": "Themen"

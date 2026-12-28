@@ -59,6 +59,61 @@ describe('project in the mesh tree', () => {
     expect(getMeshPeer()!.parentIdOf(projectId)).toBe(own);
   });
 
+  it('stamps createdAt on a create and keeps it on later writes', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const projects = getMeshCollection('project')!;
+    const createdAtOf = (id: string) =>
+      (projects.get(id) as Doc).createdAt as string | undefined;
+    const rowCreatedAt = (id: string) =>
+      (
+        getDb()
+          .prepare('SELECT created_at FROM projects WHERE id = ?')
+          .get(id) as { created_at: string }
+      ).created_at;
+
+    // Through REST.
+    const viaRest = await newProject();
+    const restStamp = createdAtOf(viaRest);
+    expect(typeof restStamp).toBe('string');
+    expect(restStamp!.slice(0, 10) >= today).toBe(true);
+    expect(rowCreatedAt(viaRest)).toBe(restStamp);
+
+    // Through a mesh set, as a tab's create (no createdAt sent).
+    const viaMesh = 'mesh-made-project';
+    expect(
+      (
+        await projects.set(viaMesh, '', {
+          id: viaMesh,
+          name: 'M',
+          description: '',
+          active: true,
+        }).ack
+      ).status
+      // corrected: the guard adds home and createdAt
+    ).not.toBe('rejected');
+    const meshStamp = createdAtOf(viaMesh);
+    expect(typeof meshStamp).toBe('string');
+    expect(meshStamp!.slice(0, 10) >= today).toBe(true);
+    expect(rowCreatedAt(viaMesh)).toBe(meshStamp);
+
+    // A later whole-document write that leaves it out, or tries another
+    // value, keeps the stamp.
+    await projects.set(viaMesh, '', {
+      id: viaMesh,
+      name: 'M2',
+      description: '',
+      active: true,
+      createdAt: '2000-01-01 00:00:00',
+    }).ack;
+    expect(createdAtOf(viaMesh)).toBe(meshStamp);
+    const put = await request(app)
+      .put(`/api/projects/${viaRest}`)
+      .send({ name: 'Renamed' });
+    expect(put.status).toBe(200);
+    expect(createdAtOf(viaRest)).toBe(restStamp);
+    expect(rowCreatedAt(viaRest)).toBe(restStamp);
+  });
+
   it('derives home on load from the database', async () => {
     const projectId = await newProject();
     expect(getResource('project')!.load(projectId)).toMatchObject({

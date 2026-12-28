@@ -31,6 +31,36 @@ Verbindung abbricht oder zurückkehrt.
 Ohne Verbindung tun die folgenden OBS-Knoten nichts — und schreiben genau das
 ins Backend-Protokoll, mitsamt Knoten und Grund.
 
+## Die Ausgabe-Schaltfläche {#output-button}
+
+Die Schaltfläche **Ausgabe** in der oberen Leiste ist der eine Ort, an dem
+deine Szenen nach OBS kommen. Sie zeigt den Zustand der OBS-Verbindung des
+Projekts:
+
+- **Ausgabe** — das Projekt hat noch keine OBS-Verbindung.
+- **Ausgabe · OBS verbunden** (grün) — die Verbindung steht.
+- **Ausgabe · OBS offline** (orange) — eine Verbindung ist eingerichtet, aber
+  OBS ist gerade nicht erreichbar: OBS läuft nicht, sein WebSocket-Server ist
+  aus oder das Passwort stimmt nicht. vspark versucht weiter, sich neu zu
+  verbinden.
+
+Ein Klick öffnet das Ausgabe-Popover:
+
+- **Die OBS-Zeile** sagt dasselbe in Worten, mit der Fehlermeldung von OBS,
+  wenn es eine gibt. **Verbindung…** (oder **Einrichten…** ohne Verbindung)
+  öffnet **Einstellungen → Konten**, wo die Verbindung liegt.
+- **Compose-Szenen** — eine Zeile pro Compose-Szene. **Zu OBS hinzufügen**
+  legt die Szene in die Szene, die OBS gerade zeigt (das geht nur, solange OBS
+  verbunden ist). Um sie stattdessen in eine neue OBS-Szene zu legen, nutze
+  [Zu OBS hinzufügen](topic:compose#add-to-obs) in den Einstellungen der
+  Compose-Szene. **Öffnen** zeigt die Zuschauerseite der Szene in einem neuen
+  Tab, und **Link kopieren** kopiert ihre Adresse, für eine Browserquelle, die
+  du von Hand anlegst.
+- **Kameras** — eine Zeile pro Kamera, mit **Öffnen** und **Link kopieren**.
+  Die Seite einer Kamera zeigt nur deren 3D-Ansicht, ohne Compose-Ebenen.
+
+Escape oder ein Klick daneben schließt das Popover.
+
 ## Auf OBS reagieren {#events}
 
 Diese Knoten lösen aus, wenn sich in OBS etwas ändert:

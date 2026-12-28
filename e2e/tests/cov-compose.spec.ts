@@ -85,6 +85,13 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   expect(layerRes.status()).toBe(201);
   const layerId = (await layerRes.json()).data.id as string;
 
+  // A child inside the group, so the group row has a fold arrow.
+  const childRes = await request.post(
+    `/api/compose-scenes/${composeSceneId}/layers`,
+    { data: { name: 'CovChild', kind: 'text', parentId: layerId } }
+  );
+  expect(childRes.status()).toBe(201);
+
   // ---- 2. Navigate to editor, switch to Compose tab -------------------------
   await page.goto(`/editor/${projectId}`);
 
@@ -154,22 +161,61 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   // ---- 4. Select the layer to show its properties --------------------------
 
   // Click on the layer row to select it.
-  await page.locator('.vs-layer-row').first().click();
+  const groupRow = page
+    .locator('.vs-layer-row')
+    .filter({ hasText: 'CovLayer' });
+  await groupRow.click();
 
   // Wait for the properties panel to show the layer name field.
   await expect(page.locator('.vs-layer-name')).toBeVisible({ timeout: 5_000 });
 
   // ---- 5. Exercise layer row controls (ComposeTree) -------------------------
 
+  // Lock, eye and trash show on hover, focus or selection (B8): hover the
+  // row first.
+  await groupRow.hover();
+
   // vs-layer-visibility — toggle layer visibility.
-  await page.locator('.vs-layer-visibility').first().click();
+  await groupRow.locator('.vs-layer-visibility').click();
+  await expect
+    .poll(
+      async () =>
+        (await getComposeLayer(request, layerId, composeSceneId))?.visible
+    )
+    .toBe(false);
   // Toggle back.
-  await page.locator('.vs-layer-visibility').first().click();
+  await groupRow.locator('.vs-layer-visibility').click();
 
   // vs-layer-lock — toggle lock.
-  await page.locator('.vs-layer-lock').first().click();
+  await groupRow.locator('.vs-layer-lock').click();
+  await expect
+    .poll(
+      async () =>
+        (await getComposeLayer(request, layerId, composeSceneId))?.config.locked
+    )
+    .toBe(true);
   // Toggle back.
-  await page.locator('.vs-layer-lock').first().click();
+  await groupRow.locator('.vs-layer-lock').click();
+
+  // The second line names the kind and the child count.
+  await expect(groupRow).toContainText('Group · 1 layer');
+
+  // vs-layer-collapse — fold the group away and back.
+  const childRow = page
+    .locator('.vs-layer-row')
+    .filter({ hasText: 'CovChild' });
+  await expect(childRow).toBeVisible();
+  await groupRow.locator('.vs-layer-collapse').click();
+  await expect(childRow).toHaveCount(0);
+  await groupRow.locator('.vs-layer-collapse').click();
+  await expect(childRow).toBeVisible();
+
+  // vs-layer-clips-link / vs-layer-logic-link — the selected row links to
+  // the layer's Clips and Logic sections in Properties (TREE-15).
+  await groupRow.locator('.vs-layer-clips-link').click();
+  await expect(page.locator('.compose-layer-clips')).toBeInViewport();
+  await groupRow.locator('.vs-layer-logic-link').click();
+  await expect(page.locator('.compose-layer-logic')).toBeInViewport();
 
   // ---- 6. Exercise layer-property controls (ComposeLayerProperties) ---------
 
@@ -631,4 +677,42 @@ test('cov-compose: % against the parent, centre anchors', async ({
       return [c.anchorH, c.anchorV, c.x, c.y];
     })
     .toEqual(['left', 'top', 50, 20]);
+});
+
+// vs-compose-scene-more / vs-compose-scene-delete — Delete scene sits in the
+// compose scene row's ⋯ menu (TREE-16) and still asks first.
+test('cov-compose: delete a compose scene from its ⋯ menu', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'DoomedScene' } }
+  );
+  expect(sceneRes.status()).toBe(201);
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  const row = page
+    .locator('.vs-compose-scene-row')
+    .filter({ hasText: 'DoomedScene' });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+
+  await row.locator('.vs-compose-scene-more').click();
+  await page.locator('.vs-compose-scene-delete').click();
+  await page
+    .getByRole('button', { name: 'Delete compose scene', exact: true })
+    .click();
+
+  await expect
+    .poll(async () => {
+      const res = await request.get(
+        `/api/projects/${projectId}/compose-scenes`
+      );
+      const scenes = ((await res.json()).data ?? []) as ComposeLayer[];
+      return scenes.some((s) => s.id === composeSceneId);
+    })
+    .toBe(false);
 });

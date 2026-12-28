@@ -1,5 +1,5 @@
 import { isDeleteKey } from '../lib/keys';
-import { useEffect, useCallback, useRef, useState } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { elementRoots } from '../store/listSelection';
 import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
@@ -19,6 +19,7 @@ import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
 import {
   deleteKeyDeletesElement,
+  behaviorPanelHidesNode,
   useDeleteElement,
 } from '../hooks/useDeleteElement';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
@@ -38,6 +39,7 @@ import { NotFound } from '../components/NotFound';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { renameKey, startRename } from '../store/renameStore';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
+import { GettingStartedCard } from '../components/editor/GettingStartedCard';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
@@ -48,6 +50,7 @@ import { ActionEditor } from '../components/editor/actions/ActionEditor';
 import { NodePalette } from '../components/editor/signal/NodePalette';
 import { ActionKindDrawer } from '../components/editor/actions/ActionKindDrawer';
 import { ComposeView } from '../components/editor/ComposeView';
+import { startLayerRename } from '../components/editor/composeLayerMenu';
 import { HelpWindow } from '../help/HelpWindow';
 import { AssistantWindow } from '../components/editor/AssistantWindow';
 import { AttachOverlay } from '../components/editor/AttachOverlay';
@@ -57,7 +60,6 @@ import {
   isFileDrag,
   hasCreatePayload,
 } from '../components/editor/dnd';
-import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useComposeScenes } from '../mesh/compose';
 import { useScenes } from '../mesh/nodes';
 
@@ -104,7 +106,10 @@ export function Editor() {
     activeLogicWritable,
     lookEditing,
   } = useEditorStore();
-  const [kindMeta, setKindMeta] = useState<NodeKindMeta[]>([]);
+  // The node catalog lives in the store: the node inspector in Properties
+  // needs it too.
+  const kindMeta = useEditorStore((s) => s.signalKindMeta);
+  const setKindMeta = useEditorStore((s) => s.setSignalKindMeta);
 
   // Scenes and compose scenes come from the replica: once there are some,
   // keep one of each open. An open one that disappears (deleted) gives way to
@@ -143,7 +148,7 @@ export function Editor() {
       .getBehaviorKinds()
       .then(setBehaviorKinds)
       .catch(() => {});
-  }, [setBehaviorKinds]);
+  }, [setBehaviorKinds, setKindMeta]);
 
   // Load presets when project changes
   useEffect(() => {
@@ -183,8 +188,8 @@ export function Editor() {
         }
       }
 
-      // F2 renames, in its row, the open logic graph (Logic tab) or the
-      // selected scene (Stage tab).
+      // F2 renames, in its row, the open logic graph (Logic tab), the
+      // selected scene (Stage tab) or the selected layer (Compose tab).
       if (
         e.key === 'F2' &&
         !e.ctrlKey &&
@@ -198,6 +203,14 @@ export function Editor() {
         } else if (state.leftTab === 'scene' && state.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));
+        } else if (
+          state.leftTab === 'compose' &&
+          state.selectedComposeLayerId &&
+          (state.selections.compose_layer?.ids.length ?? 0) <= 1
+        ) {
+          // The selected layer, in its compose tree row (COMP-10).
+          e.preventDefault();
+          startLayerRename(state.selectedComposeLayerId);
         }
         return;
       }
@@ -205,6 +218,7 @@ export function Editor() {
       // Delete or Backspace removes the selected element (no modifier).
       if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!deleteKeyDeletesElement(state.leftTab, target)) return;
+        if (behaviorPanelHidesNode(state)) return;
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();
@@ -212,6 +226,14 @@ export function Editor() {
       }
 
       if (!e.ctrlKey && !e.metaKey) return;
+
+      // A behavior's panel replaces the node's: copy, duplicate and paste
+      // would act on a node no longer shown.
+      if (
+        ['c', 'd', 'v'].includes(e.key.toLowerCase()) &&
+        behaviorPanelHidesNode(state)
+      )
+        return;
 
       // The signal-graph canvas copies / pastes its own nodes; an element copy
       // here would overwrite them on the clipboard.
@@ -354,6 +376,9 @@ export function Editor() {
           >
             <Viewport />
           </div>
+          {leftTab === 'scene' && projectId && (
+            <GettingStartedCard projectId={projectId} />
+          )}
           {leftTab === 'graphs' &&
             (activeLogicId ? (
               <div style={{ position: 'absolute', inset: 0 }}>

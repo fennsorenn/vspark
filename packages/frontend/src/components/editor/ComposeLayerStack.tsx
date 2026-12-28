@@ -223,6 +223,7 @@ function CameraViewLayer({
         sceneId={cam.rootSceneNodeId}
         composeLayerId={layer.id}
         active={shown}
+        selectionGlow={mode === 'editor' ? { viewName: layer.name } : undefined}
       />
     </div>
   );

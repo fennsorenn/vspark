@@ -4,11 +4,20 @@
   "transform": {
     "header": "Transform",
     "position": "Position",
-    "rotation": "Rotation (deg)",
+    "rotation": "Rotation (°)",
     "scale": "Scale",
     "opacity": "Opacity",
     "castShadow": "Cast shadows",
-    "receiveShadow": "Receive shadows"
+    "receiveShadow": "Receive shadows",
+    "shadows": "Shadows",
+    "cast": "Cast",
+    "receive": "Receive",
+    "attachedTo": "Attached to",
+    "attachedToTip": "The bone of “{{avatar}}” this object follows. Click to pick another bone; the object stays where it is.",
+    "attachedToNoBones": "The bones of “{{avatar}}” show once its model has loaded.",
+    "attachedToMap": "Bone of {{avatar}}",
+    "detach": "Detach",
+    "detachTip": "Detach from the bone and move to the scene’s top level, keeping the place on screen."
   },
   "light": {
     "header": "Light Properties",
@@ -231,16 +240,15 @@
     "angularVelocityRandom": "Angular Vel ±"
   },
   "avatar": {
-    "morphHeader": "Morph Targets",
-    "defaultExpressionHeader": "Default Expression",
+    "morphHeader": "Morph targets",
+    "defaultExpressionHeader": "Default expression",
     "defaultExpressionHint": "Resting expression weights held until a blendshape broadcast (VMC, lipsync, tracking) overrides them.",
-    "propertiesHeader": "Properties",
-    "blendTransition": "Blend transition",
-    "trackingGracePeriod": "Idle after",
+    "blendTransition": "Blend transition (s)",
+    "trackingGracePeriod": "Idle after (s)",
     "poseFilter": {
       "header": "Motion filter",
       "preset": "Preset",
-      "advanced": "Advanced",
+      "advanced": "Smoothing, speed, damping, response",
       "presets": {
         "minimal": "Minimal (interpolation)",
         "smooth": "Smooth",
@@ -251,7 +259,7 @@
         "minimal": "Only glides between tracking updates. Quickest response; best for Learned Tracking, which is already smooth.",
         "smooth": "Calms jitter while you hold still; fast moves stay quick. For noisy sources such as camera tracking.",
         "springy": "Calms jitter at rest and adds a little overshoot and follow-through.",
-        "custom": "Your own values, set under Advanced."
+        "custom": "Your own values, set with the toggle below."
       },
       "smoothing": "Smoothing",
       "adaptation": "Speed adaptation",
@@ -265,14 +273,14 @@
       }
     },
     "debugHeader": "Debug",
-    "showFbxModel": "Show FBX animation model",
+    "showFbxModel": "Show FBX animation model (this editor only)",
     "modelHeader": "Model",
     "modelPlaceholder": "Search or paste URL…",
     "modelNoAssets": "No models uploaded yet",
     "modelClear": "Clear model",
     "animationHeader": "Animation",
-    "idleAnimation": "Idle Animation",
-    "baseAnimation": "Base Animation",
+    "idleAnimation": "Idle animation",
+    "baseAnimation": "Base animation",
     "animPlaceholder": "Search or paste URL…",
     "animNoAssets": "No animations uploaded yet",
     "animClear": "Clear animation",
@@ -289,7 +297,23 @@
         "notFound": "Animation file not found: {{file}}.",
         "unreadable": "Couldn’t play the animation {{file}}. Only FBX animations play on a model."
       }
-    }
+    },
+    "modelLabel": "Model",
+    "animClip": "Clip",
+    "switchingHeader": "Switching",
+    "trackingHeader": "Tracking",
+    "faceHeader": "Face",
+    "moreExpressions": "{{count}} more…",
+    "fewerExpressions": "Show fewer",
+    "showMorphList": "Show list",
+    "hideMorphList": "Hide list",
+    "advancedHeader": "Advanced",
+    "modelDrop": "Drop a model here — from the Models tab or from your computer",
+    "modelDropHover": "Drop to use this model",
+    "modelDropUploading": "Uploading {{file}}…",
+    "modelDropOpenTab": "Open the Models tab",
+    "modelDropNotModel": "That is not a model file. Drop a .vrm, .glb or .gltf file.",
+    "modelDropFailed": "Could not upload {{file}}"
   },
   "eyeRange": {
     "header": "Gaze",
@@ -298,7 +322,7 @@
     "hint": "Tracked eye rotation up to this angle is scaled onto how far the model's eyes are built to turn, so the iris doesn't roll under the eyelids."
   },
   "trackingMix": {
-    "header": "Tracking Mix",
+    "header": "Tracking mix",
     "hint": "How strongly each source drives the avatar. Tracking sources stack on the animation; weights above 1 amplify. Open the mixer for per-region, per-bone and face control.",
     "animation": "Animation",
     "animationBase": "Animation (base)",
@@ -353,7 +377,7 @@
   "pickButton": "Pick from the asset library in the bottom dock",
   "pickLabel": "Pick…",
   "material": {
-    "header": "Material",
+    "header": "Materials",
     "noModel": "Load a model to edit its materials.",
     "toonHint": "Toon (MToon) is the drawn look and ignores environment light. Realistic (PBR) responds to scene lights and the camera's environment intensity — switch to Realistic for full light falloff and darkness.",
     "shader": "Shader",
@@ -413,7 +437,18 @@
     "shaderToonTip": "MToon: toon/anime shading",
     "shaderPbr": "Realistic",
     "shaderPbrTip": "PBR: physically based, responds to scene lights",
-    "shaderApbr": "Advanced"
+    "shaderApbr": "Advanced",
+    "groupSurface": "Surface",
+    "groupGlow": "Glow",
+    "groupToon": "Toon shading",
+    "groupRim": "Rim",
+    "groupOutline": "Outline",
+    "groupReflections": "Reflections",
+    "editButton": "Edit materials…",
+    "openSlot": "Edit {{name}} in the Materials window",
+    "windowTitle": "Materials — {{name}}",
+    "windowTitleMany_one": "Materials — {{count}} avatar",
+    "windowTitleMany_other": "Materials — {{count}} avatars"
   },
   "calibration": {
     "header": "Calibration",
@@ -527,7 +562,7 @@
       "open": "Camera preview",
       "closeButton": "Close camera preview",
       "title": "Learned Tracking: camera",
-      "close": "Close",
+      "help": "What the camera preview shows. Click to learn more.",
       "image": "Picture",
       "landmarks": "Landmarks",
       "nothing": "Pick picture, landmarks or both.",
@@ -970,7 +1005,13 @@
     "expressionLimits": "Learn how expression limits stop exaggerated or broken faces",
     "emotionDetection": "Learn how to calibrate emotions on your own face",
     "behaviorGraph": "Learn how to edit a behavior's graph, and what Modified and Reset mean",
-    "live2dSettings": "Learn about the Live2D model settings and parameter mapping"
+    "live2dSettings": "Learn about the Live2D model settings and parameter mapping",
+    "kind": "Help for this kind of object ({{kind}})",
+    "tracking": "How tracked movement is filtered and mixed",
+    "blendTransition": "How fast the avatar blends between animation and tracking",
+    "behaviorKind": "Help for this behavior ({{kind}})",
+    "behaviorsList": "What behaviors are, and how to open a behavior's settings",
+    "materialsWindow": "The Materials window: every material of this avatar with all its settings"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -1016,5 +1057,28 @@
     "paramRemoveTip": "Remove override",
     "paramAdd": "+ add parameter override…",
     "paramFooter": "Parameters are driven by this object's tracking behaviors (face tracking, lip sync)."
+  },
+  "behaviorPanel": {
+    "breadcrumb": "Back to the object",
+    "backTip": "Back to {{name}}",
+    "on": "On",
+    "off": "Off",
+    "enableTip": "Switch this behavior on",
+    "disableTip": "Switch this behavior off",
+    "status": {
+      "off": "Switched off",
+      "waiting": "Waiting for a connection",
+      "noAudio": "No audio arriving",
+      "audio": "Audio arriving",
+      "receivingTracking": "Receiving · tracking",
+      "receivingNoTracking": "Receiving · nothing tracked",
+      "tracking": "Tracking",
+      "notTracking": "Not tracking"
+    }
+  },
+  "behaviorsList": {
+    "header": "Behaviors",
+    "open": "Settings ›",
+    "openTip": "Open the settings of {{name}}"
   }
 }

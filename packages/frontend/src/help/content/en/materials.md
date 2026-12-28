@@ -1,6 +1,15 @@
 # Materials {#materials}
 
-A material controls how a surface looks: its colour, shininess, transparency, and how it reacts to scene lights. Each material on a loaded VRM avatar can be configured independently in the **Material** section of the Properties panel.
+A material controls how a surface looks: its colour, shininess, transparency, and how it reacts to scene lights. Each material on a loaded VRM avatar can be configured independently. The **Materials** section of the Properties panel lists the avatar's materials, each with its shader; **Edit materials…** opens the [Materials window](#window) with all of their settings.
+
+## The Materials window {#window}
+
+**Edit materials…** in the avatar's **Materials** section opens the Materials window. You can move it anywhere, resize it from its corner, and it stays open beside your work; it reopens where you left it.
+
+- On the left: a short reminder of what Toon and Realistic mean, and the list of the avatar's materials with their shader. Click a material to open its card and scroll to it. Clicking a material in the Properties list does the same and opens the window if needed.
+- On the right: one card per material. Click its name to fold it open or closed. Inside, the [shader](#mode) toggle comes first, then the settings in groups: **Surface** (base colour, opacity, alpha mode, double sided, flat shading, smooth normals, and alpha cutoff or normal scale when they apply), **Glow** ([emissive](#emissive)), and for Toon **Toon shading**, **Rim** and **Outline** (outline only when the model has one), or for Realistic and Advanced **Reflections** ([roughness, metalness](#metalrough) and [environment](#env)) plus the folded [Advanced](#advanced) group. **Reset** at the bottom puts that material back to how the model file has it.
+
+With several avatars selected, the window edits the same material on all of them, and a setting where they differ is marked **mixed**. The window closes when you select something else, change the selection or load another model.
 
 ## Material mode {#mode}
 

@@ -32,7 +32,7 @@ import { getDb } from '../db/index.js';
 import { logicManager } from '../logic/manager.js';
 import { ObsWsClient, type ObsWsClientOptions } from './ws_client.js';
 import type { WSSync } from '../ws/index.js';
-import { publishStatus } from '../mesh/status.js';
+import { clearStatus, publishStatus } from '../mesh/status.js';
 import { programComposeScenes, setOnAir, windowTitles } from './onAir.js';
 import {
   refreshWindowCaptures,
@@ -59,6 +59,13 @@ interface Conn {
   canvas: { width: number; height: number };
   /** Pending re-read of what is on air (onAir.ts), batching event bursts. */
   onAirTimer: ReturnType<typeof setTimeout> | null;
+  /**
+   * Why the connection last failed (a socket error, or OBS's close reason),
+   * kept until it connects again. The socket's 'error' is followed straight
+   * away by 'close', and a retry starts over at 'connecting', so without this
+   * the message would show for a moment only.
+   */
+  lastMessage: string | null;
 }
 
 /** OBS events that can change which compose scenes are on air. */
@@ -72,6 +79,9 @@ const ON_AIR_EVENTS = new Set([
   'InputNameChanged',
 ]);
 const ON_AIR_DEBOUNCE_MS = 100;
+
+/** obs-websocket's close code for a wrong (or missing) password. */
+const CLOSE_AUTH_FAILED = 4009;
 
 /** Delay before retrying a dropped connection (fixed; OBS is local). */
 const RECONNECT_MS = 5_000;
@@ -158,8 +168,16 @@ export class ObsWsManager {
   refreshProject(projectId: string): void {
     // An inactive project connects nothing (projects/activation.ts).
     const row = isProjectActive(projectId) ? this._loadRow(projectId) : null;
+    const prev = this._byProject.get(projectId);
+    const prevId = prev?.id;
+    // A retry of the same connection keeps showing why it last failed.
+    const carried = prev && prev.id === row?.id ? prev.lastMessage : null;
     this._teardown(projectId);
-    if (row) this._connect(row);
+    if (row) this._connect(row, carried);
+    // A connection that was removed, disabled or replaced (or whose project
+    // went inactive) no longer has a state: drop its status, so the editor
+    // doesn't keep showing it (the top bar's Output button reads these).
+    if (prevId && prevId !== row?.id) clearStatus('obs_connection', prevId);
   }
 
   close(): void {
@@ -177,7 +195,7 @@ export class ObsWsManager {
     );
   }
 
-  private _connect(row: ObsConnectionRow): void {
+  private _connect(row: ObsConnectionRow, lastMessage: string | null): void {
     const client = this._makeClient({
       host: row.host,
       port: row.port,
@@ -191,11 +209,13 @@ export class ObsWsManager {
       reconnectTimer: null,
       canvas: { width: 0, height: 0 },
       onAirTimer: null,
+      lastMessage,
     };
     this._byProject.set(row.project_id, conn);
-    this._setStatus(conn, 'connecting');
+    this._setStatus(conn, 'connecting', undefined, lastMessage ?? undefined);
 
     client.on('identified', () => {
+      conn.lastMessage = null;
       this._setStatus(conn, 'connected');
       void this._loadCanvasSize(conn);
       this._scheduleOnAir(conn);
@@ -210,14 +230,26 @@ export class ObsWsManager {
       if (ON_AIR_EVENTS.has(type)) this._scheduleOnAir(conn);
       this._onObsEvent(conn.projectId, type, data);
     });
-    client.on('error', (err: Error) =>
-      this._setStatus(conn, 'error', 'connect_error', err.message)
-    );
-    client.on('close', () => {
+    client.on('error', (err: Error) => {
+      if (err.message) conn.lastMessage = err.message;
+      this._setStatus(conn, 'error', 'connect_error', err.message);
+    });
+    client.on('close', (info?: { code?: number; reason?: string }) => {
       // Only act if this conn is still the active one for the project.
       if (this._byProject.get(conn.projectId) !== conn) return;
       setOnAir(conn.projectId, null);
-      this._setStatus(conn, 'reconnecting', 'closed');
+      // OBS's own close reason beats the socket error (it is more specific,
+      // e.g. a wrong password); 4009 without one still says what happened.
+      const closeMessage =
+        info?.reason ||
+        (info?.code === CLOSE_AUTH_FAILED ? 'Authentication failed.' : '');
+      if (closeMessage) conn.lastMessage = closeMessage;
+      this._setStatus(
+        conn,
+        'reconnecting',
+        'closed',
+        conn.lastMessage ?? undefined
+      );
       this._scheduleReconnect(conn.projectId);
     });
 
@@ -471,11 +503,15 @@ export class ObsWsManager {
     }
     const conn = this._byProject.get(projectId);
     if (!conn) {
-      console.warn(`[obs-ws] ${what}: project ${projectId} has no OBS connection`);
+      console.warn(
+        `[obs-ws] ${what}: project ${projectId} has no OBS connection`
+      );
       return null;
     }
     if (!conn.client.identified) {
-      console.warn(`[obs-ws] ${what}: OBS connection not identified (status=${conn.status})`);
+      console.warn(
+        `[obs-ws] ${what}: OBS connection not identified (status=${conn.status})`
+      );
       return null;
     }
     return conn.client;
@@ -512,10 +548,7 @@ export class ObsWsManager {
     if (!sceneName) return;
     const client = this._clientFor(projectId, what);
     if (!client) return;
-    this._report(
-      `${what}(${sceneName})`,
-      client.request(what, { sceneName })
-    );
+    this._report(`${what}(${sceneName})`, client.request(what, { sceneName }));
   }
 
   /** Set OBS's active scene transition (fire-and-forget). */
@@ -562,10 +595,15 @@ export class ObsWsManager {
     if (typeof value.mul === 'number') data.inputVolumeMul = value.mul;
     else if (typeof value.db === 'number') data.inputVolumeDb = value.db;
     else {
-      console.warn('[obs-ws] SetInputVolume: neither `db` nor `mul` was provided');
+      console.warn(
+        '[obs-ws] SetInputVolume: neither `db` nor `mul` was provided'
+      );
       return;
     }
-    this._report(`SetInputVolume(${inputName})`, client.request('SetInputVolume', data));
+    this._report(
+      `SetInputVolume(${inputName})`,
+      client.request('SetInputVolume', data)
+    );
   }
 
   /** Mute / unmute / toggle an input (fire-and-forget). */

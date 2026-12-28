@@ -116,8 +116,9 @@ test('cov-inline-rename: the Home card edits name and description in place', asy
       return `${p?.name} | ${p?.description}`;
     })
     .toBe(`${name} renamed | About it`);
-  // Rename… starts the same in-place edit.
-  await card.locator('.vs-project-rename').click();
+  // Rename… in the card's ⋯ menu starts the same in-place edit.
+  await card.locator('.vs-project-menu').click();
+  await card.locator('.vs-project-menu-rename').click();
   await expect(card.locator('.vs-project-edit-name')).toBeFocused();
   await card.locator('.vs-project-edit-name').press('Escape');
 });

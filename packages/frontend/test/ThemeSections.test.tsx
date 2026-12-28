@@ -96,4 +96,66 @@ describe('ThemeSections', () => {
     fireEvent.click(screen.getByText('Delete 3 files'));
     expect(remove).toHaveBeenCalled();
   });
+
+  it('renderItem gets the item menu: lead entries, Move/Copy, then extras', () => {
+    let menuOf:
+      | (() => import('../src/components/editor/ContextMenu').ContextMenuItem[])
+      | null = null;
+    const onItemMenu = vi.fn();
+    setup({
+      renderItem: (it, menu) => {
+        if (it === 'x') menuOf = menu;
+        return <div>{`item ${it}`}</div>;
+      },
+      onItemMenu,
+      leadMenuItems: () => [
+        { kind: 'item', label: 'Apply', onClick: () => {} },
+      ],
+      extraMenuItems: () => [
+        { kind: 'divider' },
+        { kind: 'item', label: 'Delete', onClick: () => {} },
+      ],
+    });
+    const items = menuOf!();
+    expect(onItemMenu).toHaveBeenCalledWith('x');
+    expect(
+      items.map((i) => (i.kind === 'divider' ? '-' : String(i.label)))
+    ).toEqual(['Apply', '-', 'Move to', 'Copy to', '-', 'Delete']);
+  });
+
+  it('without themes the menu is the lead entries and the extras alone', () => {
+    seedEditor({ projectId: 'p', themes: [], collapsedSections: [] });
+    let menuOf:
+      | (() => import('../src/components/editor/ContextMenu').ContextMenuItem[])
+      | null = null;
+    renderWithProviders(
+      <ThemeSections<string>
+        sections={[{ theme: null, items: ['y'] }]}
+        renderItem={(it, menu) => {
+          menuOf = menu;
+          return <div>{`item ${it}`}</div>;
+        }}
+        itemKey={(it) => it}
+        accepts={() => true}
+        onDrop={() => {}}
+        onPlace={() => {}}
+        leadMenuItems={() => [
+          { kind: 'item', label: 'Apply', onClick: () => {} },
+        ]}
+        extraMenuItems={() => [
+          { kind: 'divider' },
+          { kind: 'item', label: 'Delete', onClick: () => {} },
+        ]}
+        labels={{
+          theme: (n) => n,
+          project: 'Project',
+          emptyTheme: '',
+          help: '',
+        }}
+      />
+    );
+    expect(
+      menuOf!().map((i) => (i.kind === 'divider' ? '-' : String(i.label)))
+    ).toEqual(['Apply', '-', 'Delete']);
+  });
 });

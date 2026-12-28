@@ -27,6 +27,33 @@ Connection State** node lets your graph react when the link drops or returns.
 Without a connection, the OBS nodes below do nothing — and say so in the
 backend log, naming the node and the reason.
 
+## The Output button {#output-button}
+
+The **Output** button in the top bar is the one place to get your scenes into
+OBS. It shows the state of the project's OBS connection:
+
+- **Output** — the project has no OBS connection yet.
+- **Output · OBS connected** (green) — the connection is up.
+- **Output · OBS offline** (amber) — a connection is set up, but OBS is not
+  reachable right now: it is not running, its WebSocket server is off, or the
+  password is wrong. vspark keeps trying to reconnect.
+
+Click it to open the Output popover:
+
+- **The OBS row** says the same in words, with OBS's error when there is one.
+  **Connection…** (or **Set up…** without a connection) opens **Settings →
+  Accounts**, where the connection lives.
+- **Compose scenes** — one row per compose scene. **Add to OBS** puts the
+  scene into the scene OBS is showing right now (it works only while OBS is
+  connected). To add it into a new OBS scene instead, use
+  [Add to OBS](topic:compose#add-to-obs) in the compose scene's settings.
+  **Open** shows the scene's viewer page in a new tab, and **Copy link** copies
+  its address, for a Browser Source you add by hand.
+- **Cameras** — one row per camera, with **Open** and **Copy link**. A camera's
+  page shows only that camera's 3D view, without any compose layers.
+
+Escape or a click outside closes the popover.
+
 ## Reacting to OBS {#events}
 
 These nodes fire when something changes in OBS:

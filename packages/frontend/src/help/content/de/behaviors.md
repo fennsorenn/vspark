@@ -8,6 +8,33 @@ Du fügst Verhalten über den **Verhalten**-Tab hinzu und hängst sie an einen
 Knoten. Ein einzelner Avatar kann mehrere Verhalten gleichzeitig ausführen — zum
 Beispiel Tracking *und* Lippensynchronisation.
 
+## Die Einstellungen eines Verhaltens {#settings}
+
+Klicke im **Bühne**-Baum auf ein Verhalten unter seinem Knoten, um seine
+Einstellungen zu öffnen: Sie ersetzen den Inhalt des Eigenschaften-Panels. Die
+Zeile ganz oben (**← Name des Knotens / Name des Verhaltens**) bringt dich
+zurück zu dem Knoten, zu dem das Verhalten gehört.
+
+Oben in den Einstellungen findest du:
+
+- **?** — öffnet den Hilfe-Abschnitt zu dieser Art von Verhalten.
+- **An / Aus** — schaltet das Verhalten ein oder aus, genau wie der Punkt am
+  Ende seiner Zeile im Baum. Ein ausgeschaltetes Verhalten behält seine
+  Einstellungen, tut aber nichts.
+- **Status** — bei Verhalten, die etwas empfangen, ob es ankommt:
+  *Wartet auf eine Verbindung*, bis die sendende App sich verbindet, danach
+  *Empfängt · Tracking aktiv*, solange ein Gesicht oder Körper erkannt wird.
+  Eine Lippensynchronisation, die auf dem Server aufnimmt, zeigt, ob Audio
+  ankommt.
+
+Tracking-Empfänger falten ihre Einstellungen in **Blick**, **Gesichts-Mapper**
+und **Kalibrierung**; jeder Abschnitt merkt sich, ob du ihn offen gelassen
+hast.
+
+Das Panel eines Avatars endet mit einer Liste **Verhalten**: jedes Verhalten
+darauf mit seinen Statuspunkten und **Einstellungen ›**, um die Einstellungen
+dieses Verhaltens zu öffnen.
+
 ## Der Graph eines Verhaltens {#graph}
 
 Unter der Haube führt jedes Verhalten (außer der **API-Steuerung**) einen
@@ -200,10 +227,6 @@ berühren sollten, können dabei getrennt bleiben. Sie wirkt sofort, du kannst s
 also zum Vergleichen ein- und ausschalten. Sie braucht einen Avatar aus einer
 VRM-Datei.
 
-**Kameravorschau** öffnet ein schwebendes Fenster mit dem, was die Kamera der
-Runtime sieht: das Bild, die erkannten Landmarks oder beides. Die Runtime sendet
-es nur, solange das Fenster offen ist.
-
 **Bildrate** legt fest, wie viele Kamerabilder pro Sekunde die Runtime
 verarbeitet. Höhere Raten reagieren schneller (mit 20 fps etwa doppelt so
 schnell wie mit 10), brauchen aber mehr CPU (bei 20 fps etwa doppelt so viel)
@@ -222,6 +245,13 @@ der deterministische Tracker braucht deutlich mehr CPU als die anderen.
 Der Avatar folgt nur, solange ein Körper im Bild ist; danach übernimmt die
 Leerlauf-Animation des Avatars. Die Kalibrierung funktioniert wie beim
 VMC-Empfänger.
+
+### Kameravorschau {#learned-preview}
+
+**Kameravorschau** öffnet ein schwebendes Fenster mit dem, was die Kamera der
+Runtime sieht: das Bild, die erkannten Landmarks oder beides, in der gewählten
+Größe. Die Runtime sendet es nur, solange das Fenster offen ist. Du schließt es
+mit **✕** oder mit **Esc**, während du darin arbeitest.
 
 ## Lippensynchronisation {#lipsync}
 
@@ -562,6 +592,11 @@ verwenden soll. Öffne es über die Werkzeugleiste; es kann auch in einem
 separaten Browser-Tab laufen, damit es aktiv bleibt, während du das Fenster
 wechselst.
 
+Seine Titelleiste zeigt, was läuft (Lippensynchronisation, Tracking oder dass
+das Tracking angehalten hat). **−** klappt das Fenster bis auf die Titelleiste
+ein. **✕** oder **Esc**, während du im Fenster arbeitest, blendet es nur aus:
+Mikrofon und Kamera laufen weiter, bis du sie anhältst.
+
 **Gerät auswählen.** Nutze die Auswahlmenüs, um die gewünschte Kamera oder
 das gewünschte Mikrofon festzulegen. Die Liste wird beim ersten Start einer
 Aufzeichnungssitzung befüllt. Falls ein Gerät nicht erscheint, prüfe, ob es
@@ -581,6 +616,30 @@ Damit lernt vspark deine neutrale Haltung und bei den Armen deine Reichweite,
 sodass der Avatar passt. Bei der
 Lippensynchronisation hilft es, einige Vokale zu sprechen, während der
 Pegelanzeiger sichtbar ist, damit das System deine Stimmstärke erlernt.
+
+### Die Medien-Schaltfläche {#media-button}
+
+Die Schaltfläche **Medien** in der oberen Leiste erscheint nur, solange das
+Projekt ein eingeschaltetes Verhalten **Lippensynchronisation** oder
+**MediaPipe-Tracking** hat: Nur diese bedient das Medienfenster. Fügst du eines
+hinzu, kommt die Schaltfläche zurück.
+
+Solange Mikrofon oder Kamera laufen, zeigt die Schaltfläche einen **roten
+Punkt**, auch wenn das Fenster ausgeblendet ist. Der grüne Rahmen bedeutet
+weiterhin nur, dass das Fenster offen ist. Ein Klick auf die Schaltfläche
+öffnet dann statt des Fensters ein kleines Menü:
+
+- **Fenster zeigen** / **Fenster ausblenden** zeigt das Medienfenster oder
+  blendet es aus.
+- **Alle stoppen** hält Mikrofon und Kamera an.
+
+Läuft nichts, öffnet oder schließt ein Klick das Fenster direkt. Löschst du
+das letzte Verhalten für Lippensynchronisation oder Tracking, während noch
+aufgenommen wird, bleibt die Schaltfläche, bis du die Aufnahme anhältst.
+
+Der rote Punkt gilt nur für das Medienfenster dieses Browser-Tabs. Eine
+Aufnahme auf der separaten Medienseite (der Pfeil neben der Schaltfläche)
+wird hier nicht angezeigt.
 
 ## API-Steuerung {#api}
 

@@ -15,6 +15,13 @@
     "copied": "Copied",
     "copyFailed": "Couldn't copy"
   },
+  "window": {
+    "close": "Close (Esc)",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "popOut": "Open in a separate window",
+    "resize": "Drag to resize"
+  },
   "connecting": "Connecting to the vspark server…",
   "staleTab": {
     "title": "This page is out of date",
@@ -54,7 +61,11 @@
     "duplicate": "Ctrl+D",
     "paste": "Ctrl+V",
     "delete": "Del",
-    "rename": "F2"
+    "rename": "F2",
+    "bringToFront": "Ctrl+]",
+    "sendToBack": "Ctrl+[",
+    "group": "Ctrl+G",
+    "ungroup": "Ctrl+Shift+G"
   },
   "titles": {
     "editor": "Editor",

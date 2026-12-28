@@ -224,6 +224,7 @@ export function LookVarsEditor({
   onReset,
   onPreview,
   extra,
+  scopeFrom,
 }: {
   resolved: readonly ResolvedVar[];
   level: LookLevel;
@@ -232,6 +233,9 @@ export function LookVarsEditor({
   onPreview: (key: string, value: VarValue) => void;
   /** Rendered after a variable's control (e.g. a Pick button for images). */
   extra?: (r: ResolvedVar) => ReactNode;
+  /** Every value of the level, when `resolved` shows only some of them
+   *  (the theme editor splits its rows): what a formula can read. */
+  scopeFrom?: readonly ResolvedVar[];
 }) {
   const label = useVarLabel();
   const { t } = useTranslation('looks');
@@ -239,7 +243,7 @@ export function LookVarsEditor({
   const folds = useFoldMap('lookVars.group:');
   if (resolved.length === 0) return null;
   // The colours a formula on this level can read (`var(--key)`).
-  const scope: ColorScopeEntry[] = resolved
+  const scope: ColorScopeEntry[] = (scopeFrom ?? resolved)
     .filter((r) => r.decl.type === 'color')
     .map((r) => ({ key: r.key, label: label(r), value: r.value }));
   // Rows of a group follow its header; groups of extras (text, panel) start

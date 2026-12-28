@@ -5,6 +5,10 @@
 > `~/projects/vspark-wt/ux-layout-mockups/`, per-item data in `board-items.json`
 > there) onto dev @ 96c3286b.
 >
+> **Implemented 2026-12-28** on `feature/ux-b-integration` (all bundles, not yet
+> merged into `dev`); open questions in
+> [ux-layout-b-open-questions.md](ux-layout-b-open-questions.md).
+>
 > **Decided (user, 2026-12-28):** every recommendation in section 3 is accepted
 > as written. Follow-ups the user asked to be reminded of once the B bundles are
 > done: the "on air" indicator in the Output popover (decision 23, option b), and
@@ -67,7 +71,7 @@ Rules that apply to every bundle:
 | B20 | Colour sets: strip, New…, usage | LOOKS-8, 9, 12 (+6) | 2 d | B19 |
 | B21 | Formula window + restyling diagram | LOOKS-10, 11 | 2 d | B2, B19 |
 | B22 | Getting-started card | MAIN-15 | 2 d | B5 (OBS step), D15 |
-| B23 | Bone workflow | TREE-7, 8, 9, (10) | 3–5 d | B7, B13; D29–D33 |
+| B23 | Bone workflow | TREE-7, 8, 9, (10) | 3–5 d | B7, B13; decisions 6–12 |
 | B24 | Later and larger | COMP-12 (Group), COMP-13 (3D glow) | 2–3 d each | B10; decisions |
 
 ### Files several bundles touch
@@ -330,7 +334,7 @@ Suggested value order if only 2–3 lanes run at once: B1 → (B13 ∥ B7 ∥ B1
   - Renaming fold keys resets what users had remembered.
 
 ### B14 Behavior panel (PROP-11, 12, 13?, 14?)
-- **What the user sees:** selecting a behavior replaces the panel. A "← <node>" breadcrumb goes back to the owner (via `behavior.nodeId`). One header component with a per-kind help map. The VMC panel is re-laid out, with folding Gaze / Face mappers / Calibration. Optionally an On pill, a status line and a Behaviors list (D24–D26).
+- **What the user sees:** selecting a behavior replaces the panel. A "← <node>" breadcrumb goes back to the owner (via `behavior.nodeId`). One header component with a per-kind help map. The VMC panel is re-laid out, with folding Gaze / Face mappers / Calibration. Optionally an On pill, a status line and a Behaviors list (decisions 60–62).
 - **Tests:** a cov spec for the back link; check that tree Delete/Esc on behavior rows still works.
 
 ### B15 Materials window (PROP-9, PROP-5)
@@ -387,7 +391,7 @@ Suggested value order if only 2–3 lanes run at once: B1 → (B13 ∥ B7 ∥ B1
 - **Build:** new `BoneBodyMap.tsx`; attachments listed as "· on Head"; an "Attached to" field in Properties.
 - **Keep:** paste onto bone, bone hover → viewport highlight, Ctrl-drop copy.
 - Rewrite `scene.md#attach-bone`, keeping the anchor.
-- **Gated on D29–D33.**
+- **Gated on decisions 6–12.**
 
 ---
 

@@ -9,6 +9,7 @@
 import { useMemo, useSyncExternalStore, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  COLOURS_FALLBACK,
   COLOUR_ROLES,
   COLOUR_SET_MODES,
   ELEMENT_PICTURE,
@@ -23,6 +24,7 @@ import {
   intensityLevels,
   isColourSetSetting,
   resolveThemeVars,
+  themeColourSetId,
   type ColourRole,
   type ColourSetSettings,
   type Look,
@@ -35,10 +37,15 @@ import {
   pictureSourcesSnapshot,
 } from '@vspark/shared/composites';
 import { HelpButton } from '../../help/HelpButton';
-import { previewLookField, setLookField } from '../../mesh/looks';
+import { previewLookField, setLookField, useThemes } from '../../mesh/looks';
 import { LookVarsEditor } from './LookVarsEditor';
 import { LookChooser } from './LookChooser';
-import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
+import {
+  SET_INHERITED,
+  useColourSetItems,
+  useInheritedItem,
+  useNewColourSetAction,
+} from './ColourSetSection';
 
 const btn: CSSProperties = {
   background: '#2a2a2a',
@@ -232,6 +239,9 @@ export function ColourSetEditor({ look }: { look: Look }) {
     [look]
   );
   const fallbackItems = useColourSetItems(look.id);
+  const themes = useThemes();
+  const inheritedItem = useInheritedItem();
+  const newSet = useNewColourSetAction();
   const dark = s.levels.background.light < 0.5;
   const applyPreset = (preset: (typeof INTENSITIES)[number], d = dark) => {
     const lv = intensityLevels(preset, d);
@@ -333,13 +343,25 @@ export function ColourSetEditor({ look }: { look: Look }) {
                 className="vs-colour-set-fallback"
                 title={t('colourSet.fallback')}
                 value={s.fallback || SET_INHERITED}
+                sets
                 items={[
-                  {
+                  inheritedItem({
                     key: SET_INHERITED,
                     label: t('colourSet.themeFallback'),
                     hint: t('colourSet.fallbackTip'),
-                  },
+                    resolvesTo: themeColourSetId(
+                      themes,
+                      COLOURS_FALLBACK,
+                      look.themeId
+                    ),
+                  }),
                   ...fallbackItems,
+                ]}
+                actions={[
+                  newSet({
+                    themeId: look.themeId,
+                    assign: (id) => write('fallback', id),
+                  }),
                 ]}
                 onPick={(k) => write('fallback', k === SET_INHERITED ? '' : k)}
               />

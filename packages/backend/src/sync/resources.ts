@@ -1518,18 +1518,27 @@ defineResource({
       name: string;
       description?: string;
       active?: boolean;
+      createdAt?: string;
     };
+    // created_at comes from the document (guardProject stamps it), so the
+    // row and the mesh agree; it is never changed after the insert.
     getDb()
       .prepare(
-        `INSERT INTO projects (id, name, description, active)
-         VALUES (?, ?, ?, ?)
+        `INSERT INTO projects (id, name, description, active, created_at)
+         VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')))
          ON CONFLICT(id) DO UPDATE SET
            name        = excluded.name,
            description = excluded.description,
            active      = excluded.active,
            updated_at  = datetime('now')`
       )
-      .run(d.id, d.name, d.description || null, d.active === false ? 0 : 1);
+      .run(
+        d.id,
+        d.name,
+        d.description || null,
+        d.active === false ? 0 : 1,
+        d.createdAt ?? null
+      );
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM projects WHERE id = ?').run(id);

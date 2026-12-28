@@ -10,13 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
 import { BehaviorGraphBar } from './BehaviorGraphBar';
-import {
-  POSE_FILTER_RANGES,
-  resolvePoseFilter,
-  type PoseFilterConfig,
-  type PoseFilterParams,
-  type PoseFilterPreset,
-} from '../../poseFilter';
+import { BehaviorHeader } from './properties/BehaviorHeader';
 import { PARTICLE_DEFAULTS } from '../../particleUtils';
 import {
   getBuiltinParticleTextures,
@@ -76,21 +70,12 @@ import {
   ComposeLayerProperties,
   ComposeSceneProperties,
 } from './ComposeLayerProperties';
-import type {
-  AssetFile,
-  CameraEffectRecord,
-  LearnedRuntimeInfo,
-} from '../../api/client';
+import type { CameraEffectRecord, LearnedRuntimeInfo } from '../../api/client';
 import { setLive2dConsent } from '../../lib/puppet2d/live2d/coreLoader';
 import type { Live2dParamMap, ParamMapEntry } from '../../lib/live2dParamMap';
 import { MicCapture, type VowelTemplates } from '../../media/MicCapture';
-import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { useBehaviorField, useMeshField } from '../../hooks/useMeshField';
-import {
-  commitSceneRename,
-  previewNodePath,
-  previewNodeTransform,
-} from '../../mesh/writes';
+import { commitSceneRename, previewNodePath } from '../../mesh/writes';
 import {
   commitNodePatch,
   commitNodePath,
@@ -105,32 +90,7 @@ import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
 import { compositeOf } from '../../mesh/composites';
 
-/** Small "Pick…" button that routes the user to a bottom-dock asset tab and
- *  flashes it as a hint. The asset tab's existing "Apply to <node>" buttons do
- *  the actual assignment (flash-only picker). */
-function PickButton({ onClick }: { onClick: () => void }) {
-  const { t } = useTranslation('properties');
-  return (
-    <button
-      onClick={onClick}
-      title={t('pickButton')}
-      style={{
-        background: '#1a3a5a',
-        border: 'none',
-        color: '#7ab',
-        borderRadius: 4,
-        padding: '2px 8px',
-        cursor: 'pointer',
-        fontSize: 11,
-        marginLeft: 8,
-      }}
-    >
-      {t('pickLabel')}
-    </button>
-  );
-}
 import { NumInput, VecInput, SliderInput } from './numericInputs';
-import { TrackingMixSection } from './TrackingMix';
 import {
   EmotionDetectionProps,
   EmotionOverrideNote,
@@ -141,29 +101,13 @@ import {
   storedByDevice,
   type LearnedCamera,
 } from './learnedCamera';
-import { EyeRangeSettings } from './EyeRangeSettings';
-import { getVrm } from '../../vrmRegistry';
-import {
-  BEHAVIOR_ICON,
-  BEHAVIOR_FALLBACK,
-  CAMERA_EFFECT_ICON,
-  CAMERA_EFFECT_FALLBACK,
-  NODE_KIND_ICON,
-} from '../icons';
-import { nodeKindI18nKey } from './nodeKindDefs';
+import { GazeSection } from './EyeRangeSettings';
+import { CAMERA_EFFECT_ICON, CAMERA_EFFECT_FALLBACK } from '../icons';
 import { Check, Clapperboard } from 'lucide-react';
-import {
-  getMaterialSlots,
-  type MaterialOverride,
-  type MaterialOverrides,
-  type ShaderKind,
-  type AlphaMode,
-  type EmissiveMapMode,
-} from './materialOverrides';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import {
-  useAnimationClips,
   useCameraEffects,
+  useLogicRecord,
   useServerCapabilities,
   useTrackingStatuses,
 } from '../../mesh/hooks';
@@ -176,27 +120,23 @@ import {
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions, AssetUrlInput } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
+import { SignalNodeProperties } from './signal/SignalNodeProperties';
 import { useFold } from '../../lib/folds';
-import { useLoadErrorStore } from '../../store/loadErrorStore';
-
-interface Transform {
-  x: number;
-  y: number;
-  z: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  sx: number;
-  sy: number;
-  sz: number;
-  /** Uniform descendant-mesh opacity. Persisted on components.transform; the
-   *  viewport's per-frame material walk reads it and adjusts material.opacity. */
-  opacity: number;
-  /** Whether descendant meshes cast shadows (when the camera has shadows on). */
-  castShadow: boolean;
-  /** Whether descendant meshes receive shadows. */
-  receiveShadow: boolean;
-}
+import { numInput, textInput } from './properties/styles';
+import { PropSection } from './properties/PropSection';
+import { PickButton } from './properties/PickButton';
+import { CollapsibleSection } from './properties/CollapsibleSection';
+import { assetMetaForNode, liveOrMetaList } from './properties/assetMeta';
+import { TransformSection } from './properties/TransformSection';
+import { MaterialSection } from './properties/avatar/MaterialSection';
+import { ModelSection } from './properties/avatar/ModelSection';
+import { AnimationSection } from './properties/avatar/AnimationSection';
+import { TrackingSection } from './properties/avatar/TrackingSection';
+import { AdvancedSection } from './properties/avatar/AdvancedSection';
+import { NameRow } from './properties/NameRow';
+import { LabelRow, UnderControl } from './properties/LabelRow';
+import { FaceSection } from './properties/avatar/FaceSection';
+import { BehaviorsSection } from './properties/avatar/BehaviorsSection';
 
 interface LightProps {
   lightType: string;
@@ -237,26 +177,6 @@ interface CameraProps {
   envIntensity: number;
 }
 
-const RAD = Math.PI / 180;
-
-function getTransform(node: StageObject): Transform {
-  const t = node.components?.transform as Partial<Transform> | undefined;
-  return {
-    x: t?.x ?? 0,
-    y: t?.y ?? 0,
-    z: t?.z ?? 0,
-    rx: t?.rx ?? 0,
-    ry: t?.ry ?? 0,
-    rz: t?.rz ?? 0,
-    sx: t?.sx ?? 1,
-    sy: t?.sy ?? 1,
-    sz: t?.sz ?? 1,
-    opacity: t?.opacity ?? 1,
-    castShadow: t?.castShadow ?? true,
-    receiveShadow: t?.receiveShadow ?? true,
-  };
-}
-
 function getLightProps(node: StageObject): LightProps {
   const l = node.components?.light as Partial<LightProps> | undefined;
   return {
@@ -286,296 +206,11 @@ function getCameraProps(node: StageObject): CameraProps {
   };
 }
 
-const numInput: React.CSSProperties = {
-  width: 60,
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '3px 6px',
-  fontSize: 12,
-  outline: 'none',
-  textAlign: 'right',
-};
-
-const textInput: React.CSSProperties = {
-  width: '100%',
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '5px 8px',
-  fontSize: 13,
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-const sectionHeader: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#888',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 8,
-  marginTop: 16,
-};
-
 // The old `KfBtn`, local `NumInput`, and Vec3 row helpers (`row3`, `label`,
 // `cellWithBtn`, `groupHeaderRow`, `kfGroupBtnStyle`) were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
 
 // ---------- Collapsible section ----------
-
-const POSE_FILTER_PRESET_ORDER: PoseFilterPreset[] = [
-  'minimal',
-  'smooth',
-  'springy',
-  'custom',
-];
-
-/** Per-avatar motion filter for tracking poses (poseFilter.ts): a preset
- *  dropdown for casual use, the four parameters behind a collapsed "Advanced"
- *  toggle. Editing a parameter switches the preset to Custom, starting from
- *  the values the preset had. */
-function PoseFilterSection({ node }: { node: StageObject }) {
-  const { t } = useTranslation('properties');
-  const [advanced, setAdvanced] = useFold('poseFilter.advanced', false);
-  const cfg = resolvePoseFilter(node.properties?.poseFilter);
-  const live = (next: PoseFilterConfig) =>
-    previewNodePath(node.id, 'properties.poseFilter', next);
-  const commit = (next: PoseFilterConfig) =>
-    commitNodePath(node.id, 'properties.poseFilter', next);
-  const custom = (key: keyof PoseFilterParams, v: number) => ({
-    ...cfg,
-    preset: 'custom' as const,
-    [key]: v,
-  });
-  const labelStyle = {
-    fontSize: 12,
-    color: '#888',
-    width: 110,
-    flexShrink: 0,
-  } as const;
-  const params: Array<{ key: keyof PoseFilterParams; step: number }> = [
-    { key: 'smoothing', step: 0.05 },
-    { key: 'adaptation', step: 0.1 },
-    { key: 'damping', step: 0.05 },
-    { key: 'response', step: 0.1 },
-  ];
-  return (
-    <>
-      <div
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        {t('avatar.poseFilter.header')}
-        <HelpButton
-          topic="avatar"
-          anchor="motion-filter"
-          tip={t('help.poseFilter')}
-        />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={labelStyle}>{t('avatar.poseFilter.preset')}</span>
-        <select
-          className="vs-pose-filter-preset"
-          value={cfg.preset}
-          onChange={(e) => {
-            const preset = e.target.value as PoseFilterPreset;
-            // Custom keeps the values in effect; a preset brings its own.
-            commit(
-              preset === 'custom'
-                ? { ...cfg, preset }
-                : resolvePoseFilter({ preset })
-            );
-          }}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            background: '#2a2a2a',
-            border: '1px solid #3a3a3a',
-            color: '#e0e0e0',
-            borderRadius: 4,
-            padding: '4px 8px',
-            fontSize: 12,
-            cursor: 'pointer',
-          }}
-        >
-          {POSE_FILTER_PRESET_ORDER.map((p) => (
-            <option key={p} value={p}>
-              {t(`avatar.poseFilter.presets.${p}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div style={{ fontSize: 10, color: '#777', lineHeight: 1.4 }}>
-        {t(`avatar.poseFilter.hints.${cfg.preset}`)}
-      </div>
-      <button
-        className="vs-pose-filter-advanced"
-        onClick={() => setAdvanced((a) => !a)}
-        style={{
-          alignSelf: 'flex-start',
-          background: 'none',
-          border: 'none',
-          color: '#888',
-          fontSize: 11,
-          cursor: 'pointer',
-          padding: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        <span
-          style={{
-            fontSize: 9,
-            display: 'inline-block',
-            transform: advanced ? 'rotate(90deg)' : 'none',
-            transition: 'transform 120ms',
-          }}
-        >
-          ▶
-        </span>
-        {t('avatar.poseFilter.advanced')}
-      </button>
-      {advanced &&
-        params.map(({ key, step }) => (
-          <div
-            key={key}
-            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-            title={t(`avatar.poseFilter.tips.${key}`)}
-          >
-            <span style={labelStyle}>{t(`avatar.poseFilter.${key}`)}</span>
-            <NumInput
-              className={`vs-pose-filter-${key}`}
-              value={cfg[key]}
-              step={step}
-              min={POSE_FILTER_RANGES[key].min}
-              max={POSE_FILTER_RANGES[key].max}
-              precision={2}
-              style={{ flex: 1, minWidth: 0 }}
-              onChange={(v) => live(custom(key, v))}
-              onCommit={(v) => commit(custom(key, v))}
-            />
-          </div>
-        ))}
-    </>
-  );
-}
-
-/** A section header that toggles its children open/closed. Reuses the flat
- *  `sectionHeader` look with a disclosure caret. Open / closed is remembered
- *  per `fold` (lib/folds.ts), the same for every node. */
-function CollapsibleSection({
-  fold,
-  title,
-  count,
-  defaultCollapsed = true,
-  extra,
-  children,
-}: {
-  /** The key its open / closed state is remembered under. */
-  fold: string;
-  title: string;
-  count?: number;
-  defaultCollapsed?: boolean;
-  /** Optional node rendered after the title (e.g. a HelpButton). It receives
-   *  a stopPropagation wrapper so clicks don't toggle open/closed. */
-  extra?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useFold(`section:${fold}`, !defaultCollapsed);
-  return (
-    <>
-      <div
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 9,
-            color: '#666',
-            display: 'inline-block',
-            transform: open ? 'rotate(90deg)' : 'none',
-            transition: 'transform 120ms',
-          }}
-        >
-          ▶
-        </span>
-        <span>
-          {title}
-          {count != null ? ` (${count})` : ''}
-        </span>
-        {extra && (
-          <span
-            onClick={(e) => e.stopPropagation()}
-            style={{ display: 'inline-flex', alignItems: 'center' }}
-          >
-            {extra}
-          </span>
-        )}
-      </div>
-      {open && children}
-    </>
-  );
-}
-
-// ---------- Material editor (MToon ⇄ PBR) ----------
-
-const matLabel: React.CSSProperties = {
-  fontSize: 11,
-  color: '#888',
-  width: 96,
-  flexShrink: 0,
-};
-const matRow: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-};
-/** Keys of MaterialOverride whose value is a hex color string. */
-type MatColorKey = Exclude<
-  {
-    [K in keyof MaterialOverride]-?: NonNullable<
-      MaterialOverride[K]
-    > extends string
-      ? K
-      : never;
-  }[keyof MaterialOverride],
-  'shader' | 'alphaMode'
->;
-/** Keys of MaterialOverride whose value is a number. */
-type MatNumKey = {
-  [K in keyof MaterialOverride]-?: NonNullable<
-    MaterialOverride[K]
-  > extends number
-    ? K
-    : never;
-}[keyof MaterialOverride];
-
-/** Shader names shown to the user; the technical name is the tooltip. */
-const SHADER_LABEL_KEY: Record<ShaderKind, string> = {
-  mtoon: 'material.shaderToon',
-  pbr: 'material.shaderPbr',
-  apbr: 'material.shaderApbr',
-};
-const SHADER_TIP_KEY: Record<ShaderKind, string> = {
-  mtoon: 'material.shaderToonTip',
-  pbr: 'material.shaderPbrTip',
-  apbr: 'material.apbrTip',
-};
 
 /** Writes the given fields of one component, each as its own path, in one
  *  undo step. A panel's display defaults are not stored with them, and the
@@ -627,800 +262,6 @@ function NodeTextField({
     <textarea {...props} spellCheck={false} />
   ) : (
     <input {...props} />
-  );
-}
-
-/** One material's editor: shader toggle + collapsible param body + reset. */
-function MaterialRow({
-  node,
-  slot,
-}: {
-  node: StageObject;
-  slot: ReturnType<typeof getMaterialSlots>[number];
-}) {
-  const { t } = useTranslation('properties');
-  // Per material slot of this node.
-  const [open, setOpen] = useFold(`material:${node.id}:${slot.key}`, false);
-  const [advOpen, setAdvOpen] = useFold(
-    `material.advanced:${node.id}:${slot.key}`,
-    false
-  );
-  const overrides = (node.properties?.materialOverrides ??
-    {}) as MaterialOverrides;
-  const ov = overrides[slot.key] as MaterialOverride | undefined;
-  const d = slot.defaults;
-  const defaultShader: ShaderKind = slot.supportsMToon ? 'mtoon' : 'pbr';
-  let shader: ShaderKind = ov?.shader ?? defaultShader;
-  if (shader === 'mtoon' && !slot.supportsMToon) shader = 'pbr';
-  const isStandard = shader === 'pbr' || shader === 'apbr';
-
-  const overridesPath = 'properties.materialOverrides';
-  const slotPath = `${overridesPath}.${slot.key}`;
-
-  /** One field of this material. Path writes stamp exactly the field touched,
-   *  so editing two materials (or two params) concurrently no longer clobbers.
-   *  `persist: false` is the live gesture value; `true` commits one undo step. */
-  const patch = (p: Partial<MaterialOverride>, persist: boolean) => {
-    const write = persist ? commitNodePath : previewNodePath;
-    // No entry yet: seed shader + fields as one write, so the slot never exists
-    // in a half-formed state and the edit stays a single undo step.
-    if (!ov) return write(node.id, slotPath, { shader: defaultShader, ...p });
-    for (const [k, v] of Object.entries(p))
-      write(node.id, `${slotPath}.${k}`, v);
-  };
-
-  /** Clears this slot only (a `null` entry reads as no override), so the
-   *  other slots stay as stored, here and on the other selected nodes. */
-  const reset = () => commitNodePath(node.id, slotPath, null);
-
-  const val = <K extends keyof MaterialOverride>(
-    key: K,
-    fallback: NonNullable<MaterialOverride[K]>
-  ): NonNullable<MaterialOverride[K]> =>
-    (ov?.[key] as NonNullable<MaterialOverride[K]> | undefined) ?? fallback;
-
-  const colorRow = (label: string, key: MatColorKey, fallback: string) => (
-    <div style={matRow}>
-      <span style={matLabel}>{label}</span>
-      <ColorPicker
-        value={val(key, fallback)}
-        onPreview={(v) =>
-          patch({ [key]: v } as Partial<MaterialOverride>, false)
-        }
-        onChange={(v) => patch({ [key]: v } as Partial<MaterialOverride>, true)}
-        width={32}
-        height={22}
-      />
-    </div>
-  );
-
-  const sliderRow = (
-    label: string,
-    key: MatNumKey,
-    fallback: number,
-    min: number,
-    max: number,
-    step: number,
-    precision: number
-  ) => (
-    <div style={matRow}>
-      <span style={matLabel}>{label}</span>
-      <SliderInput
-        value={val(key, fallback)}
-        min={min}
-        max={max}
-        step={step}
-        precision={precision}
-        style={{ flex: 1 }}
-        onChange={(v) =>
-          patch({ [key]: v } as Partial<MaterialOverride>, false)
-        }
-        onCommit={(v) => patch({ [key]: v } as Partial<MaterialOverride>, true)}
-      />
-    </div>
-  );
-
-  const alphaMode = val('alphaMode', d.alphaMode);
-
-  return (
-    <div
-      style={{
-        border: '1px solid #222',
-        borderRadius: 4,
-        marginBottom: 6,
-        background: '#141414',
-      }}
-    >
-      <div
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '5px 8px',
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 9,
-            color: '#666',
-            display: 'inline-block',
-            transform: open ? 'rotate(90deg)' : 'none',
-          }}
-        >
-          ▶
-        </span>
-        <span
-          style={{
-            fontSize: 11,
-            color: '#bbb',
-            fontFamily: 'monospace',
-            flex: 1,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-          title={slot.displayName}
-        >
-          {slot.displayName}
-        </span>
-        <span
-          style={{
-            fontSize: 9,
-            color:
-              shader === 'apbr' ? '#7c9' : shader === 'pbr' ? '#7ab' : '#a8a',
-            border: '1px solid #333',
-            borderRadius: 3,
-            padding: '1px 5px',
-          }}
-        >
-          {t(SHADER_LABEL_KEY[shader])}
-        </span>
-      </div>
-      {open && (
-        <div
-          style={{
-            padding: '6px 8px 8px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-            borderTop: '1px solid #222',
-          }}
-        >
-          {/* Shader toggle */}
-          <div style={matRow}>
-            <span
-              style={{
-                ...matLabel,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-              }}
-            >
-              {t('material.shader')}
-              <HelpButton
-                topic="materials"
-                anchor="mode"
-                tip={t('help.matMode')}
-                size={12}
-              />
-            </span>
-            <div style={{ display: 'flex', gap: 0 }}>
-              {(['mtoon', 'pbr', 'apbr'] as ShaderKind[]).map((s, i, arr) => {
-                const active = shader === s;
-                const disabled = s === 'mtoon' && !slot.supportsMToon;
-                return (
-                  <button
-                    key={s}
-                    disabled={disabled}
-                    title={t(SHADER_TIP_KEY[s])}
-                    onClick={() => patch({ shader: s }, true)}
-                    style={{
-                      background: active ? '#1a3a5a' : '#1e1e1e',
-                      border: '1px solid #3a3a3a',
-                      color: disabled ? '#555' : active ? '#cde' : '#aaa',
-                      padding: '3px 10px',
-                      fontSize: 11,
-                      cursor: disabled ? 'not-allowed' : 'pointer',
-                      borderRadius:
-                        i === 0
-                          ? '4px 0 0 4px'
-                          : i === arr.length - 1
-                            ? '0 4px 4px 0'
-                            : 0,
-                      marginLeft: i === 0 ? 0 : -1,
-                    }}
-                  >
-                    {t(SHADER_LABEL_KEY[s])}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Overlapping params */}
-          {colorRow(t('material.baseColor'), 'baseColor', d.baseColor)}
-          {/* Emissive group — help on the color label (one affordance for color+intensity) */}
-          <div style={matRow}>
-            <span
-              style={{
-                ...matLabel,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-              }}
-            >
-              {t('material.emissive')}
-              <HelpButton
-                topic="materials"
-                anchor="emissive"
-                tip={t('help.matEmissive')}
-                size={12}
-              />
-            </span>
-            <ColorPicker
-              value={val('emissive', d.emissive)}
-              onPreview={(v) =>
-                patch({ emissive: v } as Partial<MaterialOverride>, false)
-              }
-              onChange={(v) =>
-                patch({ emissive: v } as Partial<MaterialOverride>, true)
-              }
-              width={32}
-              height={22}
-            />
-          </div>
-          {sliderRow(
-            t('material.emissiveInt'),
-            'emissiveIntensity',
-            d.emissiveIntensity,
-            0,
-            5,
-            0.01,
-            2
-          )}
-          <div style={matRow}>
-            <span style={matLabel}>{t('material.emissiveMap')}</span>
-            <select
-              value={val('emissiveMapMode', 'original')}
-              onChange={(e) =>
-                patch(
-                  { emissiveMapMode: e.target.value as EmissiveMapMode },
-                  true
-                )
-              }
-              style={{
-                background: '#2a2a2a',
-                border: '1px solid #3a3a3a',
-                color: '#e0e0e0',
-                borderRadius: 4,
-                padding: '3px 6px',
-                fontSize: 11,
-              }}
-            >
-              <option value="original">
-                {t('material.emissiveMapOriginal')}
-              </option>
-              <option value="flat">{t('material.emissiveMapFlat')}</option>
-              <option value="albedo">{t('material.emissiveMapAlbedo')}</option>
-            </select>
-          </div>
-          {d.hasNormalMap &&
-            sliderRow(
-              t('material.normalScale'),
-              'normalScale',
-              d.normalScale,
-              0,
-              2,
-              0.01,
-              2
-            )}
-          {sliderRow(
-            t('material.normalSmoothing'),
-            'normalSmoothing',
-            0,
-            0,
-            1,
-            0.01,
-            2
-          )}
-          <div style={matRow}>
-            <span style={matLabel}>{t('material.flatShading')}</span>
-            <input
-              type="checkbox"
-              checked={val('flatShading', d.flatShading)}
-              onChange={(e) => patch({ flatShading: e.target.checked }, true)}
-            />
-          </div>
-          <div style={matRow}>
-            <span style={matLabel}>{t('material.doubleSided')}</span>
-            <input
-              type="checkbox"
-              checked={val('doubleSided', d.doubleSided)}
-              onChange={(e) => patch({ doubleSided: e.target.checked }, true)}
-            />
-          </div>
-          <div style={matRow}>
-            <span style={matLabel}>{t('material.alphaMode')}</span>
-            <select
-              value={alphaMode}
-              onChange={(e) =>
-                patch({ alphaMode: e.target.value as AlphaMode }, true)
-              }
-              style={{
-                background: '#2a2a2a',
-                border: '1px solid #3a3a3a',
-                color: '#e0e0e0',
-                borderRadius: 4,
-                padding: '3px 6px',
-                fontSize: 11,
-              }}
-            >
-              <option value="opaque">{t('material.alphaModeOpaque')}</option>
-              <option value="mask">{t('material.alphaModeMask')}</option>
-              <option value="blend">{t('material.alphaModeBlend')}</option>
-            </select>
-          </div>
-          {alphaMode === 'mask' &&
-            sliderRow(
-              t('material.alphaCutoff'),
-              'alphaCutoff',
-              d.alphaCutoff,
-              0,
-              1,
-              0.01,
-              2
-            )}
-          {sliderRow(
-            t('material.opacity'),
-            'opacity',
-            d.opacity,
-            0,
-            1,
-            0.01,
-            2
-          )}
-
-          {/* MToon-only */}
-          {shader === 'mtoon' && (
-            <>
-              {colorRow(t('material.shadeColor'), 'shadeColor', d.shadeColor)}
-              {sliderRow(
-                t('material.shadingShift'),
-                'shadingShiftFactor',
-                d.shadingShiftFactor,
-                -1,
-                1,
-                0.01,
-                2
-              )}
-              {sliderRow(
-                t('material.shadingToony'),
-                'shadingToonyFactor',
-                d.shadingToonyFactor,
-                0,
-                1,
-                0.01,
-                2
-              )}
-              {sliderRow(
-                t('material.giEqualize'),
-                'giEqualization',
-                d.giEqualization,
-                0,
-                1,
-                0.01,
-                2
-              )}
-              {colorRow(t('material.matcap'), 'matcapColor', d.matcapColor)}
-              {colorRow(t('material.rimColor'), 'rimColor', d.rimColor)}
-              {sliderRow(
-                t('material.rimMix'),
-                'rimLightingMix',
-                d.rimLightingMix,
-                0,
-                1,
-                0.01,
-                2
-              )}
-              {sliderRow(
-                t('material.rimFresnel'),
-                'rimFresnelPower',
-                d.rimFresnelPower,
-                0,
-                50,
-                0.1,
-                1
-              )}
-              {sliderRow(
-                t('material.rimLift'),
-                'rimLift',
-                d.rimLift,
-                0,
-                1,
-                0.01,
-                2
-              )}
-              {d.hasOutline && (
-                <>
-                  {sliderRow(
-                    t('material.outlineWidth'),
-                    'outlineWidth',
-                    d.outlineWidth,
-                    0,
-                    0.05,
-                    0.001,
-                    3
-                  )}
-                  {colorRow(
-                    t('material.outlineColor'),
-                    'outlineColor',
-                    d.outlineColor
-                  )}
-                  {sliderRow(
-                    t('material.outlineMix'),
-                    'outlineLightingMix',
-                    d.outlineLightingMix,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                </>
-              )}
-            </>
-          )}
-
-          {/* PBR + APBR shared */}
-          {isStandard && (
-            <>
-              {/* Roughness + Metalness group — one ? on roughness label */}
-              <div style={matRow}>
-                <span
-                  style={{
-                    ...matLabel,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('material.roughness')}
-                  <HelpButton
-                    topic="materials"
-                    anchor="metalrough"
-                    tip={t('help.matMetalRough')}
-                    size={12}
-                  />
-                </span>
-                <SliderInput
-                  value={val('roughness', d.roughness)}
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  precision={2}
-                  style={{ flex: 1 }}
-                  onChange={(v) =>
-                    patch({ roughness: v } as Partial<MaterialOverride>, false)
-                  }
-                  onCommit={(v) =>
-                    patch({ roughness: v } as Partial<MaterialOverride>, true)
-                  }
-                />
-              </div>
-              {sliderRow(
-                t('material.metalness'),
-                'metalness',
-                d.metalness,
-                0,
-                1,
-                0.01,
-                2
-              )}
-              <div style={matRow}>
-                <span
-                  style={{
-                    ...matLabel,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('material.envIntensity')}
-                  <HelpButton
-                    topic="materials"
-                    anchor="env"
-                    tip={t('help.matEnv')}
-                    size={12}
-                  />
-                </span>
-                <SliderInput
-                  value={val('envMapIntensity', d.envMapIntensity)}
-                  min={0}
-                  max={3}
-                  step={0.01}
-                  precision={2}
-                  style={{ flex: 1 }}
-                  onChange={(v) =>
-                    patch(
-                      { envMapIntensity: v } as Partial<MaterialOverride>,
-                      false
-                    )
-                  }
-                  onCommit={(v) =>
-                    patch(
-                      { envMapIntensity: v } as Partial<MaterialOverride>,
-                      true
-                    )
-                  }
-                />
-              </div>
-            </>
-          )}
-
-          {/* APBR-only advanced lobes (MeshPhysicalMaterial) */}
-          {shader === 'apbr' && (
-            <>
-              <div
-                onClick={() => setAdvOpen((o) => !o)}
-                style={{
-                  ...matRow,
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  color: '#888',
-                  fontSize: 10,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  marginTop: 4,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 9,
-                    color: '#666',
-                    display: 'inline-block',
-                    transform: advOpen ? 'rotate(90deg)' : 'none',
-                  }}
-                >
-                  ▶
-                </span>
-                {t('material.advanced')}
-                <span
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ display: 'inline-flex', alignItems: 'center' }}
-                >
-                  <HelpButton
-                    topic="materials"
-                    anchor="advanced"
-                    tip={t('help.matAdvanced')}
-                    size={12}
-                  />
-                </span>
-              </div>
-              {advOpen && (
-                <>
-                  {sliderRow(
-                    t('material.specular'),
-                    'specularIntensity',
-                    d.specularIntensity,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {colorRow(
-                    t('material.specularTint'),
-                    'specularColor',
-                    d.specularColor
-                  )}
-                  {sliderRow(
-                    t('material.clearcoat'),
-                    'clearcoat',
-                    d.clearcoat,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.clearcoatRoughness'),
-                    'clearcoatRoughness',
-                    d.clearcoatRoughness,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.sheen'),
-                    'sheen',
-                    d.sheen,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.sheenRoughness'),
-                    'sheenRoughness',
-                    d.sheenRoughness,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {colorRow(
-                    t('material.sheenColor'),
-                    'sheenColor',
-                    d.sheenColor
-                  )}
-                  {sliderRow(
-                    t('material.transmission'),
-                    'transmission',
-                    d.transmission,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.thickness'),
-                    'thickness',
-                    d.thickness,
-                    0,
-                    5,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.ior'),
-                    'ior',
-                    d.ior,
-                    1,
-                    2.333,
-                    0.001,
-                    3
-                  )}
-                  {colorRow(
-                    t('material.attenuation'),
-                    'attenuationColor',
-                    d.attenuationColor
-                  )}
-                  {sliderRow(
-                    t('material.attenuationDist'),
-                    'attenuationDistance',
-                    d.attenuationDistance,
-                    0,
-                    5,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.iridescence'),
-                    'iridescence',
-                    d.iridescence,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                  {sliderRow(
-                    t('material.iridescenceIor'),
-                    'iridescenceIor',
-                    d.iridescenceIor,
-                    1,
-                    2.333,
-                    0.001,
-                    3
-                  )}
-                  {sliderRow(
-                    t('material.anisotropy'),
-                    'anisotropy',
-                    d.anisotropy,
-                    0,
-                    1,
-                    0.01,
-                    2
-                  )}
-                </>
-              )}
-            </>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button
-              onClick={reset}
-              disabled={!ov}
-              title={t('material.resetTip')}
-              style={{
-                background: 'none',
-                border: '1px solid #3a3a3a',
-                color: ov ? '#c88' : '#555',
-                borderRadius: 4,
-                padding: '2px 10px',
-                fontSize: 11,
-                cursor: ov ? 'pointer' : 'default',
-              }}
-            >
-              {t('material.reset')}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The node's model or animation failed to load in the viewport: say which
- *  file and why (the loader's own message as a tooltip). */
-function NodeLoadErrors({ nodeId }: { nodeId: string }) {
-  const { t } = useTranslation('properties');
-  const errors = useLoadErrorStore((s) => s.errors[nodeId]);
-  if (!errors) return null;
-  return (
-    <>
-      {(['model', 'animation'] as const).map((slot) => {
-        const e = errors[slot];
-        if (!e) return null;
-        const file = decodeURIComponent(e.url.split('/').pop() ?? e.url);
-        return (
-          <div
-            key={slot}
-            className="vs-node-load-error"
-            role="alert"
-            title={e.detail}
-            style={{ marginTop: 4, fontSize: 11, color: '#f87171' }}
-          >
-            {t(`avatar.loadError.${slot}.${e.code}`, { file })}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/** Lists every material on the loaded VRM with per-material shader controls. */
-function MaterialSection({ node }: { node: StageObject }) {
-  const { t } = useTranslation('properties');
-  // Re-render when the VRM (re)loads. The materials slice is written LAST in the
-  // Viewport load path (after registerVrm), so when this fires the registry
-  // read below is guaranteed populated — the fix for the empty-until-reload bug.
-  const loadedMaterials = useEditorStore((s) => s.vrmMaterialsByNode[node.id]);
-  const modelFailed = useLoadErrorStore((s) => !!s.errors[node.id]?.model);
-  const vrm = getVrm(node.id);
-  if (!vrm || !loadedMaterials) {
-    return (
-      <CollapsibleSection fold="material.header" title={t('material.header')}>
-        <div style={{ fontSize: 11, color: '#555' }}>
-          {modelFailed ? t('material.modelFailed') : t('material.noModel')}
-        </div>
-      </CollapsibleSection>
-    );
-  }
-  const slots = getMaterialSlots(vrm);
-  if (slots.length === 0) return null;
-  return (
-    <CollapsibleSection
-      fold="material.header"
-      title={t('material.header')}
-      count={slots.length}
-    >
-      <div
-        style={{
-          fontSize: 10,
-          color: '#555',
-          lineHeight: 1.4,
-          marginBottom: 6,
-        }}
-      >
-        {t('material.toonHint')}
-      </div>
-      {slots.map((slot) => (
-        <MaterialRow key={slot.key} node={node} slot={slot} />
-      ))}
-    </CollapsibleSection>
   );
 }
 
@@ -1503,28 +344,19 @@ function CalibrationSection({
   });
 
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}
-    >
-      <div
-        style={{
-          fontSize: 10,
-          color: '#555',
-          textTransform: 'uppercase',
-          letterSpacing: 0.5,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        {t('calibration.header')}
+    <PropSection
+      fold="behavior.calibration"
+      title={t('calibration.header')}
+      help={
         <HelpButton
           topic="avatar"
           anchor="calibration"
           tip={t('help.calibration')}
+          size={12}
         />
-      </div>
-
+      }
+      bodyStyle={{ gap: 8 }}
+    >
       {flash && (
         <div
           style={{
@@ -1606,7 +438,7 @@ function CalibrationSection({
           {t('calibration.resetAll')}
         </button>
       )}
-    </div>
+    </PropSection>
   );
 }
 
@@ -2251,29 +1083,6 @@ const VRM_EXPR_PRESETS = [
   'lookRight',
 ];
 
-/** Asset metadata (bones / materials / morph targets / expressions) for a
- *  node's model file, matched by stored path. Null when the node has no model
- *  or the asset predates metadata extraction. */
-function assetMetaForNode(
-  filePath: string | null | undefined,
-  assets: AssetFile[]
-): AssetFile['metadata'] {
-  if (!filePath) return null;
-  return assets.find((a) => a.url === filePath)?.metadata ?? null;
-}
-
-/** Prefer the live VRM list (exact for the loaded instance); fall back to the
- *  upload-time metadata list so name pickers populate even before / without the
- *  viewport loading the model (avatar in a non-active scene, just after a swap). */
-function liveOrMetaList(
-  live: string[] | undefined,
-  meta: AssetFile['metadata'],
-  key: 'bones' | 'materials' | 'morphTargets' | 'expressions'
-): string[] {
-  if (live && live.length) return live;
-  return meta?.[key] ?? [];
-}
-
 function VmcReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
   const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
@@ -2369,124 +1178,18 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
-          {t('vmc.host')}
-        </span>
+      <LabelRow label={t('vmc.host')}>
         <input style={inputStyle} {...hostField.bind()} placeholder="0.0.0.0" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
-          {t('vmc.port')}
-        </span>
-        <NumInput
-          value={port}
-          step={1}
-          min={1}
-          max={65535}
-          precision={0}
-          style={{ flex: 1 }}
-          onChange={(v) =>
-            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
-          }
-          onCommit={(v) => save({ port: Math.round(v) })}
-        />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
-          {t('vmc.blend')}
-        </span>
-        <select
-          style={{ ...inputStyle, cursor: 'pointer' }}
-          value={blendMode}
-          onChange={(e) => save({ blendMode: e.target.value })}
-        >
-          <option value="override">{t('vmc.blendOverride')}</option>
-          <option value="additive">{t('vmc.blendAdditive')}</option>
-        </select>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
-          {t('vmc.mirror')}
-        </span>
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            cursor: 'pointer',
-            fontSize: 12,
-            color: '#ccc',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={mirror}
-            onChange={(e) => save({ mirror: e.target.checked })}
-            style={{ cursor: 'pointer' }}
-          />
-          {t('vmc.flipLR')}
-        </label>
-      </div>
-
-      {/* "Idle after" moved to the avatar node's properties (Idle fallback) —
-          it describes the avatar's transition, not this receiver, and every
-          tracking source on the node now shares the one setting. */}
-
-      {comp.kind !== 'vmc_receiver_2d' && (
-        <EyeRangeSettings comp={comp} defaultEnabled={false} />
-      )}
-
-      {/* Face mappers */}
-      <div
-        style={{
-          fontSize: 10,
-          color: '#666',
-          textTransform: 'uppercase',
-          letterSpacing: 0.4,
-          marginTop: 4,
-        }}
-      >
-        {t('vmc.faceMappersHeader')}
-      </div>
-      <EmotionOverrideNote nodeId={comp.nodeId} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
-          <MapperSection
-            key={id}
-            fold={`mapper:${comp.id}:${id}`}
-            nodeId={id}
-            label={label}
-            builtinMapping={builtinMapping}
-            config={mapperConfigs[id]}
-            onSave={saveMapperNode}
-            targetSuggestions={
-              idx === 0
-                ? fclSuggestions
-                : idx === 1
-                  ? exprSuggestions
-                  : passSuggestions
-            }
-          />
-        ))}
-      </div>
-
-      {/* Local IPs */}
+      </LabelRow>
+      {/* This machine's addresses, right under Host: click one to bind to it. */}
       {localIps.length > 0 && (
-        <div style={{ marginTop: 4 }}>
+        <UnderControl>
           <div
-            style={{
-              fontSize: 10,
-              color: '#666',
-              marginBottom: 5,
-              textTransform: 'uppercase',
-              letterSpacing: 0.4,
-            }}
+            role="group"
+            aria-label={t('vmc.localIpsHeader')}
+            title={t('vmc.localIpsHeader')}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}
           >
-            {t('vmc.localIpsHeader')}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {localIps.map((ip) => (
               <button
                 key={ip}
@@ -2507,16 +1210,86 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
               </button>
             ))}
           </div>
-        </div>
+        </UnderControl>
       )}
+      <LabelRow label={t('vmc.port')}>
+        <NumInput
+          value={port}
+          step={1}
+          min={1}
+          max={65535}
+          precision={0}
+          style={{ flex: 1 }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
+          }
+          onCommit={(v) => save({ port: Math.round(v) })}
+        />
+      </LabelRow>
+      <LabelRow label={t('vmc.blend')}>
+        <select
+          style={{ ...inputStyle, cursor: 'pointer', minWidth: 0 }}
+          value={blendMode}
+          onChange={(e) => save({ blendMode: e.target.value })}
+        >
+          <option value="override">{t('vmc.blendOverride')}</option>
+          <option value="additive">{t('vmc.blendAdditive')}</option>
+        </select>
+      </LabelRow>
+      <LabelRow label={t('vmc.mirror')}>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            cursor: 'pointer',
+            fontSize: 12,
+            color: '#ccc',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={mirror}
+            onChange={(e) => save({ mirror: e.target.checked })}
+            style={{ cursor: 'pointer' }}
+          />
+          {t('vmc.flipLR')}
+        </label>
+      </LabelRow>
 
-      <div
-        style={{ fontSize: 10, color: '#555', lineHeight: 1.4, marginTop: 2 }}
-      >
+      {/* "Idle after" moved to the avatar node's properties (Idle fallback) —
+          it describes the avatar's transition, not this receiver, and every
+          tracking source on the node now shares the one setting. */}
+
+      <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
         {t('vmc.compatHint', { port })}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
+      {comp.kind !== 'vmc_receiver_2d' && (
+        <GazeSection comp={comp} defaultEnabled={false} />
+      )}
+
+      <FaceMappersSection nodeId={comp.nodeId}>
+        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
+          <MapperSection
+            key={id}
+            fold={`mapper:${comp.id}:${id}`}
+            nodeId={id}
+            label={label}
+            builtinMapping={builtinMapping}
+            config={mapperConfigs[id]}
+            onSave={saveMapperNode}
+            targetSuggestions={
+              idx === 0
+                ? fclSuggestions
+                : idx === 1
+                  ? exprSuggestions
+                  : passSuggestions
+            }
+          />
+        ))}
+      </FaceMappersSection>
+
       {/*
         This panel serves both vmc_receiver and vmc_receiver_2d. The 2D pipeline
         has no skeleton, so it has no arm IK stage and its graph id carries the
@@ -2531,6 +1304,26 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         arms={comp.kind !== 'vmc_receiver_2d'}
       />
     </div>
+  );
+}
+
+/** The Face mappers section of a tracking receiver: the note on what
+ *  Emotion Detection replaces, then the mapper cards. */
+function FaceMappersSection({
+  nodeId,
+  children,
+}: {
+  nodeId: string;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation('properties');
+  return (
+    <PropSection fold="behavior.faceMappers" title={t('vmc.faceMappersHeader')}>
+      <EmotionOverrideNote nodeId={nodeId} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {children}
+      </div>
+    </PropSection>
   );
 }
 
@@ -3133,7 +1926,6 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
         {t('learned.cameraHint')}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
       <CalibrationSection comp={comp} graphPrefix="learned-tracker:" arms />
     </div>
   );
@@ -3390,42 +2182,6 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {t('ifm.axesHint')}
       </div>
 
-      <EyeRangeSettings comp={comp} defaultEnabled={true} />
-
-      {/* Face mappers */}
-      <div
-        style={{
-          fontSize: 10,
-          color: '#666',
-          textTransform: 'uppercase',
-          letterSpacing: 0.4,
-          marginTop: 4,
-        }}
-      >
-        {t('vmc.faceMappersHeader')}
-      </div>
-      <EmotionOverrideNote nodeId={comp.nodeId} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
-          <MapperSection
-            key={id}
-            fold={`mapper:${comp.id}:${id}`}
-            nodeId={id}
-            label={label}
-            builtinMapping={builtinMapping}
-            config={mapperConfigs[id]}
-            onSave={saveMapperNode}
-            targetSuggestions={
-              idx === 0
-                ? fclSuggestions
-                : idx === 1
-                  ? exprSuggestions
-                  : passSuggestions
-            }
-          />
-        ))}
-      </div>
-
       {/* Local IPs — the address to type into the app when not using Device IP */}
       {localIps.length > 0 && (
         <div style={{ marginTop: 4 }}>
@@ -3467,7 +2223,29 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {t('ifm.compatHint', { port })}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
+      <GazeSection comp={comp} defaultEnabled={true} />
+
+      <FaceMappersSection nodeId={comp.nodeId}>
+        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
+          <MapperSection
+            key={id}
+            fold={`mapper:${comp.id}:${id}`}
+            nodeId={id}
+            label={label}
+            builtinMapping={builtinMapping}
+            config={mapperConfigs[id]}
+            onSave={saveMapperNode}
+            targetSuggestions={
+              idx === 0
+                ? fclSuggestions
+                : idx === 1
+                  ? exprSuggestions
+                  : passSuggestions
+            }
+          />
+        ))}
+      </FaceMappersSection>
+
       <CalibrationSection
         comp={comp}
         graphPrefix="ifacialmocap-pipeline:"
@@ -6114,6 +4892,60 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
   }
 }
 
+/** A selected behavior's panel (PROP-11): replaces the node's panel while the
+ *  behavior is selected. "← <owner>" goes back to the node (or scene) the
+ *  behavior belongs to — `behavior.nodeId`, not the selected node, which can
+ *  be a different one. */
+function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
+  const { t } = useTranslation('properties');
+  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const nodes = useSceneNodes();
+  const scenes = useScenes();
+  const ct = behaviorKinds.find((k) => k.kind === behavior.kind);
+  const label = t(`kinds:behavior.${behavior.kind}.label`, {
+    defaultValue: ct?.label ?? behavior.kind,
+  });
+  const description = t(`kinds:behavior.${behavior.kind}.description`, {
+    defaultValue: ct?.description ?? '',
+  });
+  const ownerNode = nodes.find((n) => n.id === behavior.nodeId);
+  const ownerScene = ownerNode
+    ? undefined
+    : scenes.find((s) => s.id === behavior.nodeId);
+  const owner = ownerNode
+    ? {
+        name: ownerNode.name,
+        onBack: () => useEditorStore.getState().selectNode(ownerNode.id),
+      }
+    : ownerScene
+      ? {
+          name: ownerScene.name,
+          onBack: () => {
+            const st = useEditorStore.getState();
+            // As the scene row's click: selectNode(null) also drops the
+            // behavior, so no node stays selected behind scene settings.
+            st.selectNode(null);
+            st.setActiveScene(ownerScene.id);
+            st.setSceneSelected(true);
+          },
+        }
+      : null;
+  return (
+    <>
+      <BehaviorHeader
+        behavior={behavior}
+        label={label}
+        description={description}
+        owner={owner}
+      />
+      <div style={{ marginTop: 12 }}>
+        {ct?.hasGraph && <BehaviorGraphBar behavior={behavior} label={label} />}
+        <BehaviorProps comp={behavior} />
+      </div>
+    </>
+  );
+}
+
 // ---------- Camera effect property panel ----------
 
 /** Maps effect kind → the matching doc anchor in camera-effects.md */
@@ -7141,143 +5973,146 @@ function Live2DProperties({ node }: { node: StageObject }) {
 
   return (
     <>
-      <div
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
+      <PropSection
+        fold="live2d.header"
+        title={t('live2d.header')}
+        help={
+          <HelpButton
+            topic="live2d"
+            anchor="settings"
+            tip={t('help.live2dSettings')}
+          />
+        }
+        bodyStyle={{ display: 'block' }}
       >
-        {t('live2d.header')}
-        <HelpButton
-          topic="live2d"
-          anchor="settings"
-          tip={t('help.live2dSettings')}
-        />
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {row(
-          t('live2d.model'),
-          <select
-            style={sel}
-            value={(lc.modelUrl as string) ?? ''}
-            onChange={(e) => saveLc({ modelUrl: e.target.value || null })}
-          >
-            <option value="">{t('live2d.noModel')}</option>
-            <AssetOptions assets={live2dAssets} optionValue={(a) => a.url} />
-          </select>
-        )}
-        <span style={{ fontSize: 11, color: '#666' }}>
-          {t('live2d.uploadHint')}
-        </span>
-        <EffectRow
-          label={t('live2d.scale')}
-          cfg={lc}
-          field="scale"
-          step={0.05}
-          min={0.01}
-          onSave={saveLc}
-        />
-        <EffectRow
-          label={t('live2d.width')}
-          cfg={lc}
-          field="width"
-          step={0.1}
-          min={0.01}
-          onSave={saveLc}
-        />
-        <EffectRow
-          label={t('live2d.height')}
-          cfg={lc}
-          field="height"
-          step={0.1}
-          min={0.01}
-          onSave={saveLc}
-        />
-        {row(
-          t('live2d.facing'),
-          <select
-            style={sel}
-            value={(lc.facing as string) ?? 'screen'}
-            onChange={(e) => saveLc({ facing: e.target.value })}
-          >
-            <option value="screen">{t('live2d.facingScreen')}</option>
-            <option value="world">{t('live2d.facingWorld')}</option>
-          </select>
-        )}
-        {row(
-          t('live2d.autoBlink'),
-          <input
-            type="checkbox"
-            checked={Boolean(lc.autoBlink)}
-            onChange={(e) => saveLc({ autoBlink: e.target.checked })}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {row(
+            t('live2d.model'),
+            <select
+              style={sel}
+              value={(lc.modelUrl as string) ?? ''}
+              onChange={(e) => saveLc({ modelUrl: e.target.value || null })}
+            >
+              <option value="">{t('live2d.noModel')}</option>
+              <AssetOptions assets={live2dAssets} optionValue={(a) => a.url} />
+            </select>
+          )}
+          <span style={{ fontSize: 11, color: '#666' }}>
+            {t('live2d.uploadHint')}
+          </span>
+          <EffectRow
+            label={t('live2d.scale')}
+            cfg={lc}
+            field="scale"
+            step={0.05}
+            min={0.01}
+            onSave={saveLc}
           />
-        )}
-        {row(
-          t('live2d.autoBreath'),
-          <input
-            type="checkbox"
-            checked={Boolean(lc.autoBreath)}
-            onChange={(e) => saveLc({ autoBreath: e.target.checked })}
+          <EffectRow
+            label={t('live2d.width')}
+            cfg={lc}
+            field="width"
+            step={0.1}
+            min={0.01}
+            onSave={saveLc}
           />
-        )}
+          <EffectRow
+            label={t('live2d.height')}
+            cfg={lc}
+            field="height"
+            step={0.1}
+            min={0.01}
+            onSave={saveLc}
+          />
+          {row(
+            t('live2d.facing'),
+            <select
+              style={sel}
+              value={(lc.facing as string) ?? 'screen'}
+              onChange={(e) => saveLc({ facing: e.target.value })}
+            >
+              <option value="screen">{t('live2d.facingScreen')}</option>
+              <option value="world">{t('live2d.facingWorld')}</option>
+            </select>
+          )}
+          {row(
+            t('live2d.autoBlink'),
+            <input
+              type="checkbox"
+              checked={Boolean(lc.autoBlink)}
+              onChange={(e) => saveLc({ autoBlink: e.target.checked })}
+            />
+          )}
+          {row(
+            t('live2d.autoBreath'),
+            <input
+              type="checkbox"
+              checked={Boolean(lc.autoBreath)}
+              onChange={(e) => saveLc({ autoBreath: e.target.checked })}
+            />
+          )}
 
-        {licenseAccepted === false && (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              padding: 8,
-              background: '#2a2418',
-              border: '1px solid #4a3a1a',
-              borderRadius: 4,
-            }}
-          >
-            <span style={{ fontSize: 11, color: '#d9b873' }}>
-              {t('live2d.licenseText')}{' '}
-              <a
-                href="https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#e0c080' }}
-              >
-                {t('live2d.licenseProprietary')}
-              </a>
-              {' · '}
-              <a
-                href="https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#e0c080' }}
-              >
-                {t('live2d.licenseOpen')}
-              </a>
-            </span>
-            <button
-              disabled={licenseBusy}
-              onClick={acceptLicense}
+          {licenseAccepted === false && (
+            <div
               style={{
-                ...sel,
-                cursor: licenseBusy ? 'default' : 'pointer',
-                color: '#f0d090',
-                borderColor: '#6a5a2a',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                padding: 8,
+                background: '#2a2418',
+                border: '1px solid #4a3a1a',
+                borderRadius: 4,
               }}
             >
-              {licenseBusy
-                ? t('live2d.licenseSaving')
-                : t('live2d.licenseAccept')}
-            </button>
-          </div>
-        )}
-        {licenseAccepted === true && (
-          <span style={{ fontSize: 11, color: '#5a9e5a' }}>
-            {t('live2d.licenseAccepted')}
-          </span>
-        )}
+              <span style={{ fontSize: 11, color: '#d9b873' }}>
+                {t('live2d.licenseText')}{' '}
+                <a
+                  href="https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#e0c080' }}
+                >
+                  {t('live2d.licenseProprietary')}
+                </a>
+                {' · '}
+                <a
+                  href="https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#e0c080' }}
+                >
+                  {t('live2d.licenseOpen')}
+                </a>
+              </span>
+              <button
+                disabled={licenseBusy}
+                onClick={acceptLicense}
+                style={{
+                  ...sel,
+                  cursor: licenseBusy ? 'default' : 'pointer',
+                  color: '#f0d090',
+                  borderColor: '#6a5a2a',
+                }}
+              >
+                {licenseBusy
+                  ? t('live2d.licenseSaving')
+                  : t('live2d.licenseAccept')}
+              </button>
+            </div>
+          )}
+          {licenseAccepted === true && (
+            <span style={{ fontSize: 11, color: '#5a9e5a' }}>
+              {t('live2d.licenseAccepted')}
+            </span>
+          )}
+        </div>
+      </PropSection>
 
-        <div style={sectionHeader}>{t('live2d.paramMapping')}</div>
+      <PropSection
+        fold="live2d.paramMapping"
+        title={t('live2d.paramMapping')}
+        bodyStyle={{ gap: 8 }}
+      >
         {modelParams.length === 0 ? (
           <span style={{ fontSize: 11, color: '#666' }}>
             {t('live2d.paramNoModel')}
@@ -7291,7 +6126,9 @@ function Live2DProperties({ node }: { node: StageObject }) {
             </datalist>
             {mappedIds.length === 0 && (
               <span style={{ fontSize: 11, color: '#666' }}>
-                {t('live2d.paramNoOverrides', { count: modelParams.length })}
+                {t('live2d.paramNoOverrides', {
+                  count: modelParams.length,
+                })}
               </span>
             )}
             {mappedIds.map((pid) => {
@@ -7386,7 +6223,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
         <span style={{ fontSize: 11, color: '#666' }}>
           {t('live2d.paramFooter')}
         </span>
-      </div>
+      </PropSection>
     </>
   );
 }
@@ -7402,11 +6239,6 @@ export function PropertiesPanel({
   const {
     selectedNodeId,
     selectedBehaviorId,
-    fbxDebugVisible,
-    setFbxDebugVisible,
-    vrmExpressionsByNode,
-    vrmMorphTargetsByNode,
-    behaviorKinds,
     selectedEffect,
     activeSceneId,
     sceneSelected,
@@ -7415,6 +6247,7 @@ export function PropertiesPanel({
     leftTab,
     activeLogicId,
     selectedGraphWire,
+    selectedSignalNodeId,
   } = useEditorStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
@@ -7425,9 +6258,14 @@ export function PropertiesPanel({
     useCollection<Behavior>('behavior'),
     selectedBehaviorId ?? ''
   );
+  // The logic node the inspector would show is in the open graph's document.
+  const activeLogicRecord = useLogicRecord(activeLogicId ?? '');
+  const hasInspectedNode =
+    !!selectedSignalNodeId &&
+    !!activeLogicRecord?.descriptor.nodes.some(
+      (n) => n.id === selectedSignalNodeId
+    );
   const activeScene = scenes.find((s) => s.id === activeSceneId) ?? null;
-  const animAssets: AssetFile[] = assets.filter((a) => a.kind === 'animation');
-  const modelAssets: AssetFile[] = assets.filter((a) => a.kind === 'model');
   // With its live transform: the transform fields follow a drag in progress.
   const node = useSceneNode(embeddedNodeId ?? selectedNodeId) ?? null;
   const embedded = embeddedNodeId != null;
@@ -7443,11 +6281,7 @@ export function PropertiesPanel({
       !!ids && ids.length > 1 && ids.includes(s.selectedComposeLayerId ?? '')
     );
   });
-  const animationClips = useAnimationClips();
   const selectedBehavior = selectedBehaviorDoc ?? null;
-  const selectedCompType = selectedBehavior
-    ? behaviorKinds.find((ct) => ct.kind === selectedBehavior.kind)
-    : null;
   const selectedNodeEffects = useCameraEffects(selectedEffect?.nodeId);
   const selectedEffectRecord = selectedEffect
     ? selectedNodeEffects.find((e) => e.kind === selectedEffect.kind)
@@ -7459,11 +6293,6 @@ export function PropertiesPanel({
     ? CAMERA_EFFECT_KINDS.find((k) => k.kind === selectedEffect.kind)
     : null;
 
-  const { canRecord, recordKeyframe, recordKeyframes } = useTrackClipRecorder();
-  // Bound straight to the node's mesh doc: no draft state, no re-sync effect,
-  // and (unlike the old `useState` + `[node.id]` effect) it tracks renames from
-  // other tabs live instead of going stale until the node is reselected.
-  const nameField = useMeshField<string>(node?.id ?? '', 'name', '');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const focusNameNonce = useEditorStore((s) => s.focusNameNonce);
   const lastFocusNonce = useRef(focusNameNonce);
@@ -7483,66 +6312,10 @@ export function PropertiesPanel({
     });
   }, [focusNameNonce]);
 
-  // Idle animation, resolved across the legacy (components.animation.idleUrl)
-  // and content-addressed (properties.animation.idle.clipId) shapes. Editing
-  // always writes the legacy shape and clears the migrated idle, so the
-  // Viewport re-derives a fresh clip id (one edit path; collab-correct once
-  // migrated). The clip-id url resolves through the synced animation_clips.
-  const idleProp = (
-    node?.properties as
-      | { animation?: { idle?: { clipId?: string; speed?: number } } }
-      | undefined
-  )?.animation?.idle;
-  const legacyIdle = node?.components?.animation as
-    | { idleUrl?: string; speed?: number }
-    | undefined;
-  const idleUrlDisplay =
-    (idleProp?.clipId
-      ? animationClips[idleProp.clipId]?.sourceFilePath
-      : undefined) ??
-    legacyIdle?.idleUrl ??
-    '';
-  const idleSpeedDisplay = legacyIdle?.speed ?? idleProp?.speed ?? 1;
-  const writeIdle = (idleUrl: string | null, speed: number) => {
-    if (!node) return;
-    // Both fields in one op: retiring the legacy `components.animation` slot
-    // and clearing the new `properties.animation.idle` are one edit, so they
-    // must also be one undo step.
-    commitNodePatch(node.id, {
-      components: { animation: idleUrl ? { idleUrl, speed } : undefined },
-      properties: { animation: { idle: undefined } },
-    } as Partial<StageObject>);
-  };
-
-  // Base animation — the loop live tracking stacks onto (see the stacking
-  // composition in Viewport). Stored as a raw url slot under
-  // properties.animation.base; falls back to the idle when unset.
-  const baseProp = (
-    node?.properties as
-      | {
-          animation?: {
-            base?: { clipId?: string; url?: string; speed?: number };
-          };
-        }
-      | undefined
-  )?.animation?.base;
-  const baseUrlDisplay =
-    (baseProp?.clipId
-      ? animationClips[baseProp.clipId]?.sourceFilePath
-      : undefined) ??
-    baseProp?.url ??
-    '';
-  const baseSpeedDisplay = baseProp?.speed ?? 1;
-  const writeBase = (url: string | null, speed: number) => {
-    if (!node) return;
-    commitNodePath(
-      node.id,
-      'properties.animation.base',
-      url ? { url, speed } : undefined
-    );
-  };
-
-  const panelShell = (children: React.ReactNode) => (
+  const panelShell = (
+    children: React.ReactNode,
+    padding: string = '14px 16px'
+  ) => (
     <div
       style={{
         width: 280,
@@ -7554,7 +6327,7 @@ export function PropertiesPanel({
         color: '#e0e0e0',
       }}
     >
-      <div style={{ padding: '14px 16px' }}>{children}</div>
+      <div style={{ padding }}>{children}</div>
     </div>
   );
 
@@ -7594,7 +6367,12 @@ export function PropertiesPanel({
         : null;
       if (selectedComposeLayer) {
         return panelShell(
-          <ComposeLayerProperties layer={selectedComposeLayer} />
+          // Keyed per layer: another layer gets fresh fields, so an open
+          // formula window closes and restores the layer it was opened on.
+          <ComposeLayerProperties
+            key={selectedComposeLayer.id}
+            layer={selectedComposeLayer}
+          />
         );
       }
       // No layer selected → show the active compose scene's own settings
@@ -7610,13 +6388,20 @@ export function PropertiesPanel({
       return emptyState(t('emptyState.selectLayer'));
     }
 
-    // Graphs tab: signal nodes are edited inline on the canvas, so the right
-    // inspector has nothing node-shaped to show here. Only claim a graph is being
-    // edited once one is actually open, otherwise the hint contradicts the
-    // canvas' "select or create a graph" prompt.
+    // Graphs tab: one selected node shows the node inspector (B18), a selected
+    // wire its From / Into panel. With none — or several nodes — the hint;
+    // only claim a graph is being edited once one is actually open, otherwise
+    // the hint contradicts the canvas' "select or create a graph" prompt.
     if (leftTab === 'graphs') {
       if (activeLogicId && selectedGraphWire)
         return panelShell(<GraphWireProperties />);
+      if (activeLogicId && selectedSignalNodeId && hasInspectedNode)
+        return panelShell(
+          <SignalNodeProperties
+            graphId={activeLogicId}
+            nodeId={selectedSignalNodeId}
+          />
+        );
       return emptyState(
         activeLogicId
           ? t('emptyState.graphsTab')
@@ -7684,6 +6469,17 @@ export function PropertiesPanel({
       );
     }
 
+    // A behavior selected: its own panel replaces the node's, with a way
+    // back to the node it belongs to (PROP-11). Several nodes selected keep
+    // the multi-selection panel.
+    if (selectedBehavior && !multiNodes) {
+      // The node panel's padding: its sections run edge to edge the same way.
+      return panelShell(
+        <SelectedBehaviorPanel behavior={selectedBehavior} />,
+        '12px 14px'
+      );
+    }
+
     if (sceneSelected && activeScene) {
       return panelShell(
         <SceneSettings
@@ -7700,7 +6496,7 @@ export function PropertiesPanel({
       );
     }
 
-    if (!node && !selectedBehavior) {
+    if (!node) {
       return (
         <div
           style={{
@@ -7720,103 +6516,11 @@ export function PropertiesPanel({
         </div>
       );
     }
-
-    // Component selected without a parent node selected — show a focused component panel.
-    if (!node && selectedBehavior && selectedCompType) {
-      return panelShell(
-        <>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 14,
-            }}
-          >
-            <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-              {(() => {
-                const I =
-                  BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
-                return <I size={18} />;
-              })()}
-            </span>
-            <div style={{ flex: 1 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: '#e0e0e0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                  defaultValue: selectedCompType.label,
-                })}
-                {selectedBehavior.kind === 'breathing' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="breathing"
-                    tip={t('help.breathing')}
-                  />
-                )}
-                {selectedBehavior.kind === 'pose_stylizer' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="stylized"
-                    tip={t('help.stylizedTracking')}
-                  />
-                )}
-                {selectedBehavior.kind === 'learned_tracker' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="learned"
-                    tip={t('help.learnedTracking')}
-                  />
-                )}
-                {selectedBehavior.kind === 'ifacialmocap_receiver' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="ifacialmocap"
-                    tip={t('help.ifacialmocap')}
-                  />
-                )}
-              </div>
-              <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                {t(`kinds:behavior.${selectedCompType.kind}.description`, {
-                  defaultValue: selectedCompType.description,
-                })}
-              </div>
-            </div>
-          </div>
-          {selectedCompType.hasGraph && (
-            <BehaviorGraphBar
-              behavior={selectedBehavior}
-              label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                defaultValue: selectedCompType.label,
-              })}
-            />
-          )}
-          <BehaviorProps comp={selectedBehavior} />
-        </>
-      );
-    }
   }
 
-  // At this point node is guaranteed to be non-null (component-only path handled above).
   if (!node) return null;
   if (!embedded && multiNodes && leftTab !== 'compose')
     return panelShell(<MultiSelectionProperties rtype="scene_node" />);
-
-  // The transform fields show the node as it is drawn: the document with a
-  // running gesture or tween laid over it (useSceneNode). A drag previews its
-  // fields; the commit writes only those fields.
-  const transform = getTransform(node);
-  const commitTransform = (fields: Partial<Transform>) =>
-    commitNodePatch(node.id, {
-      components: { transform: fields },
-    } as Partial<StageObject>);
 
   // Light and camera controls show the document's values (with defaults for
   // missing fields) and write only the field they edit (decided 2026-12-27: no
@@ -7848,571 +6552,175 @@ export function PropertiesPanel({
             }
       }
     >
-      {/* Header */}
-      {!embedded && (
-        <div
-          style={{ padding: '10px 14px', borderBottom: '1px solid #2a2a2a' }}
-        >
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: '#888',
-              textTransform: 'uppercase',
-              letterSpacing: 0.5,
-            }}
-          >
-            {t('header')}
-          </span>
-        </div>
-      )}
-
       <div style={{ padding: embedded ? 0 : '12px 14px' }}>
         {/* Name — one item's own; not shown when several are edited. */}
-        {!embedded && (
-          <>
-            <div style={sectionHeader}>{t('name')}</div>
-            <input
-              ref={nameInputRef}
-              className="vs-node-name"
-              style={textInput}
-              {...nameField.bind()}
-            />
-          </>
-        )}
-
-        {/* Kind badge — the palette's icon and translated kind name */}
-        <div style={{ marginTop: 10 }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              background: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              borderRadius: 4,
-              padding: '2px 8px',
-              fontSize: 11,
-              color: '#aaa',
-            }}
-          >
-            {(() => {
-              const KindIcon = NODE_KIND_ICON[node.kind];
-              return KindIcon ? <KindIcon size={12} /> : null;
-            })()}
-            {t(`kinds:node.${nodeKindI18nKey(node)}`, {
-              defaultValue: node.kind,
-            })}
-          </span>
-        </div>
+        {!embedded && <NameRow node={node} inputRef={nameInputRef} />}
 
         <div style={{ marginTop: 10 }}>
           <CompositePartNote rtype="scene_node" id={node.id} />
           <CompositeSettings rtype="scene_node" rootId={node.id} />
         </div>
 
-        {/* Transform — the multi-selection panel has its own. */}
-        {!embedded && (
+        {/* Avatars and models: Model and Animation come first. */}
+        {(node.kind === 'avatar' || node.kind === 'model') && (
           <>
-            <div
-              style={{
-                ...sectionHeader,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              {t('transform.header')}
-              <HelpButton topic="transform" tip={t('help.transform')} />
-            </div>
-
-            <VecInput
-              className="vs-transform-position"
-              groupLabel={t('transform.position')}
-              labels={['X', 'Y', 'Z']}
-              values={[transform.x, transform.y, transform.z]}
-              onChange={(next, axis) => {
-                // Live feedback while dragging: fan the in-flight value out on the
-                // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by commitTransform.
-                // Only the axis being edited: the others keep following the
-                // document.
-                previewNodeTransform(node.id, {
-                  [(['x', 'y', 'z'] as const)[axis]!]: next[axis]!,
-                });
-                // Suppress any active clip override for this axis so the user sees
-                // their typed value land; cleared on the next clip event.
-                const path =
-                  axis === 0
-                    ? 'position.x'
-                    : axis === 1
-                      ? 'position.y'
-                      : 'position.z';
-                useEditorStore
-                  .getState()
-                  .suppressOverride('scene_node', node.id, path);
-              }}
-              onCommit={(next, axis) =>
-                commitTransform({
-                  [(['x', 'y', 'z'] as const)[axis]!]: next[axis],
-                })
-              }
-              canRecord={canRecord}
-              onSetAxisKeyframe={(axis, value) => {
-                const path =
-                  axis === 0
-                    ? 'position.x'
-                    : axis === 1
-                      ? 'position.y'
-                      : 'position.z';
-                return recordKeyframe({
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: path,
-                  value,
-                });
-              }}
-              onSetGroupKeyframe={() =>
-                recordKeyframes([
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'position.x',
-                    value: transform.x,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'position.y',
-                    value: transform.y,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'position.z',
-                    value: transform.z,
-                  },
-                ])
-              }
-              style={{ marginBottom: 8 }}
-            />
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['position.x', 'position.y', 'position.z']}
-              labels={['X', 'Y', 'Z']}
-            />
-
-            {/* Rotation is stored in radians on the transform component but edited in degrees;
-            convert at the UI boundary so VecInput stays unit-agnostic. */}
-            <VecInput
-              className="vs-transform-rotation"
-              groupLabel={t('transform.rotation')}
-              labels={['X', 'Y', 'Z']}
-              values={[
-                transform.rx / RAD,
-                transform.ry / RAD,
-                transform.rz / RAD,
-              ]}
-              step={1}
-              precision={2}
-              onChange={(next, axis) => {
-                // Live feedback while dragging: fan the in-flight value out on the
-                // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by commitTransform.
-                previewNodeTransform(node.id, {
-                  [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
-                });
-                const path =
-                  axis === 0
-                    ? 'rotation.x'
-                    : axis === 1
-                      ? 'rotation.y'
-                      : 'rotation.z';
-                useEditorStore
-                  .getState()
-                  .suppressOverride('scene_node', node.id, path);
-              }}
-              onCommit={(next, axis) =>
-                commitTransform({
-                  [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
-                })
-              }
-              canRecord={canRecord}
-              onSetAxisKeyframe={(axis) => {
-                const [path, rad] =
-                  axis === 0
-                    ? (['rotation.x', transform.rx] as const)
-                    : axis === 1
-                      ? (['rotation.y', transform.ry] as const)
-                      : (['rotation.z', transform.rz] as const);
-                return recordKeyframe({
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: path,
-                  value: rad,
-                });
-              }}
-              onSetGroupKeyframe={() =>
-                recordKeyframes([
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'rotation.x',
-                    value: transform.rx,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'rotation.y',
-                    value: transform.ry,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'rotation.z',
-                    value: transform.rz,
-                  },
-                ])
-              }
-              style={{ marginBottom: 8 }}
-            />
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['rotation.x', 'rotation.y', 'rotation.z']}
-              labels={['X', 'Y', 'Z']}
-            />
-
-            <VecInput
-              className="vs-transform-scale"
-              groupLabel={t('transform.scale')}
-              labels={['X', 'Y', 'Z']}
-              values={[transform.sx, transform.sy, transform.sz]}
-              onChange={(next, axis) => {
-                // Live feedback while dragging: fan the in-flight value out on the
-                // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by commitTransform.
-                previewNodeTransform(node.id, {
-                  [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis]!,
-                });
-                const path =
-                  axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-                useEditorStore
-                  .getState()
-                  .suppressOverride('scene_node', node.id, path);
-              }}
-              onCommit={(next, axis) =>
-                commitTransform({
-                  [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis],
-                })
-              }
-              canRecord={canRecord}
-              onSetAxisKeyframe={(axis, value) => {
-                const path =
-                  axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-                return recordKeyframe({
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: path,
-                  value,
-                });
-              }}
-              onSetGroupKeyframe={() =>
-                recordKeyframes([
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'scale.x',
-                    value: transform.sx,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'scale.y',
-                    value: transform.sy,
-                  },
-                  {
-                    targetKind: 'scene_node',
-                    targetId: node.id,
-                    paramPath: 'scale.z',
-                    value: transform.sz,
-                  },
-                ])
-              }
-            />
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['scale.x', 'scale.y', 'scale.z']}
-              labels={['X', 'Y', 'Z']}
-            />
+            <ModelSection node={node} />
+            <AnimationSection node={node} />
           </>
         )}
 
-        {/* Opacity — walked across descendant materials by the viewport. */}
-        <MixedMark path="components.transform.opacity" />
-        <SliderInput
-          className="vs-transform-opacity"
-          label={t('transform.opacity')}
-          value={transform.opacity}
-          min={0}
-          max={1}
-          step={0.01}
-          onChange={(next) => {
-            // Live feedback while dragging: fan the in-flight value out on the
-            // mesh preview channel so the 3D viewport and every watching tab
-            // track the gesture. Committed on release by commitTransform.
-            previewNodeTransform(node.id, { opacity: next });
-            useEditorStore
-              .getState()
-              .suppressOverride('scene_node', node.id, 'opacity');
-          }}
-          onCommit={(v) => commitTransform({ opacity: v })}
-          canRecord={canRecord}
-          onSetKeyframe={(value) =>
-            recordKeyframe({
-              targetKind: 'scene_node',
-              targetId: node.id,
-              paramPath: 'opacity',
-              value,
-            })
-          }
-        />
-        <LiveMark kind="scene_node" id={node.id} paths={['opacity']} />
+        <TransformSection node={node} embedded={embedded} />
 
-        {/* Shadow flags — only meaningful for mesh-bearing kinds. Visible only
-            when some camera has shadows enabled. */}
-        {(node.kind === 'avatar' ||
-          node.kind === 'model' ||
-          node.kind === 'prop' ||
-          node.kind === 'scene_instance' ||
-          node.kind === 'group') && (
-          <div
-            style={{
-              display: 'flex',
-              gap: 16,
-              marginTop: 8,
-              fontSize: 12,
-              color: '#aaa',
-            }}
-          >
-            {(['castShadow', 'receiveShadow'] as const).map((key) => (
-              <label
-                key={key}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  className={
-                    key === 'castShadow'
-                      ? 'vs-transform-cast-shadow'
-                      : 'vs-transform-receive-shadow'
-                  }
-                  checked={transform[key]}
-                  onChange={(e) => commitTransform({ [key]: e.target.checked })}
-                />
-                {key === 'castShadow'
-                  ? t('transform.castShadow')
-                  : t('transform.receiveShadow')}
-              </label>
-            ))}
-          </div>
+        {/* Avatars: Tracking, Face, Materials, Advanced. */}
+        {node.kind === 'avatar' && (
+          <>
+            <TrackingSection node={node} />
+            <FaceSection node={node} />
+            <MaterialSection node={node} />
+            <AdvancedSection node={node} />
+            {/* One item's own behaviors; not when several are edited. */}
+            {!embedded && <BehaviorsSection node={node} />}
+          </>
         )}
 
         {/* Light Properties */}
         {node.kind === 'light' && (
           <>
-            <div style={sectionHeader}>{t('light.header')}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: '#888',
-                    width: 60,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('light.type')}
-                  <MixedMark path="components.light.lightType" />
-                  <HelpButton
-                    topic="lighting"
-                    anchor="type"
-                    tip={t('help.lightType')}
-                    size={12}
-                  />
-                </span>
-                <select
-                  className="vs-light-type"
-                  style={{ ...textInput, width: 'auto', flex: 1 }}
-                  value={light.lightType}
-                  onChange={(e) => {
-                    setLightField('lightType', e.target.value);
-                  }}
-                >
-                  <option value="point">{t('light.typePoint')}</option>
-                  <option value="directional">
-                    {t('light.typeDirectional')}
-                  </option>
-                  <option value="ambient">{t('light.typeAmbient')}</option>
-                  <option value="spot">{t('light.typeSpot')}</option>
-                </select>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 12, color: '#888', width: 60 }}>
-                  {t('light.color')}
-                  <MixedMark path="components.light.color" />
-                </span>
-                <ColorPicker
-                  className="vs-light-color"
-                  value={light.color}
-                  onPreview={(v) => {
-                    previewLightField('color', v);
-                  }}
-                  onChange={(v) => {
-                    setLightField('color', v);
-                  }}
-                  height={28}
-                />
-              </div>
-              <LiveMark
-                kind="scene_node"
-                id={node.id}
-                paths={['light.color']}
-              />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: '#888',
-                    width: 60,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('light.intensity')}
-                  <HelpButton
-                    topic="lighting"
-                    anchor="intensity"
-                    tip={t('help.lightIntensity')}
-                    size={12}
-                  />
-                </span>
-                <NumInput
-                  mixedPath="components.light.intensity"
-                  className="vs-light-intensity"
-                  value={light.intensity}
-                  step={0.1}
-                  min={0}
-                  style={{ flex: 1, minWidth: 0 }}
-                  onChange={(v) => previewLightField('intensity', v)}
-                  onCommit={(v) => {
-                    setLightField('intensity', v);
-                  }}
-                />
-              </div>
-              <LiveMark
-                kind="scene_node"
-                id={node.id}
-                paths={['light.intensity']}
-              />
-
-              {/* Shadows — ambient lights can't cast. Enabling requires the
-                  camera to also have shadows on (see Camera Properties). */}
-              {light.lightType !== 'ambient' && (
-                <>
-                  <label
+            <PropSection
+              fold="light.header"
+              title={t('light.header')}
+              bodyStyle={{ display: 'block' }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
                     style={{
+                      fontSize: 12,
+                      color: '#888',
+                      width: 60,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      color: '#aaa',
-                      cursor: 'pointer',
+                      gap: 4,
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      className="vs-light-cast-shadow"
-                      checked={light.castShadow ?? false}
-                      onChange={(e) => {
-                        setLightField('castShadow', e.target.checked);
-                      }}
-                    />
-                    {t('light.castShadow')}
-                    <MixedMark path="components.light.castShadow" />
+                    {t('light.type')}
+                    <MixedMark path="components.light.lightType" />
                     <HelpButton
                       topic="lighting"
-                      anchor="shadows"
-                      tip={t('help.lightShadows')}
+                      anchor="type"
+                      tip={t('help.lightType')}
                       size={12}
                     />
-                  </label>
-                  {light.castShadow && (
-                    <>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
+                  </span>
+                  <select
+                    className="vs-light-type"
+                    style={{ ...textInput, width: 'auto', flex: 1 }}
+                    value={light.lightType}
+                    onChange={(e) => {
+                      setLightField('lightType', e.target.value);
+                    }}
+                  >
+                    <option value="point">{t('light.typePoint')}</option>
+                    <option value="directional">
+                      {t('light.typeDirectional')}
+                    </option>
+                    <option value="ambient">{t('light.typeAmbient')}</option>
+                    <option value="spot">{t('light.typeSpot')}</option>
+                  </select>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: '#888', width: 60 }}>
+                    {t('light.color')}
+                    <MixedMark path="components.light.color" />
+                  </span>
+                  <ColorPicker
+                    className="vs-light-color"
+                    value={light.color}
+                    onPreview={(v) => {
+                      previewLightField('color', v);
+                    }}
+                    onChange={(v) => {
+                      setLightField('color', v);
+                    }}
+                    height={28}
+                  />
+                </div>
+                <LiveMark
+                  kind="scene_node"
+                  id={node.id}
+                  paths={['light.color']}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: '#888',
+                      width: 60,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    {t('light.intensity')}
+                    <HelpButton
+                      topic="lighting"
+                      anchor="intensity"
+                      tip={t('help.lightIntensity')}
+                      size={12}
+                    />
+                  </span>
+                  <NumInput
+                    mixedPath="components.light.intensity"
+                    className="vs-light-intensity"
+                    value={light.intensity}
+                    step={0.1}
+                    min={0}
+                    style={{ flex: 1, minWidth: 0 }}
+                    onChange={(v) => previewLightField('intensity', v)}
+                    onCommit={(v) => {
+                      setLightField('intensity', v);
+                    }}
+                  />
+                </div>
+                <LiveMark
+                  kind="scene_node"
+                  id={node.id}
+                  paths={['light.intensity']}
+                />
+
+                {/* Shadows — ambient lights can't cast. Enabling requires the
+                    camera to also have shadows on (see Camera Properties). */}
+                {light.lightType !== 'ambient' && (
+                  <>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 12,
+                        color: '#aaa',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        className="vs-light-cast-shadow"
+                        checked={light.castShadow ?? false}
+                        onChange={(e) => {
+                          setLightField('castShadow', e.target.checked);
                         }}
-                      >
-                        <span
-                          style={{ fontSize: 12, color: '#888', width: 60 }}
-                        >
-                          {t('light.mapSize')}
-                          <MixedMark path="components.light.shadowMapSize" />
-                        </span>
-                        <select
-                          style={{ ...textInput, width: 'auto', flex: 1 }}
-                          value={String(light.shadowMapSize ?? 1024)}
-                          onChange={(e) => {
-                            setLightField(
-                              'shadowMapSize',
-                              Number(e.target.value)
-                            );
-                          }}
-                        >
-                          <option value="512">{t('light.mapSize512')}</option>
-                          <option value="1024">{t('light.mapSize1024')}</option>
-                          <option value="2048">{t('light.mapSize2048')}</option>
-                          <option value="4096">{t('light.mapSize4096')}</option>
-                        </select>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <span
-                          style={{ fontSize: 12, color: '#888', width: 60 }}
-                          title={t('light.biasTip')}
-                        >
-                          {t('light.bias')}
-                        </span>
-                        <NumInput
-                          mixedPath="components.light.shadowBias"
-                          value={light.shadowBias ?? -0.0005}
-                          step={0.0001}
-                          style={{ flex: 1, minWidth: 0 }}
-                          onChange={(v) => previewLightField('shadowBias', v)}
-                          onCommit={(v) => {
-                            setLightField('shadowBias', v);
-                          }}
-                        />
-                      </div>
-                      {light.lightType === 'directional' && (
+                      />
+                      {t('light.castShadow')}
+                      <MixedMark path="components.light.castShadow" />
+                      <HelpButton
+                        topic="lighting"
+                        anchor="shadows"
+                        tip={t('help.lightShadows')}
+                        size={12}
+                      />
+                    </label>
+                    {light.castShadow && (
+                      <>
                         <div
                           style={{
                             display: 'flex',
@@ -8422,78 +6730,103 @@ export function PropertiesPanel({
                         >
                           <span
                             style={{ fontSize: 12, color: '#888', width: 60 }}
-                            title={t('light.areaTip')}
                           >
-                            {t('light.area')}
+                            {t('light.mapSize')}
+                            <MixedMark path="components.light.shadowMapSize" />
+                          </span>
+                          <select
+                            style={{ ...textInput, width: 'auto', flex: 1 }}
+                            value={String(light.shadowMapSize ?? 1024)}
+                            onChange={(e) => {
+                              setLightField(
+                                'shadowMapSize',
+                                Number(e.target.value)
+                              );
+                            }}
+                          >
+                            <option value="512">{t('light.mapSize512')}</option>
+                            <option value="1024">
+                              {t('light.mapSize1024')}
+                            </option>
+                            <option value="2048">
+                              {t('light.mapSize2048')}
+                            </option>
+                            <option value="4096">
+                              {t('light.mapSize4096')}
+                            </option>
+                          </select>
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <span
+                            style={{ fontSize: 12, color: '#888', width: 60 }}
+                            title={t('light.biasTip')}
+                          >
+                            {t('light.bias')}
                           </span>
                           <NumInput
-                            mixedPath="components.light.shadowCameraSize"
-                            value={light.shadowCameraSize ?? 10}
-                            step={1}
-                            min={1}
+                            mixedPath="components.light.shadowBias"
+                            value={light.shadowBias ?? -0.0005}
+                            step={0.0001}
                             style={{ flex: 1, minWidth: 0 }}
-                            onChange={(v) =>
-                              previewLightField('shadowCameraSize', v)
-                            }
+                            onChange={(v) => previewLightField('shadowBias', v)}
                             onCommit={(v) => {
-                              setLightField('shadowCameraSize', v);
+                              setLightField('shadowBias', v);
                             }}
                           />
                         </div>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-            </div>
+                        {light.lightType === 'directional' && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                            }}
+                          >
+                            <span
+                              style={{ fontSize: 12, color: '#888', width: 60 }}
+                              title={t('light.areaTip')}
+                            >
+                              {t('light.area')}
+                            </span>
+                            <NumInput
+                              mixedPath="components.light.shadowCameraSize"
+                              value={light.shadowCameraSize ?? 10}
+                              step={1}
+                              min={1}
+                              style={{ flex: 1, minWidth: 0 }}
+                              onChange={(v) =>
+                                previewLightField('shadowCameraSize', v)
+                              }
+                              onCommit={(v) => {
+                                setLightField('shadowCameraSize', v);
+                              }}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            </PropSection>
           </>
         )}
 
         {/* Camera Properties */}
         {node.kind === 'camera' && (
           <>
-            <div style={sectionHeader}>{t('camera.header')}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: '#888',
-                    width: 60,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('camera.projection')}
-                  <MixedMark path="components.camera.projection" />
-                  <HelpButton
-                    topic="camera"
-                    anchor="projection"
-                    tip={t('help.camProjection')}
-                    size={12}
-                  />
-                </span>
-                <select
-                  className="vs-camera-projection"
-                  value={camera.projection}
-                  onChange={(e) => {
-                    setCameraField(
-                      'projection',
-                      e.target.value as CameraProjection
-                    );
-                  }}
-                  style={{ ...textInput, width: 'auto', flex: 1 }}
-                >
-                  <option value="perspective">
-                    {t('camera.projectionPerspective')}
-                  </option>
-                  <option value="orthographic">
-                    {t('camera.projectionOrthographic')}
-                  </option>
-                </select>
-              </div>
-              {camera.projection === 'perspective' ? (
+            <PropSection
+              fold="camera.header"
+              title={t('camera.header')}
+              bodyStyle={{ display: 'block' }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span
                     style={{
@@ -8505,41 +6838,8 @@ export function PropertiesPanel({
                       gap: 4,
                     }}
                   >
-                    {t('camera.fov')}
-                    <HelpButton
-                      topic="camera"
-                      anchor="fov"
-                      tip={t('help.camFov')}
-                      size={12}
-                    />
-                  </span>
-                  <NumInput
-                    mixedPath="components.camera.fov"
-                    className="vs-camera-fov"
-                    value={camera.fov}
-                    step={1}
-                    suffix="°"
-                    style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => previewCameraField('fov', v)}
-                    onCommit={(v) => {
-                      setCameraField('fov', v);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: '#888',
-                      width: 60,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                    title={t('camera.sizeTip')}
-                  >
-                    {t('camera.size')}
+                    {t('camera.projection')}
+                    <MixedMark path="components.camera.projection" />
                     <HelpButton
                       topic="camera"
                       anchor="projection"
@@ -8547,28 +6847,211 @@ export function PropertiesPanel({
                       size={12}
                     />
                   </span>
-                  <NumInput
-                    mixedPath="components.camera.orthoSize"
-                    value={camera.orthoSize}
-                    step={0.1}
-                    style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => previewCameraField('orthoSize', v)}
-                    onCommit={(v) => {
-                      setCameraField('orthoSize', v);
+                  <select
+                    className="vs-camera-projection"
+                    value={camera.projection}
+                    onChange={(e) => {
+                      setCameraField(
+                        'projection',
+                        e.target.value as CameraProjection
+                      );
+                    }}
+                    style={{ ...textInput, width: 'auto', flex: 1 }}
+                  >
+                    <option value="perspective">
+                      {t('camera.projectionPerspective')}
+                    </option>
+                    <option value="orthographic">
+                      {t('camera.projectionOrthographic')}
+                    </option>
+                  </select>
+                </div>
+                {camera.projection === 'perspective' ? (
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: '#888',
+                        width: 60,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {t('camera.fov')}
+                      <HelpButton
+                        topic="camera"
+                        anchor="fov"
+                        tip={t('help.camFov')}
+                        size={12}
+                      />
+                    </span>
+                    <NumInput
+                      mixedPath="components.camera.fov"
+                      className="vs-camera-fov"
+                      value={camera.fov}
+                      step={1}
+                      suffix="°"
+                      style={{ flex: 1, minWidth: 0 }}
+                      onChange={(v) => previewCameraField('fov', v)}
+                      onCommit={(v) => {
+                        setCameraField('fov', v);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: '#888',
+                        width: 60,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                      title={t('camera.sizeTip')}
+                    >
+                      {t('camera.size')}
+                      <HelpButton
+                        topic="camera"
+                        anchor="projection"
+                        tip={t('help.camProjection')}
+                        size={12}
+                      />
+                    </span>
+                    <NumInput
+                      mixedPath="components.camera.orthoSize"
+                      value={camera.orthoSize}
+                      step={0.1}
+                      style={{ flex: 1, minWidth: 0 }}
+                      onChange={(v) => previewCameraField('orthoSize', v)}
+                      onCommit={(v) => {
+                        setCameraField('orthoSize', v);
+                      }}
+                    />
+                  </div>
+                )}
+                {(
+                  [
+                    [t('camera.near'), 'near', 0.001],
+                    [t('camera.far'), 'far', 1],
+                  ] as [string, 'near' | 'far', number][]
+                ).map(([lab, key, step]) => (
+                  <div
+                    key={key}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: '#888',
+                        width: 60,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {lab}
+                      {key === 'near' && (
+                        <HelpButton
+                          topic="camera"
+                          anchor="clipping"
+                          tip={t('help.camClipping')}
+                          size={12}
+                        />
+                      )}
+                    </span>
+                    <NumInput
+                      className={
+                        key === 'near' ? 'vs-camera-near' : 'vs-camera-far'
+                      }
+                      value={camera[key]}
+                      step={step}
+                      style={{ flex: 1, minWidth: 0 }}
+                      onChange={(v) => previewCameraField(key, v)}
+                      onCommit={(v) => {
+                        setCameraField(key, v);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </PropSection>
+
+            <PropSection
+              fold="camera.shadowsHeader"
+              title={t('camera.shadowsHeader')}
+              bodyStyle={{ display: 'block' }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    color: '#aaa',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    className="vs-camera-shadows-enable"
+                    checked={camera.shadowsEnabled}
+                    onChange={(e) => {
+                      setCameraField('shadowsEnabled', e.target.checked);
                     }}
                   />
-                </div>
-              )}
-              {(
-                [
-                  [t('camera.near'), 'near', 0.001],
-                  [t('camera.far'), 'far', 1],
-                ] as [string, 'near' | 'far', number][]
-              ).map(([lab, key, step]) => (
+                  {t('camera.shadowsEnable')}
+                </label>
+                {camera.shadowsEnabled && (
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <span style={{ fontSize: 12, color: '#888', width: 60 }}>
+                      {t('camera.shadowQuality')}
+                      <MixedMark path="components.camera.shadowQuality" />
+                    </span>
+                    <select
+                      style={{ ...textInput, width: 'auto', flex: 1 }}
+                      value={camera.shadowQuality}
+                      onChange={(e) => {
+                        setCameraField(
+                          'shadowQuality',
+                          e.target.value as ShadowQuality
+                        );
+                      }}
+                    >
+                      <option value="low">{t('camera.shadowLow')}</option>
+                      <option value="medium">{t('camera.shadowMedium')}</option>
+                      <option value="high">{t('camera.shadowHigh')}</option>
+                    </select>
+                  </div>
+                )}
                 <div
-                  key={key}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  style={{
+                    fontSize: 10,
+                    color: '#555',
+                    lineHeight: 1.4,
+                  }}
                 >
+                  {t('camera.shadowHint')}
+                </div>
+              </div>
+            </PropSection>
+
+            <PropSection
+              fold="camera.envHeader"
+              title={t('camera.envHeader')}
+              bodyStyle={{ display: 'block' }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span
                     style={{
                       fontSize: 12,
@@ -8579,262 +7062,178 @@ export function PropertiesPanel({
                       gap: 4,
                     }}
                   >
-                    {lab}
-                    {key === 'near' && (
-                      <HelpButton
-                        topic="camera"
-                        anchor="clipping"
-                        tip={t('help.camClipping')}
-                        size={12}
-                      />
-                    )}
+                    {t('camera.envIntensity')}
+                    <MixedMark path="components.camera.envIntensity" />
+                    <HelpButton
+                      topic="camera"
+                      anchor="env"
+                      tip={t('help.camEnv')}
+                      size={12}
+                    />
                   </span>
-                  <NumInput
-                    className={
-                      key === 'near' ? 'vs-camera-near' : 'vs-camera-far'
-                    }
-                    value={camera[key]}
-                    step={step}
-                    style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => previewCameraField(key, v)}
-                    onCommit={(v) => {
-                      setCameraField(key, v);
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div style={sectionHeader}>{t('camera.shadowsHeader')}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 12,
-                  color: '#aaa',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  className="vs-camera-shadows-enable"
-                  checked={camera.shadowsEnabled}
-                  onChange={(e) => {
-                    setCameraField('shadowsEnabled', e.target.checked);
-                  }}
-                />
-                {t('camera.shadowsEnable')}
-              </label>
-              {camera.shadowsEnabled && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: '#888', width: 60 }}>
-                    {t('camera.shadowQuality')}
-                    <MixedMark path="components.camera.shadowQuality" />
-                  </span>
-                  <select
-                    style={{ ...textInput, width: 'auto', flex: 1 }}
-                    value={camera.shadowQuality}
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.01}
+                    value={camera.envIntensity}
+                    style={{ flex: 1, accentColor: '#2563eb' }}
                     onChange={(e) => {
                       setCameraField(
-                        'shadowQuality',
-                        e.target.value as ShadowQuality
+                        'envIntensity',
+                        parseFloat(e.target.value)
                       );
                     }}
-                  >
-                    <option value="low">{t('camera.shadowLow')}</option>
-                    <option value="medium">{t('camera.shadowMedium')}</option>
-                    <option value="high">{t('camera.shadowHigh')}</option>
-                  </select>
-                </div>
-              )}
-              <div
-                style={{
-                  fontSize: 10,
-                  color: '#555',
-                  lineHeight: 1.4,
-                }}
-              >
-                {t('camera.shadowHint')}
-              </div>
-            </div>
-
-            <div style={sectionHeader}>{t('camera.envHeader')}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: '#888',
-                    width: 60,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {t('camera.envIntensity')}
-                  <MixedMark path="components.camera.envIntensity" />
-                  <HelpButton
-                    topic="camera"
-                    anchor="env"
-                    tip={t('help.camEnv')}
-                    size={12}
                   />
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={2}
-                  step={0.01}
-                  value={camera.envIntensity}
-                  style={{ flex: 1, accentColor: '#2563eb' }}
-                  onChange={(e) => {
-                    setCameraField('envIntensity', parseFloat(e.target.value));
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: '#aaa',
-                    width: 32,
-                    textAlign: 'right',
-                  }}
-                >
-                  {camera.envIntensity.toFixed(2)}
-                </span>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: '#aaa',
+                      width: 32,
+                      textAlign: 'right',
+                    }}
+                  >
+                    {camera.envIntensity.toFixed(2)}
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
+                  {t('camera.envHint')}
+                </div>
               </div>
-              <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
-                {t('camera.envHint')}
-              </div>
-            </div>
+            </PropSection>
 
-            <div
-              style={{
-                ...sectionHeader,
-                display: 'flex',
-                alignItems: 'center',
-              }}
+            <PropSection
+              fold="camera.bgHeader"
+              title={t('camera.bgHeader')}
+              action={
+                <>
+                  <MixedMark path="components.camera.backgroundImage" />{' '}
+                  <PickButton onClick={() => flashBottomTab('images')} />
+                </>
+              }
+              bodyStyle={{ display: 'block' }}
             >
-              {t('camera.bgHeader')}
-              <MixedMark path="components.camera.backgroundImage" />
-              <PickButton onClick={() => flashBottomTab('images')} />
-            </div>
-            {(() => {
-              const cam = (node.components?.camera ?? {}) as Record<
-                string,
-                unknown
-              >;
-              const bgAssets = assets.filter((a) => a.kind === 'image');
-              const saveBgImage = (url: string | null) =>
-                commitNodePath(
-                  node.id,
-                  'components.camera.backgroundImage',
-                  url
-                );
-              return (
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <AssetUrlInput
-                      listId="cam-bg-list"
-                      assets={bgAssets}
-                      style={{ ...textInput, flex: 1 }}
-                      placeholder={t('camera.bgPlaceholder')}
-                      value={cam.backgroundImage as string | null}
-                      onCommit={(url) => saveBgImage(url || null)}
-                    />
+              {(() => {
+                const cam = (node.components?.camera ?? {}) as Record<
+                  string,
+                  unknown
+                >;
+                const bgAssets = assets.filter((a) => a.kind === 'image');
+                const saveBgImage = (url: string | null) =>
+                  commitNodePath(
+                    node.id,
+                    'components.camera.backgroundImage',
+                    url
+                  );
+                return (
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <AssetUrlInput
+                        listId="cam-bg-list"
+                        assets={bgAssets}
+                        style={{ ...textInput, flex: 1 }}
+                        placeholder={t('camera.bgPlaceholder')}
+                        value={cam.backgroundImage as string | null}
+                        onCommit={(url) => saveBgImage(url || null)}
+                      />
+                      {!!cam.backgroundImage && (
+                        <button
+                          title={t('camera.bgClear')}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#666',
+                            cursor: 'pointer',
+                            fontSize: 16,
+                            padding: '0 4px',
+                            flexShrink: 0,
+                          }}
+                          onClick={() => saveBgImage(null)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
                     {!!cam.backgroundImage && (
-                      <button
-                        title={t('camera.bgClear')}
+                      <img
+                        src={cam.backgroundImage as string}
+                        alt="preview"
                         style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#666',
-                          cursor: 'pointer',
-                          fontSize: 16,
-                          padding: '0 4px',
-                          flexShrink: 0,
+                          width: '100%',
+                          maxHeight: 80,
+                          objectFit: 'cover',
+                          borderRadius: 4,
+                          background: '#111',
                         }}
-                        onClick={() => saveBgImage(null)}
-                      >
-                        ×
-                      </button>
+                      />
                     )}
                   </div>
-                  {!!cam.backgroundImage && (
-                    <img
-                      src={cam.backgroundImage as string}
-                      alt="preview"
+                );
+              })()}
+            </PropSection>
+
+            <PropSection
+              fold="camera.viewerHeader"
+              title={t('camera.viewerHeader')}
+              bodyStyle={{ display: 'block' }}
+            >
+              {(() => {
+                const url = `${window.location.origin}/viewer/${projectId ?? ''}/${node.id}`;
+                return (
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input
+                      readOnly
+                      value={url}
                       style={{
-                        width: '100%',
-                        maxHeight: 80,
-                        objectFit: 'cover',
-                        borderRadius: 4,
-                        background: '#111',
+                        ...textInput,
+                        flex: 1,
+                        color: '#666',
+                        fontSize: 11,
+                        cursor: 'default',
                       }}
                     />
-                  )}
-                </div>
-              );
-            })()}
-
-            <div style={sectionHeader}>{t('camera.viewerHeader')}</div>
-            {(() => {
-              const url = `${window.location.origin}/viewer/${projectId ?? ''}/${node.id}`;
-              return (
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <input
-                    readOnly
-                    value={url}
-                    style={{
-                      ...textInput,
-                      flex: 1,
-                      color: '#666',
-                      fontSize: 11,
-                      cursor: 'default',
-                    }}
-                  />
-                  <CopyButton
-                    className="vs-camera-viewer-copy"
-                    text={url}
-                    title={t('camera.viewerCopy')}
-                    style={{
-                      background: '#2a2a2a',
-                      border: '1px solid #3a3a3a',
-                      color: '#888',
-                      borderRadius: 4,
-                      padding: '0 8px',
-                      cursor: 'pointer',
-                      fontSize: 14,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={t('camera.viewerOpen')}
-                    style={{
-                      background: '#2a2a2a',
-                      border: '1px solid #3a3a3a',
-                      color: '#888',
-                      borderRadius: 4,
-                      padding: '0 8px',
-                      cursor: 'pointer',
-                      fontSize: 13,
-                      flexShrink: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    ↗
-                  </a>
-                </div>
-              );
-            })()}
+                    <CopyButton
+                      className="vs-camera-viewer-copy"
+                      text={url}
+                      title={t('camera.viewerCopy')}
+                      style={{
+                        background: '#2a2a2a',
+                        border: '1px solid #3a3a3a',
+                        color: '#888',
+                        borderRadius: 4,
+                        padding: '0 8px',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={t('camera.viewerOpen')}
+                      style={{
+                        background: '#2a2a2a',
+                        border: '1px solid #3a3a3a',
+                        color: '#888',
+                        borderRadius: 4,
+                        padding: '0 8px',
+                        cursor: 'pointer',
+                        fontSize: 13,
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      ↗
+                    </a>
+                  </div>
+                );
+              })()}
+            </PropSection>
           </>
         )}
 
@@ -8862,92 +7261,102 @@ export function PropertiesPanel({
             };
             return (
               <>
-                <div style={sectionHeader}>{t('godray.sunHeader')}</div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                <PropSection
+                  fold="godray.sunHeader"
+                  title={t('godray.sunHeader')}
+                  bodyStyle={{ display: 'block' }}
                 >
                   <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <span style={{ fontSize: 12, color: '#888', flex: 1 }}>
-                      {t('godray.color')}
-                    </span>
-                    <ColorPicker
-                      value={(gr.color as string) ?? '#ffffff'}
-                      onPreview={(v) =>
-                        previewNodePath(node.id, 'components.godray.color', v)
-                      }
-                      onChange={(v) => saveGr({ color: v })}
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    >
+                      <span style={{ fontSize: 12, color: '#888', flex: 1 }}>
+                        {t('godray.color')}
+                      </span>
+                      <ColorPicker
+                        value={(gr.color as string) ?? '#ffffff'}
+                        onPreview={(v) =>
+                          previewNodePath(node.id, 'components.godray.color', v)
+                        }
+                        onChange={(v) => saveGr({ color: v })}
+                      />
+                    </div>
+                    <EffectRow
+                      label={t('godray.scale')}
+                      cfg={grWithDefaults}
+                      field="scale"
+                      step={0.05}
+                      min={0.01}
+                      onSave={saveGr}
                     />
                   </div>
-                  <EffectRow
-                    label={t('godray.scale')}
-                    cfg={grWithDefaults}
-                    field="scale"
-                    step={0.05}
-                    min={0.01}
-                    onSave={saveGr}
-                  />
-                </div>
-                <div style={sectionHeader}>{t('godray.rayHeader')}</div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                </PropSection>
+                <PropSection
+                  fold="godray.rayHeader"
+                  title={t('godray.rayHeader')}
+                  bodyStyle={{ display: 'block' }}
                 >
-                  <EffectRow
-                    label={t('godray.samples')}
-                    cfg={grWithDefaults}
-                    field="samples"
-                    step={1}
-                    min={10}
-                    max={120}
-                    onSave={saveGr}
-                  />
-                  <EffectRow
-                    label={t('godray.density')}
-                    cfg={grWithDefaults}
-                    field="density"
-                    step={0.01}
-                    min={0}
-                    max={1}
-                    onSave={saveGr}
-                  />
-                  <EffectRow
-                    label={t('godray.decay')}
-                    cfg={grWithDefaults}
-                    field="decay"
-                    step={0.01}
-                    min={0}
-                    max={1}
-                    onSave={saveGr}
-                  />
-                  <EffectRow
-                    label={t('godray.weight')}
-                    cfg={grWithDefaults}
-                    field="weight"
-                    step={0.01}
-                    min={0}
-                    max={1}
-                    onSave={saveGr}
-                  />
-                  <EffectRow
-                    label={t('godray.exposure')}
-                    cfg={grWithDefaults}
-                    field="exposure"
-                    step={0.01}
-                    min={0}
-                    max={2}
-                    onSave={saveGr}
-                  />
-                  <EffectRow
-                    label={t('godray.clampMax')}
-                    cfg={grWithDefaults}
-                    field="clampMax"
-                    step={0.01}
-                    min={0}
-                    max={1}
-                    onSave={saveGr}
-                  />
-                </div>
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('godray.samples')}
+                      cfg={grWithDefaults}
+                      field="samples"
+                      step={1}
+                      min={10}
+                      max={120}
+                      onSave={saveGr}
+                    />
+                    <EffectRow
+                      label={t('godray.density')}
+                      cfg={grWithDefaults}
+                      field="density"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      onSave={saveGr}
+                    />
+                    <EffectRow
+                      label={t('godray.decay')}
+                      cfg={grWithDefaults}
+                      field="decay"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      onSave={saveGr}
+                    />
+                    <EffectRow
+                      label={t('godray.weight')}
+                      cfg={grWithDefaults}
+                      field="weight"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      onSave={saveGr}
+                    />
+                    <EffectRow
+                      label={t('godray.exposure')}
+                      cfg={grWithDefaults}
+                      field="exposure"
+                      step={0.01}
+                      min={0}
+                      max={2}
+                      onSave={saveGr}
+                    />
+                    <EffectRow
+                      label={t('godray.clampMax')}
+                      cfg={grWithDefaults}
+                      field="clampMax"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      onSave={saveGr}
+                    />
+                  </div>
+                </PropSection>
               </>
             );
           })()}
@@ -9005,122 +7414,119 @@ export function PropertiesPanel({
             );
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('billboard.header')}
-                  <HelpButton
-                    topic="props"
-                    anchor="image"
-                    tip={t('help.propImage')}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('billboard.facing'),
-                    <select
-                      style={sel}
-                      value={bc.facing as string}
-                      onChange={(e) => saveBc({ facing: e.target.value })}
-                    >
-                      <option value="screen">
-                        {t('billboard.facingScreen')}
-                      </option>
-                      <option value="world">
-                        {t('billboard.facingWorld')}
-                      </option>
-                    </select>
-                  )}
-                  {row(
-                    t('billboard.backface'),
-                    <select
-                      style={sel}
-                      value={bc.backface as string}
-                      onChange={(e) => saveBc({ backface: e.target.value })}
-                    >
-                      <option value="none">
-                        {t('billboard.backfaceNone')}
-                      </option>
-                      <option value="mirror">
-                        {t('billboard.backfaceMirror')}
-                      </option>
-                      <option value="unmirrored">
-                        {t('billboard.backfaceUnmirrored')}
-                      </option>
-                    </select>
-                  )}
-                  <EffectRow
-                    label={t('billboard.width')}
-                    cfg={bc}
-                    field="width"
-                    step={0.05}
-                    min={0.01}
-                    onSave={saveBc}
-                  />
-                  <EffectRow
-                    label={t('billboard.height')}
-                    cfg={bc}
-                    field="height"
-                    step={0.05}
-                    min={0.01}
-                    onSave={saveBc}
-                  />
-                  <EffectRow
-                    label={t('billboard.alpha')}
-                    cfg={bc}
-                    field="alpha"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={saveBc}
-                  />
-                </div>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  {t('billboard.textureHeader')}
-                  <PickButton onClick={() => flashBottomTab('images')} />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('billboard.image'),
-                    <AssetUrlInput
-                      listId="billboard-img-list"
-                      assets={imageAssets}
-                      style={{ ...numInput, width: 120 }}
-                      placeholder={t('billboard.imagePlaceholder')}
-                      value={bc.textureUrl as string | null}
-                      onCommit={(url) => saveBc({ textureUrl: url || null })}
+                <PropSection
+                  fold="billboard.header"
+                  title={t('billboard.header')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="image"
+                      tip={t('help.propImage')}
                     />
-                  )}
-                  {bc.textureUrl ? (
-                    <img
-                      src={bc.textureUrl as string}
-                      alt="preview"
-                      style={{
-                        width: '100%',
-                        maxHeight: 120,
-                        objectFit: 'contain',
-                        borderRadius: 4,
-                        background: '#111',
-                        marginTop: 4,
-                      }}
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('billboard.facing'),
+                      <select
+                        style={sel}
+                        value={bc.facing as string}
+                        onChange={(e) => saveBc({ facing: e.target.value })}
+                      >
+                        <option value="screen">
+                          {t('billboard.facingScreen')}
+                        </option>
+                        <option value="world">
+                          {t('billboard.facingWorld')}
+                        </option>
+                      </select>
+                    )}
+                    {row(
+                      t('billboard.backface'),
+                      <select
+                        style={sel}
+                        value={bc.backface as string}
+                        onChange={(e) => saveBc({ backface: e.target.value })}
+                      >
+                        <option value="none">
+                          {t('billboard.backfaceNone')}
+                        </option>
+                        <option value="mirror">
+                          {t('billboard.backfaceMirror')}
+                        </option>
+                        <option value="unmirrored">
+                          {t('billboard.backfaceUnmirrored')}
+                        </option>
+                      </select>
+                    )}
+                    <EffectRow
+                      label={t('billboard.width')}
+                      cfg={bc}
+                      field="width"
+                      step={0.05}
+                      min={0.01}
+                      onSave={saveBc}
                     />
-                  ) : null}
-                </div>
+                    <EffectRow
+                      label={t('billboard.height')}
+                      cfg={bc}
+                      field="height"
+                      step={0.05}
+                      min={0.01}
+                      onSave={saveBc}
+                    />
+                    <EffectRow
+                      label={t('billboard.alpha')}
+                      cfg={bc}
+                      field="alpha"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={saveBc}
+                    />
+                  </div>
+                </PropSection>
+                <PropSection
+                  fold="billboard.textureHeader"
+                  title={t('billboard.textureHeader')}
+                  action={
+                    <PickButton onClick={() => flashBottomTab('images')} />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('billboard.image'),
+                      <AssetUrlInput
+                        listId="billboard-img-list"
+                        assets={imageAssets}
+                        style={{ ...numInput, width: 120 }}
+                        placeholder={t('billboard.imagePlaceholder')}
+                        value={bc.textureUrl as string | null}
+                        onCommit={(url) => saveBc({ textureUrl: url || null })}
+                      />
+                    )}
+                    {bc.textureUrl ? (
+                      <img
+                        src={bc.textureUrl as string}
+                        alt="preview"
+                        style={{
+                          width: '100%',
+                          maxHeight: 120,
+                          objectFit: 'contain',
+                          borderRadius: 4,
+                          background: '#111',
+                          marginTop: 4,
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                </PropSection>
               </>
             );
           })()}
@@ -9200,258 +7606,268 @@ export function PropertiesPanel({
               );
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('video.sourceHeader')}
-                  <HelpButton
-                    topic="props"
-                    anchor="video"
-                    tip={t('help.propVideo')}
-                  />
-                  <PickButton onClick={() => flashBottomTab('videos')} />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('video.source'),
-                    <AssetUrlInput
-                      listId="video-src-list"
-                      assets={videoAssets}
-                      style={{ ...numInput, width: 120 }}
-                      placeholder={t('video.sourcePlaceholder')}
-                      value={vc.sourceUrl as string | null}
-                      onCommit={(url) => saveVc({ sourceUrl: url || null })}
+                <PropSection
+                  fold="video.sourceHeader"
+                  title={t('video.sourceHeader')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="video"
+                      tip={t('help.propVideo')}
                     />
-                  )}
-                </div>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
+                  }
+                  action={
+                    <PickButton onClick={() => flashBottomTab('videos')} />
+                  }
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {t('video.playbackHeader')}
-                  <HelpButton
-                    topic="props"
-                    anchor="video-playback"
-                    tip={t('help.videoPlayback')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('video.source'),
+                      <AssetUrlInput
+                        listId="video-src-list"
+                        assets={videoAssets}
+                        style={{ ...numInput, width: 120 }}
+                        placeholder={t('video.sourcePlaceholder')}
+                        value={vc.sourceUrl as string | null}
+                        onCommit={(url) => saveVc({ sourceUrl: url || null })}
+                      />
+                    )}
+                  </div>
+                </PropSection>
+                <PropSection
+                  fold="video.playbackHeader"
+                  title={t('video.playbackHeader')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="video-playback"
+                      tip={t('help.videoPlayback')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {check(
-                    t('video.autoplay'),
-                    'autoplay',
-                    vc.autoplay as boolean
-                  )}
-                  {check(t('video.loop'), 'loop', vc.loop as boolean)}
-                  {row(
-                    t('video.onEnd'),
-                    <select
-                      style={sel}
-                      value={vc.onEnd as string}
-                      onChange={(e) => saveVc({ onEnd: e.target.value })}
-                    >
-                      <option value="freeze">{t('video.onEndFreeze')}</option>
-                      <option value="hide">{t('video.onEndHide')}</option>
-                    </select>
-                  )}
-                  {check(t('video.muted'), 'muted', vc.muted as boolean)}
-                  <EffectRow
-                    label={t('video.volume')}
-                    cfg={vc}
-                    field="volume"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={saveVc}
-                  />
-                </div>
-                <div style={sectionHeader}>{t('video.effectsHeader')}</div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {check(
+                      t('video.autoplay'),
+                      'autoplay',
+                      vc.autoplay as boolean
+                    )}
+                    {check(t('video.loop'), 'loop', vc.loop as boolean)}
+                    {row(
+                      t('video.onEnd'),
+                      <select
+                        style={sel}
+                        value={vc.onEnd as string}
+                        onChange={(e) => saveVc({ onEnd: e.target.value })}
+                      >
+                        <option value="freeze">{t('video.onEndFreeze')}</option>
+                        <option value="hide">{t('video.onEndHide')}</option>
+                      </select>
+                    )}
+                    {check(t('video.muted'), 'muted', vc.muted as boolean)}
+                    <EffectRow
+                      label={t('video.volume')}
+                      cfg={vc}
+                      field="volume"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={saveVc}
+                    />
+                  </div>
+                </PropSection>
+                <PropSection
+                  fold="video.effectsHeader"
+                  title={t('video.effectsHeader')}
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {row(
-                    t('video.blend'),
-                    <select
-                      style={sel}
-                      value={(vc.blendMode as string) ?? 'normal'}
-                      onChange={(e) => saveVc({ blendMode: e.target.value })}
-                    >
-                      <option value="normal">{t('video.blendNormal')}</option>
-                      <option value="additive">
-                        {t('video.blendAdditive')}
-                      </option>
-                      <option value="multiply">
-                        {t('video.blendMultiply')}
-                      </option>
-                      <option value="screen">{t('video.blendScreen')}</option>
-                    </select>
-                  )}
-                  {(() => {
-                    const ck: Record<string, unknown> = {
-                      enabled: false,
-                      color: '#00ff00',
-                      similarity: 0.4,
-                      smoothness: 0.08,
-                      spill: 0.1,
-                      ...((vc.chromaKey ?? {}) as Record<string, unknown>),
-                    };
-                    const saveCk = (p: Record<string, unknown>) =>
-                      saveVc({ chromaKey: { ...ck, ...p } });
-                    return (
-                      <>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                          }}
-                        >
-                          <span
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('video.blend'),
+                      <select
+                        style={sel}
+                        value={(vc.blendMode as string) ?? 'normal'}
+                        onChange={(e) => saveVc({ blendMode: e.target.value })}
+                      >
+                        <option value="normal">{t('video.blendNormal')}</option>
+                        <option value="additive">
+                          {t('video.blendAdditive')}
+                        </option>
+                        <option value="multiply">
+                          {t('video.blendMultiply')}
+                        </option>
+                        <option value="screen">{t('video.blendScreen')}</option>
+                      </select>
+                    )}
+                    {(() => {
+                      const ck: Record<string, unknown> = {
+                        enabled: false,
+                        color: '#00ff00',
+                        similarity: 0.4,
+                        smoothness: 0.08,
+                        spill: 0.1,
+                        ...((vc.chromaKey ?? {}) as Record<string, unknown>),
+                      };
+                      const saveCk = (p: Record<string, unknown>) =>
+                        saveVc({ chromaKey: { ...ck, ...p } });
+                      return (
+                        <>
+                          <div
                             style={{
-                              fontSize: 12,
-                              color: '#888',
-                              flex: 1,
                               display: 'flex',
                               alignItems: 'center',
-                              gap: 4,
+                              gap: 8,
                             }}
                           >
-                            {t('video.chromaKey')}
-                            <HelpButton
-                              topic="props"
-                              anchor="video-chroma"
-                              tip={t('help.videoChroma')}
-                              size={12}
-                            />
-                          </span>
-                          <input
-                            type="checkbox"
-                            checked={ck.enabled as boolean}
-                            onChange={(e) =>
-                              saveCk({ enabled: e.target.checked })
-                            }
-                          />
-                        </div>
-                        {(ck.enabled as boolean) && (
-                          <>
-                            {row(
-                              t('video.chromaKeyColor'),
-                              <ColorPicker
-                                value={ck.color as string}
-                                onPreview={(v) =>
-                                  previewNodePath(
-                                    node.id,
-                                    'components.video.chromaKey.color',
-                                    v
-                                  )
-                                }
-                                onChange={(v) => saveCk({ color: v })}
-                                height={22}
+                            <span
+                              style={{
+                                fontSize: 12,
+                                color: '#888',
+                                flex: 1,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              {t('video.chromaKey')}
+                              <HelpButton
+                                topic="props"
+                                anchor="video-chroma"
+                                tip={t('help.videoChroma')}
+                                size={12}
                               />
-                            )}
-                            <EffectRow
-                              label={t('video.chromaSimilarity')}
-                              cfg={ck}
-                              field="similarity"
-                              step={0.01}
-                              min={0}
-                              max={1}
-                              onSave={saveCk}
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={ck.enabled as boolean}
+                              onChange={(e) =>
+                                saveCk({ enabled: e.target.checked })
+                              }
                             />
-                            <EffectRow
-                              label={t('video.chromaSmoothness')}
-                              cfg={ck}
-                              field="smoothness"
-                              step={0.01}
-                              min={0}
-                              max={1}
-                              onSave={saveCk}
-                            />
-                            <EffectRow
-                              label={t('video.chromaSpill')}
-                              cfg={ck}
-                              field="spill"
-                              step={0.01}
-                              min={0}
-                              max={1}
-                              onSave={saveCk}
-                            />
-                          </>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
-                <div style={sectionHeader}>{t('video.planeHeader')}</div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                          </div>
+                          {(ck.enabled as boolean) && (
+                            <>
+                              {row(
+                                t('video.chromaKeyColor'),
+                                <ColorPicker
+                                  value={ck.color as string}
+                                  onPreview={(v) =>
+                                    previewNodePath(
+                                      node.id,
+                                      'components.video.chromaKey.color',
+                                      v
+                                    )
+                                  }
+                                  onChange={(v) => saveCk({ color: v })}
+                                  height={22}
+                                />
+                              )}
+                              <EffectRow
+                                label={t('video.chromaSimilarity')}
+                                cfg={ck}
+                                field="similarity"
+                                step={0.01}
+                                min={0}
+                                max={1}
+                                onSave={saveCk}
+                              />
+                              <EffectRow
+                                label={t('video.chromaSmoothness')}
+                                cfg={ck}
+                                field="smoothness"
+                                step={0.01}
+                                min={0}
+                                max={1}
+                                onSave={saveCk}
+                              />
+                              <EffectRow
+                                label={t('video.chromaSpill')}
+                                cfg={ck}
+                                field="spill"
+                                step={0.01}
+                                min={0}
+                                max={1}
+                                onSave={saveCk}
+                              />
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </PropSection>
+                <PropSection
+                  fold="video.planeHeader"
+                  title={t('video.planeHeader')}
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {row(
-                    t('billboard.facing'),
-                    <select
-                      style={sel}
-                      value={vc.facing as string}
-                      onChange={(e) => saveVc({ facing: e.target.value })}
-                    >
-                      <option value="screen">{t('video.facingScreen')}</option>
-                      <option value="world">{t('video.facingWorld')}</option>
-                    </select>
-                  )}
-                  {row(
-                    t('billboard.backface'),
-                    <select
-                      style={sel}
-                      value={vc.backface as string}
-                      onChange={(e) => saveVc({ backface: e.target.value })}
-                    >
-                      <option value="none">{t('video.backfaceNone')}</option>
-                      <option value="mirror">
-                        {t('video.backfaceMirror')}
-                      </option>
-                      <option value="unmirrored">
-                        {t('video.backfaceUnmirrored')}
-                      </option>
-                    </select>
-                  )}
-                  <EffectRow
-                    label={t('billboard.width')}
-                    cfg={vc}
-                    field="width"
-                    step={0.05}
-                    min={0.01}
-                    onSave={saveVc}
-                  />
-                  <EffectRow
-                    label={t('billboard.height')}
-                    cfg={vc}
-                    field="height"
-                    step={0.05}
-                    min={0.01}
-                    onSave={saveVc}
-                  />
-                  <EffectRow
-                    label={t('billboard.alpha')}
-                    cfg={vc}
-                    field="alpha"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={saveVc}
-                  />
-                </div>
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('billboard.facing'),
+                      <select
+                        style={sel}
+                        value={vc.facing as string}
+                        onChange={(e) => saveVc({ facing: e.target.value })}
+                      >
+                        <option value="screen">
+                          {t('video.facingScreen')}
+                        </option>
+                        <option value="world">{t('video.facingWorld')}</option>
+                      </select>
+                    )}
+                    {row(
+                      t('billboard.backface'),
+                      <select
+                        style={sel}
+                        value={vc.backface as string}
+                        onChange={(e) => saveVc({ backface: e.target.value })}
+                      >
+                        <option value="none">{t('video.backfaceNone')}</option>
+                        <option value="mirror">
+                          {t('video.backfaceMirror')}
+                        </option>
+                        <option value="unmirrored">
+                          {t('video.backfaceUnmirrored')}
+                        </option>
+                      </select>
+                    )}
+                    <EffectRow
+                      label={t('billboard.width')}
+                      cfg={vc}
+                      field="width"
+                      step={0.05}
+                      min={0.01}
+                      onSave={saveVc}
+                    />
+                    <EffectRow
+                      label={t('billboard.height')}
+                      cfg={vc}
+                      field="height"
+                      step={0.05}
+                      min={0.01}
+                      onSave={saveVc}
+                    />
+                    <EffectRow
+                      label={t('billboard.alpha')}
+                      cfg={vc}
+                      field="alpha"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={saveVc}
+                    />
+                  </div>
+                </PropSection>
               </>
             );
           })()}
@@ -9534,166 +7950,169 @@ export function PropertiesPanel({
             const isDirectional = ac.audioType === 'directional';
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('audio.sourceHeader')}
-                  <HelpButton
-                    topic="props"
-                    anchor="audio"
-                    tip={t('help.propAudio')}
-                  />
-                  <PickButton onClick={() => flashBottomTab('audio')} />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('audio.source'),
-                    <AssetUrlInput
-                      listId="audio-src-list"
-                      assets={audioAssets}
-                      style={{ ...numInput, width: 120 }}
-                      placeholder={t('audio.sourcePlaceholder')}
-                      value={ac.sourceUrl as string | null}
-                      onCommit={(url) => saveAc({ sourceUrl: url || null })}
+                <PropSection
+                  fold="audio.sourceHeader"
+                  title={t('audio.sourceHeader')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="audio"
+                      tip={t('help.propAudio')}
                     />
-                  )}
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: '#888',
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      {t('audio.type')}
-                      <HelpButton
-                        topic="props"
-                        anchor="audio"
-                        tip={t('help.audioType')}
-                        size={12}
-                      />
-                    </span>
-                    <select
-                      style={sel}
-                      value={ac.audioType as string}
-                      onChange={(e) => saveAc({ audioType: e.target.value })}
-                    >
-                      <option value="simple">{t('audio.typeSimple')}</option>
-                      <option value="directional">
-                        {t('audio.typeDirectional')}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-                <div style={sectionHeader}>{t('audio.playbackHeader')}</div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  }
+                  action={
+                    <PickButton onClick={() => flashBottomTab('audio')} />
+                  }
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {check(
-                    t('audio.autoplay'),
-                    'autoplay',
-                    ac.autoplay as boolean
-                  )}
-                  {check(t('audio.loop'), 'loop', ac.loop as boolean)}
-                  <EffectRow
-                    label={t('audio.volume')}
-                    cfg={ac}
-                    field="volume"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={saveAc}
-                  />
-                </div>
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('audio.source'),
+                      <AssetUrlInput
+                        listId="audio-src-list"
+                        assets={audioAssets}
+                        style={{ ...numInput, width: 120 }}
+                        placeholder={t('audio.sourcePlaceholder')}
+                        value={ac.sourceUrl as string | null}
+                        onCommit={(url) => saveAc({ sourceUrl: url || null })}
+                      />
+                    )}
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: '#888',
+                          flex: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        {t('audio.type')}
+                        <HelpButton
+                          topic="props"
+                          anchor="audio"
+                          tip={t('help.audioType')}
+                          size={12}
+                        />
+                      </span>
+                      <select
+                        style={sel}
+                        value={ac.audioType as string}
+                        onChange={(e) => saveAc({ audioType: e.target.value })}
+                      >
+                        <option value="simple">{t('audio.typeSimple')}</option>
+                        <option value="directional">
+                          {t('audio.typeDirectional')}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </PropSection>
+                <PropSection
+                  fold="audio.playbackHeader"
+                  title={t('audio.playbackHeader')}
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {check(
+                      t('audio.autoplay'),
+                      'autoplay',
+                      ac.autoplay as boolean
+                    )}
+                    {check(t('audio.loop'), 'loop', ac.loop as boolean)}
+                    <EffectRow
+                      label={t('audio.volume')}
+                      cfg={ac}
+                      field="volume"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={saveAc}
+                    />
+                  </div>
+                </PropSection>
                 {isDirectional && (
                   <>
-                    <div
-                      style={{
-                        ...sectionHeader,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
+                    <PropSection
+                      fold="audio.spatialHeader"
+                      title={t('audio.spatialHeader')}
+                      help={
+                        <HelpButton
+                          topic="props"
+                          anchor="audio-spatial"
+                          tip={t('help.audioSpatial')}
+                          size={12}
+                        />
+                      }
+                      bodyStyle={{ display: 'block' }}
                     >
-                      {t('audio.spatialHeader')}
-                      <HelpButton
-                        topic="props"
-                        anchor="audio-spatial"
-                        tip={t('help.audioSpatial')}
-                        size={12}
-                      />
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                      }}
-                    >
-                      <EffectRow
-                        label={t('audio.refDistance')}
-                        cfg={ac}
-                        field="refDistance"
-                        step={0.1}
-                        min={0}
-                        onSave={saveAc}
-                      />
-                      <EffectRow
-                        label={t('audio.rolloff')}
-                        cfg={ac}
-                        field="rolloffFactor"
-                        step={0.1}
-                        min={0}
-                        onSave={saveAc}
-                      />
-                      <EffectRow
-                        label={t('audio.maxDistance')}
-                        cfg={ac}
-                        field="maxDistance"
-                        step={1}
-                        min={0}
-                        onSave={saveAc}
-                      />
-                      <EffectRow
-                        label={t('audio.coneInner')}
-                        cfg={ac}
-                        field="coneInnerAngle"
-                        step={1}
-                        min={0}
-                        max={360}
-                        onSave={saveAc}
-                      />
-                      <EffectRow
-                        label={t('audio.coneOuter')}
-                        cfg={ac}
-                        field="coneOuterAngle"
-                        step={1}
-                        min={0}
-                        max={360}
-                        onSave={saveAc}
-                      />
-                      <EffectRow
-                        label={t('audio.coneOuterGain')}
-                        cfg={ac}
-                        field="coneOuterGain"
-                        step={0.05}
-                        min={0}
-                        max={1}
-                        onSave={saveAc}
-                      />
-                    </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <EffectRow
+                          label={t('audio.refDistance')}
+                          cfg={ac}
+                          field="refDistance"
+                          step={0.1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.rolloff')}
+                          cfg={ac}
+                          field="rolloffFactor"
+                          step={0.1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.maxDistance')}
+                          cfg={ac}
+                          field="maxDistance"
+                          step={1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneInner')}
+                          cfg={ac}
+                          field="coneInnerAngle"
+                          step={1}
+                          min={0}
+                          max={360}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneOuter')}
+                          cfg={ac}
+                          field="coneOuterAngle"
+                          step={1}
+                          min={0}
+                          max={360}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneOuterGain')}
+                          cfg={ac}
+                          field="coneOuterGain"
+                          step={0.05}
+                          min={0}
+                          max={1}
+                          onSave={saveAc}
+                        />
+                      </div>
+                    </PropSection>
                   </>
                 )}
               </>
@@ -9768,144 +8187,146 @@ export function PropertiesPanel({
             );
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('text.header')}
-                  <HelpButton
-                    topic="props"
-                    anchor="text"
-                    tip={t('help.propText')}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('text.content'),
-                    <NodeTextField
-                      nodeId={node.id}
-                      path="components.text.content"
-                      fallback="Text"
-                      style={{ ...textInput, width: '100%' }}
+                <PropSection
+                  fold="text.header"
+                  title={t('text.header')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="text"
+                      tip={t('help.propText')}
                     />
-                  )}
-                  <LiveMark
-                    kind="scene_node"
-                    id={node.id}
-                    paths={['text.content']}
-                  />
-                  {row(
-                    t('text.facing'),
-                    <select
-                      style={sel}
-                      value={(tc.facing as string) ?? 'screen'}
-                      onChange={(e) => saveTc({ facing: e.target.value })}
-                    >
-                      <option value="screen">{t('text.facingScreen')}</option>
-                      <option value="world">{t('text.facingWorld')}</option>
-                    </select>
-                  )}
-                  <Text3dLookSection node={node} />
-                  {!textLookRef(tc) &&
-                    row(
-                      t('text.color'),
-                      <ColorPicker
-                        value={(tc.color as string) ?? '#ffffff'}
-                        onPreview={(v) =>
-                          previewNodePath(node.id, 'components.text.color', v)
-                        }
-                        onChange={(v) => saveTc({ color: v })}
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('text.content'),
+                      <NodeTextField
+                        nodeId={node.id}
+                        path="components.text.content"
+                        fallback="Text"
+                        style={{ ...textInput, width: '100%' }}
                       />
                     )}
-                  <EffectRow
-                    label={t('text.fontSize')}
-                    cfg={tc}
-                    field="fontSize"
-                    step={isCanvas ? 1 : 0.01}
-                    min={0.001}
-                    onSave={saveTc}
-                  />
-                  {isCanvas && (
-                    <>
-                      <EffectRow
-                        label={t('text.padding')}
-                        cfg={tc}
-                        field="padding"
-                        step={1}
-                        min={0}
-                        onSave={saveTc}
-                      />
-                      <EffectRow
-                        label={t('text.width')}
-                        cfg={tc}
-                        field="width"
-                        step={0.1}
-                        min={0.01}
-                        onSave={saveTc}
-                      />
-                      <EffectRow
-                        label={t('text.height')}
-                        cfg={tc}
-                        field="height"
-                        step={0.1}
-                        min={0.01}
-                        onSave={saveTc}
-                      />
-                      {row(
-                        t('text.allowHtml'),
-                        <input
-                          type="checkbox"
-                          checked={Boolean(tc.allowHtml)}
-                          onChange={(e) =>
-                            saveTc({ allowHtml: e.target.checked })
+                    <LiveMark
+                      kind="scene_node"
+                      id={node.id}
+                      paths={['text.content']}
+                    />
+                    {row(
+                      t('text.facing'),
+                      <select
+                        style={sel}
+                        value={(tc.facing as string) ?? 'screen'}
+                        onChange={(e) => saveTc({ facing: e.target.value })}
+                      >
+                        <option value="screen">{t('text.facingScreen')}</option>
+                        <option value="world">{t('text.facingWorld')}</option>
+                      </select>
+                    )}
+                    <Text3dLookSection node={node} />
+                    {!textLookRef(tc) &&
+                      row(
+                        t('text.color'),
+                        <ColorPicker
+                          value={(tc.color as string) ?? '#ffffff'}
+                          onPreview={(v) =>
+                            previewNodePath(node.id, 'components.text.color', v)
                           }
+                          onChange={(v) => saveTc({ color: v })}
                         />
                       )}
-                    </>
-                  )}
-                  {!isCanvas && (
-                    <>
-                      {row(
-                        t('text.anchorX'),
-                        <select
-                          style={sel}
-                          value={(tc.anchorX as string) ?? 'center'}
-                          onChange={(e) => saveTc({ anchorX: e.target.value })}
-                        >
-                          <option value="left">left</option>
-                          <option value="center">center</option>
-                          <option value="right">right</option>
-                        </select>
-                      )}
-                      {row(
-                        t('text.anchorY'),
-                        <select
-                          style={sel}
-                          value={(tc.anchorY as string) ?? 'middle'}
-                          onChange={(e) => saveTc({ anchorY: e.target.value })}
-                        >
-                          <option value="top">top</option>
-                          <option value="middle">middle</option>
-                          <option value="bottom">bottom</option>
-                        </select>
-                      )}
-                      <EffectRow
-                        label={t('text.maxWidth')}
-                        cfg={tc}
-                        field="maxWidth"
-                        step={0.1}
-                        min={0}
-                        onSave={saveTc}
-                      />
-                    </>
-                  )}
-                </div>
+                    <EffectRow
+                      label={t('text.fontSize')}
+                      cfg={tc}
+                      field="fontSize"
+                      step={isCanvas ? 1 : 0.01}
+                      min={0.001}
+                      onSave={saveTc}
+                    />
+                    {isCanvas && (
+                      <>
+                        <EffectRow
+                          label={t('text.padding')}
+                          cfg={tc}
+                          field="padding"
+                          step={1}
+                          min={0}
+                          onSave={saveTc}
+                        />
+                        <EffectRow
+                          label={t('text.width')}
+                          cfg={tc}
+                          field="width"
+                          step={0.1}
+                          min={0.01}
+                          onSave={saveTc}
+                        />
+                        <EffectRow
+                          label={t('text.height')}
+                          cfg={tc}
+                          field="height"
+                          step={0.1}
+                          min={0.01}
+                          onSave={saveTc}
+                        />
+                        {row(
+                          t('text.allowHtml'),
+                          <input
+                            type="checkbox"
+                            checked={Boolean(tc.allowHtml)}
+                            onChange={(e) =>
+                              saveTc({ allowHtml: e.target.checked })
+                            }
+                          />
+                        )}
+                      </>
+                    )}
+                    {!isCanvas && (
+                      <>
+                        {row(
+                          t('text.anchorX'),
+                          <select
+                            style={sel}
+                            value={(tc.anchorX as string) ?? 'center'}
+                            onChange={(e) =>
+                              saveTc({ anchorX: e.target.value })
+                            }
+                          >
+                            <option value="left">left</option>
+                            <option value="center">center</option>
+                            <option value="right">right</option>
+                          </select>
+                        )}
+                        {row(
+                          t('text.anchorY'),
+                          <select
+                            style={sel}
+                            value={(tc.anchorY as string) ?? 'middle'}
+                            onChange={(e) =>
+                              saveTc({ anchorY: e.target.value })
+                            }
+                          >
+                            <option value="top">top</option>
+                            <option value="middle">middle</option>
+                            <option value="bottom">bottom</option>
+                          </select>
+                        )}
+                        <EffectRow
+                          label={t('text.maxWidth')}
+                          cfg={tc}
+                          field="maxWidth"
+                          step={0.1}
+                          min={0}
+                          onSave={saveTc}
+                        />
+                      </>
+                    )}
+                  </div>
+                </PropSection>
               </>
             );
           })()}
@@ -9959,108 +8380,108 @@ export function PropertiesPanel({
             };
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('feed.header')}
-                  <HelpButton
-                    topic="props"
-                    anchor="feed"
-                    tip={t('help.propFeed')}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <span style={{ fontSize: 11, color: '#666' }}>
-                    {t('feed.description')}
-                  </span>
-                  {row(
-                    t('feed.billboard'),
-                    <input
-                      type="checkbox"
-                      checked={Boolean(fc.billboard)}
-                      onChange={(e) => saveFc({ billboard: e.target.checked })}
+                <PropSection
+                  fold="feed.header"
+                  title={t('feed.header')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="feed"
+                      tip={t('help.propFeed')}
                     />
-                  )}
-                  {row(
-                    t('feed.color'),
-                    <ColorPicker
-                      value={(fc.color as string) ?? '#ffffff'}
-                      onPreview={(v) =>
-                        previewNodePath(node.id, 'components.feed.color', v)
-                      }
-                      onChange={(v) => saveFc({ color: v })}
-                      alpha
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <span style={{ fontSize: 11, color: '#666' }}>
+                      {t('feed.description')}
+                    </span>
+                    {row(
+                      t('feed.billboard'),
+                      <input
+                        type="checkbox"
+                        checked={Boolean(fc.billboard)}
+                        onChange={(e) =>
+                          saveFc({ billboard: e.target.checked })
+                        }
+                      />
+                    )}
+                    {row(
+                      t('feed.color'),
+                      <ColorPicker
+                        value={(fc.color as string) ?? '#ffffff'}
+                        onPreview={(v) =>
+                          previewNodePath(node.id, 'components.feed.color', v)
+                        }
+                        onChange={(v) => saveFc({ color: v })}
+                        alpha
+                      />
+                    )}
+                    <EffectRow
+                      label={t('feed.fontSize')}
+                      cfg={fc}
+                      field="fontSize"
+                      step={1}
+                      min={1}
+                      onSave={saveFc}
                     />
-                  )}
-                  <EffectRow
-                    label={t('feed.fontSize')}
-                    cfg={fc}
-                    field="fontSize"
-                    step={1}
-                    min={1}
-                    onSave={saveFc}
-                  />
-                  <EffectRow
-                    label={t('feed.padding')}
-                    cfg={fc}
-                    field="padding"
-                    step={1}
-                    min={0}
-                    onSave={saveFc}
-                  />
-                  <EffectRow
-                    label={t('feed.width')}
-                    cfg={fc}
-                    field="width"
-                    step={0.1}
-                    min={0.01}
-                    onSave={saveFc}
-                  />
-                  <EffectRow
-                    label={t('feed.height')}
-                    cfg={fc}
-                    field="height"
-                    step={0.1}
-                    min={0.01}
-                    onSave={saveFc}
-                  />
-                  {/* A composite with a Template setting edits the code there. */}
-                  {!compositeOf('scene_node', node)?.def.settings.some(
-                    (s) => s.control === 'template'
-                  ) && (
-                    <>
-                      <span style={{ fontSize: 12, color: '#888' }}>
-                        {t('feed.template')}
-                      </span>
-                      <NodeTextField
-                        multiline
-                        nodeId={node.id}
-                        path="components.feed.template"
-                        fallback=""
-                        livePreview={false}
-                        style={{ ...area, minHeight: 120 }}
-                      />
-                      <span style={{ fontSize: 12, color: '#888' }}>
-                        {t('feed.css')}
-                      </span>
-                      <NodeTextField
-                        multiline
-                        nodeId={node.id}
-                        path="components.feed.css"
-                        fallback=""
-                        livePreview={false}
-                        style={{ ...area, minHeight: 100 }}
-                      />
-                    </>
-                  )}
-                </div>
+                    <EffectRow
+                      label={t('feed.padding')}
+                      cfg={fc}
+                      field="padding"
+                      step={1}
+                      min={0}
+                      onSave={saveFc}
+                    />
+                    <EffectRow
+                      label={t('feed.width')}
+                      cfg={fc}
+                      field="width"
+                      step={0.1}
+                      min={0.01}
+                      onSave={saveFc}
+                    />
+                    <EffectRow
+                      label={t('feed.height')}
+                      cfg={fc}
+                      field="height"
+                      step={0.1}
+                      min={0.01}
+                      onSave={saveFc}
+                    />
+                    {/* A composite with a Template setting edits the code there. */}
+                    {!compositeOf('scene_node', node)?.def.settings.some(
+                      (s) => s.control === 'template'
+                    ) && (
+                      <>
+                        <span style={{ fontSize: 12, color: '#888' }}>
+                          {t('feed.template')}
+                        </span>
+                        <NodeTextField
+                          multiline
+                          nodeId={node.id}
+                          path="components.feed.template"
+                          fallback=""
+                          livePreview={false}
+                          style={{ ...area, minHeight: 120 }}
+                        />
+                        <span style={{ fontSize: 12, color: '#888' }}>
+                          {t('feed.css')}
+                        </span>
+                        <NodeTextField
+                          multiline
+                          nodeId={node.id}
+                          path="components.feed.css"
+                          fallback=""
+                          livePreview={false}
+                          style={{ ...area, minHeight: 100 }}
+                        />
+                      </>
+                    )}
+                  </div>
+                </PropSection>
               </>
             );
           })()}
@@ -10115,1228 +8536,635 @@ export function PropertiesPanel({
             );
             return (
               <>
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.textureHeader')}
-                  <HelpButton
-                    topic="props"
-                    anchor="particles"
-                    tip={t('help.propParticles')}
-                  />
-                  <PickButton onClick={() => flashBottomTab('images')} />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {/* Built-in presets */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {getBuiltinParticleTextures().map((tex) => {
-                      const url = builtinParticleTextureUrl(tex.key);
-                      // Match the canonical `builtin-tex:<key>` ref; also treat a
-                      // legacy inlined data URI as selected.
-                      const active =
-                        pc.textureUrl === url || pc.textureUrl === tex.dataUrl;
-                      return (
-                        <button
-                          key={tex.key}
-                          title={tex.label}
-                          onClick={() => savePc({ textureUrl: url })}
-                          style={{
-                            background: active ? '#2a4a6a' : '#1e1e1e',
-                            border: active
-                              ? '1px solid #4a8aaa'
-                              : '1px solid #2a2a2a',
-                            borderRadius: 4,
-                            padding: 2,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 2,
-                          }}
-                        >
-                          <img
-                            src={tex.dataUrl}
-                            alt={tex.label}
-                            style={{
-                              width: 28,
-                              height: 28,
-                              imageRendering: 'pixelated',
-                              background: '#333',
-                              borderRadius: 2,
-                            }}
-                          />
-                          <span
-                            style={{
-                              fontSize: 9,
-                              color: active ? '#9cf' : '#666',
-                              lineHeight: 1,
-                            }}
-                          >
-                            {tex.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                    <button
-                      title={t('particle.textureDefault')}
-                      onClick={() => savePc({ textureUrl: null })}
-                      style={{
-                        background: !pc.textureUrl ? '#2a4a6a' : '#1e1e1e',
-                        border: !pc.textureUrl
-                          ? '1px solid #4a8aaa'
-                          : '1px solid #2a2a2a',
-                        borderRadius: 4,
-                        padding: 2,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 2,
-                        width: 34,
-                      }}
-                    >
-                      <span style={{ fontSize: 16, lineHeight: '28px' }}>
-                        ○
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 9,
-                          color: !pc.textureUrl ? '#9cf' : '#666',
-                          lineHeight: 1,
-                        }}
-                      >
-                        {t('particle.textureDefault')}
-                      </span>
-                    </button>
-                  </div>
-                  {/* Custom image asset or URL */}
-                  {row(
-                    t('particle.textureCustom'),
-                    <AssetUrlInput
-                      listId="particle-img-list"
-                      assets={imageAssets}
-                      style={{ ...numInput, width: 120 }}
-                      placeholder={t('particle.texturePlaceholder')}
-                      value={pc.textureUrl as string | null}
-                      onCommit={(url) => savePc({ textureUrl: url || null })}
+                <PropSection
+                  fold="particle.textureHeader"
+                  title={t('particle.textureHeader')}
+                  help={
+                    <HelpButton
+                      topic="props"
+                      anchor="particles"
+                      tip={t('help.propParticles')}
                     />
-                  )}
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
+                  }
+                  action={
+                    <PickButton onClick={() => flashBottomTab('images')} />
+                  }
+                  bodyStyle={{ display: 'block' }}
                 >
-                  {t('particle.renderingHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="rendering"
-                    tip={t('help.partRendering')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('particle.blendMode'),
-                    <select
-                      style={sel}
-                      value={pc.blendMode as string}
-                      onChange={(e) => savePc({ blendMode: e.target.value })}
-                    >
-                      <option value="additive">
-                        {t('particle.blendAdditive')}
-                      </option>
-                      <option value="normal">
-                        {t('particle.blendNormal')}
-                      </option>
-                      <option value="multiply">
-                        {t('particle.blendMultiply')}
-                      </option>
-                    </select>
-                  )}
-                  {row(
-                    t('particle.simulationSpace'),
-                    <select
-                      style={sel}
-                      value={pc.simulationSpace as string}
-                      onChange={(e) =>
-                        savePc({ simulationSpace: e.target.value })
-                      }
-                    >
-                      <option value="world">
-                        {t('particle.simulationWorld')}
-                      </option>
-                      <option value="local">
-                        {t('particle.simulationLocal')}
-                      </option>
-                    </select>
-                  )}
-                  <EffectRow
-                    label={t('particle.maxCount')}
-                    cfg={pc}
-                    field="maxCount"
-                    step={10}
-                    min={1}
-                    max={5000}
-                    onSave={savePc}
-                  />
-                  {row(t('particle.depthWrite'), chk('depthWrite'))}
-                  {row(t('particle.depthTest'), chk('depthTest'))}
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.emissionHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="emission"
-                    tip={t('help.partEmission')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.emissionRate')}
-                    cfg={pc}
-                    field="emissionRate"
-                    step={1}
-                    min={0}
-                    onSave={savePc}
-                  />
-                  {row(t('particle.burstMode'), chk('burstMode'))}
-                  {row(t('particle.loop'), chk('loop'))}
-                  {row(t('particle.playOnStart'), chk('playOnStart'))}
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.lifetimeHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="lifetime"
-                    tip={t('help.partLifetime')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.lifetime')}
-                    cfg={pc}
-                    field="lifetime"
-                    step={0.1}
-                    min={0.01}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.lifetimeRandom')}
-                    cfg={pc}
-                    field="lifetimeRandom"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={savePc}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.sizeHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="size"
-                    tip={t('help.partSize')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.sizeWidth')}
-                    cfg={pc}
-                    field="sizeX"
-                    step={0.005}
-                    min={0.001}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.sizeHeight')}
-                    cfg={pc}
-                    field="sizeY"
-                    step={0.005}
-                    min={0.001}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.sizeWidthRandom')}
-                    cfg={pc}
-                    field="sizeRandomX"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.sizeHeightRandom')}
-                    cfg={pc}
-                    field="sizeRandomY"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={savePc}
-                  />
-                  {row(
-                    t('particle.sizeOverLifetime'),
-                    <select
-                      style={sel}
-                      value={pc.sizeOverLifetime as string}
-                      onChange={(e) =>
-                        savePc({ sizeOverLifetime: e.target.value })
-                      }
-                    >
-                      <option value="constant">
-                        {t('particle.sizeConstant')}
-                      </option>
-                      <option value="shrink">{t('particle.sizeShrink')}</option>
-                      <option value="grow">{t('particle.sizeGrow')}</option>
-                      <option value="pulse">{t('particle.sizePulse')}</option>
-                    </select>
-                  )}
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.colorHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="color"
-                    tip={t('help.partColor')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('particle.colorStart'),
-                    <ColorPicker
-                      value={(pc.colorStart as string) ?? '#ffffff'}
-                      onPreview={(v) =>
-                        previewNodePath(
-                          node.id,
-                          'components.particle.colorStart',
-                          v
-                        )
-                      }
-                      onChange={(v) => savePc({ colorStart: v })}
-                    />
-                  )}
-                  {row(
-                    t('particle.colorEnd'),
-                    <ColorPicker
-                      value={(pc.colorEnd as string) ?? '#ff6600'}
-                      onPreview={(v) =>
-                        previewNodePath(
-                          node.id,
-                          'components.particle.colorEnd',
-                          v
-                        )
-                      }
-                      onChange={(v) => savePc({ colorEnd: v })}
-                    />
-                  )}
-                  <EffectRow
-                    label={t('particle.alpha')}
-                    cfg={pc}
-                    field="alpha"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={savePc}
-                  />
-                  {row(
-                    t('particle.alphaOverLifetime'),
-                    <select
-                      style={sel}
-                      value={pc.alphaOverLifetime as string}
-                      onChange={(e) =>
-                        savePc({ alphaOverLifetime: e.target.value })
-                      }
-                    >
-                      <option value="constant">
-                        {t('particle.alphaConstant')}
-                      </option>
-                      <option value="fade-in">
-                        {t('particle.alphaFadeIn')}
-                      </option>
-                      <option value="fade-out">
-                        {t('particle.alphaFadeOut')}
-                      </option>
-                      <option value="fade-in-out">
-                        {t('particle.alphaFadeInOut')}
-                      </option>
-                    </select>
-                  )}
-                  <EffectRow
-                    label={t('particle.emissiveIntensity')}
-                    cfg={pc}
-                    field="emissiveIntensity"
-                    step={0.1}
-                    min={0}
-                    onSave={savePc}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.directionHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="direction"
-                    tip={t('help.partDirection')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.dirX')}
-                    cfg={pc}
-                    field="directionX"
-                    step={0.1}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.dirY')}
-                    cfg={pc}
-                    field="directionY"
-                    step={0.1}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.dirZ')}
-                    cfg={pc}
-                    field="directionZ"
-                    step={0.1}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.spread')}
-                    cfg={pc}
-                    field="spread"
-                    step={1}
-                    min={0}
-                    max={180}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.speed')}
-                    cfg={pc}
-                    field="speed"
-                    step={0.1}
-                    min={0}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.speedRandom')}
-                    cfg={pc}
-                    field="speedRandom"
-                    step={0.05}
-                    min={0}
-                    max={1}
-                    onSave={savePc}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.originHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="origin"
-                    tip={t('help.partOrigin')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.originWidth')}
-                    cfg={pc}
-                    field="originW"
-                    step={0.05}
-                    min={0}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.originHeight')}
-                    cfg={pc}
-                    field="originH"
-                    step={0.05}
-                    min={0}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.originDepth')}
-                    cfg={pc}
-                    field="originD"
-                    step={0.05}
-                    min={0}
-                    onSave={savePc}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.motionHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="motion"
-                    tip={t('help.partMotion')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  <EffectRow
-                    label={t('particle.gravityX')}
-                    cfg={pc}
-                    field="gravityX"
-                    step={0.05}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.gravityY')}
-                    cfg={pc}
-                    field="gravityY"
-                    step={0.05}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.gravityZ')}
-                    cfg={pc}
-                    field="gravityZ"
-                    step={0.05}
-                    onSave={savePc}
-                  />
-                  <EffectRow
-                    label={t('particle.turbulence')}
-                    cfg={pc}
-                    field="turbulence"
-                    step={0.05}
-                    min={0}
-                    onSave={savePc}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    ...sectionHeader,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('particle.rotationHeader')}
-                  <HelpButton
-                    topic="particles"
-                    anchor="rotation"
-                    tip={t('help.partRotation')}
-                    size={12}
-                  />
-                </div>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                >
-                  {row(
-                    t('particle.rotationMode'),
-                    <select
-                      style={sel}
-                      value={(pc.rotationMode as string) ?? 'free'}
-                      onChange={(e) => savePc({ rotationMode: e.target.value })}
-                    >
-                      <option value="free">{t('particle.rotationFree')}</option>
-                      <option value="velocity">
-                        {t('particle.rotationVelocity')}
-                      </option>
-                    </select>
-                  )}
-                  {pc.rotationMode !== 'velocity' && (
-                    <>
-                      <EffectRow
-                        label={t('particle.rotationStart')}
-                        cfg={pc}
-                        field="rotationStart"
-                        step={5}
-                        min={0}
-                        max={180}
-                        onSave={savePc}
-                      />
-                      <EffectRow
-                        label={t('particle.angularVelocity')}
-                        cfg={pc}
-                        field="angularVelocity"
-                        step={5}
-                        onSave={savePc}
-                      />
-                      <EffectRow
-                        label={t('particle.angularVelocityRandom')}
-                        cfg={pc}
-                        field="angularVelocityRandom"
-                        step={5}
-                        min={0}
-                        onSave={savePc}
-                      />
-                    </>
-                  )}
-                </div>
-              </>
-            );
-          })()}
-
-        {/* Morph targets + expressions — avatar only, shown once model is loaded */}
-        {node.kind === 'avatar' &&
-          (() => {
-            const meta = assetMetaForNode(node.filePath, assets);
-            const morphs = liveOrMetaList(
-              vrmMorphTargetsByNode[node.id],
-              meta,
-              'morphTargets'
-            );
-            const exprs = liveOrMetaList(
-              vrmExpressionsByNode[node.id],
-              meta,
-              'expressions'
-            );
-            if (morphs.length === 0 && exprs.length === 0) return null;
-            const listStyle: React.CSSProperties = {
-              background: '#111',
-              border: '1px solid #222',
-              borderRadius: 4,
-              maxHeight: 160,
-              overflowY: 'auto',
-            };
-            const itemStyle: React.CSSProperties = {
-              padding: '3px 10px',
-              fontSize: 11,
-              color: '#aaa',
-              borderBottom: '1px solid #1a1a1a',
-              fontFamily: 'monospace',
-            };
-            return (
-              <>
-                {morphs.length > 0 && (
-                  <>
-                    <div style={sectionHeader}>
-                      {t('avatar.morphHeader')} ({morphs.length})
-                    </div>
-                    <div style={listStyle}>
-                      {morphs.map((n) => (
-                        <div key={n} style={itemStyle}>
-                          {n}
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {exprs.length > 0 && (
-                  <CollapsibleSection
-                    fold="avatar.defaultExpressionHeader"
-                    title={t('avatar.defaultExpressionHeader')}
-                    count={exprs.length}
-                    extra={
-                      <HelpButton
-                        topic="avatar"
-                        anchor="expressions"
-                        tip={t('help.expressions')}
-                      />
-                    }
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <div
-                      style={{
-                        fontSize: 10,
-                        color: '#555',
-                        lineHeight: 1.4,
-                        marginBottom: 6,
-                      }}
-                    >
-                      {t('avatar.defaultExpressionHint')}
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 4,
-                      }}
-                    >
-                      {exprs.map((n) => {
-                        const defaults = (node.properties?.defaultExpressions ??
-                          {}) as Record<string, number>;
-                        const setDefaultExpr = (
-                          v: number,
-                          persist: boolean
-                        ) => {
-                          // Keep 0 entries (don't delete) so the viewport keeps
-                          // driving the expression back to 0 — dropping the key
-                          // would leave the last applied weight stuck on the VRM.
-                          const path = `properties.defaultExpressions.${n}`;
-                          if (persist) commitNodePath(node.id, path, v);
-                          else previewNodePath(node.id, path, v);
-                        };
+                    {/* Built-in presets */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      {getBuiltinParticleTextures().map((tex) => {
+                        const url = builtinParticleTextureUrl(tex.key);
+                        // Match the canonical `builtin-tex:<key>` ref; also treat a
+                        // legacy inlined data URI as selected.
+                        const active =
+                          pc.textureUrl === url ||
+                          pc.textureUrl === tex.dataUrl;
                         return (
-                          <div
-                            key={n}
+                          <button
+                            key={tex.key}
+                            title={tex.label}
+                            onClick={() => savePc({ textureUrl: url })}
                             style={{
+                              background: active ? '#2a4a6a' : '#1e1e1e',
+                              border: active
+                                ? '1px solid #4a8aaa'
+                                : '1px solid #2a2a2a',
+                              borderRadius: 4,
+                              padding: 2,
+                              cursor: 'pointer',
                               display: 'flex',
+                              flexDirection: 'column',
                               alignItems: 'center',
-                              gap: 8,
+                              gap: 2,
                             }}
                           >
+                            <img
+                              src={tex.dataUrl}
+                              alt={tex.label}
+                              style={{
+                                width: 28,
+                                height: 28,
+                                imageRendering: 'pixelated',
+                                background: '#333',
+                                borderRadius: 2,
+                              }}
+                            />
                             <span
                               style={{
-                                fontSize: 11,
-                                color: '#aaa',
-                                fontFamily: 'monospace',
-                                width: 110,
-                                flexShrink: 0,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                fontSize: 9,
+                                color: active ? '#9cf' : '#666',
+                                lineHeight: 1,
                               }}
-                              title={n}
                             >
-                              {n}
+                              {tex.label}
                             </span>
-                            <SliderInput
-                              value={defaults[n] ?? 0}
-                              min={0}
-                              max={1}
-                              step={0.01}
-                              precision={2}
-                              style={{ flex: 1 }}
-                              onChange={(v) => setDefaultExpr(v, false)}
-                              onCommit={(v) => setDefaultExpr(v, true)}
-                            />
-                          </div>
+                          </button>
                         );
                       })}
+                      <button
+                        title={t('particle.textureDefault')}
+                        onClick={() => savePc({ textureUrl: null })}
+                        style={{
+                          background: !pc.textureUrl ? '#2a4a6a' : '#1e1e1e',
+                          border: !pc.textureUrl
+                            ? '1px solid #4a8aaa'
+                            : '1px solid #2a2a2a',
+                          borderRadius: 4,
+                          padding: 2,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 2,
+                          width: 34,
+                        }}
+                      >
+                        <span style={{ fontSize: 16, lineHeight: '28px' }}>
+                          ○
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 9,
+                            color: !pc.textureUrl ? '#9cf' : '#666',
+                            lineHeight: 1,
+                          }}
+                        >
+                          {t('particle.textureDefault')}
+                        </span>
+                      </button>
                     </div>
-                  </CollapsibleSection>
-                )}
+                    {/* Custom image asset or URL */}
+                    {row(
+                      t('particle.textureCustom'),
+                      <AssetUrlInput
+                        listId="particle-img-list"
+                        assets={imageAssets}
+                        style={{ ...numInput, width: 120 }}
+                        placeholder={t('particle.texturePlaceholder')}
+                        value={pc.textureUrl as string | null}
+                        onCommit={(url) => savePc({ textureUrl: url || null })}
+                      />
+                    )}
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.renderingHeader"
+                  title={t('particle.renderingHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="rendering"
+                      tip={t('help.partRendering')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('particle.blendMode'),
+                      <select
+                        style={sel}
+                        value={pc.blendMode as string}
+                        onChange={(e) => savePc({ blendMode: e.target.value })}
+                      >
+                        <option value="additive">
+                          {t('particle.blendAdditive')}
+                        </option>
+                        <option value="normal">
+                          {t('particle.blendNormal')}
+                        </option>
+                        <option value="multiply">
+                          {t('particle.blendMultiply')}
+                        </option>
+                      </select>
+                    )}
+                    {row(
+                      t('particle.simulationSpace'),
+                      <select
+                        style={sel}
+                        value={pc.simulationSpace as string}
+                        onChange={(e) =>
+                          savePc({ simulationSpace: e.target.value })
+                        }
+                      >
+                        <option value="world">
+                          {t('particle.simulationWorld')}
+                        </option>
+                        <option value="local">
+                          {t('particle.simulationLocal')}
+                        </option>
+                      </select>
+                    )}
+                    <EffectRow
+                      label={t('particle.maxCount')}
+                      cfg={pc}
+                      field="maxCount"
+                      step={10}
+                      min={1}
+                      max={5000}
+                      onSave={savePc}
+                    />
+                    {row(t('particle.depthWrite'), chk('depthWrite'))}
+                    {row(t('particle.depthTest'), chk('depthTest'))}
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.emissionHeader"
+                  title={t('particle.emissionHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="emission"
+                      tip={t('help.partEmission')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.emissionRate')}
+                      cfg={pc}
+                      field="emissionRate"
+                      step={1}
+                      min={0}
+                      onSave={savePc}
+                    />
+                    {row(t('particle.burstMode'), chk('burstMode'))}
+                    {row(t('particle.loop'), chk('loop'))}
+                    {row(t('particle.playOnStart'), chk('playOnStart'))}
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.lifetimeHeader"
+                  title={t('particle.lifetimeHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="lifetime"
+                      tip={t('help.partLifetime')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.lifetime')}
+                      cfg={pc}
+                      field="lifetime"
+                      step={0.1}
+                      min={0.01}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.lifetimeRandom')}
+                      cfg={pc}
+                      field="lifetimeRandom"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={savePc}
+                    />
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.sizeHeader"
+                  title={t('particle.sizeHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="size"
+                      tip={t('help.partSize')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.sizeWidth')}
+                      cfg={pc}
+                      field="sizeX"
+                      step={0.005}
+                      min={0.001}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.sizeHeight')}
+                      cfg={pc}
+                      field="sizeY"
+                      step={0.005}
+                      min={0.001}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.sizeWidthRandom')}
+                      cfg={pc}
+                      field="sizeRandomX"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.sizeHeightRandom')}
+                      cfg={pc}
+                      field="sizeRandomY"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={savePc}
+                    />
+                    {row(
+                      t('particle.sizeOverLifetime'),
+                      <select
+                        style={sel}
+                        value={pc.sizeOverLifetime as string}
+                        onChange={(e) =>
+                          savePc({ sizeOverLifetime: e.target.value })
+                        }
+                      >
+                        <option value="constant">
+                          {t('particle.sizeConstant')}
+                        </option>
+                        <option value="shrink">
+                          {t('particle.sizeShrink')}
+                        </option>
+                        <option value="grow">{t('particle.sizeGrow')}</option>
+                        <option value="pulse">{t('particle.sizePulse')}</option>
+                      </select>
+                    )}
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.colorHeader"
+                  title={t('particle.colorHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="color"
+                      tip={t('help.partColor')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('particle.colorStart'),
+                      <ColorPicker
+                        value={(pc.colorStart as string) ?? '#ffffff'}
+                        onPreview={(v) =>
+                          previewNodePath(
+                            node.id,
+                            'components.particle.colorStart',
+                            v
+                          )
+                        }
+                        onChange={(v) => savePc({ colorStart: v })}
+                      />
+                    )}
+                    {row(
+                      t('particle.colorEnd'),
+                      <ColorPicker
+                        value={(pc.colorEnd as string) ?? '#ff6600'}
+                        onPreview={(v) =>
+                          previewNodePath(
+                            node.id,
+                            'components.particle.colorEnd',
+                            v
+                          )
+                        }
+                        onChange={(v) => savePc({ colorEnd: v })}
+                      />
+                    )}
+                    <EffectRow
+                      label={t('particle.alpha')}
+                      cfg={pc}
+                      field="alpha"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={savePc}
+                    />
+                    {row(
+                      t('particle.alphaOverLifetime'),
+                      <select
+                        style={sel}
+                        value={pc.alphaOverLifetime as string}
+                        onChange={(e) =>
+                          savePc({ alphaOverLifetime: e.target.value })
+                        }
+                      >
+                        <option value="constant">
+                          {t('particle.alphaConstant')}
+                        </option>
+                        <option value="fade-in">
+                          {t('particle.alphaFadeIn')}
+                        </option>
+                        <option value="fade-out">
+                          {t('particle.alphaFadeOut')}
+                        </option>
+                        <option value="fade-in-out">
+                          {t('particle.alphaFadeInOut')}
+                        </option>
+                      </select>
+                    )}
+                    <EffectRow
+                      label={t('particle.emissiveIntensity')}
+                      cfg={pc}
+                      field="emissiveIntensity"
+                      step={0.1}
+                      min={0}
+                      onSave={savePc}
+                    />
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.directionHeader"
+                  title={t('particle.directionHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="direction"
+                      tip={t('help.partDirection')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.dirX')}
+                      cfg={pc}
+                      field="directionX"
+                      step={0.1}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.dirY')}
+                      cfg={pc}
+                      field="directionY"
+                      step={0.1}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.dirZ')}
+                      cfg={pc}
+                      field="directionZ"
+                      step={0.1}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.spread')}
+                      cfg={pc}
+                      field="spread"
+                      step={1}
+                      min={0}
+                      max={180}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.speed')}
+                      cfg={pc}
+                      field="speed"
+                      step={0.1}
+                      min={0}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.speedRandom')}
+                      cfg={pc}
+                      field="speedRandom"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onSave={savePc}
+                    />
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.originHeader"
+                  title={t('particle.originHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="origin"
+                      tip={t('help.partOrigin')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.originWidth')}
+                      cfg={pc}
+                      field="originW"
+                      step={0.05}
+                      min={0}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.originHeight')}
+                      cfg={pc}
+                      field="originH"
+                      step={0.05}
+                      min={0}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.originDepth')}
+                      cfg={pc}
+                      field="originD"
+                      step={0.05}
+                      min={0}
+                      onSave={savePc}
+                    />
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.motionHeader"
+                  title={t('particle.motionHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="motion"
+                      tip={t('help.partMotion')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <EffectRow
+                      label={t('particle.gravityX')}
+                      cfg={pc}
+                      field="gravityX"
+                      step={0.05}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.gravityY')}
+                      cfg={pc}
+                      field="gravityY"
+                      step={0.05}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.gravityZ')}
+                      cfg={pc}
+                      field="gravityZ"
+                      step={0.05}
+                      onSave={savePc}
+                    />
+                    <EffectRow
+                      label={t('particle.turbulence')}
+                      cfg={pc}
+                      field="turbulence"
+                      step={0.05}
+                      min={0}
+                      onSave={savePc}
+                    />
+                  </div>
+                </PropSection>
+
+                <PropSection
+                  fold="particle.rotationHeader"
+                  title={t('particle.rotationHeader')}
+                  help={
+                    <HelpButton
+                      topic="particles"
+                      anchor="rotation"
+                      tip={t('help.partRotation')}
+                      size={12}
+                    />
+                  }
+                  bodyStyle={{ display: 'block' }}
+                >
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    {row(
+                      t('particle.rotationMode'),
+                      <select
+                        style={sel}
+                        value={(pc.rotationMode as string) ?? 'free'}
+                        onChange={(e) =>
+                          savePc({ rotationMode: e.target.value })
+                        }
+                      >
+                        <option value="free">
+                          {t('particle.rotationFree')}
+                        </option>
+                        <option value="velocity">
+                          {t('particle.rotationVelocity')}
+                        </option>
+                      </select>
+                    )}
+                    {pc.rotationMode !== 'velocity' && (
+                      <>
+                        <EffectRow
+                          label={t('particle.rotationStart')}
+                          cfg={pc}
+                          field="rotationStart"
+                          step={5}
+                          min={0}
+                          max={180}
+                          onSave={savePc}
+                        />
+                        <EffectRow
+                          label={t('particle.angularVelocity')}
+                          cfg={pc}
+                          field="angularVelocity"
+                          step={5}
+                          onSave={savePc}
+                        />
+                        <EffectRow
+                          label={t('particle.angularVelocityRandom')}
+                          cfg={pc}
+                          field="angularVelocityRandom"
+                          step={5}
+                          min={0}
+                          onSave={savePc}
+                        />
+                      </>
+                    )}
+                  </div>
+                </PropSection>
               </>
             );
           })()}
-
-        {/* Material editor — avatar only, lists materials once the VRM loads */}
-        {node.kind === 'avatar' && <MaterialSection node={node} />}
-
-        {/* Avatar properties — broadcast pose blend, etc. */}
-        {node.kind === 'avatar' && (
-          <>
-            <div style={sectionHeader}>{t('avatar.propertiesHeader')}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: '#888',
-                  width: 110,
-                  flexShrink: 0,
-                }}
-              >
-                {t('avatar.blendTransition')}
-              </span>
-              <NumInput
-                value={node.properties?.blendTransitionTime ?? 0.5}
-                step={0.05}
-                min={0}
-                suffix="s"
-                style={{ flex: 1, minWidth: 0 }}
-                onChange={(v) =>
-                  previewNodePath(node.id, 'properties.blendTransitionTime', v)
-                }
-                onCommit={(v) =>
-                  commitNodePath(node.id, 'properties.blendTransitionTime', v)
-                }
-              />
-            </div>
-
-            {/* Sits next to the blend time on purpose: that one is how *fast*
-                the return to idle runs, this one is *when* it starts. Every
-                tracking source on the avatar (VMC, MediaPipe) shares it. */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: '#888',
-                  width: 110,
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-              >
-                {t('avatar.trackingGracePeriod')}
-                <HelpButton
-                  topic="avatar"
-                  anchor="animation"
-                  tip={t('help.trackingGracePeriod')}
-                  size={12}
-                />
-              </span>
-              <NumInput
-                className="vs-avatar-tracking-grace"
-                value={node.properties?.trackingGracePeriod ?? 2}
-                step={0.1}
-                min={0.1}
-                max={60}
-                suffix="s"
-                style={{ flex: 1, minWidth: 0 }}
-                onChange={(v) =>
-                  previewNodePath(node.id, 'properties.trackingGracePeriod', v)
-                }
-                onCommit={(v) =>
-                  commitNodePath(node.id, 'properties.trackingGracePeriod', v)
-                }
-              />
-            </div>
-          </>
-        )}
-
-        {/* Motion filter (poseFilter.ts) — avatar only */}
-        {node.kind === 'avatar' && <PoseFilterSection node={node} />}
-
-        {/* Tracking Mix — per-source influence on bones / blendshapes (avatar only) */}
-        {node.kind === 'avatar' && <TrackingMixSection node={node} />}
-
-        {/* Forearm twist — avatar only */}
-        {node.kind === 'avatar' && (
-          <>
-            <div
-              style={{
-                ...sectionHeader,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              {t('avatar.twistHeader')}
-              <HelpButton topic="avatar" anchor="twist" tip={t('help.twist')} />
-            </div>
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 12,
-                color: '#888',
-                cursor: 'pointer',
-                userSelect: 'none',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={node.properties?.forceTwistBone === true}
-                onChange={(e) => {
-                  commitNodePath(
-                    node.id,
-                    'properties.forceTwistBone',
-                    e.target.checked
-                  );
-                }}
-              />
-              {t('avatar.twistForce')}
-            </label>
-            {node.properties?.forceTwistBone === true && (
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 12,
-                  color: '#888',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  marginLeft: 20,
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={node.properties?.excludeSleeves === true}
-                  onChange={(e) => {
-                    commitNodePath(
-                      node.id,
-                      'properties.excludeSleeves',
-                      e.target.checked
-                    );
-                  }}
-                />
-                {t('avatar.twistExcludeSleeves')}
-              </label>
-            )}
-          </>
-        )}
-
-        {/* FBX debug toggle — avatar only */}
-        {node.kind === 'avatar' && (
-          <>
-            <div style={sectionHeader}>{t('avatar.debugHeader')}</div>
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 12,
-                color: '#888',
-                cursor: 'pointer',
-                userSelect: 'none',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={fbxDebugVisible[node.id] ?? false}
-                onChange={(e) => setFbxDebugVisible(node.id, e.target.checked)}
-              />
-              {t('avatar.showFbxModel')}
-            </label>
-          </>
-        )}
-
-        {/* Model (avatar/model file) */}
-        {(node.kind === 'avatar' || node.kind === 'model') && (
-          <>
-            <div
-              style={{
-                ...sectionHeader,
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              {node.kind === 'avatar' ? (
-                <>
-                  {t('avatar.modelHeader')}
-                  <HelpButton
-                    topic="avatar"
-                    anchor="loading"
-                    tip={t('help.avatar')}
-                  />
-                </>
-              ) : (
-                t('avatar.modelHeader')
-              )}
-              <PickButton onClick={() => flashBottomTab('models')} />
-            </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <AssetUrlInput
-                listId="model-list"
-                assets={modelAssets}
-                style={{ ...textInput, flex: 1 }}
-                placeholder={
-                  modelAssets.length
-                    ? t('avatar.modelPlaceholder')
-                    : t('avatar.modelNoAssets')
-                }
-                value={node.filePath}
-                // '' (not null) is the cleared value: REST's field-presence
-                // merge drops a null, so the fallback would never clear it.
-                onCommit={(url) => commitNodePath(node.id, 'filePath', url)}
-              />
-              {node.filePath && (
-                <button
-                  title={t('avatar.modelClear')}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#666',
-                    cursor: 'pointer',
-                    fontSize: 16,
-                    padding: '0 2px',
-                    flexShrink: 0,
-                  }}
-                  onClick={() => {
-                    commitNodePath(node.id, 'filePath', '');
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-            <NodeLoadErrors nodeId={node.id} />
-            {modelAssets.length > 0 && (
-              <div
-                style={{
-                  marginTop: 6,
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 4,
-                }}
-              >
-                {modelAssets.map((a) => (
-                  <button
-                    key={a.id}
-                    style={{
-                      background:
-                        node.filePath === a.url ? '#1a3a5a' : '#1e1e1e',
-                      border: '1px solid #3a3a3a',
-                      color: '#ccc',
-                      borderRadius: 4,
-                      padding: '2px 8px',
-                      cursor: 'pointer',
-                      fontSize: 11,
-                      maxWidth: 220,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={a.name}
-                    onClick={() => {
-                      commitNodePath(node.id, 'filePath', a.url);
-                    }}
-                  >
-                    {a.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Animation. Idle is a content-addressed clip (auto-migrated from the
-            legacy URL). Speed is on the raw number input pending the planned
-            NumInput unification; the clock-anchored transport has no local
-            seek/pause (playback is driven by the synced timeline). */}
-        {(node.kind === 'avatar' || node.kind === 'model') && (
-          <>
-            <div
-              style={{
-                ...sectionHeader,
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              {t('avatar.animationHeader')}
-              <PickButton onClick={() => flashBottomTab('animations')} />
-            </div>
-            <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
-              {t('avatar.idleAnimation')}
-            </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <AssetUrlInput
-                listId="anim-list"
-                assets={animAssets}
-                style={{ ...textInput, flex: 1 }}
-                placeholder={
-                  animAssets.length
-                    ? t('avatar.animPlaceholder')
-                    : t('avatar.animNoAssets')
-                }
-                value={idleUrlDisplay}
-                onCommit={(url) => writeIdle(url || null, idleSpeedDisplay)}
-              />
-              {idleUrlDisplay && (
-                <button
-                  title={t('avatar.animClear')}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#666',
-                    cursor: 'pointer',
-                    fontSize: 16,
-                    padding: '0 2px',
-                    flexShrink: 0,
-                  }}
-                  onClick={() => {
-                    writeIdle(null, idleSpeedDisplay);
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-            {/* Speed */}
-            {idleUrlDisplay && (
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                <label
-                  style={{
-                    flex: 1,
-                    fontSize: 12,
-                    color: '#888',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 3,
-                  }}
-                >
-                  {t('avatar.animSpeed')}
-                  <input
-                    type="number"
-                    style={{ ...textInput }}
-                    step={0.1}
-                    min={0}
-                    defaultValue={idleSpeedDisplay}
-                    key={`${node.id}-speed-${idleSpeedDisplay}`}
-                    onBlur={(e) => {
-                      const speed = parseFloat(e.target.value);
-                      if (isNaN(speed) || speed < 0) return;
-                      writeIdle(idleUrlDisplay || null, speed);
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-
-            {/* Base animation — the layer live tracking stacks onto (avatars
-                only). Played while a source is connected; falls back to the idle
-                when tracking drops. */}
-            {node.kind === 'avatar' && (
-              <>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: '#888',
-                    marginTop: 12,
-                    marginBottom: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {t('avatar.baseAnimation')}
-                  <HelpButton
-                    topic="avatar"
-                    anchor="base-animation"
-                    tip={t('help.baseAnimation')}
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <AssetUrlInput
-                    className="vs-base-anim-url"
-                    listId="anim-base-list"
-                    assets={animAssets}
-                    style={{ ...textInput, flex: 1 }}
-                    placeholder={
-                      animAssets.length
-                        ? t('avatar.animPlaceholder')
-                        : t('avatar.animNoAssets')
-                    }
-                    value={baseUrlDisplay}
-                    onCommit={(url) => writeBase(url || null, baseSpeedDisplay)}
-                  />
-                  {baseUrlDisplay && (
-                    <button
-                      className="vs-base-anim-clear"
-                      title={t('avatar.animClear')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#666',
-                        cursor: 'pointer',
-                        fontSize: 16,
-                        padding: '0 2px',
-                        flexShrink: 0,
-                      }}
-                      onClick={() => {
-                        writeBase(null, baseSpeedDisplay);
-                      }}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                {baseUrlDisplay && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <label
-                      style={{
-                        flex: 1,
-                        fontSize: 12,
-                        color: '#888',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 3,
-                      }}
-                    >
-                      {t('avatar.animSpeed')}
-                      <input
-                        className="vs-base-anim-speed"
-                        type="number"
-                        style={{ ...textInput }}
-                        step={0.1}
-                        min={0}
-                        defaultValue={baseSpeedDisplay}
-                        key={`${node.id}-base-speed-${baseSpeedDisplay}`}
-                        onBlur={(e) => {
-                          const speed = parseFloat(e.target.value);
-                          if (isNaN(speed) || speed < 0) return;
-                          writeBase(baseUrlDisplay || null, speed);
-                        }}
-                      />
-                    </label>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
 
         {/* File — only where no field above already shows it (the model
             field of avatars/models, the Live2D model picker). */}
@@ -11345,85 +9173,25 @@ export function PropertiesPanel({
           node.kind !== 'model' &&
           node.kind !== 'live2d' && (
             <>
-              <div style={{ ...sectionHeader, marginTop: 16 }}>
-                {t('file.header')}
-              </div>
-              <div
-                style={{ fontSize: 11, color: '#666', wordBreak: 'break-all' }}
-                title={node.filePath}
+              <PropSection
+                fold="file.header"
+                title={t('file.header')}
+                bodyStyle={{ display: 'block' }}
               >
-                {assets.find((a) => a.url === node.filePath)?.name ??
-                  node.filePath}
-              </div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: '#666',
+                    wordBreak: 'break-all',
+                  }}
+                  title={node.filePath}
+                >
+                  {assets.find((a) => a.url === node.filePath)?.name ??
+                    node.filePath}
+                </div>
+              </PropSection>
             </>
           )}
-
-        {/* Selected component properties */}
-        {selectedBehavior && selectedCompType && (
-          <>
-            <div
-              style={{
-                marginTop: 20,
-                borderTop: '1px solid #2a2a2a',
-                paddingTop: 14,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  marginBottom: 14,
-                }}
-              >
-                <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-                  {(() => {
-                    const I =
-                      BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
-                    return <I size={18} />;
-                  })()}
-                </span>
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: '#e0e0e0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    {t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                      defaultValue: selectedCompType.label,
-                    })}
-                    {selectedBehavior.kind === 'breathing' && (
-                      <HelpButton
-                        topic="behaviors"
-                        anchor="breathing"
-                        tip={t('help.breathing')}
-                      />
-                    )}
-                  </div>
-                  <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                    {t(`kinds:behavior.${selectedCompType.kind}.description`, {
-                      defaultValue: selectedCompType.description,
-                    })}
-                  </div>
-                </div>
-              </div>
-              {selectedCompType.hasGraph && (
-                <BehaviorGraphBar
-                  behavior={selectedBehavior}
-                  label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                    defaultValue: selectedCompType.label,
-                  })}
-                />
-              )}
-              <BehaviorProps comp={selectedBehavior} />
-            </div>
-          </>
-        )}
       </div>
     </div>
   );

@@ -23,6 +23,22 @@ Jedes Element einer Szene ist ein **Knoten**. Gängige Arten sind:
 
 Wähle einen Knoten aus, um ihn im **Eigenschaften**-Bereich rechts zu bearbeiten.
 
+Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
+auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
+mehreren ausgewählten): Das **Auge** blendet den Knoten aus oder ein, das
+**Papierkorb**-Symbol löscht ihn. Ein ausgeblendeter Knoten behält sein
+durchgestrichenes Auge und einen abgedunkelten Namen. Die **⚙**-Plakette mit
+einer Zahl öffnet den Bereich unter dem Knoten: seine Verhalten,
+Kameraeffekte, Clips und Logikgraphen sowie **+ Hinzufügen…**. Die Zahl zählt
+Verhalten und Effekte; bei einem Knoten ohne beides erscheint die Plakette nur,
+wenn du auf ihn zeigst oder ihn auswählst. Bei einer Kamera leuchtet **✦**,
+solange die Effektvorschau an ist, und **↗** öffnet ihren Viewer.
+
+In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
+Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,
+die jemand anderes mit dir teilt). Alles andere findest du per Rechtsklick auf
+die Zeile.
+
 ## Hierarchie {#hierarchy}
 
 ![Übergeordneter Knoten und Unterknoten](/help/diagrams/scene-hierarchy.svg)
@@ -57,24 +73,40 @@ Ein Hut auf dem Kopf, ein Schwert in der Hand: Befestige einen Knoten an einem
 **Knochen** eines Avatars, und er folgt diesem Knochen, wenn sich der Avatar
 bewegt.
 
-In der Szenenliste hat eine Avatar-Zeile eine kleine **Knochen-Schaltfläche**
-(sobald das Modell geladen ist). Klicke sie an, um alle Knochen des Avatars als
-Zeilen darunter zu zeigen; ein weiterer Klick blendet die Knochen aus, an denen
-nichts hängt. Dann:
+**Ziehe** den Knoten in der Szenenliste auf die Zeile des Avatars und halte ihn
+dort einen Moment. Unter der Zeile öffnet sich eine **Körperkarte**: eine Figur
+mit einem Punkt für jeden Hauptknochen (Kopf, Hals, Brust, Wirbelsäule, Hüfte,
+Schultern, Arme, Hände, Beine und Füße). Fahre auf einen Punkt — er leuchtet
+auf, ebenso der Knochen am Avatar in der 3D-Ansicht — und lass los, um den
+Knoten dort zu befestigen. Halte beim Loslassen **Strg** (**⌘** auf dem Mac)
+gedrückt, um stattdessen eine **Kopie** zu befestigen. Lässt du auf der Zeile
+selbst los, wird der Knoten wie bisher ein einfacher Unterknoten des Avatars.
 
-- **Ziehe** einen Knoten auf eine Knochen-Zeile (zum Beispiel *Head* oder
-  *Right Hand*), um ihn dort zu befestigen. Halte beim Loslassen **Strg**
-  (**⌘** auf dem Mac) gedrückt, um stattdessen eine Kopie zu befestigen.
-- Oder kopiere einen Knoten, **rechtsklicke** eine Knochen-Zeile und bestätige,
-  um ihn an diesem Knochen einzufügen.
+Um einen kopierten Knoten an einem Knochen einzufügen, **rechtsklicke** die
+Zeile des Avatars und wähle **An Knochen einfügen…**. Die Körperkarte öffnet
+sich; klicke einen Punkt an oder gib den Namen eines Knochens in **Knochen
+eingeben…** ein und wähle ihn aus der Liste.
 
-Ein befestigter Knoten steht unter seinem Knochen. Seine Transformation wird
-dann vom Knochen aus gemessen; passe Position und Drehung also so an, dass er
-richtig am Körperteil sitzt. Zum Lösen ziehst du ihn auf einen anderen Knoten
-oder auf die Szene.
+Ein befestigter Knoten steht unter dem Avatar, mit einem Hinweis wie
+**an „Kopf“**. Seine Transformation wird dann vom Knochen aus gemessen; passe
+Position und Drehung also so an, dass er richtig am Körperteil sitzt.
+
+In den **Eigenschaften** des Knotens zeigt **Befestigt an** den Knochen. Klicke
+darauf, um die Körperkarte zu öffnen und einen anderen Knochen zu wählen: Der
+Knoten bleibt, wo er im Bild ist, und folgt ab dann dem neuen Knochen. **Lösen**
+nimmt ihn vom Knochen und legt ihn auf die oberste Ebene der Szene, ebenfalls
+an seiner Stelle im Bild. Auch wenn du den Knoten auf einen anderen Knoten oder
+auf die Szene ziehst, löst er sich.
+
+Finger, Augen, Kiefer und Zehen haben keinen Punkt auf der Karte. Gib ihren
+Namen in die Suche ein (zum Beispiel *Zeigefinger* oder *linkes Auge*) — beim
+Ziehen legst du den Knoten zuerst auf Hand oder Kopf ab und wählst dann unter
+**Befestigt an** den genauen Knochen.
+
+Solange die Körperkarte offen ist, zeigt die 3D-Ansicht das Skelett des Avatars.
 
 Du kannst auch in einer **Kameraansicht** in der Komposition befestigen, indem
-du ein Objekt auf das gewünschte Körperteil fallen lässt — siehe
+du ein Objekt auf den gewünschten Körperteil fallen lässt — siehe
 [An einen Knochen anheften](topic:compose#attach-bone).
 
 ## Mehrere Knoten auswählen {#select-nodes}
@@ -153,9 +185,14 @@ Die **Compose**-Ansicht platziert 2D-Ebenen — Overlays, Bilder, Browserquellen
 deinen Webcam-Rahmen — vor oder hinter dem 3D-Bild. Hier baust du das endgültige
 Layout für deinen Stream auf, unabhängig von der 3D-Szene selbst.
 
+Solange Compose offen ist, zeigt der Bereich unten nur, was eine Compose-Szene
+nutzen kann: **Erstellen** heißt dort **Ebenen**, und die reinen 3D-Reiter
+(**Modelle**, **Animationen**, **Verhalten**, **Effekte**) sind ausgeblendet
+(siehe [Die Reiter des Bereichs](topic:assets#tabs)).
+
 ## Rückgängig & Wiederholen {#undo}
 
-Die Schaltflächen **↶** und **↷** in der oberen Leiste (oder **Strg+Z** /
+Die Pfeile für Rückgängig und Wiederholen in der oberen Leiste (oder **Strg+Z** /
 **Strg+Umschalt+Z**, **Strg+Y** zum Wiederholen) machen deine letzten
 Änderungen Schritt für Schritt rückgängig bzw. stellen sie wieder her.
 Rückgängig arbeitet pro Aktion — ein Druck macht eine Änderung rückgängig. In

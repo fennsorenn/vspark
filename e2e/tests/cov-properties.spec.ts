@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
 import { seedProjectScene, seedNode, listNodes } from '../fixtures/seed';
+import { openSection } from '../fixtures/sections';
 
 /**
  * Control-coverage spec (Phase 4a): instruments and exercises the common +
@@ -29,13 +30,17 @@ import { seedProjectScene, seedNode, listNodes } from '../fixtures/seed';
  *   vs-camera-shadows-enable  — camera shadows-enable checkbox (persists)
  *   vs-avatar-tracking-grace  — avatar tracking-loss grace period NumInput
  *                               (persists to `properties`, not `components`)
+ *   vs-model-drop             — empty Model section drop area (OS file →
+ *                               upload → `filePath`)
+ *   vs-model-drop-open-tab    — its "Open the Models tab" button
  *
  * The shadow checkboxes are PATCH-controlled (state reflects the persisted
  * value), so we use .click() + a REST poll, never .check() (whose synchronous
  * state assertion would race the round-trip).
  *
- * Skipped: material editor / MToon-PBR rows (require a loaded VRM — no model
- * upload in headless), VMC / lipsync / mediapipe behavior sub-panels (live
+ * Skipped: the Materials list and window (vs-materials-*, vs-material-*;
+ * they require a loaded VRM — no real model in headless; Vitest covers them
+ * in test/materialsWindow.test.tsx), VMC / lipsync / mediapipe behavior sub-panels (live
  * behind a behavior add + their own large surfaces — out of scope for this
  * unit), ARKit mapper editor, calibration wizard, camera env/shadow-quality
  * sub-controls (only render after enabling shadows; the enable toggle is the
@@ -52,6 +57,8 @@ type RawNode = {
   kind: string;
   components?: string | Record<string, unknown>;
   properties?: string | Record<string, unknown>;
+  /** The list route returns `scene_nodes` row shape (snake_case). */
+  file_path?: string | null;
 };
 
 async function getNode(
@@ -474,6 +481,8 @@ test('cov-properties: avatar tracking grace period persists via REST', async ({
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
+  // Idle after sits in Animation › Switching; the section starts closed.
+  await openSection(page, 'avatar.animation');
   const grace = page.locator('.vs-avatar-tracking-grace input');
   await expect(grace).toBeVisible({ timeout: 10_000 });
   await grace.fill('4.5');
@@ -507,6 +516,8 @@ test('cov-properties: avatar motion filter preset and advanced parameters persis
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
+  // The motion filter is in the Tracking section, which starts closed.
+  await openSection(page, 'avatar.tracking');
   const preset = page.locator('.vs-pose-filter-preset');
   await expect(preset).toBeVisible({ timeout: 10_000 });
   await expect(preset).toHaveValue('minimal'); // the default
@@ -531,4 +542,92 @@ test('cov-properties: avatar motion filter preset and advanced parameters persis
     response: 0,
   });
   await expect(preset).toHaveValue('custom');
+});
+
+// ---------------------------------------------------------------------------
+// 10. The avatar's folding sections (B13): Animation › Switching's blend
+// transition, and Advanced's forearm-twist switches, each persisting to
+// `properties`. Exercises the section headers (vs-section-*), which start
+// closed for Animation and Advanced.
+// ---------------------------------------------------------------------------
+test('cov-properties: avatar Switching and Advanced controls persist via REST', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'PropAvatarAdv', 'avatar');
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.getByText('PropAvatarAdv', { exact: true });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  const props = async () => properties(await getNode(request, sceneId, nodeId));
+
+  await openSection(page, 'avatar.animation');
+  const blend = page.locator('.vs-avatar-blend-transition input');
+  await expect(blend).toBeVisible();
+  await blend.fill('1.25');
+  await blend.press('Enter');
+  await expect
+    .poll(async () => (await props()).blendTransitionTime, { timeout: 10_000 })
+    .toBe(1.25);
+
+  await openSection(page, 'avatar.advanced');
+  await page.locator('.vs-avatar-twist-force').click();
+  await expect
+    .poll(async () => (await props()).forceTwistBone, { timeout: 10_000 })
+    .toBe(true);
+  await page.locator('.vs-avatar-twist-exclude-sleeves').click();
+  await expect
+    .poll(async () => (await props()).excludeSleeves, { timeout: 10_000 })
+    .toBe(true);
+  // Debug is local editor state (no document field): it just toggles.
+  const debug = page.locator('.vs-avatar-fbx-debug');
+  await debug.click();
+  await expect(debug).toBeChecked();
+
+  // Clicking the header again folds the section away.
+  await page.locator('.vs-section-avatar-advanced').click();
+  await expect(page.locator('.vs-avatar-twist-force')).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+// 11. The empty Model section (B15, PROP-5): with no model, a drop area and
+// "Open the Models tab". A model file dropped from the computer is uploaded
+// through the existing asset upload and becomes the avatar's model
+// (persists `filePath`). The file is not a real VRM, so the viewport reports
+// a load error — the assignment is what this checks.
+// ---------------------------------------------------------------------------
+test('cov-properties: avatar model drop area uploads a dropped file and assigns it', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'PropAvatarDrop', 'avatar');
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.getByText('PropAvatarDrop', { exact: true });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+
+  const area = page.locator('.vs-model-drop');
+  await expect(area).toBeVisible();
+  await page.locator('.vs-model-drop-open-tab').click();
+
+  const dataTransfer = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['not a real model'], 'e2e-drop.vrm'));
+    return dt;
+  });
+  await area.dispatchEvent('dragover', { dataTransfer });
+  await area.dispatchEvent('drop', { dataTransfer });
+
+  await expect
+    .poll(
+      async () => (await getNode(request, sceneId, nodeId))?.file_path ?? '',
+      { timeout: 15_000 }
+    )
+    .toMatch(/e2e-drop.*\.vrm$/);
+  // With a model set, the drop area gives way to the model's path.
+  await expect(area).toHaveCount(0);
 });

@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
 import { type Behavior } from '../src/store/editorStore';
+import { setFoldOpen } from '../src/lib/folds';
 
 vi.mock('../src/api/client', () => ({
   api: new Proxy({}, { get: () => () => Promise.resolve({}) }),
@@ -261,8 +262,14 @@ describe('buildFaceGroups', () => {
   });
 });
 
+// The mix lives in the avatar's Tracking section, which starts closed.
+const openTracking = () => setFoldOpen('section:avatar.tracking', true, false);
+
 describe('Tracking Mix sidebar', () => {
-  beforeEach(() => seed());
+  beforeEach(() => {
+    seed();
+    openTracking();
+  });
 
   it('shows one master slider per source', () => {
     const { container } = renderWithProviders(<PropertiesPanel />);
@@ -295,7 +302,10 @@ describe('Tracking Mix sidebar', () => {
 });
 
 describe('Tracking Mix modal', () => {
-  beforeEach(() => seed());
+  beforeEach(() => {
+    seed();
+    openTracking();
+  });
 
   const open = () => {
     const r = renderWithProviders(<PropertiesPanel />);

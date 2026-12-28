@@ -1,37 +1,61 @@
-import { useId, useState } from 'react';
-import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
-import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../../plugins/loader';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
-import { useEditorStore, type Behavior } from '../../../store/editorStore';
+import { useEditorStore } from '../../../store/editorStore';
 import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
-import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
-import { SuggestionList } from '../actions/draftInputs';
-import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
-import { CHAT_RANKS } from '@vspark/shared/actions';
-import { ShortcutRecorder } from '../actions/ShortcutRecorder';
-import type { HotkeyCombo } from '../actions/keymap';
 import { meshBatch } from '../../../mesh/peer';
+import { commitNodeSetting } from '../../../mesh/logicWrites';
 import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
+import {
+  portLabel,
+  settingLabel,
+  type LabelKind,
+  type LabelT,
+} from './portLabel';
+import {
+  FIELDS_EDITOR_KINDS,
+  Inert,
+  PackFieldsEditor,
+  STATIC_INPUT_TYPES,
+  StaticInput,
+  nameCtxOf,
+  settingEntriesOf,
+  settingText,
+  type NameCtx,
+} from './nodeInputs';
+
+/** What feeds a wired input: the source's output port, node label and kind
+ *  (for the port's plain name). */
+export interface InputSource {
+  port: string;
+  node: string;
+  /** The source node's kind; unknown when absent. */
+  kind?: LabelKind;
+}
 
 export interface SignalNodeData extends Record<string, unknown> {
   nodeId: string;
   graphId: string;
   kind: string;
   display: NodeDisplay | undefined;
+  /** The kind as port and setting names need it (see portLabel.ts); the
+   *  kind id alone when absent. */
+  labelKind?: LabelKind;
   /** The catalog does not know the kind (e.g. its plugin is not installed):
    *  shown as a placeholder; the backend runs it as an inert node. */
   missing?: boolean;
   inputPorts: NodePortMeta[];
   outputPorts: NodePortMeta[];
   connectedInputPorts: string[];
+  /** Output ports with at least one wire (Compact keeps them visible). */
+  connectedOutputPorts?: string[];
+  /** Per wired input port, what feeds it (shown as "← source"). */
+  inputSources?: Record<string, InputSource>;
   /** Where the `scope` input is wired from, if it is (name suggestions). */
   scopeSource?: 'graph' | 'other';
   readonly: boolean;
@@ -57,10 +81,10 @@ function RelativeTime({ ts }: { ts: number | null }) {
   const age = Date.now() - ts;
   const text =
     age < 1000
-      ? `${age}ms ago`
+      ? t('nodeCard.ageMs', { n: age })
       : age < 60000
-        ? `${(age / 1000).toFixed(1)}s ago`
-        : 'idle';
+        ? t('nodeCard.ageS', { n: (age / 1000).toFixed(1) })
+        : t('nodeCard.idle');
   const fresh = age < 500;
   return (
     <span style={{ fontSize: 9, color: fresh ? '#4ade80' : '#666' }}>
@@ -70,13 +94,16 @@ function RelativeTime({ ts }: { ts: number | null }) {
   );
 }
 
-function ConfigRow({ label, value }: { label: string; value: unknown }) {
-  const display =
-    value === null || value === undefined
-      ? '—'
-      : typeof value === 'object'
-        ? JSON.stringify(value).slice(0, 40)
-        : String(value);
+function ConfigRow({
+  name,
+  label,
+  value,
+}: {
+  name: string;
+  label: string;
+  value: unknown;
+}) {
+  const display = settingText(value);
   return (
     <div
       style={{
@@ -87,10 +114,10 @@ function ConfigRow({ label, value }: { label: string; value: unknown }) {
       }}
     >
       <span
+        title={name}
         style={{
           fontSize: 9,
-          color: '#555',
-          fontFamily: 'monospace',
+          color: '#666',
           flexShrink: 0,
         }}
       >
@@ -101,6 +128,7 @@ function ConfigRow({ label, value }: { label: string; value: unknown }) {
           fontSize: 9,
           color: '#888',
           fontFamily: 'monospace',
+          marginLeft: 'auto',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -113,445 +141,44 @@ function ConfigRow({ label, value }: { label: string; value: unknown }) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Inline static input — shown on unconnected value input ports
-// ──────────────────────────────────────────────────────────────────────────────
-
-const STATIC_INPUT_TYPES = new Set([
-  'String',
-  'Float',
-  'Bool',
-  'Account',
-  'SceneNode',
-  'ComposeLayer',
-  'SceneEntity',
-]);
-
-const staticInputStyle: React.CSSProperties = {
-  background: '#0e0e1a',
-  border: '1px solid #333',
-  color: '#ccc',
-  borderRadius: 3,
-  padding: '2px 5px',
-  fontSize: 10,
-  fontFamily: 'monospace',
-  outline: 'none',
-  minWidth: 0,
-};
-
-/** The node a static input belongs to, for suggesting names already in use
- *  (variable / trigger / scope names; see mesh/names.ts). */
-interface NameCtx {
-  kind: string;
-  /** The node's plugin account provider(s): one for all its `Account`
-   *  inputs, or per input port name. */
-  accountProvider?: string | Record<string, string>;
-  /** The scope its variable lives in; null when only known at run time. */
-  scope: string | null;
-  /** A property setter (Set Object / Layer Property): what its `paramPath`
-   *  can name — `targetId` the entity picked on the card, null when wired. */
-  paramTarget?: { targetKind: ParamTargetKind; targetId: string | null };
-  /** A System Hotkey: its combo, recorded on the `key` input. */
-  hotkey?: HotkeyCombo;
-}
-
-function StaticInput({
-  port,
-  configValue,
-  onChange,
-  onChangeMany,
-  nameCtx,
-}: {
-  port: NodePortMeta;
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-  /** Set several inputs at once (one undo step). */
-  onChangeMany: (values: Record<string, unknown>) => void;
-  nameCtx: NameCtx;
-}) {
-  const listId = useId();
-  const suggestions = useNameSuggestions(
-    port.typeTag === 'String'
-      ? nodePortNameSpec(nameCtx.kind, port.name, nameCtx.scope, '')
-      : null
-  );
-  if (port.typeTag === 'Account') {
-    const ap = nameCtx.accountProvider;
-    const provider = typeof ap === 'string' ? ap : ap?.[port.name];
-    if (provider)
-      return (
-        <PluginAccountInput
-          provider={provider}
-          configValue={configValue}
-          onChange={onChange}
-        />
-      );
-    return <AccountSelect configValue={configValue} onChange={onChange} />;
-  }
-  if (
-    port.typeTag === 'SceneEntity' ||
-    port.typeTag === 'SceneNode' ||
-    port.typeTag === 'ComposeLayer'
-  ) {
-    return (
-      <SceneEntitySelect
-        typeTag={port.typeTag}
-        configValue={configValue}
-        onChange={onChange}
-      />
-    );
-  }
-  if (nameCtx.hotkey && port.name === 'key') {
-    return (
-      <span
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <ShortcutRecorder
-          className="vs-graph-hotkey-record"
-          combo={nameCtx.hotkey}
-          onChange={(c) => onChangeMany({ ...c })}
-        />
-      </span>
-    );
-  }
-  if (nameCtx.kind === 'chat_rank' && port.name === 'minRank') {
-    return <ChatRankSelect configValue={configValue} onChange={onChange} />;
-  }
-  if (port.name === 'paramPath' && nameCtx.paramTarget) {
-    return (
-      <ParamPathInput
-        target={nameCtx.paramTarget}
-        configValue={configValue}
-        onChange={onChange}
-      />
-    );
-  }
-  if (port.typeTag === 'Bool') {
-    return (
-      <label
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          cursor: 'pointer',
-        }}
-      >
-        <input
-          type="checkbox"
-          defaultChecked={!!configValue}
-          key={String(configValue)}
-          onChange={(e) => onChange(e.target.checked)}
-          style={{ cursor: 'pointer' }}
-        />
-        <span style={{ fontSize: 9, color: '#666' }}>
-          {configValue ? 'true' : 'false'}
-        </span>
-      </label>
-    );
-  }
-  return (
-    <>
-      <input
-        type={port.typeTag === 'Float' ? 'number' : 'text'}
-        list={suggestions ? listId : undefined}
-        defaultValue={(configValue as string | number | undefined) ?? ''}
-        key={JSON.stringify(configValue)}
-        placeholder={port.typeTag === 'Float' ? '0' : port.name}
-        style={{
-          ...staticInputStyle,
-          width: port.typeTag === 'Float' ? 70 : 140,
-        }}
-        // Commit on blur / Enter, like the Actions forms' DraftText /
-        // DraftNumber: Escape puts the stored value back, and an empty or
-        // invalid number reverts instead of becoming 0.
-        onBlur={(e) => {
-          const el = e.target;
-          const stored = (configValue as string | number | undefined) ?? '';
-          if (cancelledInputs.delete(el)) {
-            el.value = String(stored);
-            return;
-          }
-          const raw = el.value;
-          if (port.typeTag !== 'Float') {
-            if (raw !== stored) onChange(raw);
-            return;
-          }
-          const n = Number(raw);
-          if (raw.trim() === '' || !Number.isFinite(n))
-            el.value = String(stored);
-          else if (n !== stored) onChange(n);
-        }}
-        onKeyDown={(e) => {
-          // Prevent ReactFlow from stealing keyboard events
-          e.stopPropagation();
-          const el = e.target as HTMLInputElement;
-          if (e.key === 'Enter') el.blur();
-          else if (e.key === 'Escape') {
-            e.preventDefault();
-            cancelledInputs.add(el);
-            el.blur();
-          }
-        }}
-        onClick={(e) => e.stopPropagation()}
-      />
-      {suggestions && <SuggestionList id={listId} suggestions={suggestions} />}
-    </>
-  );
-}
-
-/** Inline fields whose pending blur comes from Escape: it reverts instead of
- *  committing. */
-const cancelledInputs = new WeakSet<HTMLInputElement>();
-
-/**
- * Chat Rank's `minRank`: the ranks as a dropdown with the Actions' labels,
- * instead of free text where a typo silently blocks everyone. A stored value
- * that is not a rank stays visible, marked as unknown.
- */
-function ChatRankSelect({
-  configValue,
-  onChange,
-}: {
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const { t } = useTranslation('actions');
-  const raw = typeof configValue === 'string' ? configValue.trim() : '';
-  const current = raw === '' ? 'everyone' : raw.toLowerCase();
-  const known = (CHAT_RANKS as readonly string[]).includes(current);
-  return (
-    <select
-      className="vs-graph-chat-rank"
-      value={current}
-      style={{ ...staticInputStyle, width: 140 }}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {!known && (
-        <option value={current}>{t('rankUnknown', { value: raw })}</option>
-      )}
-      {CHAT_RANKS.map((r) => (
-        <option key={r} value={r}>
-          {t(`rank.${r}`)}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** The kinds whose `paramPath` names a property of their target. */
-const PARAM_SETTERS: Record<string, ParamTargetKind> = {
-  set_scene_node_param: 'scene_node',
-  set_compose_layer_param: 'compose_layer',
-};
-
-/**
- * A property setter's `paramPath`: a combo box (type freely, or pick) offering
- * every property of the target kind — only the picked entity's when one is
- * chosen on the card (user request 2026-12-22).
- */
-function ParamPathInput({
-  target,
-  configValue,
-  onChange,
-}: {
-  target: { targetKind: ParamTargetKind; targetId: string | null };
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const listId = useId();
-  const nodes = useSceneNodes();
-  const layers = useComposeLayers();
-  const entityKind = target.targetId
-    ? target.targetKind === 'scene_node'
-      ? nodes.find((n) => n.id === target.targetId)?.kind
-      : layers.find((l) => l.id === target.targetId)?.kind
-    : undefined;
-  const suggestions = paramPathsFor(target.targetKind, entityKind).map((p) => ({
-    value: p.path,
-    label: p.type,
-  }));
-  return (
-    <>
-      <input
-        type="text"
-        className="vs-graph-param-path"
-        list={listId}
-        defaultValue={typeof configValue === 'string' ? configValue : ''}
-        key={JSON.stringify(configValue)}
-        placeholder="paramPath"
-        style={{ ...staticInputStyle, width: 140 }}
-        onBlur={(e) => {
-          const el = e.target;
-          const stored = typeof configValue === 'string' ? configValue : '';
-          if (cancelledInputs.delete(el)) {
-            el.value = stored;
-            return;
-          }
-          const next = el.value.trim();
-          if (next !== stored) onChange(next);
-        }}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          const el = e.target as HTMLInputElement;
-          if (e.key === 'Enter') el.blur();
-          else if (e.key === 'Escape') {
-            e.preventDefault();
-            cancelledInputs.add(el);
-            el.blur();
-          }
-        }}
-        onClick={(e) => e.stopPropagation()}
-      />
-      <SuggestionList id={listId} suggestions={suggestions} />
-    </>
-  );
-}
-
-/**
- * Account dropdown rendered for unconnected `Account` value ports. Pulls
- * the project's overlive accounts from the editor store (loaded once on
- * Editor mount and refreshed by the Accounts modal). Value persisted is
- * the account id string; an empty string clears the selection.
- */
-function AccountSelect({
-  configValue,
-  onChange,
-}: {
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const { t } = useTranslation('signalGraph');
-  const accounts = useEditorStore((s) => s.overliveAccounts);
-  const current = typeof configValue === 'string' ? configValue : '';
-  return (
-    <select
-      value={current}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-      style={{ ...staticInputStyle, width: 180 }}
-    >
-      <option value="">{t('nodeCard.selectAccount')}</option>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.platform === 'twitch' ? '🟣' : '🟢'} {a.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** A plugin provider's accounts for an unconnected `Account` input (the
- *  node's `accountProvider`); with none yet, the Accounts setup link. */
-function PluginAccountInput({
-  provider,
-  configValue,
-  onChange,
-}: {
-  provider: string;
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
-  return (
-    <span
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <PluginAccountSelect
-        className="vs-node-account"
-        provider={provider}
-        projectId={projectId}
-        value={typeof configValue === 'string' ? configValue : ''}
-        onChange={onChange}
-        style={{ ...staticInputStyle, width: 180 }}
-      />
-    </span>
-  );
-}
-
-/**
- * Entity-reference dropdown for unconnected `SceneNode` / `ComposeLayer` /
- * `SceneEntity` value ports (e.g. `set_data`'s `scope`, the `targetId` of the
- * `set_*_param` nodes). The stored value is the entity's bare **id string** (or
- * null/empty for unset) — the same runtime shape these ports carry when wired.
- * `SceneNode` lists scene nodes, `ComposeLayer` lists compose layers, and the
- * generic `SceneEntity` lists both. When a compatible output is wired in, this
- * editor is hidden.
- */
-function SceneEntitySelect({
-  typeTag,
-  configValue,
-  onChange,
-}: {
-  typeTag: string;
-  configValue: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const { t } = useTranslation('signalGraph');
-  const layers = useComposeLayers();
-  const nodes = useSceneNodes();
-  const showLayers = typeTag === 'ComposeLayer' || typeTag === 'SceneEntity';
-  const showNodes = typeTag === 'SceneNode' || typeTag === 'SceneEntity';
-  const current = typeof configValue === 'string' ? configValue : '';
-  const emptyLabel =
-    typeTag === 'SceneEntity'
-      ? t('nodeCard.selectGlobal')
-      : t('nodeCard.selectNone');
-  return (
-    <select
-      value={current}
-      onChange={(e) => onChange(e.target.value || null)}
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-      style={{ ...staticInputStyle, width: 180 }}
-    >
-      <option value="">{emptyLabel}</option>
-      {showLayers && layers.length > 0 && (
-        <optgroup label={t('nodeCard.groupComposeLayers')}>
-          {layers.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name || l.kind}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {showNodes && nodes.length > 0 && (
-        <optgroup label={t('nodeCard.groupSceneNodes')}>
-          {nodes.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.name || n.kind}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
 // Port handle row
 // ──────────────────────────────────────────────────────────────────────────────
 
 function PortRow({
   port,
+  labelKind,
   side,
   portValue,
   connected,
+  source,
   configValue,
   onStaticChange,
   nameCtx,
+  readonly,
 }: {
   port: NodePortMeta;
+  labelKind: LabelKind;
   side: 'input' | 'output';
   nameCtx: NameCtx;
   portValue: unknown;
   connected: boolean;
+  /** What feeds this input, when wired. */
+  source?: InputSource;
   configValue: unknown;
   onStaticChange: (portName: string, value: unknown) => void;
+  readonly: boolean;
 }) {
+  const { t } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const label = portLabel(tn as unknown as LabelT, labelKind, port.name, side);
+  const sourceLabel = source
+    ? portLabel(
+        tn as unknown as LabelT,
+        source.kind ?? { kind: '' },
+        source.port,
+        'output'
+      )
+    : '';
   const color = typeColor(port.typeTag);
   const id = side === 'input' ? `in-${port.name}` : `out-${port.name}`;
   const isValue = port.transport === 'value';
@@ -561,148 +188,218 @@ function PortRow({
     '_event' in (portValue as object)
   );
   const isRight = side === 'output';
-  const showStatic =
-    side === 'input' &&
-    isValue &&
-    !connected &&
-    STATIC_INPUT_TYPES.has(port.typeTag);
+  const takesField =
+    side === 'input' && isValue && STATIC_INPUT_TYPES.has(port.typeTag);
+  const showStatic = takesField && !connected;
+  const showSource = side === 'input' && connected && isValue && !!source;
 
   return (
-    <div style={{ position: 'relative' }}>
-      <div
+    <div
+      className="vs-signal-port"
+      style={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: isRight ? 'flex-end' : 'flex-start',
+        padding: '2px 10px',
+        gap: 6,
+        minHeight: 20,
+      }}
+    >
+      {/* Shape shows moment (filled square) or value (hollow diamond);
+       *  colour shows the type (help logic#events, the canvas legend). */}
+      <Handle
+        type={side === 'input' ? 'target' : 'source'}
+        position={side === 'input' ? Position.Left : Position.Right}
+        id={id}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: isRight ? 'flex-end' : 'flex-start',
-          padding: '2px 10px',
-          gap: 4,
+          background: color,
+          border: isValue ? `2px solid ${color}` : 'none',
+          backgroundColor: isValue ? 'transparent' : color,
+          width: 9,
+          height: 9,
+          borderRadius: isValue ? 0 : 2,
+          transform: isValue ? 'rotate(45deg)' : undefined,
+        }}
+      />
+      <span
+        title={port.name}
+        style={{
+          fontSize: 10,
+          color: '#bbb',
+          order: isRight ? -1 : 0,
+          whiteSpace: 'nowrap',
         }}
       >
-        <Handle
-          type={side === 'input' ? 'target' : 'source'}
-          position={side === 'input' ? Position.Left : Position.Right}
-          id={id}
-          style={{
-            background: color,
-            border: isValue ? `2px solid ${color}` : 'none',
-            backgroundColor: isValue ? 'transparent' : color,
-            width: 9,
-            height: 9,
-            borderRadius: isValue ? 0 : 2,
-            transform: isValue ? 'rotate(45deg)' : undefined,
-          }}
-        />
+        {label}
+      </span>
+      {hasEvent && (
         <span
           style={{
-            fontSize: 10,
-            color: '#aaa',
-            fontFamily: 'monospace',
-            order: isRight ? -1 : 0,
+            fontSize: 8,
+            color: '#4ade80',
+            order: isRight ? -2 : 0,
           }}
+          aria-hidden
         >
-          {port.name}
+          ●
         </span>
-        <span
-          style={{ fontSize: 8, color, opacity: 0.7, fontFamily: 'monospace' }}
-        >
-          {isValue ? '◆' : '▶'} {port.typeTag}
-        </span>
-        {hasEvent && (
-          <span
-            style={{ fontSize: 8, color: '#4ade80', marginLeft: 2 }}
-            aria-hidden
-          >
-            ●
-          </span>
-        )}
-      </div>
+      )}
       {showStatic && (
-        <div style={{ paddingLeft: 22, paddingRight: 10, paddingBottom: 4 }}>
-          <StaticInput
-            port={port}
-            configValue={configValue}
-            onChange={(v) => onStaticChange(port.name, v)}
-            onChangeMany={(values) =>
-              meshBatch(() => {
-                for (const [k, v] of Object.entries(values))
-                  onStaticChange(k, v);
-              })
-            }
-            nameCtx={nameCtx}
-          />
-        </div>
+        <span
+          className="nodrag"
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            minWidth: 0,
+          }}
+        >
+          <Inert readonly={readonly}>
+            <StaticInput
+              port={port}
+              label={label}
+              configValue={configValue}
+              onChange={(v) => onStaticChange(port.name, v)}
+              onChangeMany={(values) =>
+                meshBatch(() => {
+                  for (const [k, v] of Object.entries(values))
+                    onStaticChange(k, v);
+                })
+              }
+              nameCtx={nameCtx}
+            />
+          </Inert>
+        </span>
+      )}
+      {showSource && (
+        <span
+          className="vs-signal-port-source"
+          title={t('nodeCard.fedBy', {
+            node: source!.node,
+            port: sourceLabel,
+          })}
+          style={{
+            marginLeft: 'auto',
+            fontSize: 10,
+            fontStyle: 'italic',
+            color: '#777',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: 160,
+          }}
+        >
+          ← {sourceLabel}
+        </span>
       )}
     </div>
   );
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// pack_event named-field editor — names live in config.fields (types inferred
-// from what gets wired in). Each named field becomes an input port; the trailing
-// "add" input appends a new name.
+// Compact view (LOGIC-8): a one-line summary of the typed values
 // ──────────────────────────────────────────────────────────────────────────────
 
-function PackFieldsEditor({
+/** Values shown in a Compact card's summary before "+N more…". */
+const SUMMARY_SHOWN = 3;
+
+/** One typed value of a node as a few words: the value itself for text and
+ *  numbers, the entity's or account's name for a reference, the setting's
+ *  name for a ticked box. Null when it has nothing to say (empty, unticked). */
+function useSummaryText(): (
+  typeTag: string | undefined,
+  label: string,
+  value: unknown
+) => string | null {
+  const nodes = useSceneNodes();
+  const layers = useComposeLayers();
+  const accounts = useEditorStore((s) => s.overliveAccounts);
+  return (typeTag, label, value) => {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'boolean') return value ? label : null;
+    if (typeof value === 'string') {
+      if (
+        typeTag === 'SceneNode' ||
+        typeTag === 'ComposeLayer' ||
+        typeTag === 'SceneEntity'
+      ) {
+        const n = nodes.find((x) => x.id === value);
+        const l = layers.find((x) => x.id === value);
+        return n?.name || l?.name || value;
+      }
+      if (typeTag === 'Account')
+        return accounts.find((a) => a.id === value)?.label ?? value;
+      return value.length > 24 ? `${value.slice(0, 23)}…` : value;
+    }
+    return settingText(value);
+  };
+}
+
+function CompactSummary({
+  items,
   fields,
-  onChange,
+  hiddenInputs,
+  hiddenOutputs,
 }: {
-  fields: string[];
-  onChange: (next: string[]) => void;
+  /** Label and value of each typed value, in card order. */
+  items: { typeTag?: string; label: string; value: unknown }[];
+  /** The named fields of a field-editor kind. */
+  fields: string[] | null;
+  hiddenInputs: number;
+  hiddenOutputs: number;
 }) {
   const { t } = useTranslation('signalGraph');
-  const [draft, setDraft] = useState('');
-  const add = () => {
-    const name = draft.trim();
-    if (!name || fields.includes(name)) return;
-    onChange([...fields, name]);
-    setDraft('');
+  const textOf = useSummaryText();
+  const parts = items
+    .map((i) => ({ label: i.label, text: textOf(i.typeTag, i.label, i.value) }))
+    .filter((p): p is { label: string; text: string } => p.text !== null);
+  const hidden = [
+    hiddenInputs > 0 ? t('compact.hiddenInputs', { count: hiddenInputs }) : '',
+    hiddenOutputs > 0
+      ? t('compact.hiddenOutputs', { count: hiddenOutputs })
+      : '',
+  ].filter(Boolean);
+  const line = {
+    fontSize: 10,
+    color: '#8a8a9a',
+    padding: '1px 10px',
+    whiteSpace: 'nowrap' as const,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    maxWidth: 260,
   };
+  if (!parts.length && !fields?.length && !hidden.length) return null;
   return (
-    <div style={{ borderTop: '1px solid #2a2a4a', padding: '4px 10px' }}>
-      <div style={{ fontSize: 9, color: '#777', marginBottom: 3 }}>
-        {t('nodeCard.fields')}
-      </div>
-      {fields.map((f) => (
-        <div
-          key={f}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            fontSize: 10,
-            fontFamily: 'monospace',
-            color: '#aaa',
-          }}
-        >
-          <span style={{ flex: 1 }}>{f}</span>
-          <button
-            onClick={() => onChange(fields.filter((x) => x !== f))}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#c87070',
-              cursor: 'pointer',
-              fontSize: 11,
-              padding: 0,
-            }}
-            title={t('nodeCard.removeField')}
-          >
-            <X size={12} />
-          </button>
+    <div
+      className="vs-signal-compact-summary"
+      style={{ borderTop: '1px solid #2a2a4a', padding: '3px 0' }}
+    >
+      {fields && fields.length > 0 && (
+        <div style={line} title={fields.join(', ')}>
+          {t('compact.fields', { names: fields.join(', ') })}
         </div>
-      ))}
-      <input
-        value={draft}
-        placeholder={t('nodeCard.fieldPlaceholder')}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter') add();
-        }}
-        onBlur={add}
-        onClick={(e) => e.stopPropagation()}
-        style={{ ...staticInputStyle, width: '100%', marginTop: 2 }}
-      />
+      )}
+      {parts.length > 0 && (
+        <div
+          style={line}
+          title={parts.map((p) => `${p.label}: ${p.text}`).join('\n')}
+        >
+          {[
+            ...parts.slice(0, SUMMARY_SHOWN).map((p) => p.text),
+            ...(parts.length > SUMMARY_SHOWN
+              ? [
+                  t('nodeCard.moreSettings', {
+                    count: parts.length - SUMMARY_SHOWN,
+                  }),
+                ]
+              : []),
+          ].join(' · ')}
+        </div>
+      )}
+      {hidden.length > 0 && (
+        <div style={{ ...line, color: '#666' }}>{hidden.join(' · ')}</div>
+      )}
     </div>
   );
 }
@@ -711,15 +408,8 @@ function PackFieldsEditor({
 // Node card
 // ──────────────────────────────────────────────────────────────────────────────
 
-/** Node kinds whose labeled input ports are the names in `config.fields`. */
-const FIELDS_EDITOR_KINDS = new Set([
-  'pack_event',
-  'set_data',
-  'overlive_send_chat',
-  'text_format',
-  'format_number',
-  'format_record',
-]);
+/** Settings shown on a card before "+N more…" (decision 46). */
+const SETTINGS_SHOWN = 3;
 
 export function SignalNodeCard({
   data,
@@ -733,104 +423,56 @@ export function SignalNodeCard({
     inputPorts,
     outputPorts,
     connectedInputPorts,
+    connectedOutputPorts,
     lastExecutedAt,
     portValues,
     config,
     scopeSource,
     missing,
+    inputSources,
+    readonly,
   } = data;
+  const labelKind: LabelKind = data.labelKind ?? { kind };
   const { t, i18n } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const nameOfSetting = (key: string) =>
+    settingLabel(tn as unknown as LabelT, labelKind, key);
   const headerColor = missing ? '#6a2a2a' : (display?.color ?? '#2a2a3a');
   const label = missing
     ? t('missingKind.label', { kind })
     : (display?.label ?? kind);
-  const maxPorts = Math.max(inputPorts.length, outputPorts.length);
   const connectedSet = new Set(connectedInputPorts);
   const configRecord =
     config && typeof config === 'object'
       ? (config as Record<string, unknown>)
       : {};
 
-  const behaviorCol = useCollection<Behavior>('behavior');
+  // Compact (a view preference): only a selected node shows everything —
+  // and every node while a wire is being drawn, so any input can take it.
+  const compact = useEditorStore((s) => s.logicCompact);
+  const connecting = useConnection((c) => c.inProgress);
+  const full = !compact || selected || connecting;
+
   // A missing kind may belong to a plugin we (or a peer we share with) know
   // by name: say which one is needed.
   const pluginDocs = useMeshAll(useCollection<PluginNameDoc>('plugin_name'));
   const neededPlugin = missing
     ? pluginForKind(pluginDocs, kind, i18n.resolvedLanguage)
     : undefined;
-  const nameCtx: NameCtx = {
+  const nameCtx: NameCtx = nameCtxOf({
     kind,
-    ...(display?.accountProvider
-      ? { accountProvider: display.accountProvider }
-      : {}),
-    ...(PARAM_SETTERS[kind]
-      ? {
-          paramTarget: {
-            targetKind: PARAM_SETTERS[kind]!,
-            targetId:
-              !connectedSet.has('targetId') &&
-              typeof configRecord.targetId === 'string' &&
-              configRecord.targetId
-                ? configRecord.targetId
-                : null,
-          },
-        }
-      : {}),
-    ...(kind === 'system_hotkey'
-      ? {
-          hotkey: {
-            key: typeof configRecord.key === 'string' ? configRecord.key : '',
-            ctrl: configRecord.ctrl === true,
-            shift: configRecord.shift === true,
-            alt: configRecord.alt === true,
-            meta: configRecord.meta === true,
-          },
-        }
-      : {}),
-    scope:
-      scopeSource === 'graph'
-        ? graphId
-        : scopeSource === 'other'
-          ? null
-          : typeof configRecord.scope === 'string'
-            ? configRecord.scope.trim()
-            : '',
-  };
+    display,
+    graphId,
+    connected: connectedSet,
+    config: configRecord,
+    scopeSource,
+  });
 
-  const handleStaticChange = (portName: string, value: unknown) => {
-    // Behavior-owned graphs use the "kind:behaviorId" id shape. Standalone
-    // project logic use a bare UUID — they don't have a behaviors row
-    // to update, so we delegate to the canvas via a custom event which mutates
-    // the descriptor's defaultConfig and persists via PUT.
-    if (!graphId.includes(':')) {
-      window.dispatchEvent(
-        new CustomEvent('vspark:project-graph-literal', {
-          detail: { graphId, nodeId, portName, value },
-        })
-      );
-      return;
-    }
-    const behaviorId = graphId.split(':').slice(1).join(':');
-    const comp = behaviorCol.get(behaviorId);
-    if (!comp) return;
-    const prevConfig = comp.config as Record<string, unknown>;
-    const prevNodeConf = (prevConfig.nodeConfig ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const prevNodeEntry = (prevNodeConf[nodeId] ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const newConfig = {
-      ...prevConfig,
-      nodeConfig: {
-        ...prevNodeConf,
-        [nodeId]: { ...prevNodeEntry, [portName]: value },
-      },
-    };
-    commitBehaviorPatch(behaviorId, { config: newConfig });
-  };
+  // One field of this node's settings (mesh/logicWrites): a behavior's graph
+  // writes the behavior's nodeConfig entry, any other graph the node's
+  // defaultConfig — that one path, nothing else.
+  const handleStaticChange = (portName: string, value: unknown) =>
+    commitNodeSetting(graphId, nodeId, portName, value);
 
   // User-defined named input fields (config.fields: string[]) — each becomes a
   // labeled input port.
@@ -841,21 +483,46 @@ export function SignalNodeCard({
       : [];
   const setPackFields = (next: string[]) => handleStaticChange('fields', next);
 
-  // Config display: skip null/undefined and internal _ keys. Hide `fields` (it
-  // has its own editor below) and set_data's `scope` (edited on the port).
-  const configEntries = Object.entries(configRecord).filter(
-    ([k, v]) =>
-      !k.startsWith('_') &&
-      v !== null &&
-      v !== undefined &&
-      !(hasFieldsEditor && k === 'fields') &&
-      !(kind === 'set_data' && k === 'scope')
-  );
+  const configEntries = settingEntriesOf(kind, configRecord, inputPorts);
+
+  // Compact: only wired ports stay (their wires stay attached); the typed
+  // values of the rest go into a one-line summary.
+  const wiredOutputs = new Set(connectedOutputPorts ?? []);
+  const shownInputs = full
+    ? inputPorts
+    : inputPorts.filter((p) => connectedSet.has(p.name));
+  const shownOutputs = full
+    ? outputPorts
+    : outputPorts.filter((p) => wiredOutputs.has(p.name));
+  const maxPorts = Math.max(shownInputs.length, shownOutputs.length);
+  const inputName = (p: NodePortMeta) =>
+    portLabel(tn as unknown as LabelT, labelKind, p.name, 'input');
+  const summaryItems = full
+    ? []
+    : [
+        ...inputPorts
+          .filter(
+            (p) =>
+              !connectedSet.has(p.name) &&
+              p.transport === 'value' &&
+              STATIC_INPUT_TYPES.has(p.typeTag)
+          )
+          .map((p) => ({
+            typeTag: p.typeTag,
+            label: inputName(p),
+            value: configRecord[p.name],
+          })),
+        ...configEntries.map(([k, v]) => ({
+          label: nameOfSetting(k),
+          value: v,
+        })),
+      ];
 
   return (
     <div
+      className={compact && !full ? 'vs-signal-node-compact' : undefined}
       style={{
-        minWidth: 200,
+        minWidth: full ? 200 : 160,
         background: '#1a1a2a',
         border: `1px solid ${selected ? '#4a90d9' : '#2a2a4a'}`,
         borderRadius: 6,
@@ -878,6 +545,7 @@ export function SignalNodeCard({
       >
         <span
           className={missing ? 'vs-signal-node-missing' : undefined}
+          // The kind id and categories are in the node inspector (B18).
           title={
             missing
               ? neededPlugin
@@ -890,22 +558,6 @@ export function SignalNodeCard({
           {label}
         </span>
         <RelativeTime ts={lastExecutedAt} />
-        {display?.tags.map((tag) => (
-          <span
-            key={tag}
-            style={{
-              fontSize: 9,
-              color: '#ffffff99',
-              background: '#ffffff22',
-              borderRadius: 3,
-              padding: '1px 4px',
-              textTransform: 'uppercase',
-              letterSpacing: 0.3,
-            }}
-          >
-            {tag}
-          </span>
-        ))}
       </div>
 
       {kindHasWarnings(kind) && (
@@ -921,28 +573,33 @@ export function SignalNodeCard({
           {Array.from({ length: maxPorts }).map((_, i) => (
             <div key={i} style={{ display: 'flex' }}>
               <div style={{ flex: 1 }}>
-                {inputPorts[i] && (
+                {shownInputs[i] && (
                   <PortRow
-                    port={inputPorts[i]}
+                    port={shownInputs[i]}
+                    labelKind={labelKind}
                     side="input"
-                    portValue={portValues[`in:${inputPorts[i].name}`]}
-                    connected={connectedSet.has(inputPorts[i].name)}
-                    configValue={configRecord[inputPorts[i].name]}
+                    portValue={portValues[`in:${shownInputs[i].name}`]}
+                    connected={connectedSet.has(shownInputs[i].name)}
+                    source={inputSources?.[shownInputs[i].name]}
+                    configValue={configRecord[shownInputs[i].name]}
                     onStaticChange={handleStaticChange}
                     nameCtx={nameCtx}
+                    readonly={readonly}
                   />
                 )}
               </div>
               <div style={{ flex: 1 }}>
-                {outputPorts[i] && (
+                {shownOutputs[i] && (
                   <PortRow
-                    port={outputPorts[i]}
+                    port={shownOutputs[i]}
+                    labelKind={labelKind}
                     side="output"
-                    portValue={portValues[`out:${outputPorts[i].name}`]}
+                    portValue={portValues[`out:${shownOutputs[i].name}`]}
                     connected={false}
                     configValue={undefined}
                     onStaticChange={handleStaticChange}
                     nameCtx={nameCtx}
+                    readonly={readonly}
                   />
                 )}
               </div>
@@ -951,38 +608,43 @@ export function SignalNodeCard({
         </div>
       )}
 
+      {!full && (
+        <CompactSummary
+          items={summaryItems}
+          fields={hasFieldsEditor ? packFields : null}
+          hiddenInputs={inputPorts.length - shownInputs.length}
+          hiddenOutputs={outputPorts.length - shownOutputs.length}
+        />
+      )}
+
       {/* named-field editor (FIELDS_EDITOR_KINDS) */}
-      {hasFieldsEditor && (
-        <PackFieldsEditor fields={packFields} onChange={setPackFields} />
+      {full && hasFieldsEditor && (
+        <Inert readonly={readonly}>
+          <PackFieldsEditor fields={packFields} onChange={setPackFields} />
+        </Inert>
       )}
 
       {/* Config / parameter values */}
-      {configEntries.length > 0 && (
+      {full && configEntries.length > 0 && (
         <div style={{ borderTop: '1px solid #2a2a4a', padding: '4px 0' }}>
-          {configEntries.slice(0, 6).map(([k, v]) => (
-            <ConfigRow key={k} label={k} value={v} />
+          {configEntries.slice(0, SETTINGS_SHOWN).map(([k, v]) => (
+            <ConfigRow key={k} name={k} label={nameOfSetting(k)} value={v} />
           ))}
-          {configEntries.length > 6 && (
-            <div style={{ fontSize: 9, color: '#444', padding: '1px 10px' }}>
-              +{configEntries.length - 6} more…
+          {configEntries.length > SETTINGS_SHOWN && (
+            <div
+              title={configEntries
+                .slice(SETTINGS_SHOWN)
+                .map(([k]) => nameOfSetting(k))
+                .join(', ')}
+              style={{ fontSize: 9, color: '#555', padding: '1px 10px' }}
+            >
+              {t('nodeCard.moreSettings', {
+                count: configEntries.length - SETTINGS_SHOWN,
+              })}
             </div>
           )}
         </div>
       )}
-
-      {/* Kind chip */}
-      <div
-        style={{
-          borderTop: '1px solid #1e1e3a',
-          padding: '2px 10px',
-          fontSize: 9,
-          color: '#333',
-          fontFamily: 'monospace',
-          letterSpacing: 0.3,
-        }}
-      >
-        {kind}
-      </div>
     </div>
   );
 }

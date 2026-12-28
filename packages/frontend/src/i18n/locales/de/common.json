@@ -15,6 +15,13 @@
     "copied": "Kopiert",
     "copyFailed": "Kopieren fehlgeschlagen"
   },
+  "window": {
+    "close": "Schließen (Esc)",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen",
+    "popOut": "In separatem Fenster öffnen",
+    "resize": "Zum Ändern der Größe ziehen"
+  },
   "connecting": "Verbindung zum vspark-Server wird hergestellt …",
   "staleTab": {
     "title": "Diese Seite ist veraltet",
@@ -54,7 +61,11 @@
     "duplicate": "Strg+D",
     "paste": "Strg+V",
     "delete": "Entf",
-    "rename": "F2"
+    "rename": "F2",
+    "bringToFront": "Strg++",
+    "sendToBack": "Strg+Ü",
+    "group": "Strg+G",
+    "ungroup": "Strg+Umschalt+G"
   },
   "titles": {
     "editor": "Editor",

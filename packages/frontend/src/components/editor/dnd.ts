@@ -14,11 +14,20 @@ import {
 } from './createKinds';
 import { sceneNodesNow } from '../../mesh/nodes';
 import { assetNow } from '../../mesh/assets';
+import { DND_CREATE_NODE, DND_CREATE_LAYER, DND_ASSET } from './dndPayloads';
 
-/** True if the drag carries OS files (an image dropped from the desktop). */
-export function isFileDrag(e: React.DragEvent): boolean {
-  return Array.from(e.dataTransfer.types).includes('Files');
-}
+// The payload types and `isFileDrag` live in dndPayloads.ts (no store or API
+// imports, so small drop targets can use them); re-exported here.
+export {
+  isFileDrag,
+  DND_CREATE_NODE,
+  DND_CREATE_LAYER,
+  DND_ASSET,
+  DND_ASSETS,
+  DND_PRESET,
+  DND_LOOK,
+  assetDrag,
+} from './dndPayloads';
 
 /** Handle an OS image-file drop onto the 3D viewport: upload each image and add
  *  it to the scene as a billboard node (textured with the upload). Returns true
@@ -52,30 +61,6 @@ export async function handleSceneFileDrop(
   }
   return true;
 }
-
-// MIME types used to drag-create entities from the bottom dock onto the scene
-// tree / compose tree / viewport. Custom types so they never collide with the
-// existing internal scene-tree reparent drag (`text/compose-layer`, etc.).
-export const DND_CREATE_NODE = 'application/x-vspark-create-node';
-export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
-export const DND_ASSET = 'application/x-vspark-asset';
-/** With `DND_ASSET` when files are dragged from the Assets dock: JSON of every
- *  dragged file's id (the selection). Targets that take one file read
- *  `DND_ASSET` (the card under the pointer). */
-export const DND_ASSETS = 'application/x-vspark-assets';
-/** A preset dragged in the preset library (theme assets plan): JSON of
- *  `PresetSource` (mesh/themeAssets.ts). */
-export const DND_PRESET = 'application/x-vspark-preset';
-/** A look chip from the Looks dock (payload: the look id); dropped onto an
- *  element it becomes the element's look or frame. */
-export const DND_LOOK = 'application/x-vspark-look';
-
-/** The asset tile being dragged, while a drag is in flight. A drop target can
- *  read the payload only on drop, not while hovering — this lets it show what
- *  the drop would do (replace a matching layer vs add) during the hover. */
-export const assetDrag: { current: { id: string; kind: string } | null } = {
-  current: null,
-};
 
 /** True if the drag carries any of our create payloads. */
 export function hasCreatePayload(e: React.DragEvent): boolean {

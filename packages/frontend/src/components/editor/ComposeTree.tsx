@@ -9,28 +9,22 @@ import {
   type ComposeLayerRecord,
 } from '../../store/editorStore';
 import { api } from '../../api/client';
-import { duplicateElements } from '../../mesh/duplicateElements';
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import {
   commitLayerDelete,
-  commitLayerDeleteKeepChildren,
   commitLayerPatch,
-  commitLayerPath,
   commitComposeSceneCreate,
   commitLayersMove,
   commitLayersDelete,
 } from '../../mesh/layerWrites';
 import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
-import { ClipsSection } from './ClipsSection';
-import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
-import { arrangeMenu } from './composeArrange';
-import {
-  copyToClipboard,
-  pasteFromClipboard,
-  clipboardItems,
-} from '../../clipboard';
+import { MenuButton } from '../MenuButton';
+import { useLogicRecords, useTrackClips } from '../../mesh/hooks';
+import './sceneGraph.css';
+import { scrollToLayerSection } from './composeLayerSections';
+import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
   DND_ASSET,
@@ -41,42 +35,31 @@ import {
 } from './dnd';
 import {
   applyLookToLayer,
-  contentLookOf,
-  elementFrameOf,
   drawnElementFrame,
-  pickElementFrame,
-  setElementFrame,
   takesFrameLook,
 } from './elementFrame';
-import { looksNow, themesNow, useLooks } from '../../mesh/looks';
-import {
-  canHaveFrame,
-  findLook,
-  fromLookFrame,
-  lookFrameOf,
-  looksForPicker,
-} from '@vspark/shared/looks';
-import { Frame as FrameIcon } from 'lucide-react';
-import { useFromLookLabel, useLookName } from '../looks/LookPicker';
+import { looksNow, useLooks } from '../../mesh/looks';
+import { ExternalLink, Frame as FrameIcon, Trash2 } from 'lucide-react';
+import { useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
-import { usePrompt, useChoose, useConfirm } from '../DialogProvider';
+import { usePrompt, useConfirm } from '../DialogProvider';
 import { LAYER_KIND_ICON } from '../icons';
-import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
+import {
+  composeLayerFoldSet,
+  composeSceneFoldKey,
+  toggleLayerFlag,
+  useComposeLayerMenu,
+} from './composeLayerMenu';
+import { ComposeLayerRowName } from './RowNames';
 import {
   composeLayersNow,
   useComposeLayers,
   useComposeScenes,
 } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
-import {
-  dissolveComposite,
-  isCompositeRoot,
-  owningCompositeId,
-  partDeleteBlocked,
-  refusePartMove,
-} from '../../mesh/composites';
+import { owningCompositeId, refusePartMove } from '../../mesh/composites';
 import { assetNow } from '../../mesh/assets';
-import { useFold } from '../../lib/folds';
+import { useFold, useFoldSet } from '../../lib/folds';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
@@ -161,9 +144,10 @@ function AddLayerButton({ composeSceneId }: { composeSceneId: string }) {
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   return (
     <button
-      className="vs-compose-add-layer"
-      style={addBtn}
+      className="vs-compose-add-layer sg-ib"
+      style={{ fontSize: 16 }}
       title={t('tree.addLayerTitle')}
+      aria-label={t('tree.addLayerTitle')}
       onClick={(e) => {
         e.stopPropagation();
         selectComposeScene(composeSceneId);
@@ -293,9 +277,12 @@ function draggedLayers(e: React.DragEvent): string[] | null {
   }
 }
 
-/** A scene's layers as the tree lists them: depth-first, front-first. */
+/** A scene's layers as the tree lists them: depth-first, front-first. The
+ *  children of a folded layer aren't listed, so Shift ranges and Ctrl+A skip
+ *  them, as on Stage. */
 function visualOrder(
-  layersByParent: Map<string | null, ComposeLayerRecord[]>
+  layersByParent: Map<string | null, ComposeLayerRecord[]>,
+  folded: ReadonlySet<string> = new Set()
 ): string[] {
   const out: string[] = [];
   const walk = (pid: string | null) => {
@@ -303,11 +290,68 @@ function visualOrder(
       .slice()
       .sort((a, b) => compareByOrder(b, a))) {
       out.push(l.id);
-      walk(l.id);
+      if (!folded.has(l.id)) walk(l.id);
     }
   };
   walk(null);
   return out;
+}
+
+// ---- Clips and logic links on the selected row ------------------------------
+
+/** "1 clip · no logic" on its own line under the selected row's kind line:
+ *  each a link that scrolls Properties to the layer's Clips or Logic section
+ *  (TREE-15). The line wraps instead of clipping, so both links stay visible
+ *  and clickable in the narrow (240px) dock — the kind line above it
+ *  ellipsizes and would hide them. */
+function LayerLinks({ layerId }: { layerId: string }) {
+  const { t } = useTranslation('compose');
+  const clips = useTrackClips().filter((c) => c.ownerLayerId === layerId);
+  const logic = Object.values(useLogicRecords()).filter(
+    (g) => g.ownerKind === 'compose_layer' && g.ownerId === layerId
+  );
+  const link = (
+    className: string,
+    label: string,
+    section: 'clips' | 'logic'
+  ) => (
+    <button
+      type="button"
+      className={`${className} cl-link`}
+      title={t('tree.openInProperties')}
+      onClick={(e) => {
+        e.stopPropagation();
+        scrollToLayerSection(section);
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <span
+      className="cl-links-line"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'baseline',
+        columnGap: 4,
+        fontSize: 11,
+        color: '#b8cdea',
+      }}
+    >
+      {link(
+        'vs-layer-clips-link',
+        t('tree.clipCount', { count: clips.length }),
+        'clips'
+      )}
+      <span aria-hidden="true">·</span>
+      {link(
+        'vs-layer-logic-link',
+        t('tree.logicCount', { count: logic.length }),
+        'logic'
+      )}
+    </span>
+  );
 }
 
 // ---- Layer row (recursive for parentId nesting) -----------------------------
@@ -317,14 +361,20 @@ function LayerRow({
   layersByParent,
   depth,
   order,
+  folded,
+  setFolded,
 }: {
   layer: ComposeLayerRecord;
   layersByParent: Map<string | null, ComposeLayerRecord[]>;
   depth: number;
   /** The scene's rows in visual order (Shift ranges). */
   order: string[];
+  /** Layers whose children are folded away. */
+  folded: ReadonlySet<string>;
+  setFolded: (id: string, folded: boolean) => void;
 }) {
   const { t } = useTranslation('compose');
+  const { t: tk } = useTranslation('kinds');
   const nodes = useSceneNodes();
   const selectedComposeLayerId = useEditorStore(
     (s) => s.selectedComposeLayerId
@@ -332,7 +382,6 @@ function LayerRow({
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
   const lookName = useLookName();
-  const fromLookLabel = useFromLookLabel();
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
   const drawn = drawnElementFrame(layer, looks);
@@ -350,7 +399,7 @@ function LayerRow({
   const selected = primary || sel.isSelected(layer.id);
   /** Several layers selected, this one among them: actions cover them all. */
   const many = selected && sel.ids.length > 1;
-  const { deleteComposeLayers } = useDeleteElement();
+  const { deleteComposeLayer } = useDeleteElement();
   const children = layersByParent.get(layer.id) ?? [];
   // Every layer in this compose scene (flattened from the parent buckets) —
   // used for the cycle guard when re-parenting via drag.
@@ -365,256 +414,35 @@ function LayerRow({
     typeof layer.config.includeSceneId === 'string'
       ? composeScenes.find((s) => s.id === layer.config.includeSceneId)
       : null;
-  const label =
-    layer.kind === 'camera_view'
-      ? `${layer.name}${cam ? ` · ${cam.name}` : ''}`
-      : layer.kind === 'scene_include'
-        ? `${layer.name}${includedScene ? ` · ${includedScene.name}` : ''}`
-        : layer.name;
+  const isFolded = children.length > 0 && folded.has(layer.id);
+  // The row's second line: the kind, then its camera, included scene or
+  // child count (TREE-13).
+  const kindLine = [
+    tk(`layer.${layer.kind}`, { defaultValue: layer.kind }),
+    cam?.name,
+    includedScene?.name,
+    children.length > 0
+      ? t('tree.layerCount', { count: children.length })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const choose = useChoose();
-  const confirm = useConfirm();
-  const handleDelete = async () => {
-    if (partDeleteBlocked('compose_layer', layer.id)) return;
-    const directChildren = layersByParent.get(layer.id) ?? [];
-
-    // Leaf layer: a simple confirm.
-    if (directChildren.length === 0) {
-      if (
-        !(await confirm({
-          message: t('tree.deleteLayerConfirm', { name: layer.name }),
-          danger: true,
-        }))
-      )
-        return;
-      await commitLayerDelete(layer.id);
-      return;
-    }
-
-    // Has children: offer delete-with / delete-without / cancel so nested
-    // content isn't left abandoned.
-    const choice = await choose({
-      title: t('tree.deleteBranchTitle', { name: layer.name }),
-      message: t('tree.deleteBranchMsg', { count: directChildren.length }),
-      choices: [
-        { value: 'with', label: t('tree.deleteWithChildren'), danger: true },
-        { value: 'without', label: t('tree.deleteKeepChildren') },
-      ],
-    });
-    if (!choice) return; // cancel / dismiss
-
-    if (choice === 'with') {
-      // Removes the subtree explicitly, children before parents, as ONE undo
-      // action — see mesh/writes.ts on why the FK cascade alone isn't enough.
-      await commitLayerDelete(layer.id);
-    } else {
-      // Keep children: detach them onto this layer's parent, then delete —
-      // also one action, so the reparents don't unwind separately.
-      await commitLayerDeleteKeepChildren(layer.id, layer.parentId ?? null);
-    }
-  };
-
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
   const projectId = useEditorStore((s) => s.projectId);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
 
-  const handleCopyLayer = async () => {
-    try {
-      const preset = await api.serializePreset('compose_layer', layer.id, true);
-      await copyToClipboard(
-        { kind: 'compose-layer', preset: preset as never },
-        setClipboard
-      );
-    } catch (e) {
-      notifyError(t('tree.errors.copyFailed'), e);
-    }
-  };
-
-  /** Several layers to the clipboard as one preset (multi-select step 5). */
-  const handleCopyLayers = async (ids: readonly string[]) => {
-    try {
-      const preset = await api.serializePreset('compose_layer', ids, true);
-      await copyToClipboard(
-        { kind: 'compose-layer', preset: preset as never },
-        setClipboard
-      );
-    } catch (e) {
-      notifyError(t('tree.errors.copyFailed'), e);
-    }
-  };
-
-  const handlePasteLayer = async () => {
-    if (!projectId || !activeSceneId) return;
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'compose-layer') return;
-    // Layer paste: the destination root_compose_scene_id is the same
-    // compose scene that owns the row we right-clicked (the layer's
-    // rootComposeSceneId); the new parent is the right-clicked layer.
-    const targetSceneId =
-      layer.rootComposeSceneId ??
-      layer.id; /* layer is itself a compose_scene */
-    try {
-      await api.instantiatePreset(
-        payload.preset,
-        projectId,
-        activeSceneId, // rootSceneNodeId required by the route but unused for layer roots
-        targetSceneId,
-        layer.id // parent the new layer under the right-clicked one
-      );
-      // The pasted layers arrive through the mesh (deserialize writes through it).
-    } catch (e) {
-      notifyError(t('tree.errors.pasteFailed'), e);
-    }
-  };
-
-  const handlePasteLogicAtLayer = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    const items = clipboardItems(payload, 'graph');
-    if (items.length === 0) return;
-    try {
-      await commitLogicPaste({ kind: 'compose_layer', id: layer.id }, items);
-    } catch (e) {
-      notifyError(t('tree.errors.pasteGraphFailed'), e);
-    }
-  };
-
+  // The right-click menu: the same builder as the preview canvas's
+  // (composeLayerMenu.ts), so the two menus can't drift.
+  const menuFor = useComposeLayerMenu();
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     sel.ensureSelected(layer.id);
     setCtxMenu({ x: e.clientX, y: e.clientY });
   };
-  const buildContextMenuItems = (): ContextMenuItem[] => {
-    // Several selected: only what acts on all of them (user decision
-    // 2026-12-17); single-layer entries are hidden.
-    const current = useEditorStore.getState().selections.compose_layer?.ids;
-    if (current && current.length > 1 && current.includes(layer.id))
-      return [
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxCopy', { count: current.length }),
-          shortcut: t('common:shortcuts.copy'),
-          onClick: () => void handleCopyLayers(current),
-        },
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxDuplicate', { count: current.length }),
-          shortcut: t('common:shortcuts.duplicate'),
-          onClick: () => void duplicateElements('compose_layer', current),
-        },
-        arrangeMenu(t, current),
-        { kind: 'divider' },
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxDelete', { count: current.length }),
-          shortcut: t('common:shortcuts.delete'),
-          onClick: () => void deleteComposeLayers(current),
-          danger: true,
-        },
-      ];
-    const canPasteLayer = clipboardPayload?.kind === 'compose-layer';
-    const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
-    const items: ContextMenuItem[] = [
-      {
-        kind: 'item',
-        label: t('tree.ctx.copyLayer'),
-        shortcut: t('common:shortcuts.copy'),
-        onClick: () => void handleCopyLayer(),
-      },
-      {
-        kind: 'item',
-        label: t('tree.ctx.duplicateLayer'),
-        shortcut: t('common:shortcuts.duplicate'),
-        onClick: () => void duplicateElements('compose_layer', [layer.id]),
-      },
-    ];
-    if (canPasteLayer) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.pasteLayerAsChild'),
-        onClick: () => void handlePasteLayer(),
-      });
-    }
-    if (canPasteLogic) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.pasteLogicHere'),
-        onClick: () => void handlePasteLogicAtLayer(),
-      });
-    }
-    if (isCompositeRoot('compose_layer', layer.id)) {
-      items.push({
-        kind: 'item',
-        label: t('composites:dissolve'),
-        onClick: () => dissolveComposite('compose_layer', layer.id),
-      });
-    }
-    if (canHaveFrame(layer.kind)) {
-      const current = elementFrameOf(layer);
-      const looks = looksNow();
-      const frameItems: ContextMenuItem[] = looksForPicker(
-        'frame',
-        looks,
-        themesNow()
-      ).flatMap((g) =>
-        g.looks.map((l) => ({
-          kind: 'item' as const,
-          label: (current?.id === l.id ? '✓ ' : '') + lookName(l),
-          onClick: () => pickElementFrame(layer, l.id, looks),
-        }))
-      );
-      frameItems.unshift({
-        kind: 'item',
-        label:
-          (current?.fromLook ? '✓ ' : '') +
-          fromLookLabel(
-            lookFrameOf(findLook(contentLookOf(layer)?.id, looks), looks)
-          ),
-        onClick: () => setElementFrame(layer.id, fromLookFrame()),
-      });
-      items.push({
-        kind: 'submenu',
-        label: t('tree.ctx.frame'),
-        items: frameItems,
-      });
-      if (current)
-        items.push({
-          kind: 'item',
-          label: t('tree.ctx.removeFrame'),
-          onClick: () => setElementFrame(layer.id, null),
-        });
-    }
-    if (canSendTo3D(layer) && !owningCompositeId('compose_layer', layer.id)) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.sendTo3d'),
-        onClick: () => void sendComposeLayerTo3D(layer),
-      });
-    }
-    items.push(
-      { kind: 'divider' },
-      {
-        kind: 'item',
-        label: t('tree.ctx.delete'),
-        shortcut: t('common:shortcuts.delete'),
-        onClick: () => void handleDelete(),
-        danger: true,
-      }
-    );
-    return items;
-  };
-
-  const handleToggleVisible = () => {
-    commitLayerPath(layer.id, 'visible', !layer.visible);
-  };
 
   const locked = layer.config.locked === true;
   const locked3d = layer.config.locked3d === true;
-
-  const toggleLock = (key: 'locked' | 'locked3d') => {
-    commitLayerPath(layer.id, `config.${key}`, !layer.config[key]);
-  };
 
   return (
     <div>
@@ -671,6 +499,9 @@ function LayerRow({
               selectComposeLayer(layer.id);
             return;
           }
+
+          // Dropping into a folded group unfolds it, so the result shows.
+          if (zone === 'inside' && isFolded) setFolded(layer.id, false);
 
           // An asset from the bottom drawer: onto a matching layer replaces
           // its asset (Shift adds a new layer instead); otherwise a new layer.
@@ -783,7 +614,7 @@ function LayerRow({
             moveComposeLayer(siblings, draggedId, newParentId, idx);
           }
         }}
-        className="vs-layer-row"
+        className="vs-layer-row sg-row"
         data-attach-kind="compose_layer"
         data-attach-id={layer.id}
         data-attach-name={layer.name}
@@ -804,6 +635,32 @@ function LayerRow({
           selectNode(null);
         }}
       >
+        {/* Fold arrow for a layer with children (spacer otherwise). */}
+        <button
+          type="button"
+          className="vs-layer-collapse"
+          aria-label={isFolded ? t('tree.unfoldTitle') : t('tree.foldTitle')}
+          aria-expanded={!isFolded}
+          title={isFolded ? t('tree.unfoldTitle') : t('tree.foldTitle')}
+          tabIndex={children.length > 0 ? 0 : -1}
+          style={{
+            width: 14,
+            flexShrink: 0,
+            padding: 0,
+            border: 0,
+            background: 'none',
+            color: '#666',
+            fontSize: 9,
+            cursor: 'pointer',
+            visibility: children.length > 0 ? 'visible' : 'hidden',
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setFolded(layer.id, !isFolded);
+          }}
+        >
+          {isFolded ? '▶' : '▼'}
+        </button>
         <span
           style={{
             width: 14,
@@ -819,16 +676,42 @@ function LayerRow({
             return Ico ? <Ico size={13} /> : null;
           })()}
         </span>
+        {/* Two lines: the name, then the kind (with its camera, included
+            scene or child count) — and, on the selected row, a third line
+            linking to its clips and logic in Properties. */}
         <span
           style={{
             flex: 1,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            opacity: layer.visible ? 1 : 0.5,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            lineHeight: 1.3,
           }}
         >
-          {label}
+          <ComposeLayerRowName
+            id={layer.id}
+            name={layer.name}
+            className="vs-layer-name-label"
+            style={{
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              opacity: layer.visible ? 1 : 0.5,
+            }}
+          />
+          <span
+            className="cl-kind-line"
+            style={{
+              fontSize: 11,
+              color: selected ? '#b8cdea' : '#808080',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {kindLine}
+          </span>
+          {primary && !many && <LayerLinks layerId={layer.id} />}
         </span>
         {frame && (
           <span
@@ -841,6 +724,7 @@ function LayerRow({
             <FrameIcon size={11} />
           </span>
         )}
+        {/* The 3D lock stays a visible button (gold when locked). */}
         {layer.kind === 'camera_view' && (
           <button
             className="vs-layer-lock3d"
@@ -849,113 +733,98 @@ function LayerRow({
                 ? t('tree.lock3dTitle_locked')
                 : t('tree.lock3dTitle_unlocked')
             }
+            aria-pressed={locked3d}
             style={{
               background: 'none',
-              border: 'none',
+              border: `1px solid ${locked3d ? '#5a4a20' : '#3a3a3a'}`,
+              borderRadius: 3,
               // Active lock = gold; inactive = grey.
               color: locked3d ? '#e0a838' : '#888',
               cursor: 'pointer',
               fontSize: 9,
               fontWeight: 700,
-              padding: '0 2px',
+              padding: '1px 3px',
               display: 'inline-flex',
               alignItems: 'center',
+              flexShrink: 0,
               gap: 1,
             }}
             onClick={(e) => {
               e.stopPropagation();
-              toggleLock('locked3d');
+              toggleLayerFlag([layer.id], 'locked3d');
             }}
           >
             <LockIcon locked={locked3d} size={11} />
             3D
           </button>
         )}
+        {/* Lock, eye and trash show on hover, focus or selection
+            (sceneGraph.css). When idle, a locked layer keeps a grey lock
+            and a hidden layer its red crossed eye (decision 5). */}
         <button
-          className="vs-layer-lock"
+          className={`vs-layer-lock sg-ib sg-reveal${
+            locked ? ' sg-on cl-locked' : ''
+          }`}
           title={
             locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
           }
-          style={{
-            background: 'none',
-            border: 'none',
-            // Active lock = gold; inactive = grey.
-            color: locked ? '#e0a838' : '#888',
-            cursor: 'pointer',
-            padding: '0 2px',
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
+          aria-label={
+            locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
+          }
+          aria-pressed={locked}
           onClick={(e) => {
             e.stopPropagation();
-            toggleLock('locked');
+            toggleLayerFlag([layer.id], 'locked');
           }}
         >
-          <LockIcon locked={locked} />
+          <LockIcon locked={locked} size={13} />
         </button>
         <button
-          className="vs-layer-visibility"
+          className={`vs-layer-visibility sg-ib sg-reveal${
+            layer.visible ? '' : ' sg-on cl-hidden'
+          }`}
           title={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
-          style={{
-            background: 'none',
-            border: 'none',
-            // Visible = grey eye; hidden = struck-through eye in red.
-            color: layer.visible ? '#888' : '#e0483b',
-            cursor: 'pointer',
-            padding: '0 2px',
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
+          aria-label={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
           onClick={(e) => {
             e.stopPropagation();
-            handleToggleVisible();
+            toggleLayerFlag([layer.id], 'hidden');
           }}
         >
-          <EyeIcon hidden={!layer.visible} />
+          <EyeIcon hidden={!layer.visible} size={14} />
         </button>
         <button
-          className="vs-layer-delete"
+          className="vs-layer-delete sg-ib sg-reveal"
           title={t('tree.deleteLayerTitle')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#555',
-            cursor: 'pointer',
-            fontSize: 13,
-            padding: '0 2px',
-          }}
+          aria-label={t('tree.deleteLayerTitle')}
           onClick={(e) => {
             e.stopPropagation();
-            handleDelete();
+            void deleteComposeLayer(layer.id);
           }}
         >
-          ×
+          <Trash2 size={14} />
         </button>
       </div>
-      {primary && (
-        <>
-          <ClipsSection owner={{ kind: 'layer', id: layer.id }} />
-          <LogicSection owner={{ kind: 'layer', id: layer.id }} />
-        </>
-      )}
-      {children
-        .slice()
-        .sort((a, b) => compareByOrder(b, a))
-        .map((child) => (
-          <LayerRow
-            key={child.id}
-            layer={child}
-            layersByParent={layersByParent}
-            depth={depth + 1}
-            order={order}
-          />
-        ))}
+      {!isFolded &&
+        children
+          .slice()
+          .sort((a, b) => compareByOrder(b, a))
+          .map((child) => (
+            <LayerRow
+              key={child.id}
+              layer={child}
+              layersByParent={layersByParent}
+              depth={depth + 1}
+              order={order}
+              folded={folded}
+              setFolded={setFolded}
+            />
+          ))}
       {ctxMenu && (
         <ContextMenu
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={buildContextMenuItems()}
+          items={menuFor(layer.id)}
         />
       )}
     </div>
@@ -980,10 +849,19 @@ function ComposeSceneRoot({
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   // Remembered per compose scene (lib/folds.ts).
-  const [open, setOpen] = useFold(`compose.scene:${scene.id}`, true);
+  const [open, setOpen] = useFold(composeSceneFoldKey(scene.id), true);
   const collapsed = !open;
   const setCollapsed = (next: boolean | ((c: boolean) => boolean)) =>
     setOpen((o) => !(typeof next === 'function' ? next(!o) : next));
+  // Folded layers, remembered per project (lib/folds.ts); groups start open.
+  const [folded, setFoldedSet] = useFoldSet(composeLayerFoldSet(projectId));
+  const setFolded = (id: string, fold: boolean) =>
+    setFoldedSet((s) => {
+      const n = new Set(s);
+      if (fold) n.add(id);
+      else n.delete(id);
+      return n;
+    });
   const [rootDropActive, setRootDropActive] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -1004,7 +882,7 @@ function ComposeSceneRoot({
   const roots = (layersByParent.get(null) ?? [])
     .slice()
     .sort((a, b) => compareByOrder(b, a));
-  const orderKey = visualOrder(layersByParent).join('\n');
+  const orderKey = visualOrder(layersByParent, folded).join('\n');
   const order = useMemo(
     () => (orderKey ? orderKey.split('\n') : []),
     [orderKey]
@@ -1281,42 +1159,44 @@ function ComposeSceneRoot({
         <AddLayerButton composeSceneId={scene.id} />
         {projectId && (
           <a
+            className="sg-ib"
             href={`/viewer/${projectId}/compose/${scene.id}`}
             target="_blank"
             rel="noreferrer"
             title={t('tree.openBroadcastViewer')}
-            style={{
-              color: '#555',
-              fontSize: 12,
-              padding: '0 2px',
-              flexShrink: 0,
-              lineHeight: 1,
-              textDecoration: 'none',
-            }}
+            aria-label={t('tree.openBroadcastViewer')}
             onClick={(e) => e.stopPropagation()}
           >
-            ↗
+            <ExternalLink size={12} />
           </a>
         )}
-        <button
-          className="vs-compose-scene-delete"
-          title={t('tree.deleteSceneTitle')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#555',
-            cursor: 'pointer',
-            fontSize: 13,
-            padding: '0 2px',
-            flexShrink: 0,
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDeleteScene();
-          }}
-        >
-          ×
-        </button>
+        {/* More: Delete scene. The right-click menu keeps everything else
+            (decision 30). */}
+        <MenuButton
+          className="vs-compose-scene-more"
+          label={t('tree.more')}
+          style={{ marginLeft: 2 }}
+          items={() => [
+            {
+              kind: 'item',
+              label: (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Trash2 size={13} />
+                  {t('tree.ctx.deleteScene')}
+                </span>
+              ),
+              danger: true,
+              className: 'vs-compose-scene-delete',
+              onClick: () => void handleDeleteScene(),
+            },
+          ]}
+        />
       </div>
       {!collapsed &&
         (roots.length === 0 ? (
@@ -1338,6 +1218,8 @@ function ComposeSceneRoot({
               layersByParent={layersByParent}
               depth={1}
               order={order}
+              folded={folded}
+              setFolded={setFolded}
             />
           ))
         ))}
@@ -1403,11 +1285,19 @@ export function ComposeTree() {
             color: '#666',
             textTransform: 'uppercase',
             letterSpacing: 0.5,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
           }}
         >
-          {t('tree.header')}
+          <span>{t('tree.header')}</span>
+          <HelpButton
+            topic="compose"
+            anchor="overview"
+            tip={t('help.compose')}
+            size={12}
+          />
         </span>
-        <HelpButton topic="compose" anchor="overview" tip={t('help.compose')} />
         <button
           className="vs-compose-new-scene"
           style={addBtn}

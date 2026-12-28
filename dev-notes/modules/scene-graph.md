@@ -118,10 +118,22 @@ Tree panel on the left side of the editor. Renders the active scene's node hiera
 
 ### Rendering logic (`renderNode`)
 
-1. Splits children into **bone-attached** and **free** children
-2. Free children render as nested rows with chevron toggles
-3. Bone-attached children are shown inline under the bone row of their ancestor avatar (visual grouping, not a different parent in the data model)
-4. Recursion handles arbitrary depth
+1. Lists a node's children as nested rows: the **bone-attached** ones first (in the avatar's bone order), then the **free** ones
+2. A bone-attached row keeps its kind icon and carries a note after its name, "⛓ on Head" (`sg-bone-note`, bone names translated via `sceneGraph:boneNames.*`). There are no bone rows (B23, replaced the bone rows and the bones toggle)
+3. Recursion handles arbitrary depth
+
+### Body map (`BoneBodyMap.tsx`, B23)
+
+A figure with a dot per main VRM humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's missing bones get no dot). Used in two modes:
+
+- **drop** — opens under an avatar/model row once a node drag has stayed over the row for `BODY_MAP_OPEN_DELAY_MS` (300 ms); hovering another row closes it, so does drop/dragend. One `dragover` handler on the map works out the nearest dot from the pointer position (`nearestBodyMapBone`, 14 px reach), so crossing the dots doesn't flicker. Releasing on a dot runs `dropNode(dragged, scene, avatarId, bone, ctrl)` — Ctrl/⌘ copies, a dragged selection moves together. Releasing on the row itself still nests the node as a plain child. No search (an HTML drag blocks typing).
+- **pick** — dots are buttons, plus a "Type a bone…" search over every bone the avatar has (fingers, eyes, jaw, toes). Opened from the avatar's right-click **Paste onto bone…** (under the row; picks call `handlePasteNodeAsChild(avatarId, bone)`) and from **Attached to** in Properties.
+
+While a map is open, `editorStore.bodyMapNodeId` names its avatar and the viewport shows that avatar's skeleton helper (this replaced `boneListExpanded`, which the bones toggle set). Hovering a dot sets `setHoveredBone(bone, avatarId)`; the viewport's bone highlight now only lights that avatar (`hoveredBoneNodeId`; null still means every avatar). The map's ? is the `scene#attach-bone` HelpButton that used to sit next to the bones toggle.
+
+**Attached to** (`properties/AttachedToRow.tsx`, at the top of the Transform section for a node with `boneAttachment`): opens the parent's map in pick mode; picking re-attaches through `reattachToBone`, **Detach** through `detachFromBoneKeepPlace` (`boneReattach.ts`). Both keep the node's world placement (**Decided** by the user 2026-12-28, bone-workflow decision 11), re-expressing the drawn group's world transform under the bone's raw node, or at the scene's top level, the way Compose attach-on-drop does; when the node or the avatar isn't drawn only `parentId`/`boneAttachment` change. `boneReattach.ts` loads `Viewport.tsx` lazily so the Properties tree doesn't import the renderer.
+
+The Compose attach-on-drop (ComposeSceneInteractions) also lights up the bone under the pointer during an attach drag (throttled to one skinned-mesh pick per 50 ms), and clears it on release. Not built (decisions 7 and 10): a zoomed finger view and dropping tree rows onto the 3D view.
 
 ### Drag and drop (reparenting)
 
@@ -135,7 +147,7 @@ hold children.
 - Drag a node row → sets drag state
 - Drop **inside** a node → `PUT /scene-nodes/:draggedId` with `parentId: targetId` (reparent as child)
 - Drop **before/after** a node → reparent to the target's *sibling group*, i.e. `parentId: target.parentId`. The stage tree has no persisted sibling order, so before and after both resolve to "join the target's parent group"; the target keeps its `boneAttachment`.
-- Drop onto a bone row → `PUT /scene-nodes/:draggedId` with `parentId: avatarNodeId` and `boneAttachment: boneName`
+- Drop onto a dot of an avatar's body map → `parentId: avatarNodeId` and `boneAttachment: boneName` (see Body map above)
 - Drop onto the root area → `PUT /scene-nodes/:draggedId` with `parentId: null, boneAttachment: null`
 - A **self/descendant cycle guard** (`isSelfOrDescendant`) rejects drops that would parent a node into itself or one of its own descendants.
 - Visual feedback: distinct before / after / inside drop indicators on the target row.
@@ -241,25 +253,23 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 - **Context menu** (right-click): real popup menu (was `window.prompt` based; refactored in `13f0021`) using the generic `components/ContextMenu.tsx`. `SceneNodeContextMenu` and `SceneContextMenu` build item lists for the generic menu (they used to render their own markup), so they share its keyboard support and shortcut hints (see [frontend.md § Keyboard](frontend.md#keyboard--overlays-menus-fields)). Items include Add Child, Move Into, Unparent, Delete, plus Copy / Paste entries that gate on the editor clipboard kind (`d26518a`, `47af189`) — see [clipboard.md](clipboard.md).
 - **Scene-root context menu** (`SceneContextMenu`, right-click the scene row): offers **Add node**, **Paste node at top level**, and **Paste logic here** so the user can create or paste directly at the scene's top level (`parentId: null`). `handlePasteNodeAsChild` and `refreshSceneNodes` take an explicit `sceneId`. i18n keys: `sceneGraph.context.addNode`, `sceneGraph.context.pasteNodeAtRoot`.
 
-### Bone list source (asset metadata)
+### Bone list source (live bones, then asset metadata)
 
-The SceneGraph bone button / bone rows derive their bone list from **persistent
-asset metadata** keyed by the avatar node's `filePath` (extracted server-side at
-upload, stored on `asset_files.metadata` — see [backend-api.md](backend-api.md)
-and [shared-types.md](shared-types.md)), falling back to live `vrmBonesByNode`
-only when the viewport hasn't loaded the VRM. This makes the bone list a pure,
-synchronous function of `filePath → metadata` rather than a side-effect of the
-viewport's async GLTF load, fixing two failure modes: avatars in a non-active
-scene (never mounted by `SceneNodes`, so no live bones — the bone button now
-appears and expands for them) and model swaps that went stale until page reload.
-It replaced the canonical `VRM_BONE_NAMES` stopgap fallback.
+The body map (`useBoneLookup` in `BoneBodyMap.tsx`) takes an avatar/model's bone list
+from the live `vrmBonesByNode` entry when the viewport has loaded that VRM (the exact
+set for the loaded instance), and otherwise from the **persistent asset metadata**
+whose asset URL matches the node's `filePath` (extracted server-side at upload, stored
+on `asset_files.metadata` — see [backend-api.md](backend-api.md) and
+[shared-types.md](shared-types.md)). The metadata fallback is what makes the map work
+for avatars the viewport has not loaded (for example in a non-active scene, never
+mounted by `SceneNodes`). Bone rows are gone (B23); the list now feeds only the body
+map's dots and its "Type a bone…" search. (The tree's old bone affordance on `dev`
+used the same order: live first, metadata second.)
 
-This is the **live-vs-metadata fallback pattern**, also used by the
-PropertiesPanel expression / morph-target lists (see [frontend.md](frontend.md)):
-read the persisted-metadata list keyed by `node.filePath`; use the live VRM data
-only when the metadata is absent. Live manipulation (rendering, material-apply)
-still goes through the loaded VRM — only the **name lists** that populate UI moved
-to metadata.
+Live manipulation (rendering, material-apply) goes through the loaded VRM; only the
+**name lists** that populate UI read metadata. The PropertiesPanel expression /
+morph-target lists also read persisted metadata keyed by `node.filePath` (see
+[frontend.md](frontend.md)); their exact live-vs-metadata order was not re-checked here.
 
 ### Inline sections
 

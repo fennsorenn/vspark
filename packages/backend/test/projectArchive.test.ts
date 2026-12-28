@@ -84,6 +84,9 @@ function seed(): { pid: string; root: string; node: string } {
   return { pid, root, node };
 }
 
+const activate = (pid: string) =>
+  db.getDb().prepare('UPDATE projects SET active = 1 WHERE id = ?').run(pid);
+
 const rowsOf = (sql: string, ...p: unknown[]) =>
   db
     .getDb()
@@ -328,5 +331,71 @@ describe('project export / import', () => {
     expect(
       rowsOf('SELECT id FROM scene_nodes WHERE project_id = ?', imp.projectId)
     ).toHaveLength(2);
+  });
+
+  it('duplicates a project next to the original, logins and files included', async () => {
+    const { pid } = seed();
+    activate(pid);
+    const { runCommand } =
+      await import('../src/mesh/projectArchiveCommands.js');
+    const peer = mesh.getMeshPeer()!;
+    const dup = await runCommand(peer, {
+      action: 'duplicate',
+      projectId: pid,
+      name: 'Stream: Main (Kopie)',
+    });
+    expect(dup).toMatchObject({
+      ok: true,
+      kind: 'project',
+      projectName: 'Stream: Main (Kopie)',
+    });
+    const np = dup.projectId!;
+    made.push(np);
+    expect(np).not.toBe(pid);
+    const proj = rowOf('SELECT name, active FROM projects WHERE id = ?', np)!;
+    // The given name, and switched off like an import.
+    expect(proj).toMatchObject({ name: 'Stream: Main (Kopie)', active: 0 });
+    expect(mesh.getMeshCollection('project')?.get(np)).toMatchObject({
+      name: 'Stream: Main (Kopie)',
+    });
+    expect(
+      rowsOf('SELECT id FROM scene_nodes WHERE project_id = ?', np)
+    ).toHaveLength(2);
+    // Logins come along: the copy stays on this machine.
+    expect(
+      rowOf('SELECT password FROM obs_connections WHERE project_id = ?', np)
+        ?.password
+    ).toBe('pw');
+    expect(
+      readFileSync(join(shared.UPLOADS_DIR, np, 'models', 'avatar.vrm'), 'utf8')
+    ).toBe('GLTF');
+    // The original is untouched and still on.
+    expect(
+      rowOf('SELECT name, active FROM projects WHERE id = ?', pid)
+    ).toEqual({ name: 'Stream: Main', active: 1 });
+  });
+
+  it('names a duplicate "<name> (copy)" when the request names none', async () => {
+    const { pid } = seed();
+    const { runCommand } =
+      await import('../src/mesh/projectArchiveCommands.js');
+    const dup = await runCommand(mesh.getMeshPeer()!, {
+      action: 'duplicate',
+      projectId: pid,
+      name: '  ',
+    });
+    made.push(dup.projectId!);
+    expect(dup.projectName).toBe('Stream: Main (copy)');
+  });
+
+  it('refuses to duplicate a project that does not exist', async () => {
+    const { runCommand } =
+      await import('../src/mesh/projectArchiveCommands.js');
+    await expect(
+      runCommand(mesh.getMeshPeer()!, {
+        action: 'duplicate',
+        projectId: 'no-such-project',
+      })
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });

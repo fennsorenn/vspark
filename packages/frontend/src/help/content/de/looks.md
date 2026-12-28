@@ -5,6 +5,38 @@ Rahmen, Text, Bilder und Plugin-Elemente wie Chat-Overlays und Widgets. Ein **Th
 eine benannte Sammlung von Designs deines Projekts mit gemeinsamen Werten, etwa
 einer Akzentfarbe oder einer Schrift.
 
+## So funktioniert das Umgestalten {#restyling}
+
+```
+Themes ─ für das ganze Projekt, in der Reihenfolge deiner Theme-Liste;
+ │       das oberste gewinnt
+ ├─ Theme-Werte   Schriften, Größen, Abstände, Farben
+ └─ Designs       Rahmen, Text, Chat … und Farbsets (eins ist der Standard)
+        │
+        ▼  ein Element trägt ein Design
+Element ─ kann ein anderes Farbset wählen oder einzelne Farben und Werte
+          überschreiben
+```
+
+**Ein Wert** kommt vom ersten dieser Orte, der ihn setzt:
+
+1. vom Element (ein Wert, den du dort gesetzt hast),
+2. vom Design,
+3. vom Theme – nur, wo das Design einem Theme-Wert folgt.
+
+**Eine Farbe** kommt vom ersten dieser Orte, der eine hat:
+
+1. eine einzelne Farbe am Element,
+2. das Farbset, das das Element wählt,
+3. das Farbset, das das Design nennt,
+4. das Farbset der nächsten Gruppe um das Element, danach das der Szene,
+5. das Standard-Farbset des Themes, zu dem das Design gehört (oder, wenn
+   dieses keins nennt, des obersten Themes, das eins nennt).
+
+Ein Farbset, dessen Farben aus einem Bild kommen, das noch nicht da ist,
+nimmt stattdessen sein Set unter **Ohne Bild**, sonst das **Ersatzset** des
+Themes (siehe [Farbsets](#colour-sets)).
+
 ## Ein Design wählen {#picking}
 
 Ein Element mit Designs zeigt sein **Design** in seinen Einstellungen als
@@ -19,7 +51,10 @@ eigenen Code verwendet. Rahmen, die Standards eines Themes und Farbsets
 wählst du genauso.
 
 Ein Element *folgt* seinem Design: Änderst du das Design, ändern sich alle
-Elemente, die es verwenden.
+Elemente, die es verwenden. **Design bearbeiten** neben dem Design öffnet
+es im Design-Editor (siehe [Ein Design bearbeiten](#editing)); der Pfad
+oben im Editor führt zurück zum Element. *Eigenes* und *Ohne* haben kein
+Design zum Bearbeiten, dort fehlt der Knopf.
 
 ## Woher ein Wert kommt {#sources}
 
@@ -46,11 +81,24 @@ hat Vorrang vor der davor.
 
 Ein Farbwert – in einem Theme, einem Design oder an einem Element – kann
 aus anderen Farben berechnet werden, statt fest zu sein. Klick auf **Σ**
-neben der Farbe und nimm entweder **Anpassen** (wähle unter **Aus** eine
-Farbe als Start und verschiebe dann **Helligkeit**, **Sättigung**,
-**Farbton**, **Deckkraft** oder **Mischen mit** einer anderen Farbe) oder
-schreib die Formel selbst. Sie wird in CSS geschrieben, alles, was du über
-CSS-Farben lernst, gilt also auch hier:
+neben der Farbe: Die Zeile zeigt dann das Ergebnis als Farbfeld mit der
+Formel darunter, und das Fenster **Farbformel** öffnet sich. **Anpassen**
+(der Knopf mit den Reglern in der Zeile) öffnet es später wieder.
+
+Das Fenster zeigt die Farbe **vorher** und **nachher**, mit dem Code des
+Ergebnisses, und die **Formel** selbst, in die du auch tippen kannst. Wähle
+unter **Aus** eine Farbe als Start und verschiebe dann **Helligkeit**,
+**Sättigung**, **Farbton**, **Deckkraft** oder **Mischen mit** einer anderen
+Farbe (**Anteil** erscheint, sobald du eine gewählt hast). Der Wert ändert
+sich schon beim Einstellen; **Übernehmen** behält ihn, **Abbrechen**, **✕**
+oder **Esc** stellen wieder her, was vorher da war, und **Zurücksetzen**
+stellt die Regler und **Mischen mit** zurück, sodass das Ergebnis die
+unveränderte Farbe unter **Aus** ist. Es ist immer nur
+ein Farbformel-Fenster offen, und es schließt sich ohne Änderung, wenn seine
+Zeile verschwindet (du wählst etwas anderes oder klappst die Gruppe der
+Zeile zu). Du kannst eine Formel auch direkt in die Zeile schreiben. Sie
+wird in CSS geschrieben, alles, was du über CSS-Farben lernst, gilt also
+auch hier:
 
 - `oklch(from var(--accent) calc(l - 0.1) c h)` – der Akzent, 10 Punkte dunkler
 - `oklch(from var(--accent) l c calc(h + 30))` – der Akzent mit gedrehtem Farbton
@@ -97,16 +145,41 @@ Rahmen und [Farbsets](#colour-sets) wissen, was sie nehmen:
 | Dritter Akzent | eine dritte Hervorhebung (folgt dem zweiten Akzent, bis du ihn setzt) |
 | Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
 
-Der Theme-Editor zeigt alle; die blasseren sind in diesem Theme nicht
-gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
-Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
-einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
+Der Theme-Editor zeigt alle unter **Theme-Werte**: die ersten neun, dann
+**6 weitere Standardfarben**, das klappt den Rest auf. Solange ein
+[Farbset](#colour-sets) ihnen ihre Werte gibt – das Standard-Set des
+Themes oder das des nächsten Themes –, stehen sie dort so, wie das Set sie
+hat, nur zum Ansehen, unter *Aus dem Farbset …*: Ändern kannst du sie im
+Set, das **Bearbeiten ›** öffnet. Nur ein Projekt ganz ohne Farbset nutzt
+die eigenen Standardfarben des Themes; dann bearbeitest du sie direkt
+dort. Die blasseren sind in diesem Theme nicht gesetzt. Die abgeleiteten (Zeile, Text auf dem
+Rahmen, Linie, Gedämpfter Text, Text auf dem Akzent, Leere Leiste) folgen
+einer Formel, bis du ihnen einen Wert gibst; der Zurücksetzen-Knopf
+daneben holt die Formel zurück. Die eigenen Werte des Themes, die keine
+Standardfarben sind, stehen getrennt unter **Eigene Werte**; dort fügst du
+auch neue hinzu.
 
 ### Farbsets {#colour-sets}
 
 Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
 Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
 alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Design → Farbset** unter einem Theme im Designs-Dock; seine Karte zeigt seine Farben.
+
+Überall, wo du ein Farbset wählst – unter **Farben** eines Elements oder
+eines Designs, beim **Farbset** und **Ersatzset** des Themes, bei **Ohne
+Bild** eines Sets –, erscheint jedes Set als Streifen seiner Farben.
+**Geerbt** (oder **Keine Vorgabe**, **Ersatzset des Themes**) zeigt den
+Streifen des Sets, für das es gerade steht, mit *jetzt …* und seinem
+Namen. Am Ende der Liste steht **+ Neues Farbset …**: Es legt ein neues
+Set an (Harmonie, Standard-Regler), wählt es gleich dort und öffnet es im
+Design-Editor – alles in einem Schritt, den ein Rückgängig zurücknimmt.
+Von einem Element aus kommt das neue Set in dein eigenes Theme, von einem
+Design, Theme oder Set aus in dessen Theme.
+
+Unter seinem Namen zeigt ein Farbset, wo es verwendet wird: wie viele Elemente
+(Gruppen, Szenen) und Designs es wählen und bei welchen Themes es das
+Standard- oder Ersatzset ist. Elemente, die es nur erben, zählen nicht
+mit.
 
 Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 
@@ -158,8 +231,8 @@ hat.
 2. das, das sein Design nennt (der Design-Editor, unter **Farben**),
 3. das seiner Gruppe, dann das der Szene (ihre Eigenschaften, unter
    **Farben**),
-4. das Standard-**Farbset** des Themes (das Theme-Panel, unter
-   *Standards*).
+4. das Standard-**Farbset** des Themes (das Theme-Panel, unter *Farben
+   dieses Themes*).
 
 So kann eine Szene dem Song folgen, während andere Szenen die Farben des
 Themes behalten: Gib dieser Szene ein dynamisches Set. **Einzelne Farben
@@ -316,13 +389,21 @@ Auswahl auf. Rechtsklicke eines davon:
 
 ## Themes {#themes}
 
-Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
+Ein Theme hat einen Namen, **Theme-Werte**, seine **Farben** und
+**Standards**:
 
 - **Theme-Werte** sind eine gemeinsame Palette – zum Beispiel eine
   `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
   folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
+  Zuerst kommen die [Standardfarben](#colour-slots), danach die **Eigenen
+  Werte** des Themes.
+- **Farben dieses Themes** nennt das Standard-**Farbset** des Themes und
+  sein **Ersatzset** (siehe [Farbsets](#colour-sets)). Änderst du sie,
+  färben sich die Elemente, die das Theme verwenden, sofort um.
+  **Bearbeiten ›** neben dem Farbset öffnet es.
 - **Standards** legen fest, mit welchem Design neue Elemente starten. Das
-  Theme-Panel zeigt sie in drei Teilen:
+  Theme-Panel zeigt sie in drei aufklappbaren Gruppen, jede mit der Zahl
+  ihrer Zeilen:
   - **Ebenen**: Rahmen-Ebenen, Text-Ebenen und 3D-Text (siehe **Compose** →
     *Textdesigns*) und Bild-Ebenen.
   - **Rahmen an Elementen**: der Rahmen, mit dem Bilder, Videos,
@@ -346,8 +427,29 @@ wechseln** gibt ihnen das Design, das ohne dieses Theme der Standard wäre.
 
 ## Ein Design bearbeiten {#editing}
 
+Der Design-Editor öffnet sich rechts, anstelle der Eigenschaften: aus dem
+Designs-Dock oder mit **Design bearbeiten** in den Eigenschaften eines
+Elements. Der blaue Streifen oben ist der **Pfad**: das Element, von dem
+du kommst, dann jedes Design, Theme oder Farbset, das du geöffnet hast.
+Klicke einen früheren Namen, um dorthin zurückzugehen, den Namen des
+Elements, um den Editor zu schließen und wieder das Element zu zeigen,
+**←** für einen Schritt zurück und **×** (oder **Esc**) zum Schließen. In
+einem Textfeld verlässt **Esc** zuerst das Feld (oder nimmt zurück, was du
+dort getippt hast); ein zweites **Esc** schließt. Unter dem Pfad steht,
+was du bearbeitest, und sein Name.
+
+**Bearbeiten ›** neben dem **Theme** oder dem **Farbset** des Designs
+öffnet dieses Theme oder Set an derselben Stelle, einen Schritt weiter auf
+dem Pfad. Bei *Geerbt* öffnet es das Set, das das Design bekommt: von der
+Gruppe oder Szene des Elements, wenn du von einem Element kommst, sonst
+das Standard-Farbset des Themes.
+
 Ein Design hat einen Namen, das Theme, zu dem es gehört, seine **Werte**,
-seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
+seine **Variablen** und seinen **Code**, bei Rahmen-Designs mit einer
+Vorschau oben. Die Teile lassen sich auf- und zuklappen, und der Editor
+merkt sich, welche du geöffnet hast: **Werte** und **Farben** sind zuerst
+offen; **Rahmen**, **Variablen bearbeiten** und **Code** sind zuerst
+zugeklappt und sagen, was darin steckt.
 
 - Am Design gesetzte **Werte** gelten für alle Elemente, die es verwenden
   (außer ein Element setzt einen eigenen). Das Symbol vor einem Wert zeigt, ob

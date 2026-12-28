@@ -55,9 +55,9 @@ test('logic tab: switching shows the Logic panel with Global Logic section', asy
   await page.getByRole('button', { name: 'Logic', exact: true }).click();
 
   // The Logic panel renders a "Global Logic" section header.
-  await expect(
-    page.getByText('Global Logic', { exact: true })
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText('Global Logic', { exact: true })).toBeVisible({
+    timeout: 5_000,
+  });
 
   // With no graphs yet, the empty-state text is shown.
   await expect(
@@ -97,9 +97,10 @@ test('logic graph creation: "+" button creates graph and persists via REST', asy
   await dialog.getByRole('textbox').fill(graphName);
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
-  // The new graph name appears in the Logic list.
+  // The new graph name appears in the Logic list (and, as the graph opens,
+  // in the header over the canvas).
   await expect(
-    page.getByText(graphName, { exact: true })
+    page.locator('.vs-logic-row').getByText(graphName, { exact: true })
   ).toBeVisible({ timeout: 10_000 });
 
   // REST read-back: the graph was persisted to the backend.
@@ -143,9 +144,9 @@ test('logic tab: API-seeded graph is visible in the Logic list', async ({
   });
 
   // The seeded graph must appear in the list.
-  await expect(
-    page.getByText(graphName, { exact: true })
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(graphName, { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
 });
 
 // ---------------------------------------------------------------------------

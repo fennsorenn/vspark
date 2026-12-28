@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { listNodes, seedProjectScene, seedNode } from '../fixtures/seed';
+import { openSection } from '../fixtures/sections';
 
 /**
  * Control-coverage spec: the Tracking Mix (TrackingMix.tsx) — the avatar's
@@ -72,6 +73,8 @@ async function openAvatar(page: Page, request: APIRequestContext) {
   const row = page.getByText('MixAvatar', { exact: true });
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
+  // The mix is in the avatar's Tracking section, which starts closed.
+  await openSection(page, 'avatar.tracking');
   await expect(page.locator('.vs-mix-master').first()).toBeVisible({
     timeout: 10_000,
   });

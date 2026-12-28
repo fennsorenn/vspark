@@ -89,6 +89,7 @@ export function TextLookSection({ layer }: { layer: ComposeLayerRecord }) {
         own={own}
         name={layer.name}
         vsPrefix="vs-text"
+        origin={{ kind: 'compose_layer', id: layer.id }}
         onPick={(id) => pickTextLook(layer, id, looks)}
         onNone={() => commitLayerPath(layer.id, 'config.look', null)}
         onWrite={(path, v) => writeTextLook(layer, path, v)}

@@ -1,6 +1,8 @@
 /**
  * The Settings window (top bar → Settings): one window with a tab per area —
- * video output, audio output, stream accounts, app updates and plugins. Open state and tab live in the
+ * general (language), video output, audio output, stream accounts, app
+ * updates and plugins. It stays a centred modal (plan D66) with the floating
+ * windows' title bar. Open state and tab live in the
  * editor store (`settingsOpen` / `settingsTab`) so the assistant's
  * `open_window` action and other panels (`openAccounts`) can open a tab.
  */
@@ -13,6 +15,7 @@ import { useServerStatus } from '../../mesh/runtime';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
 import { AccountsPanel } from './AccountsPanel';
+import { GeneralPanel } from './GeneralPanel';
 import { AudioPanel } from './AudioPanel';
 import { VideoPanel } from './VideoPanel';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -20,8 +23,10 @@ import {
   PluginsPanel,
   updateAvailable as pluginUpdateAvailable,
 } from './PluginsPanel';
+import '../ui.css';
 
 const TABS: SettingsTab[] = [
+  'general',
   'video',
   'audio',
   'accounts',
@@ -61,25 +66,35 @@ export function SettingsWindow() {
       onMouseDown={(e) => !busy && e.target === e.currentTarget && close()}
     >
       <div style={modal} role="dialog" aria-label={t('settings.title')}>
-        <div style={header}>
-          <span style={title}>
+        <div className="ui-win-bar" style={header}>
+          <span className="ui-win-title" style={title}>
             {t('settings.title')}
-            <HelpButton
-              topic="overview"
-              anchor="settings"
-              tip={t('settings.help')}
-            />
           </span>
-          <div style={{ flex: 1 }} />
+          {busy && (
+            <span
+              className="vs-settings-busy"
+              style={busyPill}
+              title={t('settings.busy')}
+            >
+              {t('settings.busyPill')}
+            </span>
+          )}
+          <HelpButton
+            topic="overview"
+            anchor="settings"
+            tip={t('settings.help')}
+            size={13}
+          />
           <button
-            className="vs-settings-close"
-            style={{ ...closeBtn, ...(busy ? disabledBtn : null) }}
+            type="button"
+            className="ui-win-btn vs-settings-close"
+            style={busy ? disabledBtn : undefined}
             onClick={close}
             disabled={busy}
             aria-label={t('settings.close')}
             title={busy ? t('settings.busy') : t('settings.close')}
           >
-            ×
+            ✕
           </button>
         </div>
         <div style={tabRow} role="tablist">
@@ -105,6 +120,7 @@ export function SettingsWindow() {
           ))}
         </div>
         <div style={body} role="tabpanel">
+          {tab === 'general' && <GeneralPanel />}
           {tab === 'video' && <VideoPanel />}
           {tab === 'audio' && <AudioPanel />}
           {tab === 'accounts' && <AccountsPanel />}
@@ -143,32 +159,23 @@ const modal: React.CSSProperties = {
   fontFamily: 'system-ui, sans-serif',
 };
 const header: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '12px 16px 8px',
+  borderRadius: '8px 8px 0 0',
 };
 const title: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-  fontSize: 16,
-  fontWeight: 600,
-  color: '#fff',
+  fontSize: 13,
 };
-const closeBtn: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  color: '#777',
-  cursor: 'pointer',
-  fontSize: 20,
-  lineHeight: 1,
-  padding: '0 4px',
+const busyPill: React.CSSProperties = {
+  flexShrink: 0,
+  fontSize: 11,
+  color: '#fbbf24',
+  border: '1px solid #6b5a1a',
+  borderRadius: 4,
+  padding: '1px 6px',
 };
 const tabRow: React.CSSProperties = {
   display: 'flex',
   gap: 2,
-  padding: '0 12px',
+  padding: '4px 12px 0',
   borderBottom: '1px solid #2a2a2a',
 };
 const tabBtn = (active: boolean): React.CSSProperties => ({

@@ -38,11 +38,11 @@ ist.
 
 Es gibt drei Wege, und alle erhalten die Ordnerstruktur:
 
-- **Live2D hochladen** (Tab „Modelle“) — öffnet eine Ordnerauswahl. Wähle den
+- **Live2D hochladen** (das **▾** neben **Hochladen…** im Assets-Bereich) — öffnet eine Ordnerauswahl. Wähle den
   **Ordner** mit der `*.model3.json`, nicht eine einzelne Datei darin.
-- **Live2D-Zip** (Tab „Modelle“) — wähle die `.zip` genau so, wie du sie
-  heruntergeladen hast. vspark entpackt sie für dich; vorheriges Entpacken ist
-  nicht nötig.
+- **Live2D-Zip** (dasselbe **▾**-Menü) — wähle die `.zip` genau so, wie du
+  sie heruntergeladen hast. vspark entpackt sie für dich; vorheriges Entpacken
+  ist nicht nötig. Über **Hochladen…** gewählt, klappt das ebenfalls.
 - **Drag & Drop** — zieh den Modell**ordner** oder seine `.zip` auf den
   Assets-Dock. Ordner funktionieren: vspark steigt hinein und behält den Platz
   jeder Datei innerhalb des Modells bei.
@@ -51,9 +51,9 @@ Archive verpacken meist alles in einen einzelnen obersten Ordner (`Hiyori/…`).
 Diese Hülle wird automatisch entfernt, du musst dich also nicht durch das Archiv
 zur richtigen Ebene durchklicken.
 
-Nach dem Upload erscheint das Modell im Tab „Modelle“. Mit **Zur Szene
-hinzufügen** platzierst du es, oder du wählst ein vorhandenes Live2D-Objekt aus
-und nutzt **Anwenden**.
+Nach dem Upload erscheint das Modell im Tab „Modelle“. Mit **Zur 3D-Szene
+hinzufügen** auf seiner Karte platzierst du es, oder du wählst ein vorhandenes
+Live2D-Objekt aus und nimmst **Auf [Name] anwenden** im **⋯**-Menü der Karte.
 
 vspark lädt **ein Modell auf einmal** hoch. Enthält ein Ordner oder Archiv
 mehrere `*.model3.json`-Dateien, fragt vspark nach, welches Modell gemeint ist,

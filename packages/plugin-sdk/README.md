@@ -161,3 +161,11 @@ fields events would bring, and keep the user's own ones from `live`.
 - `escape` on a step input: characters vspark backslash-escapes in the
   placeholder values it fills in, so the step can tell the template's own
   text from what viewers sent.
+
+**0.2.7** (vspark after 0.25.0; older hosts ignore the fields):
+
+- `portLabels` and `settingLabels` on a node's `@SignalNode` display: plain
+  names for its ports and settings on the logic canvas, by port name or
+  config key — `portLabels: { minRank: 'Lowest rank' }`. A name not listed
+  shows humanized (`minRank` → "Min rank"). The names are shown as given
+  (English); vspark's own nodes are translated.

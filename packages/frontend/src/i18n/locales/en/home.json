@@ -1,10 +1,10 @@
 {
   "header": {
-    "newProject": "+ New Project",
+    "newProject": "+ New project",
     "import": "Import…"
   },
   "form": {
-    "title": "New Project",
+    "title": "New project",
     "namePlaceholder": "Project name",
     "descPlaceholder": "Description (optional)",
     "creating": "Creating…",
@@ -13,17 +13,24 @@
   },
   "list": {
     "loading": "Loading projects…",
-    "empty": "No projects yet. Click \"New Project\" to get started.",
-    "created": "Created {{date}}"
+    "created": "Created {{date}}",
+    "emptyTitle": "Create your first project",
+    "emptyImport": "Import a project…",
+    "emptyGuide": "Read the getting-started guide"
   },
   "card": {
     "open": "Open",
     "delete": "Delete",
     "export": "Export…",
     "active": "Active",
-    "inactive": "Inactive",
     "activeHint": "Switch the project on or off. An inactive project keeps its data, but nothing in it runs.",
-    "rename": "Rename…"
+    "rename": "Rename…",
+    "activeOn": "· tracking and output are live",
+    "activeOff": "· off",
+    "more": "More actions for {{name}}",
+    "editDescription": "Edit description…",
+    "deleteProject": "Delete project…",
+    "duplicate": "Duplicate"
   },
   "confirm": {
     "delete": "Delete project \"{{name}}\"? This cannot be undone."
@@ -35,7 +42,8 @@
   "help": {
     "overview": "Learn how vspark projects work and how to get started.",
     "archive": "How project export and import work.",
-    "active": "What active and inactive projects are."
+    "active": "What active and inactive projects are.",
+    "duplicate": "What a duplicate contains and why it starts inactive."
   },
   "defaultSceneName": "Main Scene",
   "archive": {
@@ -88,5 +96,12 @@
     "nameHint": "Click to rename",
     "descriptionHint": "Click to edit the description",
     "addDescription": "Add a description"
+  },
+  "duplicate": {
+    "copyName": "{{name}} (copy)",
+    "busy": "Duplicating…",
+    "busyFor": "Duplicating… {{seconds}} s",
+    "done": "Duplicated as “{{name}}”. The copy starts inactive.",
+    "failed": "Couldn’t duplicate the project. {{reason}}"
   }
 }

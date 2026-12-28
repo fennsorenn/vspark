@@ -43,3 +43,17 @@ export async function listNodes(
   const res = await request.get(`/api/scenes/${sceneId}/nodes`);
   return (await res.json()).data;
 }
+
+/** An avatar with an enabled Lipsync (or MediaPipe Tracking) behavior: the
+ *  top bar's Media button only shows while the project has one. */
+export async function seedMediaBehavior(
+  request: APIRequestContext,
+  sceneId: string,
+  kind: 'lipsync_processor' | 'mediapipe_tracker' = 'lipsync_processor'
+): Promise<{ nodeId: string; behaviorId: string }> {
+  const nodeId = await seedNode(request, sceneId, 'MediaAvatar', 'avatar');
+  const res = await request.post(`/api/scene-nodes/${nodeId}/behaviors`, {
+    data: { kind },
+  });
+  return { nodeId, behaviorId: (await res.json()).data.id as string };
+}

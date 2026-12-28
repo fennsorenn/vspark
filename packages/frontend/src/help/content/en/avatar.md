@@ -10,9 +10,56 @@ data drive it in real time.
 Add an avatar node to your scene, then pick a `.vrm` file to load into it. The
 file is stored with your project, so it loads again automatically next time.
 
+While the avatar has no model, its **Model** section shows a drop area: drag a
+model card from the **Models** tab onto it, or drop a `.vrm` file from your
+computer, which is uploaded to the project first. **Open the Models tab**
+next to it takes you to your uploaded models.
+
 A freshly loaded avatar stands in a neutral rest pose. It only starts moving
 once a [behavior](topic:behaviors) feeds it motion — for example webcam
 tracking or a VMC connection.
+
+## The avatar's settings {#settings}
+
+Select the avatar to see its settings in the Properties panel, next to its
+kind icon, its name and a **?** that opens this page. They are grouped into
+sections; click a section's title to fold it away or open it again, and the
+panel remembers which ones you keep open:
+
+- **Model** — the `.vrm` file, with its path below.
+- **Animation** — the idle and base animations, and under **Switching** the
+  blend transition and **Idle after** (see [Animation](#animation)).
+- **Transform** — position, rotation, scale, opacity and shadows.
+- **Tracking** — the [motion filter](#motion-filter) and the
+  [tracking mix](#tracking-mix).
+- **Face** — the [default expression](#expressions) and the model's morph
+  targets.
+- **Materials** — the list of the model's [materials](#materials);
+  **Edit materials…** opens the Materials window.
+- **Advanced** — [forearm twist](#twist) and a debug view of the FBX
+  animation model, shown only in your own editor.
+- **Behaviors** — the [behaviors](topic:behaviors#settings) on the avatar,
+  each with **Settings ›** to open its settings. Shown once the avatar has one.
+
+Model, Transform, Materials and Behaviors start open, the others closed.
+## Where do I get a model? {#get-a-model}
+
+Any character in the **VRM** format (`.vrm`) works as an avatar; `.glb` and
+`.gltf` files work as props.
+
+- **Make your own** — [VRoid Studio](https://vroid.com/en/studio) is a free
+  program for building an anime-style character and exporting it as `.vrm`.
+- **Download one** — [VRoid Hub](https://hub.vroid.com/en) and other model
+  sites have many ready-made VRM characters. Live2D models (for a flat, 2D
+  character) are uploaded through **Upload Live2D** (see
+  [Live2D](topic:live2d#uploading)).
+- **Check the licence** — every downloaded model comes with terms of use set
+  by its creator. Look at them before you stream with it: some models may
+  not be used commercially, for streaming, or edited. VRM files carry these
+  terms inside the file, and model sites show them on the model's page.
+
+Once you have a file, drop it onto the dock's **Models** tab or use
+**Upload…** (see [Uploading files](topic:assets#uploading)).
 
 ## Animation {#animation}
 
@@ -29,7 +76,8 @@ else is driving the avatar. It is timed against a shared clock, so every viewer
 — including collaborators — sees it at the same point in the loop.
 
 When both are active, vspark blends them so the transition looks smooth rather
-than snapping. The blend time is adjustable per avatar.
+than snapping. The blend time is adjustable per avatar: **Blend transition** in
+the **Switching** group of the Animation section, in seconds.
 
 Tracking is rarely perfect: the signal can freeze for a moment, or a few packets
 can go missing, without the connection actually dropping. **Idle after** sets how
@@ -42,6 +90,17 @@ camera tracking) shares the one setting.
 
 > Tip: if your avatar looks frozen, check that a motion-capture behavior is
 > attached and connected — see [Behaviors](topic:behaviors).
+
+## Tracking {#tracking}
+
+The avatar's **Tracking** section decides what happens to the movement your
+tracking behaviors send. It has two groups:
+
+- **Motion filter** — how the avatar moves between tracking updates: gliding,
+  calming jitter or adding spring. See [Motion filter](#motion-filter).
+- **Tracking mix** — how strongly each source (the animation and each
+  tracking behavior) moves each part of the avatar. See
+  [Tracking mix](#tracking-mix).
 
 ## Motion filter {#motion-filter}
 
@@ -63,8 +122,8 @@ Choose a **preset**:
   for a livelier feel.
 - **Custom**: your own values.
 
-Under **Advanced** you can tune the four dials yourself (changing one switches
-the preset to Custom):
+Under **Smoothing, speed, damping, response** you can tune the four dials
+yourself (changing one switches the preset to Custom):
 
 - **Smoothing**: 0 only glides between updates; higher values calm jitter more
   while you're still.
@@ -149,7 +208,9 @@ animation**. When tracking drops, the avatar falls back to the idle. If you
 don't set a base animation, the idle doubles as the base.
 
 You can assign either loop straight from the **Assets** panel: with the avatar
-selected, each animation clip shows **Set as idle** and **Set as base** buttons.
+selected, each animation card's main button is **Set as idle**, and **Set as
+base** is in its **⋯** menu (or right-click the card). See
+[Using an asset in your scene](topic:assets#using).
 
 > Note: driving the **legs** from tracking needs a full-body tracking source
 > (a full-body VMC sender). Webcam tracking doesn't send legs yet, so with a
@@ -166,6 +227,10 @@ or vowel mouth shapes. They are driven separately from body motion:
 - **Default expression** lets you set a resting face the avatar holds when
   nothing else is overriding it.
 
+The default expression is in the avatar's **Face** section, once the model has
+loaded. It shows the first five expressions; click **… more** for the rest.
+Below it, **Show list** opens the names of the model's morph targets.
+
 ## Materials {#materials}
 
 Materials control how the avatar's surface looks under light. Each material on
@@ -176,7 +241,9 @@ the model can use one of a few styles:
   physical look.
 
 You can switch styles per material and reset back to how the model was authored
-at any time.
+at any time. The Properties panel lists the materials with their style; the
+settings themselves are in the
+[Materials window](topic:materials#window), opened with **Edit materials…**.
 
 ## Calibration {#calibration}
 

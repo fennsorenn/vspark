@@ -25,7 +25,9 @@ Dependencies added: `i18next`, `react-i18next`, `i18next-browser-languagedetecto
 
 One namespace per component area. Namespace names match the component area they cover:
 
-`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`, `connections`, `kinds`.
+`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`, `connections`, `kinds`, `signalNodes`.
+
+The `signalNodes` namespace holds the plain names of built-in logic node ports and settings (UX bundle B17): `names.<id>` shared by every kind, `outputs.<id>` for an output that reads differently than the input of that name, and per-kind `kinds.<kind>.<id>` / `kindOutputs.<kind>.<id>` where a kind means something else by the id. Resolution is in `components/editor/signal/portLabel.ts` (see [signal-graph.md](signal-graph.md)). `packages/backend/test/signal.portLabels.test.ts` fails when a built-in port or setting has no name in EN or DE, when the two files differ in keys, or when an entry names a kind or id that no longer exists — so a new node's ports need names here before the backend suite passes.
 
 Plugin strings are **not** in these files: each plugin ships its own `locales/<lng>/*.json`, registered at runtime as namespace `plugin-<id>` (and its help pages as topics `plugin-<id>` / `plugin-<id>-<page>`) — see [plugins.md](plugins.md).
 
@@ -45,7 +47,7 @@ Text the backend creates is named by the frontend where it can be: Home sends `s
 
 ### Language switcher — `components/LanguageSwitcher.tsx`
 
-An EN/DE toggle button rendered in both `TopBar` and the `Home` page header.
+A language `<select>` (English / Deutsch) rendered in the `Home` page header, the `DocsPage` header and the editor's Settings › General tab (`GeneralPanel.tsx`, handle `vs-settings-language`). Its tooltip stays the bilingual "Language / Sprache". The editor top bar no longer has one (UX B3, plan decision MAIN-7).
 
 ### Component usage convention
 
@@ -122,6 +124,7 @@ carried the original copy; this table is the durable source of truth.)
 | Idle (animation) | Leerlauf |
 | Expression | Mimik |
 | Material | Material |
+| Materials window | Materialien-Fenster |
 | Track clip | Track-Clip |
 | Keyframe | Keyframe |
 | Preset | Vorlage |
@@ -133,6 +136,9 @@ carried the original copy; this table is the durable source of truth.)
 | Look (a reusable design of an element kind, themes plan) | Design (*Eigenes* when custom code) |
 | Image look (properties section of an image layer) | Bilddesign |
 | Theme (a project's set of looks) | Theme |
+| Multiplayer (the window and its top-bar button; formerly "Connections") | Mehrspieler |
+
+**Decided (user, 2026-12-28, UX plan decision 13):** the window that pairs and connects with other servers, and its top-bar button, are called *Multiplayer* / *Mehrspieler* everywhere (UI text and help); "Connections" is no longer a UI name for it. Code identifiers (`ConnectionsWindow`, `connections.json`, `vs-topbar-connections`, the assistant's `ui_open_window` value `connections`) keep the old name. "OBS Connections" in Settings › Accounts is a different thing and keeps its name. *Mehrspieler* is the German term decision 13 gave as its example (`dev-notes/plans/ux-layout-b-bundles.md`).
 
 **Decided (user):** a composite is a *Widget* in German (neuter: *das Widget*, *eines Widgets*) — the term German streamers know from alert/chat widgets, chosen over the literal *Baugruppe*. The other three composite rows (Teil, Auflösen, Benannter Auslöser) were chosen by Claude on `feature/composites` and are not yet confirmed by the user.
 
@@ -145,11 +151,13 @@ carried the original copy; this table is the durable source of truth.)
 | Cooldown | Abklingzeit |
 | Trigger (event source; also an Action's trigger) | Auslöser |
 | Modified (a graph that differs from its template) | Geändert |
+| Detailed / Compact (how the logic canvas draws its nodes) | Ausführlich / Kompakt |
 | Reset (rebuild a graph from its template) | Zurücksetzen |
 | Audio output | Tonausgabe |
 | Audio page | Tonseite |
 | Output window | Ausgabefenster |
 | Output device | Ausgabegerät |
+| Output (top-bar button: OBS state, viewer links, Add to OBS) | Ausgabe |
 | On air | Auf Sendung |
 | Emotion overlap (Expression Limits rule) | Emotionsüberlappung |
 | Child (in the tree; *Add Child*, *Paste as child*) | Unterelement |
@@ -186,7 +194,7 @@ Help pages and hints name tabs by the label the UI shows in that locale
 | Left dock | Stage / Compose / Logic / Actions | Bühne / Komposition / Logik / Aktionen |
 | Bottom dock | Create / Models / Animations / Images / Videos / Audio | Erstellen / Modelle / Animationen / Bilder / Videos / Audio |
 | Bottom dock | Behaviors / Effects / Timeline / Presets / Looks | Verhalten / Effekte / Timeline / Vorlagen / Designs |
-| Settings window | Video / Audio / Accounts / Updates / Plugins | Video / Audio / Konten / Updates / Plugins |
+| Settings window | General / Video / Audio / Accounts / Updates / Plugins | Allgemein / Video / Audio / Konten / Updates / Plugins |
 
 Avatar and Behaviors are not tabs of their own: they are worked on inside
 Stage. The track clip editor is the **Timeline** tab, not "Clips".
@@ -222,7 +230,7 @@ On hover, renders a portaled tooltip. On click, calls `helpStore.openHelp(topic,
 
 ### HelpWindow — `help/HelpWindow.tsx`
 
-Floating, draggable window mounted once in `pages/Editor.tsx`. Driven by `helpStore`. Has a pop-out button that navigates to `/docs/:topic#anchor` in a new tab/window, and a close button.
+Floating, draggable window mounted once in `pages/Editor.tsx`, on the shared `components/FloatingWindow.tsx` shell (see [frontend.md § Shared UI helpers](frontend.md#shared-ui-helpers)). Driven by `helpStore`. Has a pop-out button that navigates to `/docs/:topic#anchor` in a new tab/window, a resize grip and a close button; its place and size are remembered across closing (`lib/windowPlaces.ts`). Escape closes it as the topmost overlay (`escape="global"`). It has no `?` of its own (plan D68).
 
 ### helpStore — `help/helpStore.ts`
 
@@ -256,12 +264,13 @@ Available anchors per topic:
 
 | Topic | Anchors |
 |-------|---------|
-| `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `language`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `settings`, `updates` |
-| `avatar` | `loading`, `animation`, `expressions`, `materials`, `calibration` |
+| `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `server` (the top bar's server status), `language`, `remembered`, `rename`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `keyboard` ("Keyboard and mouse", the top-bar help menu's target), `settings`, `updates` |
+| `avatar` | `avatar`, `loading`, `settings` (the avatar's Properties sections), `animation`, `tracking` (the Tracking section intro), `motion-filter`, `tracking-mix`, `tracking-mix-order`, `base-animation`, `expressions`, `materials`, `calibration`, `twist` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
-| `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |
-| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `live-values` (the Properties panels' Live marker) |
+| `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `media-button`, `api` |
+| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `spawn-clip`, `colour-lights`, `graph-header`, `node-cards`, `node-inspector` (the node inspector in Properties), `compact` (the Detailed / Compact switch), `live-values` (the Properties panels' Live marker) |
 | `lighting` | `lighting`, `type`, `color`, `intensity`, `shadows`, `work-light` (default light + work-light toggle) |
+| `materials` | `materials`, `window` (the Materials window), `mode`, `basecolor`, `metalrough`, `emissive`, `advanced`, `env` |
 | `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `behavior`, `value-shape`, `modified`, `reset`, `graph` |
 | `audio` | `audio`, `modes`, `device`, `on-air` |
 

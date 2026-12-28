@@ -11,10 +11,11 @@ import type {
 } from '../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
+import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
-import { foldsWithPrefix, setFoldOpen } from '../lib/folds';
+import { COMPOSE_HIDDEN_TABS } from './dockTabs';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -27,10 +28,43 @@ import {
 
 /** One entry on an avatar's animation timeline (a scheduled_animation doc). */
 /** What a viewer or audio page may play (see EditorState.outputAudio). */
+/** A theme or look (a colour set is a look) open in the look editor. */
+export interface LookEntry {
+  kind: 'theme' | 'look';
+  id: string;
+}
+/** The element whose Properties opened the look editor ("Edit look"). */
+export interface LookOrigin {
+  kind: 'compose_layer' | 'scene_node';
+  id: string;
+}
+/** The look editor's state: where it was opened from (null: the Looks
+ *  dock) and the trail of what was opened in it, the current entry last
+ *  (never empty). */
+export interface LookEditing {
+  origin: LookOrigin | null;
+  trail: LookEntry[];
+}
+
+/** The entry the look editor shows (the trail's last), or null. */
+export function currentLookEntry(e: LookEditing | null): LookEntry | null {
+  return e?.trail[e.trail.length - 1] ?? null;
+}
+
+const sameEntry = (a: LookEntry, b: LookEntry) =>
+  a.kind === b.kind && a.id === b.id;
+
 export interface OutputAudio {
   media: boolean;
   cues: boolean;
   sinkId: string | null;
+}
+
+/** The captures the Media window runs: microphone (lip sync), camera
+ *  (tracking). */
+export interface MediaCapture {
+  mic: boolean;
+  camera: boolean;
 }
 
 export interface ScheduledAnimation {
@@ -126,6 +160,7 @@ export type RuntimeOverrideMap = Record<string, RuntimeOverrideValue>;
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** Tabs of the Settings window (top bar → settings). */
 export type SettingsTab =
+  | 'general'
   | 'video'
   | 'audio'
   | 'accounts'
@@ -164,6 +199,7 @@ const LS = {
   composeAttach: 'vspark.composeAttach',
   workLight: 'vspark.workLight',
   collapsedSections: 'vspark.collapsedSections',
+  logicView: 'vspark.logicView',
 };
 function lsGet(key: string): string | null {
   try {
@@ -218,6 +254,9 @@ function initialCollapsedSections(): string[] {
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
+}
+function initialLogicCompact(): boolean {
+  return lsGet(LS.logicView) === 'compact'; // default Detailed
 }
 function initialWorkLight(): boolean {
   return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
@@ -350,6 +389,10 @@ export interface SelectedGraphWire {
   };
   fromLabel: string;
   toLabel: string;
+  /** The two nodes' kinds, for the ports' plain names (the catalog entry,
+   *  or just the kind id for a kind the catalog does not know). */
+  fromKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
+  toKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
   writable: boolean;
 }
 
@@ -379,6 +422,9 @@ export interface EditorState {
   live2dParamsByNode: Record<string, string[]>; // nodeId → Live2D parameter ids
   vrmMaterialsByNode: Record<string, string[]>; // nodeId → VRM material (surface) names
   hoveredBoneName: string | null;
+  /** The avatar whose bone `hoveredBoneName` is; null highlights that bone
+   *  on every avatar. */
+  hoveredBoneNodeId: string | null;
   behaviorKinds: BehaviorKindMeta[];
   /** Overlive login accounts for the current project. Populated lazily by Editor.tsx;
    *  consumed by signal-graph Account port dropdowns. */
@@ -399,10 +445,22 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** The logic canvas shows Compact cards: only selected nodes show every
+   *  port and setting. A view preference kept in this browser (decision 4 of
+   *  plan ux-layout-b-bundles: not a document field, not undoable). */
+  logicCompact: boolean;
+  /** The served signal node catalog (loaded once by Editor.tsx): the canvas,
+   *  the palette and the node inspector in Properties read it. */
+  signalKindMeta: import('@vspark/shared/signal').NodeKindMeta[];
+  /** A palette card was clicked (or Enter pressed on it): the open canvas
+   *  places that node in its middle and clears the request. */
+  placeSignalNodeRequest: { kind: string; nonce: number } | null;
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
-  boneListExpanded: Record<string, boolean>; // nodeId → bone list open in SceneGraph
+  /** The avatar whose body map (BoneBodyMap) is open, in the scene tree or
+   *  in Properties; the viewport shows its skeleton meanwhile. */
+  bodyMapNodeId: string | null;
   fbxDebugVisible: Record<string, boolean>; // nodeId → FBX debug model shown
   previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
   selectedEffect: { nodeId: string; kind: string } | null;
@@ -458,11 +516,23 @@ export interface EditorState {
    *  Persisted. */
   workLightEnabled: boolean;
   selectedComposeLayerId: string | null;
-  /** The theme or look open in the right-hand look editor (from the Looks
-   *  dock); it takes the Properties panel's place until something else is
-   *  selected. */
-  lookEditing: { kind: 'theme' | 'look'; id: string } | null;
-  editLook: (sel: { kind: 'theme' | 'look'; id: string } | null) => void;
+  /** The right-hand look editor: what it was opened from and the trail of
+   *  themes and looks opened in it (the current one last). It takes the
+   *  Properties panel's place until something else is selected. */
+  lookEditing: LookEditing | null;
+  /** Open `sel` on a new trail (from the Looks dock: no origin; from an
+   *  element's "Edit look": that element), or close the editor (null). */
+  editLook: (sel: LookEntry | null, origin?: LookOrigin | null) => void;
+  /** Open `sel` one step further along the trail ("Edit ›"); an entry
+   *  already on the trail is gone back to instead. */
+  pushLookEdit: (sel: LookEntry) => void;
+  /** Show `sel` in place of the current entry (a duplicate replacing what
+   *  was duplicated). */
+  replaceLookEdit: (sel: LookEntry) => void;
+  /** One step back along the trail; from its first entry, close. */
+  lookEditBack: () => void;
+  /** Go back to the trail's entry at `index`. */
+  lookEditTo: (index: number) => void;
 
   // Track clips
   selectedTrackClipId: string | null;
@@ -515,7 +585,7 @@ export interface EditorState {
   clearLive2dParamsForNode: (nodeId: string) => void;
   setVrmMaterialsForNode: (nodeId: string, names: string[]) => void;
   clearVrmMaterialsForNode: (nodeId: string) => void;
-  setHoveredBone: (name: string | null) => void;
+  setHoveredBone: (name: string | null, nodeId?: string | null) => void;
   setBehaviorKinds: (kinds: BehaviorKindMeta[]) => void;
   setOverliveAccounts: (
     accounts: import('../api/client').OverliveAccountRecord[]
@@ -529,8 +599,13 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  setLogicCompact: (compact: boolean) => void;
+  setSignalKindMeta: (
+    kinds: import('@vspark/shared/signal').NodeKindMeta[]
+  ) => void;
+  requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
-  setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
+  setBodyMapNode: (nodeId: string | null) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
   setPreviewEffectsCamera: (nodeId: string | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
@@ -540,8 +615,12 @@ export interface EditorState {
   /** Merge live display fields for a layer; `null` drops them. */
   setLiveLayer: (id: string, patch: Partial<ComposeLayerRecord> | null) => void;
   setLeftTab: (tab: LeftDockTab) => void;
+  /** Switch the bottom dock to `tab`. A tab the Compose dock hides (Models,
+   *  Animations, Behaviors, Effects) switches the left dock to Stage, so the
+   *  tab can show. */
   setBottomTab: (tab: BottomDockTab) => void;
-  /** Switch the bottom dock to `tab` and pulse it as a hint. */
+  /** Switch the bottom dock to `tab` (as `setBottomTab`) and pulse it as a
+   *  hint. */
   flashBottomTab: (tab: BottomDockTab) => void;
   /** Top-bar windows, store-driven so the assistant can open them via a
    *  ui_action (open_window). The Settings window and its current tab (kept
@@ -560,6 +639,17 @@ export interface EditorState {
   openAccounts: (provider?: string) => void;
   mediaModalOpen: boolean;
   setMediaModalOpen: (open: boolean) => void;
+  /** Which captures this tab's Media window is running (lip sync from the
+   *  microphone, tracking from the camera), so the top bar can show them
+   *  while the window is hidden. Written by MediaInputWindow; the standalone
+   *  `/media-input` tab runs in another tab and is not seen here. */
+  mediaCapture: MediaCapture;
+  setMediaCapture: (c: Partial<MediaCapture>) => void;
+  /** Bumped by {@link stopMediaCapture}; MediaInputWindow stops the
+   *  microphone and the camera whenever it changes. */
+  mediaStopNonce: number;
+  /** Ask the Media window to stop every capture it runs ("Stop all"). */
+  stopMediaCapture: () => void;
   /** Learned Tracking behavior whose camera preview window is open, if any. */
   learnedPreviewBehavior: string | null;
   setLearnedPreviewBehavior: (behaviorId: string | null) => void;
@@ -672,6 +762,19 @@ function applySelection(kind: SelectionKind, next: ListSelection): void {
     }));
 }
 
+/** Decided (user, 2026-12-28, plan D74): something that sends the bottom dock
+ *  to a tab the Compose dock hides switches the left dock to Stage, so the tab
+ *  shows. Returns the state patch for that (empty when nothing changes). */
+function stageForHiddenTab(tab: BottomDockTab): Partial<EditorState> {
+  if (
+    useEditorStore.getState().leftTab !== 'compose' ||
+    !COMPOSE_HIDDEN_TABS.has(tab)
+  )
+    return {};
+  lsSet(LS.leftTab, 'scene');
+  return { leftTab: 'scene' };
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   projectId: null,
   projectName: '',
@@ -688,6 +791,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   vrmMorphTargetsByNode: {},
   vrmMaterialsByNode: {},
   hoveredBoneName: null,
+  hoveredBoneNodeId: null,
   behaviorKinds: [],
   overliveAccounts: [],
   obsConnections: [],
@@ -697,9 +801,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  logicCompact: initialLogicCompact(),
+  signalKindMeta: [],
+  placeSignalNodeRequest: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
-  boneListExpanded: foldsWithPrefix('boneList:'),
+  bodyMapNodeId: null,
   fbxDebugVisible: {},
 
   previewEffectsCamera: null,
@@ -721,7 +828,40 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   clipboardPayload: null,
   selectedComposeLayerId: null,
   lookEditing: null,
-  editLook: (sel) => set({ lookEditing: sel }),
+  editLook: (sel, origin = null) =>
+    set({ lookEditing: sel ? { origin, trail: [sel] } : null }),
+  pushLookEdit: (sel) =>
+    set((s) => {
+      const cur = s.lookEditing;
+      if (!cur) return { lookEditing: { origin: null, trail: [sel] } };
+      const at = cur.trail.findIndex((e) => sameEntry(e, sel));
+      return {
+        lookEditing: {
+          ...cur,
+          trail: at >= 0 ? cur.trail.slice(0, at + 1) : [...cur.trail, sel],
+        },
+      };
+    }),
+  replaceLookEdit: (sel) =>
+    set((s) => {
+      const cur = s.lookEditing;
+      if (!cur) return { lookEditing: { origin: null, trail: [sel] } };
+      return {
+        lookEditing: { ...cur, trail: [...cur.trail.slice(0, -1), sel] },
+      };
+    }),
+  lookEditBack: () =>
+    set((s) => {
+      const cur = s.lookEditing;
+      if (!cur || cur.trail.length <= 1) return { lookEditing: null };
+      return { lookEditing: { ...cur, trail: cur.trail.slice(0, -1) } };
+    }),
+  lookEditTo: (index) =>
+    set((s) => {
+      const cur = s.lookEditing;
+      if (!cur || index < 0 || index >= cur.trail.length) return {};
+      return { lookEditing: { ...cur, trail: cur.trail.slice(0, index + 1) } };
+    }),
 
   selectedTrackClipId: null,
   nodeTransformOverrides: {},
@@ -811,7 +951,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       delete next[nodeId];
       return { vrmMaterialsByNode: next };
     }),
-  setHoveredBone: (name) => set({ hoveredBoneName: name }),
+  setHoveredBone: (name, nodeId = null) =>
+    set({ hoveredBoneName: name, hoveredBoneNodeId: name ? nodeId : null }),
   setBehaviorKinds: (kinds) => set({ behaviorKinds: kinds }),
   setOverliveAccounts: (accounts) => set({ overliveAccounts: accounts }),
   setObsConnections: (connections) => set({ obsConnections: connections }),
@@ -834,13 +975,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
-  setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
-  setBoneListExpanded: (nodeId, expanded) => {
-    setFoldOpen(`boneList:${nodeId}`, expanded, false);
-    set((s) => ({
-      boneListExpanded: { ...s.boneListExpanded, [nodeId]: expanded },
-    }));
+  setLogicCompact: (compact) => {
+    lsSet(LS.logicView, compact ? 'compact' : 'detailed');
+    set({ logicCompact: compact });
   },
+  setSignalKindMeta: (kinds) => set({ signalKindMeta: kinds }),
+  requestPlaceSignalNode: (kind) =>
+    set((s) => ({
+      placeSignalNodeRequest: kind
+        ? { kind, nonce: (s.placeSignalNodeRequest?.nonce ?? 0) + 1 }
+        : null,
+    })),
+  setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
+  setBodyMapNode: (nodeId) => set({ bodyMapNodeId: nodeId }),
   setFbxDebugVisible: (nodeId, visible) =>
     set((s) => ({
       fbxDebugVisible: { ...s.fbxDebugVisible, [nodeId]: visible },
@@ -867,11 +1014,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
   setBottomTab: (tab) => {
     lsSet(LS.bottomTab, tab);
-    set({ bottomTab: tab });
+    set({ bottomTab: tab, ...stageForHiddenTab(tab) });
   },
   flashBottomTab: (tab) => {
     lsSet(LS.bottomTab, tab);
-    set({ bottomTab: tab, bottomTabFlash: Date.now() });
+    set({
+      bottomTab: tab,
+      bottomTabFlash: Date.now(),
+      ...stageForHiddenTab(tab),
+    });
   },
   settingsOpen: false,
   settingsTab: 'accounts',
@@ -888,6 +1039,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   mediaModalOpen: false,
   setMediaModalOpen: (open) => set({ mediaModalOpen: open }),
+  mediaCapture: { mic: false, camera: false },
+  setMediaCapture: (c) =>
+    set((s) => {
+      const next = { ...s.mediaCapture, ...c };
+      return next.mic === s.mediaCapture.mic &&
+        next.camera === s.mediaCapture.camera
+        ? s
+        : { mediaCapture: next };
+    }),
+  mediaStopNonce: 0,
+  stopMediaCapture: () =>
+    set((s) => ({ mediaStopNonce: s.mediaStopNonce + 1 })),
   learnedPreviewBehavior: null,
   setLearnedPreviewBehavior: (behaviorId) =>
     set({ learnedPreviewBehavior: behaviorId }),
@@ -979,6 +1142,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           s.setLeftTab('compose');
           s.selectComposeLayer(id);
         } else if (a.entityKind === 'scene') {
+          // Like a click on the scene row: no node or behavior stays
+          // selected behind the scene settings.
+          s.selectNode(null);
           if (id) s.setActiveScene(id);
           s.setSceneSelected(true);
         } else if (a.entityKind === 'compose_scene') {
@@ -1046,7 +1212,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         break;
       }
       case 'highlight_control': {
-        if (typeof a.handle === 'string') highlightControl(a.handle);
+        if (typeof a.handle === 'string') {
+          // The Media button only shows while the project uses it; with it
+          // hidden, open the window it stands for instead.
+          if (
+            !highlightControl(a.handle) &&
+            a.handle.trim().replace(/^\.?(vs-)?/, '') === 'topbar-media'
+          )
+            s.setMediaModalOpen(true);
+        }
         break;
       }
     }

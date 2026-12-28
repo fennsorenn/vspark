@@ -12,6 +12,12 @@ vi.mock('../src/components/looks/LookCard', () => ({
   ),
 }));
 
+vi.mock('../src/components/looks/SetStrip', () => ({
+  SetStrip: ({ look }: { look: { id: string } }) => (
+    <span data-testid={`strip-${look.id}`} />
+  ),
+}));
+
 const { LookChooser } = await import('../src/components/looks/LookChooser');
 
 const look = (id: string) =>
@@ -110,5 +116,57 @@ describe('LookChooser', () => {
     expect(document.activeElement).toBe(tiles[1]);
     fireEvent.keyDown(tiles[1]!, { key: 'End' });
     expect(document.activeElement).toBe(tiles[3]);
+  });
+
+  it('a colour set chooser: strips, "now <set>" and an action at the end', () => {
+    const onPick = vi.fn();
+    const onRun = vi.fn();
+    const set = (id: string) =>
+      ({ ...(look(id) as object), kind: 'colours' }) as never;
+    renderWithProviders(
+      <LookChooser
+        className="vs-test"
+        title="Colour set"
+        sets
+        items={[
+          {
+            key: '__inherited',
+            label: 'Inherited',
+            look: set('fern'),
+            note: 'now Fern',
+          },
+          { key: 'fern', label: 'Fern', look: set('fern'), group: 'Cozy' },
+          { key: 'night', label: 'Night', look: set('night'), group: 'Cozy' },
+        ]}
+        actions={[
+          {
+            key: 'new',
+            label: '+ New colour set…',
+            className: 'vs-colour-set-new',
+            onRun,
+          },
+        ]}
+        value="__inherited"
+        onPick={onPick}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Colour set' });
+    // The button: the strip of what Inherited resolves to, and the note.
+    expect(button.textContent).toBe('Inherited now Fern');
+    expect(screen.getByTestId('strip-fern')).toBeTruthy();
+    expect(screen.queryByTestId('preview-fern')).toBeNull();
+
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.querySelectorAll('[data-testid^="strip-"]')).toHaveLength(3);
+    // Search filters the choices; the action stays.
+    fireEvent.change(dialog.querySelector('.vs-look-chooser-search')!, {
+      target: { value: 'night' },
+    });
+    expect(dialog.querySelectorAll('.vs-look-chooser-tile')).toHaveLength(1);
+    fireEvent.click(dialog.querySelector('.vs-colour-set-new')!);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

@@ -4,28 +4,60 @@ Verbinde deinen vspark-Server mit dem Server einer anderen Person, um **Avatare
 live zu teilen** – ihr getrackter Avatar erscheint in deiner Szene, in Echtzeit
 gesteuert, ganz ohne Portfreigabe auf beiden Seiten.
 
+Das alles geschieht im Fenster **Mehrspieler**: Öffne es mit **Mehrspieler** in
+der oberen Leiste. Der Knopf wird grün, solange jemand verbunden ist (fahre mit
+der Maus darüber, um zu sehen, wer), und eine rote Zahl darauf zählt die
+Verbindungsanfragen, die auf dich warten.
+
 Verbindungen laufen über einen kleinen öffentlichen **Rendezvous**-Server. vspark
 bringt standardmäßig einen mit, sodass es sofort funktioniert – dein Host kann
 einen anderen festlegen oder Mehrspieler ganz ausschalten. Die eigentlichen
 Avatar-/Pose-Daten fließen **direkt zwischen den beiden Servern** (peer-to-peer);
 der Rendezvous-Server hilft ihnen nur, sich zu finden.
 
+## Das Fenster im Überblick {#window}
+
+Von oben nach unten:
+
+- Die **Statuszeile** sagt, ob du dich verbinden kannst: **Bereit zum
+  Verbinden**, sobald dein Server den Rendezvous-Server erreicht hat,
+  **Verbinde…**, während er es versucht, und **Offline**, wenn er ihn nicht
+  erreicht. **Teilen…** rechts daneben teilt, was du ausgewählt hast (siehe
+  [Objekte teilen](#sharing)).
+- **Dein Name (dieses Projekt)** ist der Name, den andere sehen.
+- **Eingehende Anfragen** erscheinen nur, solange jemand auf dich wartet.
+- **Mit jemandem koppeln**, **Kontakte**, **Von dir geteilt** und **Erweitert**
+  sind Abschnitte, die du mit einem Klick auf ihre Überschrift auf- und
+  zuklappst; vspark merkt sich, welche du offen gelassen hast. **Mit jemandem
+  koppeln** öffnet sich von selbst, solange du noch keine Kontakte hast.
+- **Erweitert · direkte Verbindungen** hilft bei der Fehlersuche: mit wie vielen
+  Servern dein Server direkt verbunden ist (**Direktes Mesh**) und der genaue
+  Zustand der Verbindung zum Rendezvous-Server.
+
 ## Deine Server-ID {#identity}
 
 Jeder Server hat eine dauerhafte **ID** (ein kryptografischer Fingerabdruck).
 Damit erkennen dich Kontakte auch dann, wenn sich deine IP ändert. Du musst sie
-nicht selbst weitergeben: Die Kopplung tauscht die IDs aus, und die
-Verbindungen zeigen Personen mit ihrem Namen.
+nicht selbst weitergeben: Die Kopplung tauscht die IDs aus, und das Fenster
+**Mehrspieler** zeigt Personen mit ihrem Namen.
 
-## Kopplung {#pairing}
+## Mit jemandem koppeln {#pairing}
 
 Du koppelst dich mit jeder Person nur **einmal**; danach verbindest du dich ohne
-Code wieder.
+Code wieder. Eine Person erstellt einen Code und schickt ihn der anderen, die ihn
+eingibt:
 
-- **Code erstellen** → ein kurzer Einmal-Code. Schicke ihn der anderen Person.
-- **Kopplungscode eingeben** → einen erhaltenen Code einfügen und **Beitreten**.
+- **Code erstellen** → ein kurzer Einmal-Code. **Kopieren** legt ihn in die
+  Zwischenablage (kurz erscheint ✓); schicke ihn der anderen Person, etwa im Chat.
+- **Code von jemandem eingeben…** → den erhaltenen Code einfügen und auf
+  **Beitreten** klicken. Klappt es, zeigt das Fenster **✓ Mit *Name* gekoppelt**.
 
-In beiden Fällen speichern sich beide Server gegenseitig als **Kontakte**.
+In beiden Fällen speichern sich beide Server gegenseitig als **Kontakte**. Ein
+Code gilt nur einmal und nur für kurze Zeit. Schlägt das Beitreten fehl, steht
+der Grund direkt unter dem Codefeld: **Kopplungscode nicht gefunden oder
+abgelaufen** heißt, der Code war vertippt, schon benutzt oder zu alt (bitte um
+einen neuen); ist die Person, die den Code erstellt hat, offline, bitte sie,
+vspark zu öffnen, und versuche es noch einmal.
 
 ## vspark auf einem anderen Gerät öffnen {#device-code}
 
@@ -38,7 +70,7 @@ So öffnest du vspark auf einem **anderen Gerät** (Laptop, Tablet):
 
 1. Öffne die Adresse von vspark im Browser dieses Geräts.
 2. Er fragt nach einem **Gerätecode**. Der aktuelle Code steht im Konsolenfenster
-   von vspark und oben unter **Verbindungen** auf dem vspark-Computer.
+   von vspark und oben im Fenster **Mehrspieler** auf dem vspark-Computer.
 3. Gib ihn ein. Der Browser bleibt danach verbunden.
 
 Das regeln zwei Einstellungen, jeweils eine kommagetrennte Liste von Netzwerken:
@@ -55,7 +87,7 @@ Das regeln zwei Einstellungen, jeweils eine kommagetrennte Liste von Netzwerken:
 Bereiche (`192.168.1.0/24`) und einzelne Adressen gehen in beiden Listen.
 
 Jeder Code gilt einmal; nach einigen falschen Versuchen wählt vspark einen neuen.
-Das ist nicht der **Kopplungscode** für Multiplayer weiter oben, der zwei
+Das ist nicht der **Kopplungscode** für Mehrspieler weiter oben, der zwei
 vspark-Server verbindet.
 
 ## Eingehende Anfragen {#requests}
@@ -68,19 +100,22 @@ Vertrauen auf – beim nächsten Mal wird wieder gefragt.
 
 ## Kontakte {#contacts}
 
-Deine gespeicherten Kontakte. **Verbinden** öffnet eine Live-Verbindung; die
-Person steht dann unter **Verbunden** (über den Kontakten), mit einem grünen Punkt und
-**Trennen**, um die Verbindung wieder zu schließen. **✕** entfernt den Kontakt
-ganz, nachdem du **Entkoppeln?** bestätigt hast (zum erneuten Verbinden ist
-eine neue Kopplung nötig).
+Alle, mit denen du gekoppelt bist, in einer Liste: zuerst die, mit denen du
+verbunden bist (**· online**, mit grünem Punkt), dann die anderen (**· offline**,
+mit leerem Punkt).
 
-## Verbundene Mitglieder {#connected}
+- **Verbinden** öffnet eine Live-Verbindung zu einem Kontakt, der offline ist.
+- **Trennen** schließt die Live-Verbindung wieder; der Kontakt bleibt in der
+  Liste.
+- **✕** entfernt einen Kontakt, der offline ist, ganz, nachdem du
+  **Entkoppeln?** bestätigt hast (zum erneuten Verbinden ist eine neue Kopplung
+  nötig).
 
-Alle, mit denen du gerade eine Live-Verbindung hast, erscheinen unter
-**Verbunden**. Klappe den Abschnitt **Mit dir geteilt** eines Mitglieds auf, um
-die Objekte und Szenen zu sehen, die es mit dir teilt. Die Liste kommt aus dem,
-was es mit deinem Server geteilt hat: Sie ist da, sobald ihr verbunden seid,
-und zeigt, was es gerade teilt.
+Klappe bei jemandem, der online ist, den Abschnitt **Mit dir geteilt** auf, um
+die Objekte und Szenen zu sehen, die die Person mit dir teilt. Die Liste kommt
+aus dem, was sie mit deinem Server geteilt hat: Sie ist da, sobald ihr verbunden
+seid, und zeigt, was sie gerade teilt. Habt ihr verschiedene vspark-Versionen,
+steht unter dem Namen eine Warnung (siehe [Versionen](#versions)).
 
 ## Objekte teilen {#sharing}
 
@@ -88,9 +123,15 @@ Teilen hat zwei Seiten:
 
 - **Ein Objekt anbieten** – klicke mit der rechten Maustaste auf ein Objekt im
   Szenenbaum und wähle **Teilen mit**, dann ein verbundenes Mitglied (oder
-  **Alle Verbundenen**). Ein Häkchen zeigt, mit wem es geteilt ist; erneutes
-  Klicken hebt die Freigabe auf. Du kannst auch mit der rechten Maustaste auf
-  eine **Szenen**-Zeile klicken, um die ganze Szene auf dieselbe Weise zu teilen.
+  **Alle Verbundenen**). Ein Häkchen zeigt, mit wem es geteilt ist. Du kannst
+  auch mit der rechten Maustaste auf eine **Szenen**-Zeile klicken, um die ganze
+  Szene auf dieselbe Weise zu teilen. Zum Beenden der Freigabe nimm **Nicht mehr
+  teilen** unter **Von dir geteilt** im Fenster Mehrspieler.
+- **Teilen… im Fenster Mehrspieler** bietet dieselbe Auswahl für das, was du im
+  Szenenbaum ausgewählt hast: ein Objekt oder mehrere auf einmal. Ist nichts
+  ausgewählt, teilt es die Szene, die du offen hast. Der Knopf ist ausgegraut,
+  solange niemand verbunden ist, und bei Objekten, die jemand anderes mit dir
+  geteilt hat.
 - **Ein geteiltes Objekt platzieren** – öffne die Liste **Mit dir geteilt** eines
   verbundenen Mitglieds und klicke auf **Platzieren**. Ein 📡 **Container**
   erscheint in deiner aktiven Szene und enthält sein Objekt; er folgt seinen
@@ -113,7 +154,7 @@ zurück ist).
 Wenn du eine **Szene** mit jemandem teilst, kann diese Person sie in ihr eigenes
 Projekt einbinden. Die Sounds deines Projekts – Reaktionen mit **Sound
 abspielen**, Alerts, Sprachausgabe – laufen normalerweise nur in *deinen*
-Viewern. Damit eine dieser Personen sie auch hört, öffne **Verbindungen → Von
+Viewern. Damit eine dieser Personen sie auch hört, öffne **Mehrspieler → Von
 dir geteilt** und setze unter der Szene das Häkchen bei **Sounds dieses
 Projekts auch bei *Name* abspielen**. Das ist aus, bis du es einschaltest, und
 gilt pro Person. Sie hört die Sounds in dem Projekt, in das sie deine Szene

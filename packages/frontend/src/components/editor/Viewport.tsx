@@ -2014,9 +2014,9 @@ function AvatarNode({
   const t = useTransformWithOverride(node);
   useApplyMeshFlags(outerRef, t.opacity, t.castShadow, t.receiveShadow);
 
-  const showBoneHelper = useEditorStore(
-    (s) => s.boneListExpanded[node.id] ?? false
-  );
+  // The skeleton shows while this avatar's body map is open (tree or
+  // Properties), so the dots can be matched to the model.
+  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
   const showFbxDebug = useEditorStore(
     (s) => s.fbxDebugVisible[node.id] ?? false
   );
@@ -2283,7 +2283,7 @@ function AvatarNode({
           (vrmHelper.material as THREE.LineBasicMaterial).depthTest = false;
           vrmHelperRef.current.add(vrmHelper);
           vrmHelperRef.current.visible =
-            useEditorStore.getState().boneListExpanded[node.id] ?? false;
+            useEditorStore.getState().bodyMapNodeId === node.id;
         }
         // addBoneAxes(vrmScene, 0.05)
 
@@ -2843,8 +2843,13 @@ function AvatarNode({
     const vrm = vrmRef.current;
     const cyl = boneCylRef.current;
     if (cyl) {
-      const hoveredBone = useEditorStore.getState()
-        .hoveredBoneName as VRMHumanBoneName | null;
+      // A bone hovered on one avatar (body map, compose attach drag) lights
+      // up on that avatar only.
+      const { hoveredBoneName, hoveredBoneNodeId } = useEditorStore.getState();
+      const hoveredBone =
+        hoveredBoneNodeId && hoveredBoneNodeId !== node.id
+          ? null
+          : (hoveredBoneName as VRMHumanBoneName | null);
       const retarget = vmcRetargetRef.current;
       const startObj =
         hoveredBone && retarget ? retarget.vrmBoneObj[hoveredBone] : null;

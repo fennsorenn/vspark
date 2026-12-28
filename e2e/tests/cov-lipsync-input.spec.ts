@@ -52,7 +52,12 @@ async function openPanel(page: Page, request: APIRequestContext) {
   await expect(page.getByText('SpeakingAvatar', { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await page.locator('button[title="Show components"]').first().click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
   const row = page.getByText('Lipsync', { exact: true }).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.click();
@@ -68,7 +73,12 @@ test('lipsync input: browser by default, PipeWire mode and source persist', asyn
   request,
 }) => {
   const { nodeId } = await openPanel(page, request);
-  const mediaInput = page.getByRole('button', { name: /Open Media Input/ });
+  // The behavior's own button; the top bar's Media split button has an
+  // "Open Media Input in new tab" half, shown now that the project has a
+  // lip-sync behavior.
+  const mediaInput = page.getByRole('button', {
+    name: /^🎤 Open Media Input$/,
+  });
   const source = page.locator('.vs-lipsync-pipewire-source');
 
   // Browser input: the media-input window button, no source field.

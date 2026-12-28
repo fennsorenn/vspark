@@ -1,6 +1,15 @@
 # Materialien {#materials}
 
-Ein Material steuert, wie eine Oberfläche aussieht: ihre Farbe, Glanz, Transparenz und wie sie auf Szenenlichter reagiert. Jedes Material eines geladenen VRM-Avatars kann im Bereich **Material** des Eigenschaften-Panels unabhängig konfiguriert werden.
+Ein Material steuert, wie eine Oberfläche aussieht: ihre Farbe, Glanz, Transparenz und wie sie auf Szenenlichter reagiert. Jedes Material eines geladenen VRM-Avatars kann unabhängig eingestellt werden. Der Abschnitt **Materialien** des Eigenschaften-Panels listet die Materialien des Avatars mit ihrem Shader auf; **Materialien bearbeiten…** öffnet das [Materialien-Fenster](#window) mit all ihren Einstellungen.
+
+## Das Materialien-Fenster {#window}
+
+**Materialien bearbeiten…** im Abschnitt **Materialien** des Avatars öffnet das Materialien-Fenster. Du kannst es beliebig verschieben und an seiner Ecke in der Größe ändern; es bleibt neben deiner Arbeit offen und öffnet sich dort wieder, wo du es zuletzt hattest.
+
+- Links: ein kurzer Hinweis, was Toon und Realistisch bedeuten, und die Liste der Materialien des Avatars mit ihrem Shader. Ein Klick auf ein Material klappt seine Karte auf und scrollt zu ihr. Ein Klick auf ein Material in der Liste im Eigenschaften-Panel tut dasselbe und öffnet dafür bei Bedarf das Fenster.
+- Rechts: eine Karte pro Material. Ein Klick auf den Namen klappt sie auf oder zu. Darin steht zuerst der [Shader](#mode)-Schalter, danach die Einstellungen in Gruppen: **Oberfläche** (Grundfarbe, Deckkraft, Alpha-Modus, doppelseitig, flache Schattierung, Normalen glätten, dazu Alpha-Schwellenwert oder Normalen-Skalierung, wenn sie gelten), **Leuchten** ([Leuchtfarbe](#emissive)) und bei Toon **Toon-Schattierung**, **Randlicht** und **Kontur** (Kontur nur, wenn das Modell eine hat) oder bei Realistisch und Erweitert **Reflexionen** ([Rauheit, Metallic](#metalrough) und [Umgebung](#env)) samt der zugeklappten Gruppe [Erweitert](#advanced). **Zurücksetzen** unten stellt das Material wieder so her, wie es in der Modelldatei steht.
+
+Sind mehrere Avatare ausgewählt, bearbeitet das Fenster dasselbe Material bei allen; eine Einstellung, in der sie sich unterscheiden, ist als **gemischt** markiert. Das Fenster schließt sich, wenn du etwas anderes auswählst, die Auswahl änderst oder ein anderes Modell lädst.
 
 ## Material-Modus {#mode}
 

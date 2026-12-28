@@ -196,3 +196,23 @@ describe('ui action select_entity with ids', () => {
     expect(s.selectedComposeLayerId).toBe('l2');
   });
 });
+
+describe('ui action select_entity scene', () => {
+  test('clears the node and behavior so scene settings show', () => {
+    useEditorStore.setState({
+      selectedNodeId: 'n1',
+      selectedBehaviorId: 'b1',
+      sceneSelected: false,
+    } as never);
+    useEditorStore.getState().dispatchUiAction({
+      type: 'select_entity',
+      entityKind: 'scene',
+      id: 's1',
+    });
+    const s = useEditorStore.getState();
+    expect(s.selectedNodeId).toBeNull();
+    expect(s.selectedBehaviorId).toBeNull();
+    expect(s.sceneSelected).toBe(true);
+    expect(s.activeSceneId).toBe('s1');
+  });
+});

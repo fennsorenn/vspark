@@ -70,9 +70,10 @@ async function openModelsTab(page: Page, projectId: string) {
   await page.getByRole('button', { name: 'Models', exact: true }).click();
 }
 
-/** The zip picker — the Models tab's only `.zip`-accepting file input. */
+/** The Live2D Zip picker (the Upload ▾ menu's). The main Upload picker also
+ *  accepts `.zip`, but its accept list starts with `.vrm`. */
 const zipInput = (page: Page) =>
-  page.locator('input[type="file"][accept*=".zip"]');
+  page.locator('input[type="file"][accept^=".zip"]');
 
 // ---------------------------------------------------------------------------
 // Test 1: a zipped model uploads with no manual unzipping

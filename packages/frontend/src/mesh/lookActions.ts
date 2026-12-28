@@ -6,7 +6,11 @@
  */
 import {
   BUILTIN_LOOKS,
+  COLOUR_SET_KIND,
+  COLOURS_DEFAULT,
+  COLOURS_FALLBACK,
   FRAME_LOOK_IDS,
+  colourSetSettingDecls,
   defaultLookFor,
   discoverVars,
   findLook,
@@ -29,9 +33,11 @@ import { composeLayersNow } from './compose';
 import { sceneNodesNow } from './nodes';
 import { commitSettingWrites, compositeOf, compositeView } from './composites';
 import { commitLayerPath } from './layerWrites';
+import { randomUUID } from '@fennsorenn/mesh';
 import { meshBatch } from './peer';
 import {
   createLook,
+  createTheme,
   ensureOwnTheme,
   looksNow,
   removeLook,
@@ -330,4 +336,83 @@ export async function duplicateLook(
 /** The built-in looks of `kind` (to start a new look from). */
 export function builtinLooksOf(kind: string): Look[] {
   return BUILTIN_LOOKS.filter((l) => l.kind === kind);
+}
+
+// ── Colour sets (ux-layout plan, LOOKS-9/12) ────────────────────────────────
+
+/** The settings a new colour set starts with: a harmonic one with the
+ *  standard sliders (as the dock's "+ Look → Colour set" makes it). */
+export function newColourSetVars(): VarDecls {
+  const vars = colourSetSettingDecls();
+  vars.mode = { ...vars.mode!, default: 'harmonic' };
+  return vars;
+}
+
+/** "+ New colour set…" in a colour set chooser (plan decision 51): a new
+ *  set in `themeId` — else the project's own theme, made now if there is
+ *  none — and `assign` writing its id where the chooser points, as one undo
+ *  step. The set exists in the replica at once: `id` is usable straight
+ *  away; `done` settles once the writes are acknowledged. */
+export function newColourSetAssigned(opts: {
+  themeId: string | null;
+  name: string;
+  ownThemeName: string;
+  assign: (id: string) => void;
+}): { id: string; done: Promise<void> } {
+  const { id, acks } = meshBatch(() => {
+    const acks: Promise<unknown>[] = [];
+    let themeId = opts.themeId ?? themesNow().find((t) => t.own)?.id ?? null;
+    if (!themeId) {
+      themeId = randomUUID();
+      acks.push(createTheme(opts.ownThemeName, { id: themeId, own: true }));
+    }
+    const id = randomUUID();
+    acks.push(
+      createLook({
+        id,
+        themeId,
+        kind: COLOUR_SET_KIND,
+        name: opts.name,
+        template: '',
+        css: '',
+        vars: newColourSetVars(),
+      })
+    );
+    opts.assign(id);
+    return { id, acks };
+  });
+  return { id, done: Promise.all(acks).then(() => undefined) };
+}
+
+/** Who uses colour set `id` (plan decision 53: what picks it, not what
+ *  inherits it): the elements (groups, scenes) picking it under Colours,
+ *  the looks naming it, and the themes naming it as their default or
+ *  fallback set. */
+export interface ColourSetUses {
+  elements: number;
+  looks: number;
+  defaultOf: Theme[];
+  fallbackOf: Theme[];
+}
+
+export function colourSetUses(
+  id: string,
+  ctx: {
+    layers: readonly { config?: Record<string, unknown> | null }[];
+    looks: readonly Look[];
+    themes: readonly Theme[];
+  }
+): ColourSetUses {
+  const picks = (config: Record<string, unknown> | null | undefined) => {
+    const c = config?.colours as { id?: unknown } | null | undefined;
+    return !!c && typeof c === 'object' && c.id === id;
+  };
+  return {
+    elements: ctx.layers.filter((l) => picks(l.config)).length,
+    looks: ctx.looks.filter(
+      (l) => l.kind !== COLOUR_SET_KIND && l.colours === id
+    ).length,
+    defaultOf: ctx.themes.filter((t) => t.defaults?.[COLOURS_DEFAULT] === id),
+    fallbackOf: ctx.themes.filter((t) => t.defaults?.[COLOURS_FALLBACK] === id),
+  };
 }

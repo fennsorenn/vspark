@@ -153,11 +153,14 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   await page.locator('.vs-tab-looks').click();
   await page.locator('.vs-looks-new-theme').click();
   await answerPrompt(page, 'Framed');
+  // Defaults sit in folded groups (LOOKS-7).
+  await page.locator('.vs-theme-defaults-frames').click();
   await chooseLook(page, '.vs-theme-default-image_frame', 'Gradient');
   await expect(chosenLook(page, '.vs-theme-default-image_frame')).toHaveText(
     'Gradient'
   );
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  // The dock's Create tab, called "Layers" on Compose.
+  await page.locator('.vs-tab-create').click();
   await page.getByRole('button', { name: 'Image', exact: true }).click();
   await expect
     .poll(async () => {
@@ -171,6 +174,7 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   // ── A theme default frames new widgets of a type (Latest event) ──
   await page.locator('.vs-tab-looks').click();
   await page.locator('.vs-looks-theme').filter({ hasText: 'Framed' }).click();
+  await page.locator('.vs-theme-defaults-widgets').first().click();
   await chooseLook(page, '.vs-theme-default-latest_event_frame', 'Double');
   await expect(
     chosenLook(page, '.vs-theme-default-latest_event_frame')

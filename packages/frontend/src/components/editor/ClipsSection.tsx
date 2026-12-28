@@ -27,10 +27,13 @@ import { randomUUID } from '@fennsorenn/mesh';
 export function ClipsSection({
   owner,
   flat = false,
+  inPanel = false,
 }: {
   owner: { kind: 'node'; id: string } | { kind: 'layer'; id: string };
   /** Render without the standalone bordered box (used inside a merged section). */
   flat?: boolean;
+  /** The bordered box in the Properties panel: no indent under a tree row. */
+  inPanel?: boolean;
 }) {
   const { t } = useTranslation('clips');
   const trackClips = useTrackClips();
@@ -184,8 +187,8 @@ export function ClipsSection({
         flat
           ? { overflow: 'hidden' }
           : {
-              marginLeft: 28,
-              marginRight: 4,
+              marginLeft: inPanel ? 0 : 28,
+              marginRight: inPanel ? 0 : 4,
               marginBottom: 4,
               background: '#111',
               borderRadius: 4,

@@ -25,7 +25,11 @@ export const useRenameStore = create<RenameState>((set) => ({
 
 export const renameKey = {
   logic: (id: string) => `logic:${id}`,
+  /** The open graph's name in the logic canvas header — its own key, so the
+   *  header and the list row never both turn into a field. */
+  logicHeader: (id: string) => `logic-header:${id}`,
   scene: (id: string) => `scene:${id}`,
+  layer: (id: string) => `layer:${id}`,
 };
 
 /** Start editing a name from outside its row (menu entry, F2). */

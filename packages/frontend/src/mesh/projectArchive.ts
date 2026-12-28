@@ -1,5 +1,5 @@
 /**
- * Project export / import from the tab: `project_archive` requests on the
+ * Project export / import / duplicate from the tab: `project_archive` requests on the
  * control channel, addressed to this tab's server (backend
  * mesh/projectArchiveCommands.ts). The file moves as a streaming mesh blob
  * both ways — mesh principle 7, no REST
@@ -96,6 +96,16 @@ export function importProjectFile(
   targetProjectId?: string
 ): Promise<ProjectArchiveReply> {
   return send({ action: 'import', file, targetProjectId });
+}
+
+/** Copy a project next to itself on the server (data, asset files and
+ *  logins); the copy, named `name`, starts inactive. The server makes and
+ *  reads the archive itself, so nothing is downloaded here. */
+export function duplicateProject(
+  projectId: string,
+  name: string
+): Promise<ProjectArchiveReply> {
+  return send({ action: 'duplicate', projectId, name });
 }
 
 /** Save a Blob as a download. */

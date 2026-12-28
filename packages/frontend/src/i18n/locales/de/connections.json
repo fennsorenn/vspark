@@ -1,6 +1,6 @@
 {
   "window": {
-    "title": "Verbindungen"
+    "title": "Mehrspieler"
   },
   "disabled": "Mehrspieler ist auf diesem Server deaktiviert.",
   "status": {
@@ -30,8 +30,6 @@
     "reject": "Ablehnen"
   },
   "connected": {
-    "label": "Verbunden",
-    "empty": "Niemand verbunden.",
     "versionMismatch": "Andere vspark-Version – es wird nichts geteilt, bis eine Seite aktualisiert.",
     "versionMismatchHelp": "Warum die Versionen übereinstimmen müssen"
   },
@@ -62,28 +60,57 @@
   },
   "pairing": {
     "title": "Diesen Browser verbinden",
-    "message": "Dieser Browser läuft nicht auf dem Computer, auf dem vspark läuft. Gib den 6-stelligen Gerätecode ein, den vspark im Konsolenfenster oder auf diesem Computer unter Verbindungen anzeigt.",
+    "message": "Dieser Browser läuft nicht auf dem Computer, auf dem vspark läuft. Gib den 6-stelligen Gerätecode ein, den vspark im Konsolenfenster oder auf diesem Computer im Fenster Mehrspieler anzeigt.",
     "confirm": "Verbinden"
   },
   "pairingPeer": {
-    "label": "Kopplung",
+    "label": "Mit jemandem koppeln",
     "create": "Code erstellen",
     "copyCode": "Kopieren",
-    "codePlaceholder": "Kopplungscode eingeben",
-    "join": "Beitreten"
+    "codePlaceholder": "Code von jemandem eingeben…",
+    "join": "Beitreten",
+    "intro": "Eine Person erstellt einen Code und schickt ihn der anderen, die ihn hier eingibt.",
+    "copyCodeTip": "Kopplungscode kopieren",
+    "paired": "✓ Mit {{name}} gekoppelt. Die Person steht jetzt unter Kontakte.",
+    "errors": {
+      "pair_invalid": "Kopplungscode nicht gefunden oder abgelaufen.",
+      "pair_creator_offline": "Die Person, die diesen Code erstellt hat, ist gerade offline. Bitte sie, vspark zu öffnen, und versuche es noch einmal.",
+      "disabled": "Mehrspieler ist auf diesem Server deaktiviert."
+    }
   },
   "contacts": {
     "label": "Kontakte",
-    "empty": "Noch keine Kontakte – kopple dich unter „Kopplung“.",
+    "empty": "Noch keine Kontakte – kopple dich oben mit jemandem.",
     "connect": "Verbinden",
     "disconnect": "Trennen",
     "remove": "Kontakt entfernen (entkoppeln)",
     "confirmRemove": "Entkoppeln?",
     "connected": "Verbunden",
-    "disconnected": "Offline"
+    "disconnected": "Offline",
+    "online": "online",
+    "offline": "offline"
   },
   "deviceCode": {
     "label": "Gerätecode:",
-    "tip": "Mit diesem Code öffnest du vspark in einem Browser auf einem anderen Gerät"
+    "tip": "Mit diesem Code öffnest du vspark in einem Browser auf einem anderen Gerät",
+    "onlyHere": "Nur auf dem Computer sichtbar, auf dem vspark läuft"
+  },
+  "statusLine": {
+    "ready": "Bereit zum Verbinden",
+    "connecting": "Verbinde…",
+    "offline": "Offline"
+  },
+  "share": {
+    "button": "Teilen…",
+    "scene": "Die Szene „{{name}}“ teilen",
+    "one": "„{{name}}“ teilen",
+    "many": "{{count}} ausgewählte Objekte teilen",
+    "nobody": "Niemand verbunden. Verbinde dich zuerst mit einem Kontakt.",
+    "nothing": "Wähle ein Objekt aus oder öffne eine Szene, um sie zu teilen.",
+    "notShareable": "Diese Auswahl lässt sich nicht teilen: Mit dir geteilte Objekte bleiben bei ihrem Besitzer."
+  },
+  "advanced": {
+    "label": "Erweitert · direkte Verbindungen",
+    "rendezvous": "Rendezvous: {{status}}"
   }
 }

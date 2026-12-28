@@ -826,7 +826,9 @@ export type ObsCommand = {
  *
  * Export: `data`, `assets` and `secrets` choose what goes in; a file without
  * data is an asset pack. Import: a project file becomes a new project (fresh
- * ids); an asset pack adds its files to `targetProjectId`.
+ * ids); an asset pack adds its files to `targetProjectId`. Duplicate: the
+ * server exports the project to a temp file and imports it again, without
+ * the file passing through the tab.
  */
 export type ProjectArchiveCommand =
   | {
@@ -845,6 +847,17 @@ export type ProjectArchiveCommand =
       targetProjectId?: string;
       /** The receiving server's peer id: the request hangs off its home
        *  when it names no project. */
+      home?: string;
+    }
+  | {
+      /** A copy of a project next to it on the same server: everything
+       *  (data, asset files, logins), arriving switched off like an import. */
+      action: 'duplicate';
+      projectId: string;
+      /** The copy's name (the tab sends the localized "<name> (copy)");
+       *  without one the server names it "<name> (copy)". */
+      name?: string;
+      /** The receiving server's peer id (see the import variant). */
       home?: string;
     };
 
@@ -867,7 +880,7 @@ export interface ProjectArchiveReply {
   /** Export: the file, and a name to save it under. */
   file?: BlobRefValue;
   filename?: string;
-  /** Import: what the file was, and the project it went into. */
+  /** Import / duplicate: what the file was, and the project it went into. */
   kind?: 'project' | 'assets';
   projectId?: string;
   projectName?: string;

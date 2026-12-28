@@ -95,6 +95,24 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   await expect(page.locator('.vs-look-var-spare')).toBeVisible();
   await page.locator('.vs-theme-var-remove').last().click();
   await expect(page.locator('.vs-look-var-spare')).toHaveCount(0);
+  // The standard colours past the first nine fold away (LOOKS-5); own
+  // values fold too.
+  await expect(page.locator('.vs-look-var-track')).toHaveCount(0);
+  await page.locator('.vs-theme-more-slots').click();
+  await expect(page.locator('.vs-look-var-track')).toBeVisible();
+  await page.locator('.vs-theme-own-vars').click();
+  await expect(page.locator('.vs-look-var-new-key')).toHaveCount(0);
+  await page.locator('.vs-theme-own-vars').click();
+  // The theme's sections fold and open again.
+  for (const fold of [
+    '.vs-theme-values-fold',
+    '.vs-theme-colours-fold',
+    '.vs-theme-defaults-fold',
+  ]) {
+    await page.locator(fold).click();
+    await expect(page.locator(fold)).toHaveAttribute('aria-expanded', 'false');
+    await page.locator(fold).click();
+  }
 
   // ── A look of the theme following its accent ──
   await page.locator('.vs-looks-add-look').first().selectOption('frame');
@@ -128,6 +146,8 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   await page.locator('.vs-look-var-source').nth(1).click();
   await expect(thickness).toHaveValue('8px');
 
+  // Code is folded until opened (LOOKS-4).
+  await page.locator('.vs-look-code-fold').click();
   const css = page.locator('.vs-look-editor-css');
   await css.fill(
     ':scope { --spark: 3px; border: var(--thickness) dotted var(--color); }'
@@ -141,13 +161,34 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   await page.locator('.vs-look-editor-template').blur();
   await expect(css).toHaveValue(/dotted/);
 
+  // ── "Edit ›" walks the trail: the look's theme, back with ← ──
+  await page.locator('.vs-look-theme-edit').click();
+  await expect(themeName).toHaveValue('Cozy Stream');
+  await page.locator('.vs-look-editor-back').click();
+  await expect(lookName).toHaveValue('Wood');
+  // The look's sections fold.
+  await page.locator('.vs-look-values-fold').click();
+  await page.locator('.vs-look-values-fold').click();
+  await page.locator('.vs-look-colours-fold').click();
+  await expect(page.locator('.vs-look-colour-set')).toHaveCount(0);
+  await page.locator('.vs-look-colours-fold').click();
+
   // ── The theme's frame default ──
   await page.locator('.vs-looks-theme', { hasText: 'Cozy Stream' }).click();
+  // Defaults sit in folded groups (LOOKS-7).
+  await page.locator('.vs-theme-defaults-layers').click();
   await chooseLook(page, '.vs-theme-default-frame', 'Wood');
   await expect(chosenLook(page, '.vs-theme-default-frame')).toHaveText('Wood');
 
   // ── Use it on the frame ──
   await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
+  await expect(editor).toHaveCount(0);
+  // "Edit look" opens the element's look, with the element first on the
+  // trail (LOOKS-1/2); its crumb goes back to the element.
+  await page.locator('.vs-frame-edit-look').click();
+  await expect(editor).toBeVisible();
+  await expect(page.locator('.vs-look-trail-origin')).toHaveText('MyFrame');
+  await page.locator('.vs-look-trail-origin').click();
   await expect(editor).toHaveCount(0);
   await chooseLook(page, '.vs-frame-look', 'Wood');
   await expect

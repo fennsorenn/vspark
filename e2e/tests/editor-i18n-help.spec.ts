@@ -6,17 +6,21 @@ import { seedProjectScene } from '../fixtures/seed';
  *
  * Flow 1 — i18n language switch
  *   Seed a project+scene, open the editor, assert the "Stage" tab label is
- *   visible in English, switch the language selector to German, and assert the
- *   same tab now reads "Bühne" (the German translation of "Stage").
- *   Resets back to English before the test ends.
+ *   visible in English, open Settings › General, switch the language selector
+ *   to German, and assert the same tab now reads "Bühne" (the German
+ *   translation of "Stage"). Resets back to English before the test ends.
  *
  * Flow 2 — help system
- *   Click the `?` HelpButton in the TopBar (topic="overview") and assert that
- *   the floating HelpWindow appears (identified by its "Help & Documentation"
- *   header title); then close it with the × button and assert it disappears.
+ *   Open the top bar's `?` help menu, pick "Help for this screen" and assert
+ *   that the floating HelpWindow appears (identified by its "Help &
+ *   Documentation" header title); then close it with the ✕ button and assert
+ *   it disappears.
  */
 
-test('i18n: switching language updates UI labels', async ({ page, request }) => {
+test('i18n: switching language updates UI labels', async ({
+  page,
+  request,
+}) => {
   const { projectId } = await seedProjectScene(request);
 
   await page.goto(`/editor/${projectId}`);
@@ -28,8 +32,10 @@ test('i18n: switching language updates UI labels', async ({ page, request }) => 
   // Sanity: the English label is present before switching.
   await expect(stageTab).toBeVisible();
 
-  // Find the language selector by its stable title attribute.
-  const langSelect = page.locator('select[title="Language / Sprache"]');
+  // The language selector lives in Settings › General (UX B3).
+  await page.locator('.vs-topbar-settings').click();
+  await page.locator('.vs-settings-tab-general').click();
+  const langSelect = page.locator('.vs-settings-language');
   await expect(langSelect).toBeVisible();
 
   // Switch to German.
@@ -44,12 +50,17 @@ test('i18n: switching language updates UI labels', async ({ page, request }) => 
 
   // Reset to English so we don't pollute localStorage for other specs.
   await langSelect.selectOption('en');
-  await expect(page.getByRole('button', { name: 'Stage', exact: true })).toBeVisible({
+  await expect(
+    page.getByRole('button', { name: 'Stage', exact: true })
+  ).toBeVisible({
     timeout: 10_000,
   });
 });
 
-test('help system: opening and closing the help window', async ({ page, request }) => {
+test('help system: opening and closing the help window', async ({
+  page,
+  request,
+}) => {
   const { projectId } = await seedProjectScene(request);
 
   await page.goto(`/editor/${projectId}`);
@@ -58,19 +69,21 @@ test('help system: opening and closing the help window', async ({ page, request 
   const stageTab = page.getByRole('button', { name: 'Stage', exact: true });
   await expect(stageTab).toBeVisible({ timeout: 30_000 });
 
-  // The TopBar renders a HelpButton whose aria-label is set to the tip prop
-  // (topbar.help.tip = "Open help & documentation" in English).
-  const helpButton = page.getByRole('button', { name: 'Open help & documentation', exact: true });
+  // The top bar's "?" opens the help menu (topbar.help.menu = "Help").
+  const helpButton = page.locator('.vs-topbar-help');
   await expect(helpButton).toBeVisible();
   await helpButton.click();
+  await page.locator('.vs-topbar-help-screen').click();
 
   // The HelpWindow header shows the translated window.title: "Help & Documentation".
-  const helpWindowTitle = page.getByText('Help & Documentation', { exact: true });
+  const helpWindowTitle = page.getByText('Help & Documentation', {
+    exact: true,
+  });
   await expect(helpWindowTitle).toBeVisible({ timeout: 10_000 });
 
-  // Close the window with the × button. The HeaderButton renders its title as
-  // "Close" (help.window.close) and its text content as "×". Target by title.
-  const closeButton = page.locator('button[title="Close"]');
+  // Close the window with the shared title bar's ✕ ("Close (Esc)"),
+  // targeted by its per-window handle.
+  const closeButton = page.locator('.vs-help-close');
   await expect(closeButton).toBeVisible();
   await closeButton.click();
 

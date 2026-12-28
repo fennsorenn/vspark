@@ -663,7 +663,8 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'projects',
     withPrev: true,
-    validate: (data) => guardProject(data as Dto),
+    validate: (data, { prev }) =>
+      guardProject(data as Dto, prev as Dto | undefined),
     onSaved: (d, prev) => {
       if (!prev) {
         if (d.active !== false) emitProjectLoaded(d.id as string);
@@ -676,8 +677,12 @@ const BINDINGS: RtypeBinding[] = [
 
 /** A project as any writer may put it: a name, a description, the switch.
  *  `home` (its parent in the tree) is always this server's own peer id,
- *  whatever the writer sent: every project document is this server's. */
-export function guardProject(d: Dto): Dto {
+ *  whatever the writer sent: every project document is this server's.
+ *  `createdAt` is stamped here on a create (neither the tabs nor the REST
+ *  route send one) and kept as it was on every later write, so a project
+ *  made since the server started carries it too, not only one loaded from
+ *  the database. Same format as SQLite's `datetime('now')` (UTC). */
+export function guardProject(d: Dto, prev?: Dto): Dto {
   const id = d.id;
   if (typeof id !== 'string' || !id) throw new Error('A project needs an id.');
   const name = typeof d.name === 'string' ? d.name.trim().slice(0, 200) : '';
@@ -688,9 +693,19 @@ export function guardProject(d: Dto): Dto {
     description:
       typeof d.description === 'string' ? d.description.slice(0, 2000) : '',
     active: d.active !== false,
-    ...(typeof d.createdAt === 'string' ? { createdAt: d.createdAt } : {}),
+    createdAt:
+      typeof prev?.createdAt === 'string'
+        ? prev.createdAt
+        : typeof d.createdAt === 'string'
+          ? d.createdAt
+          : sqliteNow(),
     home: getIdentity().peerId,
   };
+}
+
+/** Now, as SQLite's `datetime('now')` writes it: `YYYY-MM-DD HH:MM:SS` UTC. */
+function sqliteNow(): string {
+  return new Date().toISOString().replace('T', ' ').slice(0, 19);
 }
 
 /** Audio settings as any writer may put them: of an existing project, under

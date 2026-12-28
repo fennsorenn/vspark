@@ -27,6 +27,8 @@ import {
   waitFor,
   userEvent,
   fireEvent,
+  render,
+  i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
 import type {
@@ -242,12 +244,13 @@ const INITIAL_STATE = {
   vrmExpressionsByNode: {},
   vrmMorphTargetsByNode: {},
   hoveredBoneName: null as string | null,
+  hoveredBoneNodeId: null as string | null,
   behaviorKinds: [],
   overliveAccounts: [],
   activeLogicWritable: false,
   activeLogicId: null as string | null,
   selectedSignalNodeId: null as string | null,
-  boneListExpanded: {} as Record<string, boolean>,
+  bodyMapNodeId: null as string | null,
   fbxDebugVisible: {},
   cameraEffects: [],
   previewEffectsCamera: null as string | null,
@@ -540,6 +543,212 @@ describe('SceneGraph', () => {
     });
   });
 
+  describe('stage rows (B7)', () => {
+    const scene = makeScene({ id: 'scene-1', name: 'Stage' });
+
+    it('puts eye and trash on the one row line, revealed by CSS', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar', hidden: true })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-node-row')!;
+      expect(row.classList.contains('sg-row')).toBe(true);
+      const eye = row.querySelector('.vs-node-visibility')!;
+      const trash = row.querySelector('.vs-node-delete')!;
+      expect(trash.classList.contains('sg-reveal')).toBe(true);
+      expect(trash.classList.contains('sg-on')).toBe(false);
+      // A hidden node keeps its crossed eye in view when idle.
+      expect(eye.classList.contains('sg-on')).toBe(true);
+      // Trash is the last control, apart from the toggles.
+      const buttons = row.querySelectorAll('button');
+      expect(buttons[buttons.length - 1]).toBe(trash);
+    });
+
+    it('the ⚙ pill counts behaviors and effects and toggles the section', () => {
+      const cam = makeNode({ id: 'cam-1', name: 'Cam', kind: 'camera' });
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [cam],
+        behaviors: [
+          { id: 'b1', nodeId: 'cam-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+        cameraEffects: [
+          {
+            id: 'fx1',
+            nodeId: 'cam-1',
+            kind: 'fx_bloom',
+            enabled: true,
+            config: {},
+          },
+        ],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector(
+        '.vs-node-components-toggle'
+      ) as HTMLButtonElement;
+      expect(pill.textContent).toBe('2');
+      expect(pill.classList.contains('sg-reveal')).toBe(false);
+      expect(pill.getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(pill);
+      expect(pill.getAttribute('aria-pressed')).toBe('true');
+      expect(container.querySelector('.vs-behavior-enable')).toBeTruthy();
+      expect(container.querySelector('.vs-effect-enable')).toBeTruthy();
+    });
+
+    it('lists bone-attached children with an "on <bone>" note, no bone rows', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [
+          makeNode({ id: 'node-1', name: 'Avatar' }),
+          makeNode({
+            id: 'ears',
+            name: 'Cat Ears',
+            kind: 'prop',
+            parentId: 'node-1',
+            boneAttachment: 'head',
+          }),
+          makeNode({
+            id: 'free',
+            name: 'Free Child',
+            kind: 'prop',
+            parentId: 'node-1',
+          }),
+        ],
+        vrmBonesByNode: { 'node-1': ['hips', 'head'] },
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const rows = Array.from(container.querySelectorAll('.vs-node-row'));
+      expect(rows.map((r) => r.getAttribute('data-attach-name'))).toEqual([
+        'Avatar',
+        'Cat Ears',
+        'Free Child',
+      ]);
+      expect(rows[1]!.querySelector('.sg-bone-note')?.textContent).toBe(
+        'on Head'
+      );
+      expect(rows[2]!.querySelector('.sg-bone-note')).toBeNull();
+      // The bones toggle and its ? left the avatar row (the ? sits in the
+      // body map now).
+      expect(rows[0]!.querySelector('[data-testid="mock-help-button"]')).toBe(
+        null
+      );
+      expect(container.textContent).not.toContain('Expand all bones');
+    });
+
+    it('"Paste onto bone…" opens the body map and pastes onto the picked bone', async () => {
+      const { pasteFromClipboard } = await import('../src/clipboard');
+      const payload = { kind: 'scene-node', preset: { p: 1 } };
+      vi.mocked(pasteFromClipboard).mockResolvedValueOnce(payload as never);
+      const { api } = await import('../src/api/client');
+      vi.mocked(api.instantiatePreset).mockClear();
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        vrmBonesByNode: { 'node-1': ['hips', 'head', 'leftHand'] },
+        clipboardPayload: payload as never,
+      });
+      // Under the editor route, so the tree knows its project.
+      const { MemoryRouter, Routes, Route } = await import('react-router-dom');
+      const { MeshProvider } = await import('@fennsorenn/mesh-react');
+      const { I18nextProvider } = await import('react-i18next');
+      const { container } = render(
+        <MeshProvider peer={testPeer()}>
+          <I18nextProvider i18n={i18n}>
+            <MemoryRouter initialEntries={['/editor/proj-1']}>
+              <Routes>
+                <Route path="/editor/:projectId" element={<SceneGraph />} />
+              </Routes>
+            </MemoryRouter>
+          </I18nextProvider>
+        </MeshProvider>
+      );
+      fireEvent.contextMenu(container.querySelector('.vs-node-row')!);
+      fireEvent.click(container.querySelector('.vs-node-ctx-paste-bone')!);
+      const map = container.querySelector('.vs-bone-map')!;
+      expect(map).toBeTruthy();
+      // One dot per bone the avatar has.
+      expect(map.querySelectorAll('.vs-bone-dot')).toHaveLength(3);
+      fireEvent.click(map.querySelector('button[aria-label="Head"]')!);
+      await waitFor(() =>
+        expect(api.instantiatePreset).toHaveBeenCalledWith(
+          payload.preset,
+          'proj-1',
+          'scene-1',
+          null,
+          'node-1',
+          'head'
+        )
+      );
+      expect(container.querySelector('.vs-bone-map')).toBeNull();
+    });
+
+    it('offers no "Paste onto bone…" on a node without bones', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
+        clipboardPayload: { kind: 'scene-node', preset: {} } as never,
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      fireEvent.contextMenu(container.querySelector('.vs-node-row')!);
+      expect(container.querySelector('.vs-node-ctx-paste-bone')).toBeNull();
+    });
+
+    it('an empty ⚙ pill only shows on hover, focus or selection', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector('.vs-node-components-toggle')!;
+      expect(pill.textContent).toBe('0');
+      expect(pill.classList.contains('sg-reveal')).toBe(true);
+    });
+
+    it('the behavior switch turns the behavior off', async () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        behaviors: [
+          { id: 'b1', nodeId: 'node-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      fireEvent.click(container.querySelector('.vs-node-components-toggle')!);
+      const sw = container.querySelector(
+        '.vs-behavior-enable'
+      ) as HTMLInputElement;
+      expect(sw.getAttribute('role')).toBe('switch');
+      expect(sw.checked).toBe(true);
+      fireEvent.click(sw);
+      await waitFor(() =>
+        expect(
+          docsOf<Behavior>('behavior').find((b) => b.id === 'b1')?.enabled
+        ).toBe(false)
+      );
+      // Toggling doesn't select the behavior row.
+      expect(useEditorStore.getState().selectedBehaviorId).toBeNull();
+    });
+
+    it('the scene ⋯ menu holds Delete scene', () => {
+      seedEditor({ scenes: [scene], activeSceneId: 'scene-1' });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-scene-row')!;
+      // No delete button on the row itself any more.
+      expect(row.querySelector('.vs-scene-delete')).toBeNull();
+      fireEvent.click(row.querySelector('.vs-scene-more')!);
+      const item = document.querySelector('.vs-scene-delete');
+      expect(item?.textContent).toContain('Delete scene');
+    });
+  });
+
   it('switches to Compose tab and renders the compose tree stub', async () => {
     const user = userEvent.setup();
     const { container } = renderWithProviders(<SceneGraph />);
@@ -577,7 +786,7 @@ describe('AssetManager', () => {
     seedEditor({ bottomTab: 'models' });
     const { container } = renderWithProviders(<AssetManager />);
     const input = container.querySelector(
-      'input[accept=".vrm,.glb,.gltf"]'
+      'input[type="file"][accept*=".vrm"]'
     ) as HTMLInputElement;
     fireEvent.change(input, {
       target: {
@@ -637,11 +846,48 @@ describe('AssetManager', () => {
     expect(container.textContent).toContain('Sidekick.vrm');
   });
 
-  it('shows no-assets placeholder when Models tab is empty', () => {
+  it('an empty Models tab is a drop area with Upload… and model help (DOCK-9)', async () => {
+    const { useHelpStore } = await import('../src/help/helpStore');
+    useHelpStore.setState({ open: false, topic: null, anchor: null });
     seedEditor({ bottomTab: 'models', assets: [] });
     const { container } = renderWithProviders(<AssetManager />);
-    // assets.json empty.noAssets: "No {{tab}} yet. Upload one above."
-    expect(container.textContent).toMatch(/No.*yet/i);
+    const area = container.querySelector('.vs-empty-drop')!;
+    expect(area.textContent).toContain('No models yet');
+    expect(area.textContent).toContain('Drop .vrm, .glb or Live2D files here');
+    expect(area.querySelector('.vs-empty-upload')?.textContent).toBe('Upload…');
+    fireEvent.click(area.querySelector('.vs-empty-help-link')!);
+    const help = useHelpStore.getState();
+    expect(help.topic).toBe('avatar');
+    expect(help.anchor).toBe('get-a-model');
+  });
+
+  it('the empty-tab Upload… opens the same file picker as the main button', () => {
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    const picker = container.querySelector<HTMLInputElement>(
+      'input[type="file"][accept*=".vrm"]'
+    )!;
+    const click = vi.spyOn(picker, 'click').mockImplementation(() => {});
+    expect(container.textContent).toContain('No images yet');
+    // Only Models links to the "get a model" help.
+    expect(container.querySelector('.vs-empty-help-link')).toBeNull();
+    fireEvent.click(container.querySelector('.vs-empty-upload')!);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('a search with no hits keeps the plain no-match line', () => {
+    seedEditor({
+      bottomTab: 'models',
+      assets: [
+        { id: 'a1', name: 'Hero.vrm', kind: 'model', url: '/assets/hero.vrm' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    fireEvent.change(container.querySelector('.vs-asset-search')!, {
+      target: { value: 'zzz' },
+    });
+    expect(container.querySelector('.vs-empty-drop')).toBeNull();
+    expect(container.textContent).toContain('match');
   });
 
   it('switching to Animations tab shows animation assets', () => {
@@ -714,7 +960,7 @@ describe('AssetManager', () => {
     });
   });
 
-  it('the card × asks before deleting the file (U133)', async () => {
+  it('Delete file… in the card ⋯ asks before deleting the file (U133)', async () => {
     const user = userEvent.setup();
     confirmMock.mockClear();
     seedEditor({
@@ -724,9 +970,14 @@ describe('AssetManager', () => {
       ],
     });
     const { container } = renderWithProviders(<AssetManager />);
-    const x = container.querySelector<HTMLButtonElement>('.vs-asset-delete');
-    expect(x?.title).toBe('Delete file…');
-    await user.click(x!);
+    // No × on the card face any more (DOCK-7).
+    expect(container.querySelector('.vs-asset-delete')).toBeNull();
+    const more = container.querySelector<HTMLButtonElement>('.vs-asset-more')!;
+    expect(more.getAttribute('aria-label')).toBe('More actions');
+    await user.click(more);
+    const del = document.querySelector<HTMLElement>('.vs-asset-delete')!;
+    expect(del.textContent).toBe('Delete file…');
+    await user.click(del);
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(confirmMock.mock.calls[0][0]).toMatchObject({
       danger: true,
@@ -734,10 +985,270 @@ describe('AssetManager', () => {
     });
   });
 
-  it('shows upload section in Models tab', () => {
-    seedEditor({ bottomTab: 'models', assets: [] });
+  it('the card Add button names its destination (DOCK-6)', () => {
+    const asset = {
+      id: 'i1',
+      name: 'Logo.png',
+      kind: 'image',
+      url: '/assets/logo.png',
+    };
+    seedEditor({ bottomTab: 'images', leftTab: 'scene', assets: [asset] });
+    const stage = renderWithProviders(<AssetManager />);
+    expect(
+      stage.container.querySelector('.vs-asset-add-image')?.textContent
+    ).toBe('Add to 3D scene');
+    stage.unmount();
+    seedEditor({ bottomTab: 'images', leftTab: 'compose', assets: [asset] });
     const { container } = renderWithProviders(<AssetManager />);
-    // assets.json upload.model = "Upload Model"
-    expect(container.textContent).toContain('Upload Model');
+    expect(container.querySelector('.vs-asset-add-image')?.textContent).toBe(
+      'Add to Compose scene'
+    );
+  });
+
+  it('an audio card on Compose adds an audio layer (D78)', async () => {
+    seedEditor({
+      bottomTab: 'audio',
+      leftTab: 'compose',
+      activeComposeSceneId: 'cs-1',
+      assets: [
+        { id: 'au1', name: 'Song.mp3', kind: 'audio', url: '/assets/song.mp3' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const add = container.querySelector<HTMLButtonElement>(
+      '.vs-asset-add-audio'
+    )!;
+    expect(add.textContent).toBe('Add to Compose scene');
+    fireEvent.click(add);
+    await waitFor(() => {
+      const layer = docsOf<{ kind: string; assetId: string | null }>(
+        'compose_layer'
+      ).find((l) => l.kind === 'audio');
+      expect(layer?.assetId).toBe('au1');
+    });
+  });
+
+  it('an animation card leads with Set as idle, disabled until an avatar is selected (D77)', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'animations',
+      selectedNodeId: null,
+      assets: [
+        { id: 'an1', name: 'Wave.fbx', kind: 'animation', url: '/a/wave.fbx' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const idle = container.querySelector<HTMLButtonElement>(
+      '.vs-asset-apply-animation'
+    )!;
+    expect(idle.textContent).toBe('Set as idle');
+    expect(idle.getAttribute('aria-disabled')).toBe('true');
+    expect(idle.title).toBe('Select an avatar first');
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const base = document.querySelector<HTMLElement>(
+      '.vs-asset-apply-animation-base'
+    )!;
+    expect(base.getAttribute('aria-disabled')).toBe('true');
+    expect(base.title).toBe('Select an avatar first');
+  });
+
+  it('the ⋯ menu holds the apply actions that fit the selection, before Delete (DOCK-7)', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'images',
+      nodes: [makeNode({ kind: 'camera', name: 'Cam' })],
+      selectedNodeId: 'node-1',
+      assets: [
+        { id: 'i1', name: 'Sky.png', kind: 'image', url: '/assets/sky.png' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    // Apply actions are no longer on the card face.
+    expect(container.querySelector('.vs-asset-set-camera-bg')).toBeNull();
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const rows = Array.from(document.querySelectorAll('[role="menuitem"]'));
+    const bg = rows.findIndex((r) =>
+      r.classList.contains('vs-asset-set-camera-bg')
+    );
+    const del = rows.findIndex((r) => r.classList.contains('vs-asset-delete'));
+    expect(bg).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(bg);
+    // A camera isn't a texture target: no texture entry, and no hint either.
+    expect(document.querySelector('.vs-asset-apply-texture')).toBeNull();
+    expect(document.querySelector('.vs-asset-apply-image-hint')).toBeNull();
+  });
+
+  it('an image with an unfitting object selected shows a disabled hint entry', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'images',
+      nodes: [makeNode({ kind: 'light', name: 'Lamp' })],
+      selectedNodeId: 'node-1',
+      assets: [
+        { id: 'i1', name: 'Sky.png', kind: 'image', url: '/assets/sky.png' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const hint = document.querySelector<HTMLElement>(
+      '.vs-asset-apply-image-hint'
+    )!;
+    expect(hint.getAttribute('aria-disabled')).toBe('true');
+    expect(hint.title).toBe('Select billboard/particle/camera');
+  });
+
+  it('shows the one Upload button on every tab', () => {
+    for (const bottomTab of ['models', 'create', 'presets'] as const) {
+      seedEditor({ bottomTab, assets: [] });
+      const { container, unmount } = renderWithProviders(<AssetManager />);
+      expect(container.querySelector('.vs-upload')?.textContent).toBe(
+        'Upload…'
+      );
+      expect(container.querySelector('.vs-upload-menu')).toBeTruthy();
+      // The pickers are always mounted, the Live2D folder one as a folder
+      // picker.
+      expect(
+        container.querySelector('input[type="file"][webkitdirectory]')
+      ).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it('the Upload picker accepts every supported file type', () => {
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    const accept = container
+      .querySelector('input[type="file"][accept*=".vrm"]')
+      ?.getAttribute('accept');
+    for (const ext of [
+      '.glb',
+      '.fbx',
+      '.bvh',
+      '.png',
+      '.svg',
+      '.mp4',
+      '.mp3',
+      '.zip',
+    ])
+      expect(accept).toContain(ext);
+  });
+
+  it('the ▾ menu offers Files…, Upload Live2D and Live2D Zip', async () => {
+    const user = userEvent.setup();
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-upload-menu')!);
+    expect(document.querySelector('.vs-upload-files')?.textContent).toContain(
+      'Files…'
+    );
+    expect(document.querySelector('.vs-upload-live2d')?.textContent).toContain(
+      'Upload Live2D'
+    );
+    expect(
+      document.querySelector('.vs-upload-live2d-zip')?.textContent
+    ).toContain('Live2D Zip');
+  });
+
+  it('the ▾ menu opens the uploading help section', async () => {
+    const { useHelpStore } = await import('../src/help/helpStore');
+    useHelpStore.setState({ open: false, topic: null, anchor: null });
+    const user = userEvent.setup();
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-upload-menu')!);
+    await user.click(document.querySelector('.vs-upload-help')!);
+    const help = useHelpStore.getState();
+    expect(help.open).toBe(true);
+    expect(help.topic).toBe('assets');
+    expect(help.anchor).toBe('uploading');
+  });
+
+  it('a picked zip without a Live2D model is stored as a plain file', async () => {
+    const { api } = await import('../src/api/client');
+    vi.mocked(api.uploadAsset).mockClear();
+    vi.mocked(api.uploadAsset).mockResolvedValueOnce({
+      id: 'z',
+      name: 'stuff.zip',
+      kind: 'image',
+      url: '/x',
+    } as never);
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    const input = container.querySelector(
+      'input[type="file"][accept*=".vrm"]'
+    ) as HTMLInputElement;
+    const zip = new File(['not a zip'], 'stuff.zip', {
+      type: 'application/zip',
+    });
+    fireEvent.change(input, { target: { files: [zip] } });
+    await waitFor(() =>
+      expect(vi.mocked(api.uploadAsset)).toHaveBeenCalledWith(
+        expect.any(String),
+        zip
+      )
+    );
+  });
+
+  it('groups the tabs under labels, with Timeline last', () => {
+    seedEditor({ bottomTab: 'models' });
+    const { container } = renderWithProviders(<AssetManager />);
+    const groups = Array.from(container.querySelectorAll('[role="group"]'));
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Add',
+      'Files',
+      'Attach',
+      'Libraries',
+      null,
+    ]);
+    expect(groups[4].textContent).toBe('Timeline');
+  });
+
+  it('on Compose hides the 3D-only tabs and calls Create "Layers"', () => {
+    seedEditor({ bottomTab: 'models', leftTab: 'compose' });
+    const { container } = renderWithProviders(<AssetManager />);
+    for (const cls of ['models', 'animations', 'components', 'effects'])
+      expect(container.querySelector(`.vs-tab-${cls}`)).toBeNull();
+    const create = container.querySelector('.vs-tab-create');
+    expect(create?.textContent).toBe('Layers');
+    // The remembered Models tab shows as Layers but is not overwritten.
+    expect(create?.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-testid="mock-create-palette"]')
+    ).toBeTruthy();
+    expect(useEditorStore.getState().bottomTab).toBe('models');
+  });
+
+  it('search names the tab on file tabs and is disabled elsewhere', () => {
+    seedEditor({ bottomTab: 'images' });
+    const first = renderWithProviders(<AssetManager />);
+    const search =
+      first.container.querySelector<HTMLInputElement>('.vs-asset-search')!;
+    expect(search.placeholder).toBe('Search Images…');
+    expect(search.disabled).toBe(false);
+    first.unmount();
+    seedEditor({ bottomTab: 'create' });
+    const { container } = renderWithProviders(<AssetManager />);
+    expect(
+      container.querySelector<HTMLInputElement>('.vs-asset-search')!.disabled
+    ).toBe(true);
+  });
+
+  it('marks tabs that fit the selection with a described dot', () => {
+    seedEditor({
+      bottomTab: 'create',
+      nodes: [makeNode({ kind: 'camera' })],
+      selectedNodeId: 'node-1',
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const effects = container.querySelector('.vs-tab-effects')!;
+    const models = container.querySelector('.vs-tab-models')!;
+    const id = effects.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)?.textContent).toBe(
+      'Fits the selected object'
+    );
+    // The name stays the label.
+    expect(effects.textContent).toBe('Effects');
+    expect(models.getAttribute('aria-describedby')).toBeNull();
   });
 });

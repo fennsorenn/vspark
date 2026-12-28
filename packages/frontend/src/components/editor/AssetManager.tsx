@@ -1,11 +1,11 @@
 import { isDeleteKey } from '../../lib/keys';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { describeError, notifyError } from '../../lib/notify';
 import { pushToast } from '../../store/toastStore';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
-import { useEditorStore } from '../../store/editorStore';
+import { currentLookEntry, useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
 import {
   commitNodeCreate,
@@ -51,6 +51,9 @@ import {
   nodeKindI18nKey,
 } from './createKinds';
 import { HelpButton } from '../../help/HelpButton';
+import { useHelpStore } from '../../help/helpStore';
+import { MenuButton } from '../MenuButton';
+import { dockTabGroups, FILE_TABS, shownDockTab } from '../../store/dockTabs';
 import { Live2dBundleReportWindow } from './Live2dBundleReportWindow';
 import { Live2dManifestPicker } from './Live2dManifestPicker';
 import {
@@ -69,6 +72,17 @@ import { useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useAssets } from '../../mesh/assets';
 
+/** Everything the Upload button's picker offers: every file kind the backend
+ *  stores (by extension), plus zips, which are checked for a Live2D model. */
+const UPLOAD_ACCEPT = [
+  '.vrm,.glb,.gltf',
+  '.fbx,.bvh',
+  '.jpg,.jpeg,.png,.webp,.gif,.avif,.svg',
+  '.mp4,.webm,.mov,.m4v,.ogv',
+  '.mp3,.wav,.ogg,.m4a,.aac,.flac',
+  '.zip',
+].join(',');
+
 /** Per-tab contextual help target — one consistent `?` follows the active tab. */
 const tabHelp: Partial<
   Record<BottomDockTab, { topic: string; anchor?: string; tipKey: string }>
@@ -80,9 +94,9 @@ const tabHelp: Partial<
     anchor: 'animation',
     tipKey: 'help.animations',
   },
-  images: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
-  videos: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
-  audio: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
+  images: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
+  videos: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
+  audio: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
   components: { topic: 'behaviors', anchor: 'vmc', tipKey: 'help.behaviors' },
   effects: { topic: 'camera-effects', anchor: 'what', tipKey: 'help.effects' },
   clips: { topic: 'track-clips', anchor: 'what', tipKey: 'help.clips' },
@@ -92,6 +106,7 @@ const tabHelp: Partial<
 
 export function AssetManager() {
   const { t } = useTranslation('assets');
+  const openHelp = useHelpStore((s) => s.openHelp);
   const { activeSceneId, projectId, selectedNodeId, behaviorKinds } =
     useEditorStore();
   const assets = useAssets();
@@ -99,7 +114,7 @@ export function AssetManager() {
   // look editor (its section shows even when empty, as a drop target).
   const themes = useThemes();
   const looks = useLooks();
-  const lookEditing = useEditorStore((s) => s.lookEditing);
+  const lookEditing = useEditorStore((s) => currentLookEntry(s.lookEditing));
   const editedThemeId =
     lookEditing?.kind === 'theme'
       ? lookEditing.id
@@ -121,9 +136,18 @@ export function AssetManager() {
   const canApplyVideo = selectedNode?.kind === 'video';
   const canApplyAudio = selectedNode?.kind === 'audio';
   const canApplyLive2d = selectedNode?.kind === 'live2d';
-  const tab = useEditorStore((s) => s.bottomTab);
   const setTab = useEditorStore((s) => s.setBottomTab);
   const leftTab = useEditorStore((s) => s.leftTab);
+  // The "Add" action follows the left-dock context: Compose tab → create a
+  // compose layer; Scene/Graphs tab → create a 3D scene node. Compose also
+  // gets its own tab set (no 3D-only tabs, Create called "Layers").
+  const composeMode = leftTab === 'compose';
+  // The tab shown: on Compose a remembered 3D-only tab shows as Layers, while
+  // the store keeps it for when you go back to Stage.
+  const tab = shownDockTab(
+    useEditorStore((s) => s.bottomTab),
+    composeMode
+  );
   const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectedComposeLayerId = useEditorStore(
@@ -138,9 +162,6 @@ export function AssetManager() {
     selectedComposeLayer?.kind === 'frame';
   const canApplyVideoLayer = selectedComposeLayer?.kind === 'video';
   const canApplyAudioLayer = selectedComposeLayer?.kind === 'audio';
-  // The "Add" action follows the left-dock context: Compose tab → create a
-  // compose layer; Scene/Graphs tab → create a 3D scene node.
-  const composeMode = leftTab === 'compose';
   const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
   const bottomTabFlash = useEditorStore((s) => s.bottomTabFlash);
   const [uploading, setUploading] = useState(false);
@@ -199,7 +220,7 @@ export function AssetManager() {
       clearTimeout(timer);
     };
   }, [bottomTabFlash]);
-  const modelInputRef = useRef<HTMLInputElement>(null);
+  const filesInputRef = useRef<HTMLInputElement>(null);
   const live2dInputRef = useRef<HTMLInputElement>(null);
   const live2dZipInputRef = useRef<HTMLInputElement>(null);
   // Open when a Live2D bundle's manifest referenced files the upload lacked.
@@ -218,24 +239,17 @@ export function AssetManager() {
     rootName: string;
     manifests: string[];
   } | null>(null);
-  const animInputRef = useRef<HTMLInputElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const audioInputRef = useRef<HTMLInputElement>(null);
 
   // A Live2D model is a folder (manifest + moc3 + textures), not a single file;
   // `webkitdirectory` isn't in React's input attribute types, so set it directly.
-  //
-  // Depends on `tab`: the input is only RENDERED while the Models tab is open,
-  // so a mount-only effect ran when the ref was still null, silently left the
-  // attribute unset, and the picker offered single files — which made the whole
-  // bundle flow look broken.
+  // The upload inputs are always mounted (the Upload button is on every tab),
+  // so this runs once with the ref set.
   useEffect(() => {
     const el = live2dInputRef.current;
     if (!el) return;
     el.setAttribute('webkitdirectory', '');
     el.setAttribute('directory', '');
-  }, [tab]);
+  }, []);
 
   // The Models tab holds both 3D models (vrm/glb) and Live2D bundles.
   const models = assets.filter(
@@ -501,6 +515,34 @@ export function AssetManager() {
   const isFileDrag = (e: React.DragEvent) =>
     Array.from(e.dataTransfer.types).includes('Files');
 
+  /** A single zip, dropped or picked: a Live2D model when it holds a
+   *  manifest, otherwise stored as a plain file. */
+  const handleLoneZip = async (zip: File) => {
+    let expanded: BundleFileInput[] = [];
+    try {
+      expanded = await expandZip(zip);
+    } catch {
+      // Unreadable archive — fall through and store it as a plain file
+      // rather than refusing an upload the user may have meant literally.
+    }
+    if (findManifests(expanded).length > 0) {
+      await ingestLive2dBundle(expanded, zip.name.replace(/\.zip$/i, ''));
+      return;
+    }
+    await handleUploadFiles([zip]);
+  };
+
+  /** Files picked through Upload… / Files…: the same routing as a drop, so a
+   *  lone zip holding a Live2D model takes the bundle path (plan D75). */
+  const handlePickedFiles = async (picked: FileList) => {
+    const list = Array.from(picked);
+    if (list.length === 1 && isZipFile(list[0])) {
+      await handleLoneZip(list[0]);
+      return;
+    }
+    await handleUploadFiles(list);
+  };
+
   /**
    * Route a drop: a Live2D bundle (dropped folder or zip containing a manifest)
    * takes the bundle path; anything else keeps the existing per-file upload, so
@@ -515,19 +557,7 @@ export function AssetManager() {
 
     // A lone zip: expand it and see whether it is a model.
     if (files.length === 1 && isZipFile(files[0].file)) {
-      const zip = files[0].file;
-      let expanded: BundleFileInput[] = [];
-      try {
-        expanded = await expandZip(zip);
-      } catch {
-        // Unreadable archive — fall through and store it as a plain file
-        // rather than refusing a drop the user may have meant literally.
-      }
-      if (findManifests(expanded).length > 0) {
-        await ingestLive2dBundle(expanded, zip.name.replace(/\.zip$/i, ''));
-        return;
-      }
-      await handleUploadFiles([zip]);
+      await handleLoneZip(files[0].file);
       return;
     }
 
@@ -726,10 +756,11 @@ export function AssetManager() {
     }
   };
 
-  // Add an image/video asset as a compose layer in the active compose scene.
+  // Add an image/video/audio asset as a compose layer in the active compose
+  // scene.
   const handleAddAsLayer = async (
     asset: AssetFile,
-    kind: 'image' | 'video'
+    kind: 'image' | 'video' | 'audio'
   ) => {
     if (!activeComposeSceneId) {
       notifyError(t('alerts.noComposeScene'));
@@ -745,7 +776,10 @@ export function AssetManager() {
             muted: true,
             volume: 1,
           }
-        : { objectFit: 'contain' };
+        : kind === 'audio'
+          ? // The same start as an audio layer made from the palette.
+            { autoplay: false, loop: false, muted: false, volume: 1 }
+          : { objectFit: 'contain' };
     try {
       const created = await commitLayerCreate(activeComposeSceneId, {
         name: asset.name,
@@ -919,26 +953,39 @@ export function AssetManager() {
     await commitEffectCreate(selectedNode.id, effect);
   };
 
+  // One clear active tab: filled, white text, a blue line underneath. Tabs
+  // that fit the selection get a small dot instead of a second highlight.
   const tabBtn = (tabId: BottomDockTab): React.CSSProperties => {
     const active = tab === tabId;
-    const relevant = relevantTabs.has(tabId);
     return {
-      background: active ? '#2a2a2a' : 'none',
+      height: '100%',
+      background: active ? '#1e2a3a' : 'none',
       border: 'none',
-      borderBottom: active
-        ? '2px solid #2563eb'
-        : relevant
-          ? '2px solid #3a5a8a'
-          : '2px solid transparent',
-      color: active ? '#e0e0e0' : relevant ? '#9bb4cc' : '#666',
-      padding: '6px 14px',
+      boxShadow: active ? 'inset 0 -2px 0 #3b82f6' : 'none',
+      color: active ? '#ffffff' : '#a8a8a8',
+      padding: '0 12px',
       cursor: 'pointer',
       fontSize: 13,
       fontFamily: 'system-ui, sans-serif',
-      borderRadius: 3,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 6,
+      whiteSpace: 'nowrap',
+      flexShrink: 0,
       animation: active && flashing ? 'vsTabFlash 0.45s ease 2' : undefined,
     };
   };
+  const tabLabel = (tabId: BottomDockTab): string =>
+    tabId === 'create' && composeMode ? t('tabs.layers') : t(`tabs.${tabId}`);
+  const tabGroups = dockTabGroups(composeMode);
+  // The dot's text, referenced by each fitting tab as its description (so the
+  // tab's name stays just its label).
+  const fitsId = useId();
+  const isFileTab = FILE_TABS.has(tab);
+  const help =
+    tab === 'create' && composeMode
+      ? { topic: 'compose', anchor: 'layers', tipKey: 'help.layers' }
+      : tabHelp[tab];
 
   // Responsive tile grid for the card-based tabs (Components, Effects, assets).
   // Replaces the old one-card-per-row layout so a wide dock fills horizontally.
@@ -1038,13 +1085,23 @@ export function AssetManager() {
     background: uploading ? '#1a3a5a' : '#2563eb',
     border: 'none',
     color: '#fff',
-    borderRadius: 5,
-    padding: '4px 12px',
+    borderRadius: '5px 0 0 5px',
+    height: 26,
+    padding: '0 12px',
     cursor: uploading ? 'not-allowed' : 'pointer',
     fontSize: 12,
     fontWeight: 500,
-    flexShrink: 0,
+    whiteSpace: 'nowrap',
   };
+  /** A menu row: the entry's name with a grey hint under it. */
+  const uploadItem = (label: string, hint: string) => (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span>{label}</span>
+      <span style={{ fontSize: 11, color: '#9a9a9a', whiteSpace: 'normal' }}>
+        {hint}
+      </span>
+    </span>
+  );
 
   return (
     <div
@@ -1135,285 +1192,258 @@ export function AssetManager() {
         </div>
       )}
       <style>{`@keyframes vsTabFlash { 0%,100% { box-shadow: none } 50% { box-shadow: 0 0 0 2px #2563eb inset, 0 0 10px rgba(37,99,235,0.6) } }`}</style>
+      <span id={fitsId} hidden>
+        {t('tabs.fitsSelection')}
+      </span>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
+          height: 40,
           borderBottom: '1px solid #2a2a2a',
-          padding: '0 12px',
-          gap: 4,
+          padding: '0 8px',
+          gap: 8,
           flexShrink: 0,
         }}
       >
-        <button
-          className="vs-tab-create"
-          style={tabBtn('create')}
-          onClick={() => setTab('create')}
+        {/* The tabs, in labelled groups. A narrow window scrolls this strip
+            sideways; search, Upload and ? on the right keep their place. */}
+        <div
+          className="vs-dock-tabs"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            overflowX: 'auto',
+            overflowY: 'hidden',
+            scrollbarWidth: 'thin',
+          }}
         >
-          {t('tabs.create')}
-        </button>
-        <button
-          className="vs-tab-models"
-          style={tabBtn('models')}
-          onClick={() => setTab('models')}
-        >
-          {t('tabs.models')}
-        </button>
-        <button
-          className="vs-tab-animations"
-          style={tabBtn('animations')}
-          onClick={() => setTab('animations')}
-        >
-          {t('tabs.animations')}
-        </button>
-        <button
-          className="vs-tab-images"
-          style={tabBtn('images')}
-          onClick={() => setTab('images')}
-        >
-          {t('tabs.images')}
-        </button>
-        <button
-          className="vs-tab-videos"
-          style={tabBtn('videos')}
-          onClick={() => setTab('videos')}
-        >
-          {t('tabs.videos')}
-        </button>
-        <button
-          className="vs-tab-audio"
-          style={tabBtn('audio')}
-          onClick={() => setTab('audio')}
-        >
-          {t('tabs.audio')}
-        </button>
-        <button
-          className="vs-tab-components"
-          style={tabBtn('components')}
-          onClick={() => setTab('components')}
-        >
-          {t('tabs.components')}
-        </button>
-        <button
-          className="vs-tab-effects"
-          style={tabBtn('effects')}
-          onClick={() => setTab('effects')}
-        >
-          {t('tabs.effects')}
-        </button>
-        <button
-          className="vs-tab-clips"
-          style={tabBtn('clips')}
-          onClick={() => setTab('clips')}
-        >
-          {t('tabs.clips')}
-        </button>
-        <button
-          className="vs-tab-presets"
-          style={tabBtn('presets')}
-          onClick={() => setTab('presets')}
-        >
-          {t('tabs.presets')}
-        </button>
-        <button
-          className="vs-tab-looks"
-          style={tabBtn('looks')}
-          onClick={() => setTab('looks')}
-        >
-          {t('tabs.looks')}
-        </button>
-        {/* One contextual help affordance for the active tab — consistent across
-            all tabs, instead of an inconsistent scatter of per-tab buttons. */}
-        {tabHelp[tab] && (
-          <HelpButton
-            topic={tabHelp[tab]!.topic}
-            anchor={tabHelp[tab]!.anchor}
-            tip={t(tabHelp[tab]!.tipKey)}
-            size={12}
-          />
-        )}
-        <div style={{ flex: 1 }} />
-        {(tab === 'models' ||
-          tab === 'animations' ||
-          tab === 'images' ||
-          tab === 'videos' ||
-          tab === 'audio') && (
-          <input
-            className="vs-asset-search"
-            value={assetQuery}
-            onChange={(e) => setAssetQuery(e.target.value)}
-            placeholder={t('search.placeholder')}
+          {tabGroups.map((g, gi) => (
+            <div
+              key={g.id}
+              role="group"
+              aria-label={g.labelKey ? t(g.labelKey) : undefined}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                height: '100%',
+                flexShrink: 0,
+              }}
+            >
+              {gi > 0 && (
+                <span
+                  aria-hidden
+                  style={{
+                    width: 1,
+                    height: 18,
+                    background: '#2f2f2f',
+                    margin: '0 8px',
+                  }}
+                />
+              )}
+              {g.labelKey && (
+                <span
+                  aria-hidden
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: '#6a6a6a',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    margin: '0 6px 0 2px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {t(g.labelKey)}
+                </span>
+              )}
+              {g.tabs.map((tabId) => {
+                const fits = relevantTabs.has(tabId);
+                return (
+                  <button
+                    key={tabId}
+                    className={`vs-tab-${tabId}`}
+                    style={tabBtn(tabId)}
+                    aria-pressed={tab === tabId}
+                    aria-describedby={fits ? fitsId : undefined}
+                    onClick={() => setTab(tabId)}
+                  >
+                    {tabLabel(tabId)}
+                    {fits && (
+                      <span
+                        aria-hidden
+                        title={t('tabs.fitsSelection')}
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: '50%',
+                          background: '#facc15',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        {/* Always here, in this order: search, Upload, the active tab's ?.
+            Search filters the file tabs and is disabled elsewhere (D76). */}
+        <input
+          className="vs-asset-search"
+          value={isFileTab ? assetQuery : ''}
+          disabled={!isFileTab}
+          onChange={(e) => setAssetQuery(e.target.value)}
+          placeholder={
+            isFileTab
+              ? t('search.placeholderTab', { tab: tabLabel(tab) })
+              : t('search.placeholder')
+          }
+          aria-label={
+            isFileTab
+              ? t('search.placeholderTab', { tab: tabLabel(tab) })
+              : t('search.placeholder')
+          }
+          title={isFileTab ? undefined : t('search.disabledHint')}
+          style={{
+            background: '#1a1a1a',
+            border: '1px solid #2a2a2a',
+            borderRadius: 5,
+            color: '#ccc',
+            height: 26,
+            boxSizing: 'border-box',
+            padding: '0 8px',
+            fontSize: 12,
+            width: 200,
+            minWidth: 90,
+            flexShrink: 1,
+            opacity: isFileTab ? 1 : 0.5,
+            cursor: isFileTab ? 'text' : 'not-allowed',
+          }}
+        />
+        {/* One Upload split button on every tab (D75): the main part picks
+            files of any supported type and works out where each goes; the ▾
+            keeps the Live2D folder and zip routes. */}
+        <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+          <button
+            className="vs-upload"
+            style={uploadBtn}
+            disabled={uploading}
+            title={t('upload.buttonTitle')}
+            onClick={() => filesInputRef.current?.click()}
+          >
+            {uploading ? uploadingLabel : t('upload.button')}
+          </button>
+          <MenuButton
+            className="vs-upload-menu"
+            label={t('upload.moreOptions')}
+            disabled={uploading}
+            minWidth={300}
             style={{
-              background: '#1a1a1a',
-              border: '1px solid #2a2a2a',
-              borderRadius: 5,
-              color: '#ccc',
-              padding: '4px 8px',
-              fontSize: 12,
-              width: 130,
-              marginRight: 4,
+              height: 26,
+              minWidth: 0,
+              padding: '0 7px',
+              background: uploading ? '#1a3a5a' : '#2563eb',
+              border: 'none',
+              borderLeft: '1px solid #1e3a8a',
+              borderRadius: '0 5px 5px 0',
+              color: '#fff',
+              fontSize: 11,
+              cursor: uploading ? 'not-allowed' : 'pointer',
+            }}
+            items={[
+              {
+                kind: 'item',
+                className: 'vs-upload-files',
+                label: uploadItem(t('upload.files'), t('upload.filesHint')),
+                onClick: () => filesInputRef.current?.click(),
+              },
+              {
+                kind: 'item',
+                className: 'vs-upload-live2d',
+                label: uploadItem(t('upload.live2d'), t('upload.live2dTitle')),
+                onClick: () => live2dInputRef.current?.click(),
+              },
+              {
+                kind: 'item',
+                className: 'vs-upload-live2d-zip',
+                label: uploadItem(
+                  t('upload.live2dZip'),
+                  t('upload.live2dZipTitle')
+                ),
+                onClick: () => live2dZipInputRef.current?.click(),
+              },
+              { kind: 'divider' },
+              {
+                kind: 'item',
+                className: 'vs-upload-help',
+                label: uploadItem(t('upload.help'), t('upload.helpHint')),
+                onClick: () => openHelp('assets', 'uploading'),
+              },
+            ]}
+          >
+            ▾
+          </MenuButton>
+          <input
+            ref={filesInputRef}
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            style={{ display: 'none' }}
+            multiple
+            onChange={(e) => {
+              if (e.target.files) handlePickedFiles(e.target.files);
+              e.target.value = '';
             }}
           />
-        )}
-        {tab === 'create' ||
-        tab === 'components' ||
-        tab === 'effects' ||
-        tab === 'clips' ||
-        tab === 'presets' ||
-        tab === 'looks' ? null : tab === 'models' ? (
-          <>
-            <button
-              className="vs-upload-model"
-              style={uploadBtn}
-              disabled={uploading}
-              onClick={() => modelInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.model')}
-            </button>
-            <input
-              ref={modelInputRef}
-              type="file"
-              accept=".vrm,.glb,.gltf"
-              style={{ display: 'none' }}
-              multiple
-              onChange={(e) => {
-                if (e.target.files) handleUploadFiles(e.target.files);
-                e.target.value = '';
-              }}
+          <input
+            ref={live2dInputRef}
+            type="file"
+            multiple
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0)
+                handleUploadLive2dFolder(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          {/* A separate input from the folder picker above: a
+              `webkitdirectory` input can only choose directories, so a zip
+              needs an input of its own. */}
+          <input
+            ref={live2dZipInputRef}
+            type="file"
+            accept=".zip,application/zip"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleUploadLive2dZip(file);
+              e.target.value = '';
+            }}
+          />
+        </span>
+        {/* One contextual help affordance for the active tab, always at the
+            far right. */}
+        <span
+          style={{
+            width: 16,
+            display: 'inline-flex',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          {help && (
+            <HelpButton
+              topic={help.topic}
+              anchor={help.anchor}
+              tip={t(help.tipKey)}
+              size={12}
             />
-            <button
-              className="vs-upload-live2d"
-              style={uploadBtn}
-              disabled={uploading}
-              title={t('upload.live2dTitle')}
-              onClick={() => live2dInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.live2d')}
-            </button>
-            <input
-              ref={live2dInputRef}
-              type="file"
-              multiple
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0)
-                  handleUploadLive2dFolder(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            {/* A separate control from the folder picker above: a
-                `webkitdirectory` input can only choose directories, so a zip
-                needs an input of its own. */}
-            <button
-              className="vs-upload-live2d-zip"
-              style={uploadBtn}
-              disabled={uploading}
-              title={t('upload.live2dZipTitle')}
-              onClick={() => live2dZipInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.live2dZip')}
-            </button>
-            <input
-              ref={live2dZipInputRef}
-              type="file"
-              accept=".zip,application/zip"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleUploadLive2dZip(file);
-                e.target.value = '';
-              }}
-            />
-          </>
-        ) : tab === 'animations' ? (
-          <>
-            <button
-              className="vs-upload-animation"
-              style={uploadBtn}
-              disabled={uploading}
-              onClick={() => animInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.animation')}
-            </button>
-            <input
-              ref={animInputRef}
-              type="file"
-              accept=".fbx,.bvh"
-              style={{ display: 'none' }}
-              multiple
-              onChange={(e) => {
-                if (e.target.files) handleUploadFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </>
-        ) : tab === 'images' ? (
-          <>
-            <button
-              className="vs-upload-image"
-              style={uploadBtn}
-              disabled={uploading}
-              onClick={() => imageInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.image')}
-            </button>
-            <input
-              ref={imageInputRef}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.svg"
-              style={{ display: 'none' }}
-              multiple
-              onChange={(e) => {
-                if (e.target.files) handleUploadFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </>
-        ) : tab === 'videos' ? (
-          <>
-            <button
-              className="vs-upload-video"
-              style={uploadBtn}
-              disabled={uploading}
-              onClick={() => videoInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.video')}
-            </button>
-            <input
-              ref={videoInputRef}
-              type="file"
-              accept=".mp4,.webm,.mov,.m4v,.ogv"
-              style={{ display: 'none' }}
-              multiple
-              onChange={(e) => {
-                if (e.target.files) handleUploadFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </>
-        ) : tab === 'audio' ? (
-          <>
-            <button
-              className="vs-upload-audio"
-              style={uploadBtn}
-              disabled={uploading}
-              onClick={() => audioInputRef.current?.click()}
-            >
-              {uploading ? uploadingLabel : t('upload.audio')}
-            </button>
-            <input
-              ref={audioInputRef}
-              type="file"
-              accept=".mp3,.wav,.ogg,.m4a,.aac,.flac"
-              style={{ display: 'none' }}
-              multiple
-              onChange={(e) => {
-                if (e.target.files) handleUploadFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </>
-        ) : null}
+          )}
+        </span>
       </div>
 
       {tab === 'create' ? (
@@ -1602,17 +1632,60 @@ export function AssetManager() {
             (() => {
               const all = tabFiles;
               const list = fileList;
+              // No files at all (not a search without hits): a drop area
+              // with Upload… (DOCK-9). The drop itself is the dock root's,
+              // so its overlay still shows.
               if (all.length === 0)
                 return (
                   <div
+                    className="vs-empty-drop"
                     style={{
-                      color: '#555',
-                      fontSize: 12,
+                      minHeight: 'max(100%, 140px)',
+                      boxSizing: 'border-box',
+                      border: '1px dashed #4a5a7a',
+                      borderRadius: 8,
+                      background: '#18202c',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      padding: 16,
                       textAlign: 'center',
-                      paddingTop: 20,
                     }}
                   >
-                    {t('empty.noAssets', { tab: t(`tabs.${tab}`) })}
+                    <div style={{ fontSize: 15, color: '#e0e0e0' }}>
+                      {t(`empty.drop.${tab}.title`)}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#9a9a9a' }}>
+                      {t(`empty.drop.${tab}.text`)}
+                    </div>
+                    <button
+                      className="vs-empty-upload"
+                      style={{ ...uploadBtn, borderRadius: 5 }}
+                      disabled={uploading}
+                      title={t('upload.buttonTitle')}
+                      onClick={() => filesInputRef.current?.click()}
+                    >
+                      {uploading ? uploadingLabel : t('upload.button')}
+                    </button>
+                    {tab === 'models' && (
+                      <button
+                        className="vs-empty-help-link"
+                        onClick={() => openHelp('avatar', 'get-a-model')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          color: '#7aa7e0',
+                          fontSize: 12,
+                          cursor: 'pointer',
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        {t('empty.getModel')}
+                      </button>
+                    )}
                   </div>
                 );
               if (list.length === 0)
@@ -1650,7 +1723,233 @@ export function AssetManager() {
                 color: '#888',
                 alignSelf: 'flex-start',
               };
-              const renderCard = (asset: AssetFile) => (
+              // One style for "create something" and one for "apply to the
+              // selection" (DOCK-7), instead of a colour per action.
+              const actionBtn: React.CSSProperties = {
+                flex: 1,
+                minWidth: 0,
+                height: 22,
+                border: 'none',
+                borderRadius: 4,
+                padding: '0 8px',
+                cursor: 'pointer',
+                fontSize: 11,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              };
+              const createBtn: React.CSSProperties = {
+                ...actionBtn,
+                background: '#1a3a5a',
+                color: '#9cc4e8',
+              };
+              const applyBtn: React.CSSProperties = {
+                ...actionBtn,
+                background: '#1a3a2a',
+                color: '#8fd0a8',
+              };
+              // The card's main button: Add names where the file goes (the
+              // 3D scene or the compose scene, following the left dock);
+              // an animation's is Set as idle, disabled with a hint until an
+              // avatar or model is selected (D77).
+              const toStage = t('actions.addTo3d');
+              const toCompose = t('actions.addToCompose');
+              const primaryAction = (
+                asset: AssetFile
+              ): {
+                className: string;
+                label: string;
+                title?: string;
+                onClick: () => unknown;
+                disabled?: boolean;
+                apply?: boolean;
+              } => {
+                switch (asset.kind) {
+                  case 'live2d':
+                    return {
+                      className: 'vs-asset-add-live2d',
+                      label: toStage,
+                      onClick: () => handleAddAsLive2d(asset),
+                    };
+                  case 'animation':
+                    return {
+                      className: 'vs-asset-apply-animation',
+                      label: t('actions.applyAnimIdle'),
+                      title: canApplyAnim
+                        ? t('actions.applyAnimIdleTitle', {
+                            name: selectedNode!.name,
+                          })
+                        : t('empty.selectAvatar'),
+                      disabled: !canApplyAnim,
+                      apply: true,
+                      onClick: () => handleApplyAnimation(asset),
+                    };
+                  case 'image':
+                    return {
+                      className: 'vs-asset-add-image',
+                      label: composeMode ? toCompose : toStage,
+                      title: composeMode
+                        ? t('actions.addAsBillboardTitle')
+                        : t('actions.addAsBillboard3dTitle'),
+                      onClick: () =>
+                        composeMode
+                          ? handleAddAsLayer(asset, 'image')
+                          : handleAddAsBillboard(asset),
+                    };
+                  case 'video':
+                    return {
+                      className: 'vs-asset-add-video',
+                      label: composeMode ? toCompose : toStage,
+                      title: composeMode
+                        ? t('actions.addAsVideoLayerTitle')
+                        : t('actions.addAsVideo3dTitle'),
+                      onClick: () =>
+                        composeMode
+                          ? handleAddAsLayer(asset, 'video')
+                          : handleAddAsVideo(asset),
+                    };
+                  case 'audio':
+                    return {
+                      className: 'vs-asset-add-audio',
+                      label: composeMode ? toCompose : toStage,
+                      title: composeMode
+                        ? t('actions.addAsAudioLayerTitle')
+                        : t('actions.addAsAudio3dTitle'),
+                      onClick: () =>
+                        composeMode
+                          ? handleAddAsLayer(asset, 'audio')
+                          : handleAddAsAudio(asset),
+                    };
+                  default:
+                    return {
+                      className: 'vs-asset-add-to-scene',
+                      label: toStage,
+                      onClick: () => handleAddToScene(asset),
+                    };
+                }
+              };
+              // The apply actions that used to sit on the card face: first
+              // in its ⋯ and right-click menu. The inline "select … first"
+              // hints became disabled entries with the hint as tooltip.
+              const applyEntries = (asset: AssetFile): ContextMenuItem[] => {
+                const out: ContextMenuItem[] = [];
+                const add = (
+                  className: string,
+                  label: string,
+                  title: string,
+                  onClick: () => unknown,
+                  disabled = false
+                ) =>
+                  out.push({
+                    kind: 'item',
+                    className,
+                    label,
+                    title,
+                    disabled,
+                    onClick: () => void onClick(),
+                  });
+                const node = selectedNode?.name ?? '';
+                const layer = selectedComposeLayer?.name ?? '';
+                switch (asset.kind) {
+                  case 'model':
+                    if (canApplyModel)
+                      add(
+                        'vs-asset-apply-model',
+                        t('actions.applyToNode', { name: node }),
+                        t('actions.applyToNodeTitle', { name: node }),
+                        () => handleApplyModel(asset)
+                      );
+                    break;
+                  case 'live2d':
+                    if (canApplyLive2d)
+                      add(
+                        'vs-asset-apply-live2d',
+                        t('actions.applyToNode', { name: node }),
+                        t('actions.applyToNodeTitle', { name: node }),
+                        () => handleApplyLive2dModel(asset)
+                      );
+                    break;
+                  case 'animation':
+                    add(
+                      'vs-asset-apply-animation-base',
+                      t('actions.applyAnimBase'),
+                      canApplyAnim
+                        ? t('actions.applyAnimBaseTitle', { name: node })
+                        : t('empty.selectAvatar'),
+                      () => handleApplyAnimationAsBase(asset),
+                      !canApplyAnim
+                    );
+                    break;
+                  case 'image':
+                    if (canApplyTexture)
+                      add(
+                        'vs-asset-apply-texture',
+                        t('actions.applyTexture', { name: node }),
+                        t('actions.applyTextureTitle', { name: node }),
+                        () => handleApplyTexture(asset)
+                      );
+                    if (canApplyCameraBg)
+                      add(
+                        'vs-asset-set-camera-bg',
+                        t('actions.setAsBg'),
+                        t('actions.setAsBgTitle', { name: node }),
+                        () => handleApplyCameraBg(asset)
+                      );
+                    if (canApplyImageLayer)
+                      add(
+                        'vs-asset-apply-image-layer',
+                        t('actions.applyToLayer', { name: layer }),
+                        t('actions.applyToLayerTitle', { name: layer }),
+                        () => handleApplyMediaSourceToLayer(asset)
+                      );
+                    if (!canApplyTexture && !canApplyCameraBg && selectedNode)
+                      add(
+                        'vs-asset-apply-image-hint',
+                        t('actions.applyToNode', { name: node }),
+                        t('empty.selectBillboardOrCamera'),
+                        () => undefined,
+                        true
+                      );
+                    break;
+                  case 'video':
+                    if (canApplyVideo)
+                      add(
+                        'vs-asset-apply-video',
+                        t('actions.applyToNode', { name: node }),
+                        t('actions.applyVideoTitle', { name: node }),
+                        () => handleApplyMediaSource(asset, 'video')
+                      );
+                    if (canApplyVideoLayer)
+                      add(
+                        'vs-asset-apply-video-layer',
+                        t('actions.applyToLayer', { name: layer }),
+                        t('actions.applyToLayerTitle', { name: layer }),
+                        () => handleApplyMediaSourceToLayer(asset)
+                      );
+                    break;
+                  case 'audio':
+                    if (canApplyAudio)
+                      add(
+                        'vs-asset-apply-audio',
+                        t('actions.applyToNode', { name: node }),
+                        t('actions.applyAudioTitle', { name: node }),
+                        () => handleApplyMediaSource(asset, 'audio')
+                      );
+                    if (canApplyAudioLayer)
+                      add(
+                        'vs-asset-apply-audio-layer',
+                        t('actions.applyToLayer', { name: layer }),
+                        t('actions.applyToLayerTitle', { name: layer }),
+                        () => handleApplyMediaSourceToLayer(asset)
+                      );
+                    break;
+                }
+                return out;
+              };
+              const renderCard = (
+                asset: AssetFile,
+                menu: () => ContextMenuItem[]
+              ) => (
                 <div
                   key={asset.id}
                   className={
@@ -1730,393 +2029,48 @@ export function AssetManager() {
                       display: 'flex',
                       gap: 6,
                       marginTop: 2,
-                      flexWrap: 'wrap',
+                      alignItems: 'center',
                     }}
                   >
-                    {asset.kind === 'model' && (
-                      <button
-                        className="vs-asset-add-to-scene"
-                        style={{
-                          background: '#1a3a5a',
-                          border: 'none',
-                          color: '#7ab',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        onClick={() => handleAddToScene(asset)}
-                      >
-                        {t('actions.addToScene')}
-                      </button>
-                    )}
-                    {asset.kind === 'model' && canApplyModel && (
-                      <button
-                        className="vs-asset-apply-model"
-                        style={{
-                          background: '#1a3a2a',
-                          border: 'none',
-                          color: '#7c9',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyToNodeTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyModel(asset)}
-                      >
-                        {t('actions.applyToNode', {
-                          name: selectedNode!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'live2d' && (
-                      <button
-                        className="vs-asset-add-live2d"
-                        style={{
-                          background: '#1a3a5a',
-                          border: 'none',
-                          color: '#7ab',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        onClick={() => handleAddAsLive2d(asset)}
-                      >
-                        {t('actions.addToScene')}
-                      </button>
-                    )}
-                    {asset.kind === 'live2d' && canApplyLive2d && (
-                      <button
-                        className="vs-asset-apply-live2d"
-                        style={{
-                          background: '#1a3a2a',
-                          border: 'none',
-                          color: '#7c9',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyToNodeTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyLive2dModel(asset)}
-                      >
-                        {t('actions.applyToNode', {
-                          name: selectedNode!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'animation' && canApplyAnim && (
-                      <button
-                        className="vs-asset-apply-animation"
-                        style={{
-                          background: '#1a3a2a',
-                          border: 'none',
-                          color: '#7c9',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyAnimIdleTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyAnimation(asset)}
-                      >
-                        {t('actions.applyAnimIdle')}
-                      </button>
-                    )}
-                    {asset.kind === 'animation' && canApplyAnim && (
-                      <button
-                        className="vs-asset-apply-animation-base"
-                        style={{
-                          background: '#2a2a4a',
-                          border: 'none',
-                          color: '#99c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyAnimBaseTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyAnimationAsBase(asset)}
-                      >
-                        {t('actions.applyAnimBase')}
-                      </button>
-                    )}
-                    {asset.kind === 'animation' && !canApplyAnim && (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          color: '#555',
-                          alignSelf: 'center',
-                        }}
-                      >
-                        {t('empty.selectAvatar')}
-                      </span>
-                    )}
-                    {asset.kind === 'image' && (
-                      <button
-                        className="vs-asset-add-image"
-                        style={{
-                          background: '#1a2a4a',
-                          border: 'none',
-                          color: '#78b',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={
-                          composeMode
-                            ? t('actions.addAsBillboardTitle')
-                            : t('actions.addAsBillboard3dTitle')
-                        }
-                        onClick={() =>
-                          composeMode
-                            ? handleAddAsLayer(asset, 'image')
-                            : handleAddAsBillboard(asset)
-                        }
-                      >
-                        {composeMode
-                          ? t('actions.addAsLayer')
-                          : t('actions.addAsBillboard')}
-                      </button>
-                    )}
-                    {asset.kind === 'image' && canApplyTexture && (
-                      <button
-                        className="vs-asset-apply-texture"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyTextureTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyTexture(asset)}
-                      >
-                        {t('actions.applyTexture', {
-                          name: selectedNode!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'image' && canApplyCameraBg && (
-                      <button
-                        className="vs-asset-set-camera-bg"
-                        style={{
-                          background: '#1a2a1a',
-                          border: 'none',
-                          color: '#7c9',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.setAsBgTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyCameraBg(asset)}
-                      >
-                        {t('actions.setAsBg')}
-                      </button>
-                    )}
-                    {asset.kind === 'image' && canApplyImageLayer && (
-                      <button
-                        className="vs-asset-apply-image-layer"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyToLayerTitle', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                        onClick={() => handleApplyMediaSourceToLayer(asset)}
-                      >
-                        {t('actions.applyToLayer', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'image' &&
-                      !canApplyTexture &&
-                      !canApplyCameraBg &&
-                      selectedNode && (
-                        <span
+                    {(() => {
+                      const p = primaryAction(asset);
+                      return (
+                        <button
+                          className={p.className}
                           style={{
-                            fontSize: 10,
-                            color: '#555',
-                            alignSelf: 'center',
+                            ...(p.apply ? applyBtn : createBtn),
+                            ...(p.disabled
+                              ? { opacity: 0.5, cursor: 'not-allowed' }
+                              : {}),
+                          }}
+                          aria-disabled={p.disabled || undefined}
+                          title={p.title}
+                          onClick={() => {
+                            if (!p.disabled) void p.onClick();
                           }}
                         >
-                          {t('empty.selectBillboardOrCamera')}
-                        </span>
-                      )}
-                    {asset.kind === 'video' && (
-                      <button
-                        className="vs-asset-add-video"
-                        style={{
-                          background: '#1a2a4a',
-                          border: 'none',
-                          color: '#78b',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={
-                          composeMode
-                            ? t('actions.addAsVideoLayerTitle')
-                            : t('actions.addAsVideo3dTitle')
-                        }
-                        onClick={() =>
-                          composeMode
-                            ? handleAddAsLayer(asset, 'video')
-                            : handleAddAsVideo(asset)
-                        }
-                      >
-                        {composeMode
-                          ? t('actions.addAsLayer')
-                          : t('actions.addAsVideo')}
-                      </button>
-                    )}
-                    {asset.kind === 'video' && canApplyVideo && (
-                      <button
-                        className="vs-asset-apply-video"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyVideoTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyMediaSource(asset, 'video')}
-                      >
-                        {t('actions.applyToNode', {
-                          name: selectedNode!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'video' && canApplyVideoLayer && (
-                      <button
-                        className="vs-asset-apply-video-layer"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyToLayerTitle', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                        onClick={() => handleApplyMediaSourceToLayer(asset)}
-                      >
-                        {t('actions.applyToLayer', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'audio' && (
-                      <button
-                        className="vs-asset-add-audio"
-                        style={{
-                          background: '#1a3a2a',
-                          border: 'none',
-                          color: '#7c9',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        onClick={() => handleAddAsAudio(asset)}
-                      >
-                        {t('actions.addAsAudio')}
-                      </button>
-                    )}
-                    {asset.kind === 'audio' && canApplyAudio && (
-                      <button
-                        className="vs-asset-apply-audio"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyAudioTitle', {
-                          name: selectedNode!.name,
-                        })}
-                        onClick={() => handleApplyMediaSource(asset, 'audio')}
-                      >
-                        {t('actions.applyToNode', {
-                          name: selectedNode!.name,
-                        })}
-                      </button>
-                    )}
-                    {asset.kind === 'audio' && canApplyAudioLayer && (
-                      <button
-                        className="vs-asset-apply-audio-layer"
-                        style={{
-                          background: '#2a1a3a',
-                          border: 'none',
-                          color: '#a7c',
-                          borderRadius: 4,
-                          padding: '2px 8px',
-                          cursor: 'pointer',
-                          fontSize: 11,
-                        }}
-                        title={t('actions.applyToLayerTitle', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                        onClick={() => handleApplyMediaSourceToLayer(asset)}
-                      >
-                        {t('actions.applyToLayer', {
-                          name: selectedComposeLayer!.name,
-                        })}
-                      </button>
-                    )}
-                    <button
-                      className="vs-asset-delete"
+                          {p.label}
+                        </button>
+                      );
+                    })()}
+                    <MenuButton
+                      className="vs-asset-more"
+                      label={t('card.more')}
+                      items={menu}
+                      minWidth={200}
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#666',
+                        height: 22,
+                        minWidth: 0,
+                        padding: '0 8px',
+                        background: '#262626',
+                        border: '1px solid #333',
+                        borderRadius: 4,
+                        color: '#bbb',
+                        fontSize: 12,
                         cursor: 'pointer',
-                        fontSize: 14,
-                        padding: '0 2px',
+                        flexShrink: 0,
                       }}
-                      onClick={() => void deleteFiles([asset.id])}
-                      title={t('card.remove')}
-                      aria-label={t('card.remove')}
-                    >
-                      ×
-                    </button>
+                    />
                   </div>
                 </div>
               );
@@ -2151,10 +2105,11 @@ export function AssetManager() {
                   {
                     kind: 'item',
                     danger: true,
+                    className: 'vs-asset-delete',
                     label:
                       ids.length > 1
                         ? t('selection.deleteN', { count: ids.length })
-                        : t('selection.delete'),
+                        : t('card.remove'),
                     onClick: () => void deleteFiles(ids),
                   },
                 ];
@@ -2203,6 +2158,7 @@ export function AssetManager() {
                     itemKey={(a) => a.id}
                     onItemMenu={(a) => fileSel.ensureSelected(a.id)}
                     menuCount={(a) => filesFor(a.id).length}
+                    leadMenuItems={applyEntries}
                     extraMenuItems={deleteEntry}
                     labels={{
                       theme: (name) => t('sections.theme', { name }),
