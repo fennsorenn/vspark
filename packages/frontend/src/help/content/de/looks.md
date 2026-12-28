@@ -19,7 +19,10 @@ eigenen Code verwendet. Rahmen, die Standards eines Themes und Farbsets
 wählst du genauso.
 
 Ein Element *folgt* seinem Design: Änderst du das Design, ändern sich alle
-Elemente, die es verwenden.
+Elemente, die es verwenden. **Design bearbeiten** neben dem Design öffnet
+es im Design-Editor (siehe [Ein Design bearbeiten](#editing)); der Pfad
+oben im Editor führt zurück zum Element. *Eigenes* und *Ohne* haben kein
+Design zum Bearbeiten, dort fehlt der Knopf.
 
 ## Woher ein Wert kommt {#sources}
 
@@ -97,16 +100,41 @@ Rahmen und [Farbsets](#colour-sets) wissen, was sie nehmen:
 | Dritter Akzent | eine dritte Hervorhebung (folgt dem zweiten Akzent, bis du ihn setzt) |
 | Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
 
-Der Theme-Editor zeigt alle; die blasseren sind in diesem Theme nicht
-gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
-Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
-einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
+Der Theme-Editor zeigt alle unter **Theme-Werte**: die ersten neun, dann
+**6 weitere Standardfarben**, das klappt den Rest auf. Solange ein
+[Farbset](#colour-sets) ihnen ihre Werte gibt – das Standard-Set des
+Themes oder das des nächsten Themes –, stehen sie dort so, wie das Set sie
+hat, nur zum Ansehen, unter *Aus dem Farbset …*: Ändern kannst du sie im
+Set, das **Bearbeiten ›** öffnet. Nur ein Projekt ganz ohne Farbset nutzt
+die eigenen Standardfarben des Themes; dann bearbeitest du sie direkt
+dort. Die blasseren sind in diesem Theme nicht gesetzt. Die abgeleiteten (Zeile, Text auf dem
+Rahmen, Linie, Gedämpfter Text, Text auf dem Akzent, Leere Leiste) folgen
+einer Formel, bis du ihnen einen Wert gibst; der Zurücksetzen-Knopf
+daneben holt die Formel zurück. Die eigenen Werte des Themes, die keine
+Standardfarben sind, stehen getrennt unter **Eigene Werte**; dort fügst du
+auch neue hinzu.
 
 ### Farbsets {#colour-sets}
 
 Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
 Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
 alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Design → Farbset** unter einem Theme im Designs-Dock; seine Karte zeigt seine Farben.
+
+Überall, wo du ein Farbset wählst – unter **Farben** eines Elements oder
+eines Designs, beim **Farbset** und **Ersatzset** des Themes, bei **Ohne
+Bild** eines Sets –, erscheint jedes Set als Streifen seiner Farben.
+**Geerbt** (oder **Keine Vorgabe**, **Ersatzset des Themes**) zeigt den
+Streifen des Sets, für das es gerade steht, mit *jetzt …* und seinem
+Namen. Am Ende der Liste steht **+ Neues Farbset …**: Es legt ein neues
+Set an (Harmonie, Standard-Regler), wählt es gleich dort und öffnet es im
+Design-Editor – alles in einem Schritt, den ein Rückgängig zurücknimmt.
+Von einem Element aus kommt das neue Set in dein eigenes Theme, von einem
+Design, Theme oder Set aus in dessen Theme.
+
+Unter seinem Namen zeigt ein Farbset, wo es verwendet wird: wie viele Elemente
+(Gruppen, Szenen) und Designs es wählen und bei welchen Themes es das
+Standard- oder Ersatzset ist. Elemente, die es nur erben, zählen nicht
+mit.
 
 Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 
@@ -158,8 +186,8 @@ hat.
 2. das, das sein Design nennt (der Design-Editor, unter **Farben**),
 3. das seiner Gruppe, dann das der Szene (ihre Eigenschaften, unter
    **Farben**),
-4. das Standard-**Farbset** des Themes (das Theme-Panel, unter
-   *Standards*).
+4. das Standard-**Farbset** des Themes (das Theme-Panel, unter *Farben
+   dieses Themes*).
 
 So kann eine Szene dem Song folgen, während andere Szenen die Farben des
 Themes behalten: Gib dieser Szene ein dynamisches Set. **Einzelne Farben
@@ -316,13 +344,21 @@ Auswahl auf. Rechtsklicke eines davon:
 
 ## Themes {#themes}
 
-Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
+Ein Theme hat einen Namen, **Theme-Werte**, seine **Farben** und
+**Standards**:
 
 - **Theme-Werte** sind eine gemeinsame Palette – zum Beispiel eine
   `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
   folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
+  Zuerst kommen die [Standardfarben](#colour-slots), danach die **Eigenen
+  Werte** des Themes.
+- **Farben dieses Themes** nennt das Standard-**Farbset** des Themes und
+  sein **Ersatzset** (siehe [Farbsets](#colour-sets)). Änderst du sie,
+  färben sich die Elemente, die das Theme verwenden, sofort um.
+  **Bearbeiten ›** neben dem Farbset öffnet es.
 - **Standards** legen fest, mit welchem Design neue Elemente starten. Das
-  Theme-Panel zeigt sie in drei Teilen:
+  Theme-Panel zeigt sie in drei aufklappbaren Gruppen, jede mit der Zahl
+  ihrer Zeilen:
   - **Ebenen**: Rahmen-Ebenen, Text-Ebenen und 3D-Text (siehe **Compose** →
     *Textdesigns*) und Bild-Ebenen.
   - **Rahmen an Elementen**: der Rahmen, mit dem Bilder, Videos,
@@ -346,8 +382,29 @@ wechseln** gibt ihnen das Design, das ohne dieses Theme der Standard wäre.
 
 ## Ein Design bearbeiten {#editing}
 
+Der Design-Editor öffnet sich rechts, anstelle der Eigenschaften: aus dem
+Designs-Dock oder mit **Design bearbeiten** in den Eigenschaften eines
+Elements. Der blaue Streifen oben ist der **Pfad**: das Element, von dem
+du kommst, dann jedes Design, Theme oder Farbset, das du geöffnet hast.
+Klicke einen früheren Namen, um dorthin zurückzugehen, den Namen des
+Elements, um den Editor zu schließen und wieder das Element zu zeigen,
+**←** für einen Schritt zurück und **×** (oder **Esc**) zum Schließen. In
+einem Textfeld verlässt **Esc** zuerst das Feld (oder nimmt zurück, was du
+dort getippt hast); ein zweites **Esc** schließt. Unter dem Pfad steht,
+was du bearbeitest, und sein Name.
+
+**Bearbeiten ›** neben dem **Theme** oder dem **Farbset** des Designs
+öffnet dieses Theme oder Set an derselben Stelle, einen Schritt weiter auf
+dem Pfad. Bei *Geerbt* öffnet es das Set, das das Design bekommt: von der
+Gruppe oder Szene des Elements, wenn du von einem Element kommst, sonst
+das Standard-Farbset des Themes.
+
 Ein Design hat einen Namen, das Theme, zu dem es gehört, seine **Werte**,
-seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
+seine **Variablen** und seinen **Code**, bei Rahmen-Designs mit einer
+Vorschau oben. Die Teile lassen sich auf- und zuklappen, und der Editor
+merkt sich, welche du geöffnet hast: **Werte** und **Farben** sind zuerst
+offen; **Rahmen**, **Variablen bearbeiten** und **Code** sind zuerst
+zugeklappt und sagen, was darin steckt.
 
 - Am Design gesetzte **Werte** gelten für alle Elemente, die es verwenden
   (außer ein Element setzt einen eigenen). Das Symbol vor einem Wert zeigt, ob

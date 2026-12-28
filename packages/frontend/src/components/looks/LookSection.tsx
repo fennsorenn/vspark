@@ -18,6 +18,7 @@ import { useEffectiveLook } from './LookView';
 import { HelpButton } from '../../help/HelpButton';
 import { useFold } from '../../lib/folds';
 import { useConfirm } from '../DialogProvider';
+import { useEditorStore, type LookOrigin } from '../../store/editorStore';
 
 const area: React.CSSProperties = {
   width: '100%',
@@ -77,6 +78,7 @@ export function LookSection({
   onSaveAsLook,
   fromLook,
   lookOverride,
+  origin,
 }: {
   kind: string;
   lookRef: LookRef | undefined;
@@ -101,6 +103,9 @@ export function LookSection({
   /** Draw `lookRef` with this look (a frame carrying its element's look's
    *  values). */
   lookOverride?: Look;
+  /** The element this section belongs to: "Edit look" opens the look
+   *  editor with it as the start of the trail (LOOKS-1). */
+  origin?: LookOrigin;
 }) {
   const { t } = useTranslation('looks');
   const eff = useEffectiveLook(lookRef, own, name, lookOverride);
@@ -110,6 +115,7 @@ export function LookSection({
   const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
   const confirm = useConfirm();
   const lookName = useLookName();
+  const editLook = useEditorStore((s) => s.editLook);
   /** Switch to own code (Custom) and open it. Leaving a look asks first:
    *  the element stops following it. */
   const detach = async () => {
@@ -140,6 +146,31 @@ export function LookSection({
           onNone={onNone}
           fromLook={fromLook}
         />
+        {/* Not for Custom (own code) or None: there is no look to edit.
+            A built-in look opens read-only, with Duplicate. */}
+        {eff.look && (
+          <button
+            type="button"
+            className={`vs-look-edit-look ${vsPrefix}-edit-look`}
+            title={t('editLookTip', { look: lookName(eff.look) })}
+            onClick={() =>
+              editLook({ kind: 'look', id: eff.look!.id }, origin ?? null)
+            }
+            style={{
+              flexShrink: 0,
+              background: '#2a2a2a',
+              border: '1px solid #3a3a3a',
+              color: '#bbb',
+              borderRadius: 4,
+              padding: '2px 6px',
+              fontSize: 11,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {t('editLook')}
+          </button>
+        )}
         <HelpButton topic="looks" anchor="sources" tip={t('help')} />
       </div>
       {!none && (

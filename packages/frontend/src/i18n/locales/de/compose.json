@@ -208,6 +208,8 @@
     "coloursSingle_one": "Einzelne Farben ändern (1 geändert)",
     "coloursSingle_other": "Einzelne Farben ändern ({{count}} geändert)",
     "coloursSingleHide": "Einzelne Farben ausblenden",
+    "coloursSingleHideCount_one": "Einzelne Farben ausblenden (1 geändert)",
+    "coloursSingleHideCount_other": "Einzelne Farben ausblenden ({{count}} geändert)",
     "colourSetInheritedHint": "Das Set, das sein Design nennt, sonst das seiner Gruppe oder Szene, sonst das Standard-Set des Themes",
     "blendModes": {
       "normal": "Normal",

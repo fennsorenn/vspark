@@ -58,7 +58,9 @@ describe('look editor delete confirms (U116)', () => {
 
   it('Delete look asks first; Cancel keeps it', async () => {
     confirmMock.mockResolvedValue(false);
-    useEditorStore.setState({ lookEditing: { kind: 'look', id: 'wood' } });
+    useEditorStore.setState({
+      lookEditing: { origin: null, trail: [{ kind: 'look', id: 'wood' }] },
+    });
     const { container } = renderWithProviders(<LookEditorPanel />);
     await userEvent.setup().click(container.querySelector('.vs-look-delete')!);
     expect(confirmMock).toHaveBeenCalledTimes(1);
@@ -71,7 +73,9 @@ describe('look editor delete confirms (U116)', () => {
 
   it('Delete theme asks first, naming the theme and its looks', async () => {
     confirmMock.mockResolvedValue(true);
-    useEditorStore.setState({ lookEditing: { kind: 'theme', id: 't1' } });
+    useEditorStore.setState({
+      lookEditing: { origin: null, trail: [{ kind: 'theme', id: 't1' }] },
+    });
     const { container } = renderWithProviders(<LookEditorPanel />);
     await userEvent.setup().click(container.querySelector('.vs-theme-delete')!);
     expect(confirmMock.mock.calls[0][0]).toMatchObject({

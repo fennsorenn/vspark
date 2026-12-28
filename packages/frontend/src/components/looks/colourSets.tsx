@@ -66,6 +66,31 @@ export function colourChoiceOf(
   return id || (vars && Object.keys(vars).length) ? { id, vars } : null;
 }
 
+/** The set "Inherited" stands for under element `id`: the nearest
+ *  group's or the scene's choice around it (an included scene's chain is
+ *  not followed), else null (the look's or the theme's default applies). */
+export function inheritedColourSetId(
+  id: string,
+  all: readonly ComposeLayerRecord[]
+): string | null {
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const el = byId.get(id);
+  if (!el) return null;
+  const seen = new Set<string>([el.id]);
+  let cur = el.parentId ? byId.get(el.parentId) : undefined;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const set = colourChoiceOf(cur.config)?.id;
+    if (set) return set;
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  const scene = el.rootComposeSceneId
+    ? byId.get(el.rootComposeSceneId)
+    : undefined;
+  if (!scene || seen.has(scene.id)) return null;
+  return colourChoiceOf(scene.config)?.id ?? null;
+}
+
 interface ColourChain {
   /** From the scene and groups around: applies where a look names none. */
   inherited: ColourChoice | null;

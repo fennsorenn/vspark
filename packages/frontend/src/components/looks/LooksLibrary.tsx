@@ -29,11 +29,10 @@ import {
   BUILTIN_LOOKS,
   COLOUR_SET_KIND,
   LOOK_KINDS,
-  colourSetSettingDecls,
   THEME_FILE_EXT,
   type Look,
 } from '@vspark/shared/looks';
-import { useEditorStore } from '../../store/editorStore';
+import { currentLookEntry, useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useConfirm, usePrompt } from '../DialogProvider';
 import { importTheme } from '../../mesh/themeFiles';
@@ -52,6 +51,7 @@ import {
   builtinLooksOf,
   duplicateLook,
   elementsUsingLooks,
+  newColourSetVars,
   removeLooksWithUses,
 } from '../../mesh/lookActions';
 import { useListSelection } from '../../hooks/useListSelection';
@@ -216,7 +216,7 @@ export function LooksLibrary() {
   const themes = useThemes();
   const looks = useLooks();
   const prompt = usePrompt();
-  const editing = useEditorStore((s) => s.lookEditing);
+  const editing = useEditorStore((s) => currentLookEntry(s.lookEditing));
   const editLook = useEditorStore((s) => s.editLook);
   const [dragId, setDragId] = useState<string | null>(null);
   const kindLabel = useKindLabel();
@@ -272,15 +272,13 @@ export function LooksLibrary() {
   // a new colour set as a harmonic one with the standard sliders.
   const newLook = async (themeId: string, kind: string) => {
     if (kind === COLOUR_SET_KIND) {
-      const vars = colourSetSettingDecls();
-      vars.mode = { ...vars.mode!, default: 'harmonic' };
       const set = await createLook({
         themeId,
         kind,
         name: t('dock.newLookName', { kind: kindLabel(kind) }),
         template: '',
         css: '',
-        vars,
+        vars: newColourSetVars(),
       });
       editLook({ kind: 'look', id: set.id });
       return;

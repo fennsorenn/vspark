@@ -5,7 +5,7 @@ import { pushToast } from '../../store/toastStore';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
-import { useEditorStore } from '../../store/editorStore';
+import { currentLookEntry, useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
 import {
   commitNodeCreate,
@@ -99,7 +99,7 @@ export function AssetManager() {
   // look editor (its section shows even when empty, as a drop target).
   const themes = useThemes();
   const looks = useLooks();
-  const lookEditing = useEditorStore((s) => s.lookEditing);
+  const lookEditing = useEditorStore((s) => currentLookEntry(s.lookEditing));
   const editedThemeId =
     lookEditing?.kind === 'theme'
       ? lookEditing.id

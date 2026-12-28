@@ -156,6 +156,7 @@ export function CompositeSettings({
             view={view}
             def={def}
             name={String((root as { name?: unknown } | undefined)?.name ?? '')}
+            origin={{ kind: rtype, id: rootId }}
           />
         ) : (
           <SettingRow

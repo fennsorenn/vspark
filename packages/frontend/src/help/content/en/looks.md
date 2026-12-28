@@ -17,7 +17,10 @@ search field to narrow the tiles, and **Enter** takes the first one; the
 a theme's defaults and colour sets are picked the same way.
 
 An element *follows* its look: change the look, and every element using it
-changes too.
+changes too. **Edit look** next to the look opens it in the look editor
+(see [Editing a look](#editing)); the trail at the top of the editor leads
+back to the element. Custom and None have no look to edit, so the button
+is not shown for them.
 
 ## Where a value comes from {#sources}
 
@@ -91,16 +94,38 @@ and [colour sets](#colour-sets) all know what to use:
 | Third accent | a third highlight (follows Second accent until you set it) |
 | Empty bar | the empty part of a bar (Text, see-through) |
 
-The theme editor lists all of them; the paler ones are not set in this
-theme. The derived ones (Row, Text on frame, Line, Muted text, Text on
-accent, Empty bar) follow a formula until you give them a value; the
-reset button next to one brings the formula back.
+The theme editor lists all of them under **Theme values**: the first nine,
+then **6 more standard colours**, which unfolds the rest. As long as a
+[colour set](#colour-sets) gives them their values — the theme's default
+set, or the next theme's — they are shown as that set has them, read-only,
+under *From colour set …*: you change them in the set, which **Edit ›**
+opens. Only a project without any colour set uses the theme's own standard
+colours; then you edit them right there. The paler ones are not set in
+this theme. The derived ones (Row, Text on frame, Line,
+Muted text, Text on accent, Empty bar) follow a formula until you give
+them a value; the reset button next to one brings the formula back. The
+theme's own values, the ones that are not standard colours, are listed
+apart under **Own values**, where you also add new ones.
 
 ### Colour sets {#colour-sets}
 
 A **colour set** gives the [standard colours](#colour-slots) their values.
 Every theme has one as its default; looks follow it, so changing the set
 recolours everything of the theme, frames included. Add one with **+ Look → Colour set** under a theme in the Looks dock; its card shows its colours.
+
+Wherever you pick a colour set — an element's **Colours**, a look's
+**Colours**, the theme's **Colour set** and **Fallback set**, a set's
+**Without picture** — each set is drawn as a strip of its colours.
+**Inherited** (or **No say**, **Theme's fallback set**) shows the strip of
+the set it stands for right now, with *now …* and its name. The list ends
+with **+ New colour set…**: it makes a new set (Harmony, standard
+sliders), picks it right there and opens it in the look editor, all in
+one step that one undo takes back. From an element the new set goes into
+your own theme; from a look, a theme or a set into that one's theme.
+
+Under its name, a colour set says what uses it: how many elements (groups,
+scenes) and looks pick it, and which themes have it as their default or
+fallback set. Elements that only inherit it are not counted.
 
 A set picks its colours one of three ways (**Colours**):
 
@@ -149,7 +174,8 @@ it has right now.
 1. the element's own (its properties, under **Colours**),
 2. the one its look names (the look editor, under **Colours**),
 3. its group's, then the scene's (their properties, under **Colours**),
-4. the theme's default **Colour set** (the theme panel, under *Defaults*).
+4. the theme's default **Colour set** (the theme panel, under *Colours of
+   this theme*).
 
 So one scene can follow the song while other scenes keep the theme's
 colours: give that scene a dynamic set. **Change single colours** on an
@@ -294,13 +320,18 @@ a range, **Ctrl+A** for all; **Esc** clears. Right-click one of them:
 
 ## Themes {#themes}
 
-A theme has a name, **theme values** and **defaults**:
+A theme has a name, **theme values**, its **colours** and **defaults**:
 
 - **Theme values** are a shared palette — for example an `accent` colour or
   a `font`. A look of the theme can follow a theme value; change it once and
-  every look following it changes.
+  every look following it changes. The [standard colours](#colour-slots)
+  come first, the theme's **Own values** after them.
+- **Colours of this theme** names the theme's default **Colour set** and
+  its **Fallback set** (see [Colour sets](#colour-sets)). Changing them
+  recolours the elements that use the theme right away. **Edit ›** next to
+  the colour set opens it.
 - **Defaults** say which look new elements start with. The theme panel
-  lists them in three parts:
+  lists them in three foldable groups, each with how many rows it has:
   - **Layers**: frame layers, text layers and 3D text (see **Compose** →
     *Text looks*), and image layers.
   - **Frames on elements**: the frame that images, videos, camera views,
@@ -324,8 +355,26 @@ look that would be the default without this theme.
 
 ## Editing a look {#editing}
 
+The look editor opens on the right, in place of the properties: from the
+Looks dock, or with **Edit look** in an element's properties. The blue
+strip at the top is the **trail**: the element you came from, then each
+look, theme or colour set you opened. Click an earlier name to go back to
+it, the element's name to close the editor and show that element again,
+**←** to go one step back, and **×** (or **Esc**) to close. In a text
+field, **Esc** first leaves the field (or undoes what you typed there);
+press it again to close. Under the trail you see what you are editing and
+its name.
+
+**Edit ›** next to the look's **Theme** or its **Colour set** opens that
+theme or set in the same place, one step further along the trail. On
+*Inherited* it opens the set the look gets: from the element's group or
+scene when you came from an element, else the theme's default set.
+
 A look has a name, the theme it belongs to, its **values**, its
-**variables** and its **code**, with a preview at the top.
+**variables** and its **code**, with a preview at the top for frame looks.
+The parts fold, and the editor remembers which ones you opened: **Values**
+and **Colours** start open; **Frame**, **Edit variables** and **Code**
+start folded and say what is inside them.
 
 - **Values** set on the look apply to every element using it (unless an
   element sets its own). The icon in front of a value shows whether it comes

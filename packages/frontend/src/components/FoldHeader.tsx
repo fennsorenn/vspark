@@ -9,6 +9,12 @@ interface FoldHeaderProps {
   onToggle: () => void;
   /** Shown after the title in brackets, e.g. the number of items inside. */
   count?: number;
+  /** A short note after the title (e.g. the current choice inside), shown
+   *  while the section is closed. */
+  summary?: ReactNode;
+  /** `section` (default): a panel section header, upper case with a top
+   *  rule. `group`: a lighter sub-group header inside a section. */
+  variant?: 'section' | 'group';
   /** A HelpButton or similar, placed after the title, outside the toggle. */
   help?: ReactNode;
   /** A control on the right (e.g. a MenuButton or "+ Add"), outside the toggle. */
@@ -29,6 +35,8 @@ export function FoldHeader({
   open,
   onToggle,
   count,
+  summary,
+  variant = 'section',
   help,
   action,
   controls,
@@ -36,7 +44,10 @@ export function FoldHeader({
   style,
 }: FoldHeaderProps) {
   return (
-    <div className="ui-fold" style={style}>
+    <div
+      className={variant === 'group' ? 'ui-fold ui-fold-group' : 'ui-fold'}
+      style={style}
+    >
       <button
         type="button"
         className={`ui-fold-btn${className ? ` ${className}` : ''}`}
@@ -49,6 +60,9 @@ export function FoldHeader({
         </span>
         <span>{title}</span>
         {count != null && <span className="ui-fold-count">({count})</span>}
+        {summary != null && !open && (
+          <span className="ui-fold-summary">{summary}</span>
+        )}
       </button>
       {help}
       {action}

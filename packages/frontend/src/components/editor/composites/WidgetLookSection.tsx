@@ -13,6 +13,7 @@ import {
 } from '@vspark/shared/composites';
 import { widgetLookSite, type LookRef } from '@vspark/shared/looks';
 import { LookSection } from '../../looks/LookSection';
+import type { LookOrigin } from '../../../store/editorStore';
 import { useLooks } from '../../../mesh/looks';
 import { saveAsLook } from '../../../mesh/lookActions';
 import { pickedLook } from '../composeFrame';
@@ -53,11 +54,14 @@ export function WidgetLookSection({
   view,
   def,
   name,
+  origin,
 }: {
   view: CompositeView;
   def: CompositeTypeDef;
   /** The widget's name (`{name}` in text values). */
   name: string;
+  /** The widget's root, where "Edit look" leads back to. */
+  origin?: LookOrigin;
 }) {
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
@@ -75,6 +79,7 @@ export function WidgetLookSection({
       own={w.own}
       name={name}
       vsPrefix="vs-widget"
+      origin={origin}
       onPick={(id) => {
         const r = pickedLook(w.ref, w.own, id, looks);
         commitSettingWrites([

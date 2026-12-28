@@ -4,14 +4,30 @@
  * looks can follow) and per-kind defaults — or a look — its name, theme,
  * values, variables and code, with a live preview. Built-in looks are shown
  * read-only, with Duplicate.
+ *
+ * A trail header leads back: the element it was opened from ("Edit look"),
+ * then each theme, look or colour set opened with "Edit ›" (ux-layout plan,
+ * LOOKS-2/3). Escape closes it while focus is inside it (as built: like the
+ * long-lived windows of plan decision 64 (a), so the compose view keeps its
+ * keys while you work there). The sections fold (LOOKS-4/5).
  */
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Download, Trash2, X } from 'lucide-react';
 import {
   compatible,
   findFrameLook,
   COLOUR_SET_KIND,
+  COLOURS_DEFAULT,
+  COLOR_SLOTS,
+  colourSets,
+  themeColourSetId,
   findLook,
   orderedVars,
   discoverVars,
@@ -26,7 +42,12 @@ import {
   type VarValue,
   type VarDecls,
 } from '@vspark/shared/looks';
-import { useEditorStore } from '../../store/editorStore';
+import {
+  currentLookEntry,
+  useEditorStore,
+  type LookEntry,
+  type LookOrigin,
+} from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useChoose, useConfirm } from '../DialogProvider';
 import { exportTheme } from '../../mesh/themeFiles';
@@ -48,8 +69,10 @@ import {
   ensureOwnTheme,
 } from '../../mesh/looks';
 import {
+  colourSetUses,
   duplicateLook,
   elementsUsingLooks,
+  type ColourSetUses,
   removeLooksWithUses,
   type LookUse,
   type RemoveChoice,
@@ -63,11 +86,21 @@ import {
   useLookName,
 } from './LookPicker';
 import { LookChooser } from './LookChooser';
-import { ThemeDefaults } from './ThemeDefaults';
+import { ThemeColours, ThemeDefaults } from './ThemeDefaults';
 import { ColourSetEditor } from './ColourSetEditor';
-import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
-import { useComposeLayers } from '../../mesh/compose';
-import { useFold } from '../../lib/folds';
+import {
+  SET_INHERITED,
+  useColourSetItems,
+  useInheritedItem,
+  useNewColourSetAction,
+} from './ColourSetSection';
+import { inheritedColourSetId, useSetThumbnailColours } from './colourSets';
+import { EditLink } from './EditLink';
+import { useComposeAll, useComposeLayers } from '../../mesh/compose';
+import { useSceneNodes } from '../../mesh/nodes';
+import { isTypingTarget } from '../../lib/keys';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { FoldSection } from '../FoldHeader';
 
 const VAR_TYPES: VarType[] = [
   'color',
@@ -91,14 +124,19 @@ const shell: CSSProperties = {
   color: '#e0e0e0',
   fontSize: 12,
 };
-const section: CSSProperties = {
+/** A FoldSection header spanning the panel's padding. */
+const foldStyle: CSSProperties = { margin: '10px -16px 4px' };
+/** A FoldSection `group` inside a section. */
+const groupStyle: CSSProperties = { marginTop: 4 };
+/** A small label above a field inside a section (CSS, Template). */
+const subLabel: CSSProperties = {
   fontSize: 11,
-  fontWeight: 700,
-  color: '#9aa',
-  textTransform: 'uppercase',
-  letterSpacing: '.05em',
-  margin: '14px 0 6px',
+  color: '#999',
+  margin: '4px 0',
 };
+/** How many standard colours the theme editor shows before "N more". */
+const SLOTS_SHOWN = 9;
+const SLOT_INDEX = new Map(COLOR_SLOTS.map((sl, i) => [sl.key, i]));
 const row: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -148,6 +186,13 @@ function Code({
       readOnly={readOnly}
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && draft !== null && draft !== value) {
+          // Handled here: the editor around the field stays open.
+          e.preventDefault();
+          setDraft(null);
+        }
+      }}
       onBlur={() => {
         if (draft !== null && draft !== value) onCommit?.(draft);
         setDraft(null);
@@ -300,27 +345,189 @@ const newDecl = (type: VarType, order: number): VarDecl => ({
   ...(type === 'enum' ? { options: [] } : {}),
 });
 
-function Header({
-  title,
-  onClose,
-  help,
-}: {
-  title: string;
-  onClose: () => void;
-  help: ReactNode;
-}) {
+/** The name of the element the editor was opened from, if it still
+ *  exists. */
+function useOriginName(origin: LookOrigin | null): string | null {
+  const layers = useComposeAll();
+  const nodes = useSceneNodes();
+  if (!origin) return null;
+  if (origin.kind === 'compose_layer')
+    return layers.find((l) => l.id === origin.id)?.name ?? null;
+  return nodes.find((n) => n.id === origin.id)?.name ?? null;
+}
+
+/** The blue strip on top: ← one step back, the trail (the element, then
+ *  each theme, look or colour set opened; the current one plain), an Esc
+ *  hint and ×. */
+function TrailHeader() {
   const { t } = useTranslation('looks');
+  const editing = useEditorStore((s) => s.lookEditing);
+  const editLook = useEditorStore((s) => s.editLook);
+  const back = useEditorStore((s) => s.lookEditBack);
+  const goTo = useEditorStore((s) => s.lookEditTo);
+  const themes = useThemes();
+  const looks = useLooks();
+  const lookName = useLookName();
+  const origin = editing?.origin ?? null;
+  const originName = useOriginName(origin);
+  const trail = editing?.trail ?? [];
+  const nameOf = (e: LookEntry): string => {
+    if (e.kind === 'theme')
+      return (
+        themes.find((th) => th.id === e.id)?.name ?? t('editor.trail.gone')
+      );
+    const l = findLook(e.id, looks);
+    return l ? lookName(l) : t('editor.trail.gone');
+  };
+  /** Back to the element: close and show its Properties (selecting it
+   *  again if the selection moved meanwhile). An element removed meanwhile
+   *  is not selected: the editor just closes. */
+  const toOrigin = () => {
+    if (!origin) return;
+    if (originName === null) {
+      editLook(null);
+      return;
+    }
+    const st = useEditorStore.getState();
+    if (origin.kind === 'compose_layer') {
+      if (st.selectedComposeLayerId !== origin.id)
+        st.selectComposeLayer(origin.id);
+      else editLook(null);
+    } else if (st.selectedNodeId !== origin.id) st.selectNode(origin.id);
+    else editLook(null);
+  };
+  const plain: CSSProperties = {
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    font: 'inherit',
+    color: '#bcd6ff',
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    textUnderlineOffset: 2,
+    overflowWrap: 'anywhere',
+    textAlign: 'left',
+  };
+  const sep = (
+    <span aria-hidden="true" style={{ color: '#7fa3d9' }}>
+      ›
+    </span>
+  );
+  const iconBtn: CSSProperties = {
+    background: 'none',
+    border: 'none',
+    color: '#dbe8ff',
+    padding: 2,
+    display: 'flex',
+    cursor: 'pointer',
+    flexShrink: 0,
+  };
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{title}</span>
-      {help}
+    <div
+      className="vs-look-trail"
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 6,
+        padding: '6px 10px',
+        background: '#1d3a63',
+        borderBottom: '1px solid #2c5288',
+        fontSize: 12,
+      }}
+    >
+      <button
+        type="button"
+        className="vs-look-editor-back"
+        title={t('editor.trail.back')}
+        aria-label={t('editor.trail.back')}
+        onClick={back}
+        style={iconBtn}
+      >
+        <ArrowLeft size={14} />
+      </button>
+      <nav
+        aria-label={t('editor.trail.label')}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '2px 5px',
+          lineHeight: '18px',
+        }}
+      >
+        {origin && (
+          <>
+            <button
+              type="button"
+              className="vs-look-trail-origin"
+              title={t('editor.trail.originTip', {
+                name: originName ?? t('editor.trail.gone'),
+              })}
+              onClick={toOrigin}
+              style={plain}
+            >
+              {originName ?? t('editor.trail.gone')}
+            </button>
+            {sep}
+          </>
+        )}
+        {trail.map((e, i) => {
+          const last = i === trail.length - 1;
+          return (
+            <span
+              key={`${i}:${e.kind}:${e.id}`}
+              style={{ display: 'contents' }}
+            >
+              {last ? (
+                <span
+                  aria-current="page"
+                  style={{
+                    color: '#fff',
+                    fontWeight: 600,
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {nameOf(e)}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="vs-look-trail-crumb"
+                  onClick={() => goTo(i)}
+                  style={plain}
+                >
+                  {nameOf(e)}
+                </button>
+              )}
+              {!last && sep}
+            </span>
+          );
+        })}
+      </nav>
+      <span
+        title={t('editor.trail.escTip')}
+        style={{
+          flexShrink: 0,
+          fontSize: 10,
+          color: '#9fbbe6',
+          border: '1px solid #3e679f',
+          borderRadius: 3,
+          padding: '0 4px',
+          lineHeight: '16px',
+          marginTop: 1,
+        }}
+      >
+        {t('editor.trail.esc')}
+      </span>
       <button
         type="button"
         className="vs-look-editor-close"
         title={t('editor.close')}
         aria-label={t('editor.close')}
-        onClick={onClose}
-        style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+        onClick={() => editLook(null)}
+        style={iconBtn}
       >
         <X size={14} />
       </button>
@@ -328,7 +535,121 @@ function Header({
   );
 }
 
+/** Under the trail: what is being edited ("Editing look · Text"), its
+ *  name in bold, and the help for it. */
+function EditingLine({
+  kind,
+  title,
+  help,
+}: {
+  kind: string;
+  title: string;
+  help: ReactNode;
+}) {
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div
+        style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#8a9' }}
+      >
+        <span
+          className="vs-look-editing-kind"
+          style={{ flex: 1, fontSize: 11 }}
+        >
+          {kind}
+        </span>
+        {help}
+      </div>
+      <div
+        style={{
+          fontSize: 14,
+          fontWeight: 700,
+          overflowWrap: 'anywhere',
+          marginTop: 2,
+        }}
+      >
+        {title}
+      </div>
+    </div>
+  );
+}
+
 // ── Theme ───────────────────────────────────────────────────────────────────
+
+/** The standard colours as colour set `set` gives them, read-only, with
+ *  "Edit ›" to the set (U111, plan decision 48 (b)): the first nine, then
+ *  "N more" folded. */
+function SlotsFromSet({
+  set,
+  slots,
+}: {
+  set: Look;
+  slots: readonly ResolvedVar[];
+}) {
+  const { t } = useTranslation('looks');
+  const label = useVarLabel();
+  const lookName = useLookName();
+  const { colours } = useSetThumbnailColours(set);
+  const rows = (list: readonly ResolvedVar[]) =>
+    list.map((r) => {
+      const c = colours[r.key];
+      return (
+        <div key={r.key} className="vs-theme-slot-from-set" style={row}>
+          <span style={lbl}>{label(r)}</span>
+          <span
+            aria-hidden
+            style={{
+              width: 22,
+              height: 16,
+              flexShrink: 0,
+              borderRadius: 3,
+              border: '1px solid #3a3a3a',
+              background: c ?? 'transparent',
+            }}
+          />
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontFamily: 'monospace',
+              fontSize: 11,
+              color: '#999',
+            }}
+          >
+            {c ?? '—'}
+          </span>
+        </div>
+      );
+    });
+  return (
+    <>
+      <div style={{ ...row, alignItems: 'flex-start', color: '#999' }}>
+        <span className="vs-theme-slots-from" style={{ flex: 1 }}>
+          {t('editor.slotsFromSet', { name: lookName(set) })}
+        </span>
+        <EditLink
+          className="vs-theme-slots-set-edit"
+          tip={t('editor.editSetTip')}
+          target={{ kind: 'look', id: set.id }}
+        />
+      </div>
+      {rows(slots.slice(0, SLOTS_SHOWN))}
+      {slots.length > SLOTS_SHOWN && (
+        <FoldSection
+          fold="themeEditor.moreSlots"
+          variant="group"
+          className="vs-theme-more-slots"
+          title={t('editor.moreSlots', { count: slots.length - SLOTS_SHOWN })}
+          style={groupStyle}
+        >
+          {rows(slots.slice(SLOTS_SHOWN))}
+        </FoldSection>
+      )}
+    </>
+  );
+}
 
 function ThemeEditor({ theme }: { theme: Theme }) {
   const { t } = useTranslation('looks');
@@ -343,14 +664,62 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
   const resolved: ResolvedVar[] = resolveThemeVars(theme);
+  // The standard colours (by their fixed order, without their group
+  // header) apart from the theme's own values (LOOKS-5). A formula still
+  // reads all of them.
+  const slots = resolved
+    .filter((r) => SLOT_INDEX.has(r.key))
+    .sort((a, b) => SLOT_INDEX.get(a.key)! - SLOT_INDEX.get(b.key)!)
+    .map((r): ResolvedVar => {
+      const { group: _group, ...decl } = r.decl;
+      return { ...r, decl };
+    });
+  const own = resolved.filter((r) => !SLOT_INDEX.has(r.key));
+  // U111 (plan decision 48 (b)): while a colour set gives the standard
+  // colours their values — the theme's default set, else the next theme's —
+  // they show read-only from it, with "Edit ›". Without any set the
+  // theme's own values apply, so they stay editable.
+  const slotSetId = themeColourSetId(themes, COLOURS_DEFAULT, theme.id);
+  const slotSet = slotSetId
+    ? colourSets(looks).find((l) => l.id === slotSetId)
+    : undefined;
+  const vars = (rows: readonly ResolvedVar[]) => (
+    <LookVarsEditor
+      resolved={rows}
+      scopeFrom={resolved}
+      level="theme"
+      onSet={(k, v) =>
+        // A colour slot the theme does not set yet gets its declaration.
+        theme.vars[k]
+          ? setThemeField(theme.id, `vars.${k}.default`, v)
+          : setThemeField(theme.id, `vars.${k}`, {
+              ...newDecl('color', nextOrder(theme.vars)),
+              default: v,
+            })
+      }
+      onReset={(k) => setThemeField(theme.id, `vars.${k}`, null)}
+      onPreview={(k, v) =>
+        theme.vars[k] && previewThemeField(theme.id, `vars.${k}.default`, v)
+      }
+      extra={(r) =>
+        r.source !== 'theme' ? null : (
+          <button
+            type="button"
+            className="vs-theme-var-remove"
+            title={t('editor.removeVar', { name: label(r) })}
+            aria-label={t('editor.removeVar', { name: label(r) })}
+            onClick={() => setThemeField(theme.id, `vars.${r.key}`, null)}
+            style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+          >
+            <Trash2 size={12} />
+          </button>
+        )
+      }
+    />
+  );
   return (
     <>
-      <Header
-        title={t('editor.theme')}
-        onClose={() => editLook(null)}
-        help={<HelpButton topic="looks" anchor="themes" tip={t('dock.help')} />}
-      />
-      <div style={{ ...row, marginTop: 10 }}>
+      <div style={row}>
         <span style={lbl}>{t('editor.name')}</span>
         <DraftText
           className="vs-theme-name"
@@ -408,58 +777,93 @@ function ThemeEditor({ theme }: { theme: Theme }) {
         <HelpButton topic="looks" anchor="files" tip={t('files.help')} />
       </div>
 
-      <div style={section}>{t('editor.themeVars')}</div>
-      <div style={{ color: '#777', marginBottom: 6 }}>
-        {t('editor.themeVarsHint')} {t('editor.slotsHint')}
-        <HelpButton topic="looks" anchor="colour-slots" tip={t('dock.help')} />
-      </div>
-      <LookVarsEditor
-        resolved={resolved}
-        level="theme"
-        onSet={(k, v) =>
-          // A colour slot the theme does not set yet gets its declaration.
-          theme.vars[k]
-            ? setThemeField(theme.id, `vars.${k}.default`, v)
-            : setThemeField(theme.id, `vars.${k}`, {
-                ...newDecl('color', nextOrder(theme.vars)),
-                default: v,
-              })
+      <FoldSection
+        fold="themeEditor.values"
+        defaultOpen
+        className="vs-theme-values-fold"
+        title={t('editor.themeVars')}
+        help={
+          <HelpButton
+            topic="looks"
+            anchor="colour-slots"
+            tip={t('dock.help')}
+          />
         }
-        onReset={(k) => setThemeField(theme.id, `vars.${k}`, null)}
-        onPreview={(k, v) =>
-          theme.vars[k] && previewThemeField(theme.id, `vars.${k}.default`, v)
-        }
-        extra={(r) =>
-          r.source !== 'theme' ? null : (
-            <button
-              type="button"
-              className="vs-theme-var-remove"
-              title={t('editor.removeVar', { name: label(r) })}
-              aria-label={t('editor.removeVar', { name: label(r) })}
-              onClick={() => setThemeField(theme.id, `vars.${r.key}`, null)}
-              style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
-            >
-              <Trash2 size={12} />
-            </button>
-          )
-        }
-      />
-      <AddVar
-        existing={theme.vars}
-        onAdd={(key, type) =>
-          setThemeField(
-            theme.id,
-            `vars.${key}`,
-            newDecl(type, nextOrder(theme.vars))
-          )
-        }
-      />
+        style={foldStyle}
+      >
+        {slotSet ? (
+          <SlotsFromSet set={slotSet} slots={slots} />
+        ) : (
+          <>
+            <div style={{ color: '#777', marginBottom: 6 }}>
+              {t('editor.palerHint')}
+            </div>
+            {vars(slots.slice(0, SLOTS_SHOWN))}
+            {slots.length > SLOTS_SHOWN && (
+              <FoldSection
+                fold="themeEditor.moreSlots"
+                variant="group"
+                className="vs-theme-more-slots"
+                title={t('editor.moreSlots', {
+                  count: slots.length - SLOTS_SHOWN,
+                })}
+                style={groupStyle}
+              >
+                {vars(slots.slice(SLOTS_SHOWN))}
+              </FoldSection>
+            )}
+          </>
+        )}
+        <FoldSection
+          fold="themeEditor.own"
+          defaultOpen
+          variant="group"
+          className="vs-theme-own-vars"
+          title={t('editor.ownVars')}
+          style={groupStyle}
+        >
+          <div style={{ color: '#777', marginBottom: 6 }}>
+            {t('editor.themeVarsHint')}
+          </div>
+          {vars(own)}
+          <AddVar
+            existing={theme.vars}
+            onAdd={(key, type) =>
+              setThemeField(
+                theme.id,
+                `vars.${key}`,
+                newDecl(type, nextOrder(theme.vars))
+              )
+            }
+          />
+        </FoldSection>
+      </FoldSection>
 
-      <div style={section}>{t('editor.defaults')}</div>
-      <div style={{ color: '#777', marginBottom: 6 }}>
-        {t('editor.defaultsHint')}
-      </div>
-      <ThemeDefaults theme={theme} looks={looks} themes={themes} />
+      <FoldSection
+        fold="themeEditor.colours"
+        defaultOpen
+        className="vs-theme-colours-fold"
+        title={t('editor.themeColours')}
+        help={
+          <HelpButton topic="looks" anchor="colour-sets" tip={t('dock.help')} />
+        }
+        style={foldStyle}
+      >
+        <ThemeColours theme={theme} looks={looks} themes={themes} />
+      </FoldSection>
+
+      <FoldSection
+        fold="themeEditor.defaults"
+        defaultOpen
+        className="vs-theme-defaults-fold"
+        title={t('editor.defaults')}
+        style={foldStyle}
+      >
+        <div style={{ color: '#777', marginBottom: 6 }}>
+          {t('editor.defaultsHint')}
+        </div>
+        <ThemeDefaults theme={theme} looks={looks} themes={themes} />
+      </FoldSection>
 
       <div style={{ ...row, marginTop: 16 }}>
         <button
@@ -710,7 +1114,6 @@ function LookFrameEditor({ look }: { look: Look }) {
     setLookField(look.id, `frame.vars.${k}`, v);
   return (
     <>
-      <div style={section}>{t('editor.frame')}</div>
       <div style={row}>
         <span style={lbl}>{t('editor.frameLook')}</span>
         <LookChooser
@@ -752,45 +1155,94 @@ function LookFrameEditor({ look }: { look: Look }) {
 }
 
 /** The colour set a look uses (user decision 2026-12-21): the inherited one
- *  (a group's or scene's, else the theme's default), or one it names. */
+ *  (a group's or scene's, else the theme's default), or one it names.
+ *  "Edit ›" opens the named set, or the one Inherited resolves to (plan
+ *  decision 49). */
 function LookColoursEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const setItems = useColourSetItems();
+  const looks = useLooks();
+  const themes = useThemes();
+  const all = useComposeAll();
+  const origin = useEditorStore((s) => s.lookEditing?.origin ?? null);
+  const inheritedItem = useInheritedItem();
+  const newSet = useNewColourSetAction();
+  // What Inherited gives now: the set of the group or scene around the
+  // element it was opened from, else the theme's default.
+  const inherited =
+    (origin?.kind === 'compose_layer'
+      ? inheritedColourSetId(origin.id, all)
+      : null) || themeColourSetId(themes, COLOURS_DEFAULT, look.themeId);
+  const target = look.colours || inherited;
+  const exists = !!target && colourSets(looks).some((l) => l.id === target);
   return (
     <>
-      <div style={section}>{t('colourSet.lookSection')}</div>
       <div style={row}>
         <span style={lbl}>{t('colourSet.lookSet')}</span>
         <LookChooser
           className="vs-look-colour-set"
           title={t('colourSet.lookSet')}
           value={look.colours || SET_INHERITED}
+          sets
           items={[
-            {
+            inheritedItem({
               key: SET_INHERITED,
               label: t('colourSet.inherited'),
               hint: t('colourSet.lookSetTip'),
-            },
+              resolvesTo: inherited,
+            }),
             ...setItems,
+          ]}
+          actions={[
+            newSet({
+              themeId: look.themeId,
+              assign: (id) => setLookField(look.id, 'colours', id),
+            }),
           ]}
           onPick={(k) =>
             setLookField(look.id, 'colours', k === SET_INHERITED ? '' : k)
           }
+        />
+        <EditLink
+          className="vs-look-colour-set-edit"
+          tip={t('editor.editSetTip')}
+          target={exists ? { kind: 'look', id: target } : null}
         />
       </div>
     </>
   );
 }
 
+/** A colour set's usage line: "Used by 9 elements · 2 looks · default of
+ *  Kiraya Fern" (LOOKS-12). */
+function SetUsage({ uses }: { uses: ColourSetUses }) {
+  const { t } = useTranslation('looks');
+  const names = (list: readonly Theme[]) =>
+    list.map((th) => th.name).join(', ');
+  const parts = [t('editor.usedBy', { count: uses.elements })];
+  if (uses.looks) parts.push(t('editor.setUsedByLooks', { count: uses.looks }));
+  if (uses.defaultOf.length)
+    parts.push(t('editor.setDefaultOf', { names: names(uses.defaultOf) }));
+  if (uses.fallbackOf.length)
+    parts.push(t('editor.setFallbackOf', { names: names(uses.fallbackOf) }));
+  return <>{parts.join(' · ')}</>;
+}
+
+/** The copy of a built-in look just made by Duplicate: its Code section
+ *  opens once, without changing the remembered Code fold of other looks. */
+let codeOpenFor: string | null = null;
+
 function LookEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const themes = useThemes();
+  const looks = useLooks();
   const layers = useComposeLayers();
+  const all = useComposeAll();
   const editLook = useEditorStore((s) => s.editLook);
+  const replaceLookEdit = useEditorStore((s) => s.replaceLookEdit);
   const lookName = useLookName();
   const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
-  const [showDecls, setShowDecls] = useFold('lookEditor.variables', false);
   const confirm = useConfirm();
   const builtin = !look.themeId;
   const theme = themes.find((th) => th.id === look.themeId);
@@ -806,6 +1258,40 @@ function LookEditor({ look }: { look: Look }) {
   // Re-read on every layer change: "used by" follows edits elsewhere.
   void layers;
   const uses = elementsUsingLooks(new Set([look.id])).length;
+  // A colour set is used by what picks it (LOOKS-12, plan decision 53).
+  const isSet = look.kind === COLOUR_SET_KIND;
+  const setUses = isSet
+    ? colourSetUses(look.id, { layers: all, looks, themes })
+    : null;
+  const setPicks = setUses ? setUses.elements + setUses.looks : 0;
+  // Themes whose default or fallback it is: their elements change colour
+  // when it goes, so the delete confirm names them too.
+  const setThemes = setUses
+    ? [...new Set([...setUses.defaultOf, ...setUses.fallbackOf])]
+        .map((th) => th.name)
+        .join(', ')
+    : '';
+  // Folded sections say what is inside (LOOKS-4).
+  const lf = look.frame ?? null;
+  const frameTarget = lf?.look
+    ? findFrameLook(lf.look, looks, look.themeId)
+    : undefined;
+  const frameSummary = !lf
+    ? t('editor.frameNoPref')
+    : lf.look === null
+      ? t('picker.none')
+      : frameTarget
+        ? lookName(frameTarget)
+        : t('editor.frameNoPref');
+  const undeclared = Object.keys(discoverVars(look)).filter(
+    (k) => look.vars?.[k] === undefined
+  ).length;
+  const codeFold = builtin ? 'lookEditor.codeBuiltin' : 'lookEditor.code';
+  // Read once at mount (the editor is keyed by the look), then forgotten.
+  const [freshCopy] = useState(() => codeOpenFor === look.id);
+  useEffect(() => {
+    if (codeOpenFor === look.id) codeOpenFor = null;
+  }, [look.id]);
 
   const duplicate = async () => {
     const target = theme ?? (await ensureOwnTheme(t('dock.ownThemeName')));
@@ -814,19 +1300,14 @@ function LookEditor({ look }: { look: Look }) {
       target.id,
       t('editor.copyName', { name: lookName(look) })
     );
-    editLook({ kind: 'look', id: copy.id });
+    // The copy of a built-in look is made to be changed: its code opens.
+    if (builtin) codeOpenFor = copy.id;
+    replaceLookEdit({ kind: 'look', id: copy.id });
   };
 
   return (
     <>
-      <Header
-        title={builtin ? t('editor.builtinLook') : t('editor.look')}
-        onClose={() => editLook(null)}
-        help={
-          <HelpButton topic="looks" anchor="editing" tip={t('dock.help')} />
-        }
-      />
-      <div style={{ ...row, marginTop: 10 }}>
+      <div style={row}>
         <span style={lbl}>{t('editor.name')}</span>
         {builtin ? (
           <span>{lookName(look)}</span>
@@ -857,10 +1338,22 @@ function LookEditor({ look }: { look: Look }) {
               </option>
             ))}
           </select>
+          <EditLink
+            className="vs-look-theme-edit"
+            tip={t('editor.editThemeTip')}
+            target={theme ? { kind: 'theme', id: theme.id } : null}
+          />
         </div>
       )}
-      <div style={{ color: '#777', marginBottom: 6 }}>
-        {t('editor.usedBy', { count: uses })}
+      <div
+        className="vs-look-used-by"
+        style={{ color: '#777', marginBottom: 6 }}
+      >
+        {setUses ? (
+          <SetUsage uses={setUses} />
+        ) : (
+          t('editor.usedBy', { count: uses })
+        )}
       </div>
 
       {look.kind === COLOUR_SET_KIND ? (
@@ -872,64 +1365,102 @@ function LookEditor({ look }: { look: Look }) {
           {/* A widget look draws its widget's data: seen on the widget. */}
           {look.kind === 'frame' && <Preview look={look} />}
 
-          <div style={section}>{t('editor.values')}</div>
-          {builtin ? (
-            <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
-          ) : (
-            <LookVarsEditor
-              resolved={resolved}
-              level="look"
-              onSet={setValue}
-              onReset={(k) => {
-                if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
-              }}
-              onPreview={(k, v) => {
-                if (declared(k))
-                  previewLookField(look.id, `vars.${k}.value`, v);
-              }}
-            />
-          )}
+          <FoldSection
+            fold="lookEditor.values"
+            defaultOpen
+            className="vs-look-values-fold"
+            title={t('editor.values')}
+            style={foldStyle}
+          >
+            {builtin ? (
+              <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+            ) : (
+              <LookVarsEditor
+                resolved={resolved}
+                level="look"
+                onSet={setValue}
+                onReset={(k) => {
+                  if (declared(k))
+                    setLookField(look.id, `vars.${k}.value`, null);
+                }}
+                onPreview={(k, v) => {
+                  if (declared(k))
+                    previewLookField(look.id, `vars.${k}.value`, v);
+                }}
+              />
+            )}
+          </FoldSection>
 
-          {look.kind !== 'frame' && <LookFrameEditor look={look} />}
-          {!builtin && <LookColoursEditor look={look} />}
+          {look.kind !== 'frame' && (
+            <FoldSection
+              fold="lookEditor.frame"
+              className="vs-look-frame-fold"
+              title={t('editor.frame')}
+              summary={frameSummary}
+              style={foldStyle}
+            >
+              <LookFrameEditor look={look} />
+            </FoldSection>
+          )}
+          {!builtin && (
+            <FoldSection
+              fold="lookEditor.colours"
+              defaultOpen
+              className="vs-look-colours-fold"
+              title={t('colourSet.lookSection')}
+              help={
+                <HelpButton
+                  topic="looks"
+                  anchor="colour-sets"
+                  tip={t('colourSet.help')}
+                />
+              }
+              style={foldStyle}
+            >
+              <LookColoursEditor look={look} />
+            </FoldSection>
+          )}
 
           {!builtin && (
-            <>
-              <button
-                type="button"
-                className="vs-look-decls-toggle"
-                onClick={() => setShowDecls((s) => !s)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#8ab',
-                  padding: 0,
-                  margin: '8px 0',
-                  fontSize: 11,
-                  cursor: 'pointer',
-                }}
-              >
-                {showDecls ? t('editor.hideVars') : t('editor.editVars')}
-              </button>
-              {showDecls && <LookDeclarations look={look} theme={theme} />}
-            </>
+            <FoldSection
+              fold="lookEditor.variables"
+              className="vs-look-decls-toggle"
+              title={t('editor.editVars')}
+              summary={
+                undeclared
+                  ? t('editor.varsSummaryFound', { count: undeclared })
+                  : t('editor.varsSummary')
+              }
+              style={foldStyle}
+            >
+              <LookDeclarations look={look} theme={theme} />
+            </FoldSection>
           )}
 
-          <div style={section}>{t('cssLabel')}</div>
-          <Code
-            className="vs-look-editor-css"
-            value={look.css}
-            readOnly={builtin}
-            onCommit={(v) => setLookField(look.id, 'css', v)}
-          />
-          <div style={section}>{t('templateLabel')}</div>
-          <Code
-            className="vs-look-editor-template"
-            value={look.template}
-            readOnly={builtin}
-            onCommit={(v) => setLookField(look.id, 'template', v)}
-          />
-          <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
+          <FoldSection
+            fold={codeFold}
+            defaultOpen={builtin || freshCopy}
+            className="vs-look-code-fold"
+            title={t('editor.code')}
+            summary={t('editor.codeSummary')}
+            style={foldStyle}
+          >
+            <div style={subLabel}>{t('cssLabel')}</div>
+            <Code
+              className="vs-look-editor-css"
+              value={look.css}
+              readOnly={builtin}
+              onCommit={(v) => setLookField(look.id, 'css', v)}
+            />
+            <div style={subLabel}>{t('templateLabel')}</div>
+            <Code
+              className="vs-look-editor-template"
+              value={look.template}
+              readOnly={builtin}
+              onCommit={(v) => setLookField(look.id, 'template', v)}
+            />
+            <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
+          </FoldSection>
         </>
       )}
 
@@ -948,12 +1479,25 @@ function LookEditor({ look }: { look: Look }) {
             className="vs-look-delete"
             onClick={async () => {
               // Without elements using it nothing else asks: confirm like
-              // the dock's delete does.
+              // the dock's delete does. A colour set elements or looks
+              // pick says so (they lose it; the remove choice is for looks
+              // worn as code, which a set is not), and so does one a theme
+              // has as its default or fallback.
               if (
                 uses === 0 &&
                 !(await confirm({
                   title: t('selection.confirmTitle'),
-                  message: t('selection.confirmOne', { name: lookName(look) }),
+                  message: [
+                    setPicks
+                      ? t('selection.confirmSetPicked', {
+                          name: lookName(look),
+                          count: setPicks,
+                        })
+                      : t('selection.confirmOne', { name: lookName(look) }),
+                    ...(setThemes
+                      ? [t('selection.confirmSetThemes', { names: setThemes })]
+                      : []),
+                  ].join(' '),
                   confirmLabel: t('selection.confirmLabel'),
                   danger: true,
                 }))
@@ -972,31 +1516,101 @@ function LookEditor({ look }: { look: Look }) {
   );
 }
 
-/** The panel: whatever `lookEditing` names (or nothing, when it is gone). */
+/** The panel: whatever the trail's current entry names (or nothing, when
+ *  it is gone), under the trail header. */
 export function LookEditorPanel() {
   const { t } = useTranslation('looks');
   const editing = useEditorStore((s) => s.lookEditing);
   const editLook = useEditorStore((s) => s.editLook);
   const themes = useThemes();
   const looks = useLooks();
+  const lookName = useLookName();
+  const kindLabel = useKindLabel();
+  const current = currentLookEntry(editing);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Escape closes the editor while focus is inside it; in a text field it
+  // first leaves the field (a second Escape closes).
+  const [inside, setInside] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onIn = (e: FocusEvent) => setInside(el.contains(e.target as Node));
+    const onOut = (e: FocusEvent) =>
+      setInside(!!e.relatedTarget && el.contains(e.relatedTarget as Node));
+    el.addEventListener('focusin', onIn);
+    el.addEventListener('focusout', onOut);
+    return () => {
+      el.removeEventListener('focusin', onIn);
+      el.removeEventListener('focusout', onOut);
+    };
+  }, []);
+  useEscapeKey(() => {
+    const a = document.activeElement;
+    if (a && a !== ref.current && isTypingTarget(a)) {
+      ref.current?.focus({ preventScroll: true });
+      return;
+    }
+    editLook(null);
+  }, inside);
+  // What opened it ("Edit look", "Edit ›") is gone from the page: take
+  // focus, so Escape and the keyboard work here. Opened from the dock,
+  // focus stays there.
+  const currentKey = current ? `${current.kind}:${current.id}` : '';
+  useEffect(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body) ref.current?.focus({ preventScroll: true });
+  }, [currentKey]);
+
   let body: ReactNode = null;
-  if (editing?.kind === 'theme') {
-    const theme = themes.find((th) => th.id === editing.id);
-    if (theme) body = <ThemeEditor theme={theme} />;
-  } else if (editing?.kind === 'look') {
-    const look = findLook(editing.id, looks);
-    if (look) body = <LookEditor look={look} />;
+  let line: { kind: string; title: string; help: ReactNode } | null = null;
+  if (current?.kind === 'theme') {
+    const theme = themes.find((th) => th.id === current.id);
+    if (theme) {
+      body = <ThemeEditor key={theme.id} theme={theme} />;
+      line = {
+        kind: t('editor.trail.editingTheme'),
+        title: theme.name,
+        help: <HelpButton topic="looks" anchor="themes" tip={t('dock.help')} />,
+      };
+    }
+  } else if (current?.kind === 'look') {
+    const look = findLook(current.id, looks);
+    if (look) {
+      body = <LookEditor key={look.id} look={look} />;
+      const set = look.kind === COLOUR_SET_KIND;
+      line = {
+        kind: set
+          ? t('editor.trail.editingSet')
+          : !look.themeId
+            ? t('editor.trail.editingBuiltin', { kind: kindLabel(look.kind) })
+            : t('editor.trail.editingLook', { kind: kindLabel(look.kind) }),
+        title: lookName(look),
+        help: (
+          <HelpButton
+            topic="looks"
+            anchor={set ? 'colour-sets' : 'editing'}
+            tip={t('dock.help')}
+          />
+        ),
+      };
+    }
   }
   return (
-    <div className="vs-look-editor" style={shell}>
-      <div style={{ padding: '14px 16px' }}>
-        {body ?? (
-          <Header
-            title={t('editor.gone')}
-            onClose={() => editLook(null)}
-            help={null}
-          />
+    <div
+      ref={ref}
+      tabIndex={-1}
+      className="vs-look-editor"
+      style={{ ...shell, outline: 'none' }}
+    >
+      <TrailHeader />
+      <div style={{ padding: '10px 16px 14px' }}>
+        {line ? (
+          <EditingLine {...line} />
+        ) : (
+          <EditingLine kind="" title={t('editor.gone')} help={null} />
         )}
+        {body}
       </div>
     </div>
   );

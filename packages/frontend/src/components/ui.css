@@ -99,6 +99,27 @@
   font-weight: 400;
   color: #8a8a8a;
 }
+.ui-fold-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #8a8a8a;
+}
+/* A sub-group inside a section: no rule, sentence case, less padding. */
+.ui-fold-group {
+  border-top: 0;
+  padding-right: 0;
+}
+.ui-fold-group .ui-fold-btn {
+  padding: 4px 0;
+  color: #8a9;
+  letter-spacing: 0;
+  text-transform: none;
+}
 
 /* MenuButton: a small icon button that opens a menu. */
 .ui-menu-btn {
