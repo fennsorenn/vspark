@@ -7,7 +7,9 @@
  */
 import { useTranslation } from 'react-i18next';
 
-export function CompositeTag() {
+/** `block`: the tag on its own line under a label (the create palette),
+ *  instead of pushed to the end of the row. */
+export function CompositeTag({ block = false }: { block?: boolean } = {}) {
   const { t } = useTranslation('composites');
   return (
     <span
@@ -23,7 +25,7 @@ export function CompositeTag() {
         textTransform: 'uppercase',
         letterSpacing: 0.4,
         flexShrink: 0,
-        marginLeft: 'auto',
+        ...(block ? {} : { marginLeft: 'auto' }),
       }}
     >
       {t('tag')}

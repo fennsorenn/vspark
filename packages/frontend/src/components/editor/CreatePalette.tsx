@@ -33,6 +33,17 @@ const tile: React.CSSProperties = {
   background: '#1e1e1e',
   border: '1px solid #2a2a2a',
   borderRadius: 6,
+  display: 'flex',
+  alignItems: 'center',
+  minWidth: 0,
+};
+
+const tileButton: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  alignSelf: 'stretch',
+  background: 'none',
+  border: 'none',
   padding: '12px 10px',
   display: 'flex',
   alignItems: 'center',
@@ -41,6 +52,7 @@ const tile: React.CSSProperties = {
   color: '#e0e0e0',
   fontSize: 13,
   textAlign: 'left',
+  font: 'inherit',
 };
 
 const hintStyle: React.CSSProperties = {
@@ -50,6 +62,16 @@ const hintStyle: React.CSSProperties = {
   paddingTop: 12,
 };
 
+interface TileHelp {
+  topic: string;
+  anchor: string;
+  tip: string;
+}
+
+/** A palette tile: a card holding the tile button (icon, label and, on its
+ *  own line under the label, the composite tag) and, for kinds that have a
+ *  help section, a ? inside the card on the right (DOCK-8). The ? can't sit
+ *  inside the tile button, so the card is a div holding both. */
 function Tile({
   icon: Icon,
   label,
@@ -58,6 +80,7 @@ function Tile({
   tileTitle,
   className,
   tag,
+  help,
 }: {
   icon: LucideIcon;
   label: string;
@@ -65,33 +88,57 @@ function Tile({
   onDragStart?: (e: React.DragEvent) => void;
   tileTitle: string;
   className?: string;
-  /** Small marker after the label (the composite tag). */
+  /** Small marker under the label (the composite tag). */
   tag?: React.ReactNode;
+  help?: TileHelp | null;
 }) {
   return (
-    <button
-      className={className}
+    <div
       style={tile}
-      draggable={!!onDragStart}
-      onDragStart={onDragStart}
-      onClick={onClick}
-      title={tileTitle}
       onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#2563eb')}
       onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#2a2a2a')}
     >
-      <span
-        style={{
-          display: 'inline-flex',
-          lineHeight: 1,
-          flexShrink: 0,
-          color: '#cfcfcf',
-        }}
+      <button
+        className={className}
+        style={tileButton}
+        draggable={!!onDragStart}
+        onDragStart={onDragStart}
+        onClick={onClick}
+        title={tileTitle}
       >
-        <Icon size={20} strokeWidth={1.75} />
-      </span>
-      <span style={{ fontWeight: 500 }}>{label}</span>
-      {tag}
-    </button>
+        <span
+          style={{
+            display: 'inline-flex',
+            lineHeight: 1,
+            flexShrink: 0,
+            color: '#cfcfcf',
+          }}
+        >
+          <Icon size={20} strokeWidth={1.75} />
+        </span>
+        <span
+          style={{
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 3,
+          }}
+        >
+          <span style={{ fontWeight: 500, lineHeight: 1.2 }}>{label}</span>
+          {tag}
+        </span>
+      </button>
+      {help && (
+        <HelpButton
+          topic={help.topic}
+          anchor={help.anchor}
+          tip={help.tip}
+          size={13}
+          style={{ marginRight: 8, flexShrink: 0 }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -140,7 +187,7 @@ export function CreatePalette() {
         icon={def.icon}
         label={t(compositeLabelKey(def), { defaultValue: def.label })}
         tileTitle={t('palette.tileTitle')}
-        tag={<CompositeTag />}
+        tag={<CompositeTag block />}
         onClick={() => void handleAddComposite(def)}
       />
     ));
@@ -219,53 +266,45 @@ export function CreatePalette() {
           </div>
           <div style={grid}>
             {NODE_KIND_DEFS.map((def) => {
-              const helpProps =
+              // Help only for the kinds that have a section (D79).
+              const help: TileHelp | null =
                 def.kind === 'avatar'
                   ? {
-                      helpTopic: 'avatar',
-                      helpAnchor: 'loading',
-                      helpTip: t('help.avatar'),
+                      topic: 'avatar',
+                      anchor: 'loading',
+                      tip: t('help.avatar'),
                     }
                   : def.kind === 'camera'
                     ? {
-                        helpTopic: 'scene',
-                        helpAnchor: 'cameras',
-                        helpTip: t('help.camera'),
+                        topic: 'scene',
+                        anchor: 'cameras',
+                        tip: t('help.camera'),
                       }
                     : def.kind === 'light'
                       ? {
-                          helpTopic: 'scene',
-                          helpAnchor: 'lights',
-                          helpTip: t('help.lights'),
+                          topic: 'scene',
+                          anchor: 'lights',
+                          tip: t('help.lights'),
                         }
                       : null;
               return (
-                <div key={def.i18nKey} style={{ position: 'relative' }}>
-                  <Tile
-                    icon={def.icon}
-                    label={t(`kinds:node.${def.i18nKey}`, {
-                      defaultValue: def.label,
-                    })}
-                    tileTitle={t('palette.tileTitle')}
-                    onClick={() => handleAddNode(def)}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = 'copy';
-                      e.dataTransfer.setData(
-                        DND_CREATE_NODE,
-                        JSON.stringify(def)
-                      );
-                    }}
-                  />
-                  {helpProps && (
-                    <HelpButton
-                      topic={helpProps.helpTopic}
-                      anchor={helpProps.helpAnchor}
-                      tip={helpProps.helpTip}
-                      size={13}
-                      style={{ position: 'absolute', top: 6, right: 6 }}
-                    />
-                  )}
-                </div>
+                <Tile
+                  key={def.i18nKey}
+                  icon={def.icon}
+                  label={t(`kinds:node.${def.i18nKey}`, {
+                    defaultValue: def.label,
+                  })}
+                  tileTitle={t('palette.tileTitle')}
+                  help={help}
+                  onClick={() => handleAddNode(def)}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData(
+                      DND_CREATE_NODE,
+                      JSON.stringify(def)
+                    );
+                  }}
+                />
               );
             })}
             {compositeTiles('scene_node')}
