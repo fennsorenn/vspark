@@ -497,7 +497,45 @@ text and frame layers are wrapped too (`LayerView`); children are wrapped in
 - `ThemeDefaults` — "Colours" part: default set (`vs-theme-default-colours`) and fallback
   set (`vs-theme-default-colours_fallback`, only non-dynamic sets offered).
 - `LooksLibrary` — "+ New look → Colour set" creates a harmonic set (`createLook` with
-  `colourSetSettingDecls`, mode harmonic); colour sets sort first among kinds.
+  `newColourSetVars()` from `mesh/lookActions.ts`, mode harmonic); colour sets sort first
+  among kinds.
+
+**Colour set choosers, usage and standard colours (UX bundle B20, as built):**
+
+- `LookChooser` takes `sets` (every choice drawn as `SetStrip.tsx`, a one-row strip of the
+  `PALETTE` colours via `useSetThumbnailColours`, with a small Dynamic tag in tiles; the
+  tile window stays, plan decision 50) and `actions` (`ChooserAction[]`, rendered below a
+  divider after the choices, not filtered by search; the window closes before
+  `onRun`). `ChooserItem.note` is grey text after the name.
+- `ColourSetSection.tsx` exports `useInheritedItem()` (an Inherited / No say / Theme's
+  fallback set choice gets the strip of the set it resolves to and `note` "now <set>")
+  and `useNewColourSetAction()` ("+ New colour set…", `vs-colour-set-new`). Choosers using
+  both: the element's Colours (resolves: its own `config.look`'s `colours` →
+  `inheritedColourSetId` → theme default; new set goes to the own theme and opens with
+  the element as trail origin), the look editor's Colours (scene/group of the origin →
+  theme default; new set in the look's theme, pushed on the trail), `ThemeColours` default
+  and fallback (No say → the topmost other theme's set; new set in that theme),
+  `ColourSetEditor`'s Without picture (theme's fallback set; the set's theme).
+- `inheritedColourSetId(layerId, all)` (in `colourSets.tsx`, moved from
+  `LookEditorPanel`) — nearest group's, then the root scene's `config.colours.id`.
+- `mesh/lookActions.ts` `newColourSetAssigned({ themeId, name, ownThemeName, assign })` —
+  inside one `meshBatch`: creates the own theme if `themeId` is null and none exists
+  (pre-generated id, so it stays synchronous), the set, and calls `assign(id)`; returns
+  `{ id, done }` (the id is in the replica at once). One undo removes all of it.
+- `colourSetUses(id, { layers, looks, themes })` — elements whose `config.colours.id`
+  names the set, non-set looks whose `colours` names it, themes naming it as default /
+  fallback (plan decision 53: picks, not inheritance). The look editor shows it for a set
+  as "Used by N elements · M looks · default of X · fallback of Y" (`vs-look-used-by`).
+  Delete still decides on `elementsUsingLooks` (look/frame refs, always 0 for a set), so a
+  set always confirms; when it is picked the confirm names the count
+  (`selection.confirmSetPicked`).
+- U111 (plan decision 48 (b)): while `themeColourSetId(themes, COLOURS_DEFAULT, theme.id)`
+  names an existing set, the theme editor's standard colours are read-only rows
+  (`SlotsFromSet`, `vs-theme-slot-from-set`) showing that set's colours, with "Edit ›"
+  (`vs-theme-slots-set-edit`); without one they stay editable as before (the theme's own
+  slot values only apply when no set resolves). Theme data and export are unchanged.
+- Tests: `test/lookEditor.colourSets.test.tsx`, `test/lookChooser.test.tsx`,
+  `test/lookActions.test.ts` (batch + undo, usage counts).
 
 **Removed:** the project-wide colour source (`look_settings` doc, `ProjectColorSource`,
 `ColorSourceSettings.tsx`; migration 067 drops the table; mesh rtype, guard, sync
@@ -515,8 +553,8 @@ the standard colours table gains Second / Third accent. Keys: `looks:colourSet.*
 
 Known limits (observed, not decisions):
 
-- `elementsUsingLooks` does not count colour-set uses; deleting a set leaves
-  "(deleted set)" choices, which fall back.
+- `elementsUsingLooks` does not count colour-set uses (`colourSetUses` does, for the
+  usage line); deleting a set leaves "(deleted set)" choices, which fall back.
 - The single-colour editor shows a dynamic set's fixed (`asStatic`) colours.
 
 ### Dynamic sets and plugin picture sources (as built)
