@@ -1540,7 +1540,7 @@ export function ComposeTree() {
             gap: 4,
           }}
         >
-          {t('tree.header')}
+          <span>{t('tree.header')}</span>
           <HelpButton
             topic="compose"
             anchor="overview"
