@@ -4,6 +4,37 @@ A **look** is a reusable design for one kind of element: frames, text,
 images, and plugin elements such as chat overlays and widgets. A **theme** is a named set of looks
 of your project, with shared values such as an accent colour or a font.
 
+## How restyling works {#restyling}
+
+```
+Themes ─ project-wide, in the order of your theme list; the top one wins
+ ├─ theme values   fonts, sizes, spacing, colours
+ └─ looks          frame, text, chat … and colour sets (one is the default)
+        │
+        ▼  an element wears a look
+Element ─ may pick another colour set, or override single colours or values
+```
+
+**A value** comes from the first of these that sets it:
+
+1. the element (a value you set on it),
+2. the look,
+3. the theme — only where the look follows a theme value.
+
+**A colour** comes from the first of these that has one:
+
+1. a single colour set on the element,
+2. the colour set the element picks,
+3. the colour set the look names,
+4. the colour set of the nearest group around the element, then of the
+   scene,
+5. the default colour set of the look's theme (or, when that theme names
+   none, of the topmost theme that does).
+
+A colour set whose colours come from a picture that isn't there yet uses
+its **Without picture** set instead, else the theme's **Fallback set** (see
+[Colour sets](#colour-sets)).
+
 ## Picking a look {#picking}
 
 An element that has looks shows its **Look** in its settings as a small

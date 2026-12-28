@@ -72,7 +72,7 @@
   "components/looks/FormulaWindow.tsx": "d98d70746a6e",
   "components/looks/LookCard.tsx": "3d8fdf664880",
   "components/looks/LookChooser.tsx": "e04d5ccad34c",
-  "components/looks/LookEditorPanel.tsx": "63bdc8aba834",
+  "components/looks/LookEditorPanel.tsx": "a7038abb55dc",
   "components/looks/LookSection.tsx": "9b07fae3f2ed",
   "components/looks/LooksLibrary.tsx": "dc1062839a8a",
   "components/looks/LookVarsEditor.tsx": "e5993a24ea97",

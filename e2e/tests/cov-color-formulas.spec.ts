@@ -55,6 +55,10 @@ test('cov-color-formulas: colours derived from other colours', async ({
   await page.locator('.vs-looks-new-theme').click();
   await answerPrompt(page, 'Derived');
   await expect(page.locator('.vs-theme-name')).toHaveValue('Derived');
+  // "How restyling works" opens the help (plan decision 52).
+  await page.locator('.vs-theme-restyling-help').click();
+  await expect(page.locator('.vs-help-window #restyling')).toBeVisible();
+  await page.locator('.vs-help-close').click();
   await addColor(page, 'brand');
   await addColor(page, 'edge');
 

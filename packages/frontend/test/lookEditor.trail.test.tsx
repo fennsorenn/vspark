@@ -423,4 +423,18 @@ describe('theme editor', () => {
       .click(container.querySelector('.vs-theme-colours-edit')!);
     expect(store().lookEditing?.trail).toEqual([theme('t1'), look('fern')]);
   });
+
+  it('the theme editor links to "How restyling works" in the help (decision 52)', async () => {
+    const { useHelpStore } = await import('../src/help/helpStore');
+    store().editLook(theme('t1'));
+    const { container } = renderWithProviders(<LookEditorPanel />);
+    const link = container.querySelector('.vs-theme-restyling-help')!;
+    expect(link.textContent).toContain('How restyling works');
+    fireEvent.click(link);
+    expect(useHelpStore.getState()).toMatchObject({
+      open: true,
+      topic: 'looks',
+      anchor: 'restyling',
+    });
+  });
 });

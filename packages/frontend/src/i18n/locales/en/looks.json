@@ -145,6 +145,8 @@
     "image": "Image"
   },
   "editor": {
+    "restyling": "How restyling works ›",
+    "restylingTip": "Themes, looks, colour sets and elements: where a value and a colour come from (opens the help)",
     "name": "Name",
     "kind": "For",
     "inTheme": "Theme",

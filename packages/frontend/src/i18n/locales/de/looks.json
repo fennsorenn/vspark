@@ -145,6 +145,8 @@
     "image": "Bild"
   },
   "editor": {
+    "restyling": "So funktioniert das Umgestalten ›",
+    "restylingTip": "Themes, Designs, Farbsets und Elemente: woher ein Wert und eine Farbe kommen (öffnet die Hilfe)",
     "name": "Name",
     "kind": "Für",
     "inTheme": "Theme",

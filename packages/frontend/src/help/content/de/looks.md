@@ -5,6 +5,38 @@ Rahmen, Text, Bilder und Plugin-Elemente wie Chat-Overlays und Widgets. Ein **Th
 eine benannte Sammlung von Designs deines Projekts mit gemeinsamen Werten, etwa
 einer Akzentfarbe oder einer Schrift.
 
+## So funktioniert das Umgestalten {#restyling}
+
+```
+Themes ─ für das ganze Projekt, in der Reihenfolge deiner Theme-Liste;
+ │       das oberste gewinnt
+ ├─ Theme-Werte   Schriften, Größen, Abstände, Farben
+ └─ Designs       Rahmen, Text, Chat … und Farbsets (eins ist der Standard)
+        │
+        ▼  ein Element trägt ein Design
+Element ─ kann ein anderes Farbset wählen oder einzelne Farben und Werte
+          überschreiben
+```
+
+**Ein Wert** kommt vom ersten dieser Orte, der ihn setzt:
+
+1. vom Element (ein Wert, den du dort gesetzt hast),
+2. vom Design,
+3. vom Theme – nur, wo das Design einem Theme-Wert folgt.
+
+**Eine Farbe** kommt vom ersten dieser Orte, der eine hat:
+
+1. eine einzelne Farbe am Element,
+2. das Farbset, das das Element wählt,
+3. das Farbset, das das Design nennt,
+4. das Farbset der nächsten Gruppe um das Element, danach das der Szene,
+5. das Standard-Farbset des Themes, zu dem das Design gehört (oder, wenn
+   dieses keins nennt, des obersten Themes, das eins nennt).
+
+Ein Farbset, dessen Farben aus einem Bild kommen, das noch nicht da ist,
+nimmt stattdessen sein Set unter **Ohne Bild**, sonst das **Ersatzset** des
+Themes (siehe [Farbsets](#colour-sets)).
+
 ## Ein Design wählen {#picking}
 
 Ein Element mit Designs zeigt sein **Design** in seinen Einstellungen als
