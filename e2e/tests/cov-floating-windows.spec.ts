@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/controlCoverage';
-import { seedProjectScene } from '../fixtures/seed';
+import { seedMediaBehavior, seedProjectScene } from '../fixtures/seed';
 
 /**
  * Control-coverage spec (UX B2): the shared FloatingWindow title bar.
@@ -24,7 +24,9 @@ test('media window: collapse, ✕ hides it, Escape inside closes it', async ({
   page,
   request,
 }) => {
-  const { projectId } = await seedProjectScene(request);
+  const { projectId, sceneId } = await seedProjectScene(request);
+  // Media only shows while the project has a lip sync or tracking behavior.
+  await seedMediaBehavior(request, sceneId);
   await page.goto(`/editor/${projectId}`);
   await waitForEditor(page);
 

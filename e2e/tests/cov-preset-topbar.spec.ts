@@ -1,5 +1,9 @@
 import { test, expect } from '../fixtures/controlCoverage';
-import { seedProjectScene, seedNode } from '../fixtures/seed';
+import {
+  seedMediaBehavior,
+  seedProjectScene,
+  seedNode,
+} from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
 
 /**
@@ -66,7 +70,9 @@ test('topbar: media and connections toggle buttons are clickable', async ({
   page,
   request,
 }) => {
-  const { projectId } = await seedProjectScene(request);
+  const { projectId, sceneId } = await seedProjectScene(request);
+  // Media only shows while the project has a lip sync or tracking behavior.
+  await seedMediaBehavior(request, sceneId);
   await page.goto(`/editor/${projectId}`);
   await waitForEditor(page);
 
@@ -154,9 +160,9 @@ test('preset save form: cancel button dismisses the modal without saving', async
 
   // Open Presets tab
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
-  await expect(
-    page.locator('text=Preset Library').first()
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('text=Preset Library').first()).toBeVisible({
+    timeout: 5_000,
+  });
 
   // Click the Save button (vs-preset-save)
   const saveBtn = page.locator('.vs-preset-save');
@@ -198,9 +204,9 @@ test('preset: save via vs-preset-save-form-confirm, delete via vs-dialog-confirm
 
   // Open Presets tab
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
-  await expect(
-    page.locator('text=Preset Library').first()
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('text=Preset Library').first()).toBeVisible({
+    timeout: 5_000,
+  });
 
   // Click Save (vs-preset-save)
   const saveBtn = page.locator('.vs-preset-save');
@@ -248,9 +254,9 @@ test('preset: save via vs-preset-save-form-confirm, delete via vs-dialog-confirm
 
   // The card's Delete asks first (U134), like the menu and the Delete key.
   await page.locator('.vs-dialog-confirm').click();
-  await expect(
-    page.getByText(presetName, { exact: false })
-  ).not.toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(presetName, { exact: false })).not.toBeVisible({
+    timeout: 10_000,
+  });
 
   // REST read-back: deletion persisted
   await expect
@@ -336,9 +342,9 @@ test('preset: copy and paste buttons are reachable with a node selected', async 
 
   // Open Presets tab
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
-  await expect(
-    page.locator('text=Preset Library').first()
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('text=Preset Library').first()).toBeVisible({
+    timeout: 5_000,
+  });
 
   // Click Copy (vs-preset-copy) — should serialize to clipboard (may fail
   // silently in headless but the button must be enabled and clickable)
