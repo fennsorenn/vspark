@@ -28,7 +28,8 @@ const KNOWN_ERRORS = new Set([
   'too_large',
 ]);
 
-function useErrorText() {
+/** The translated text of a failed `project_archive` reply. */
+export function useArchiveErrorText() {
   const { t } = useTranslation('home');
   return (reply: Pick<ProjectArchiveReply, 'error' | 'message'>) =>
     reply.error && KNOWN_ERRORS.has(reply.error)
@@ -98,7 +99,7 @@ export function ExportProjectPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation('home');
-  const errorText = useErrorText();
+  const errorText = useArchiveErrorText();
   const [data, setData] = useState(true);
   const [assets, setAssets] = useState(true);
   // Secrets are off by default (user decision 2026-12-13).
@@ -229,7 +230,7 @@ export function ImportProjectButton({
   className?: string;
 }) {
   const { t } = useTranslation('home');
-  const errorText = useErrorText();
+  const errorText = useArchiveErrorText();
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

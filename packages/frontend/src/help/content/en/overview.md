@@ -118,6 +118,24 @@ off in one of them, or keep one of the two inactive.
 
 A file from a newer vspark version can't be imported. Update vspark first.
 
+## Duplicating a project {#duplicate}
+
+To try something out without touching a project, open its card's **⋯** menu
+on the start page and choose **Duplicate**. vspark makes a full copy next to
+it, called "*name* (copy)": scenes, objects, behaviors, logic, settings, the
+asset files, and the logins and passwords too, because the copy stays on this
+computer. You can rename the copy afterwards.
+
+A big project takes a while to copy; its card shows **Duplicating…** and how
+long it has taken so far. You stay on the start page, and a notice with an
+**Open** button appears when the copy is ready.
+
+Like an imported project, the copy starts **inactive** (see
+[Active and inactive projects](#active)), so it doesn't fight the original
+over tracking ports and accounts. Switch it on when you want to use it, and
+keep the original off at the same time if both receive tracking on the same
+port.
+
 ## Colours {#colours}
 
 Every colour field shows a small swatch. A checkerboard behind it shows

@@ -136,6 +136,26 @@ die Empfänger in einem der beiden aus oder lass eines der beiden inaktiv.
 Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
 Aktualisiere vspark zuerst.
 
+## Ein Projekt duplizieren {#duplicate}
+
+Um etwas auszuprobieren, ohne ein Projekt anzufassen, öffne auf der Startseite
+das Menü **⋯** seiner Karte und wähle **Duplizieren**. vspark legt daneben eine
+vollständige Kopie mit dem Namen „*Name* (Kopie)“ an: Szenen, Objekte,
+Verhalten, Logik, Einstellungen, die Asset-Dateien und auch die Logins und
+Passwörter, denn die Kopie bleibt auf diesem Computer. Du kannst die Kopie
+danach umbenennen.
+
+Ein großes Projekt zu kopieren dauert eine Weile; seine Karte zeigt
+**Wird dupliziert…** und wie lange es schon dauert. Du bleibst auf der
+Startseite, und sobald die Kopie fertig ist, erscheint ein Hinweis mit einer
+Schaltfläche **Öffnen**.
+
+Wie ein importiertes Projekt startet die Kopie **inaktiv** (siehe
+[Aktive und inaktive Projekte](#active)), damit sie dem Original nicht
+Tracking-Ports und Konten streitig macht. Schalte sie ein, wenn du sie nutzen
+willst, und lass das Original gleichzeitig aus, wenn beide Tracking auf
+demselben Port empfangen.
+
 ## Farben {#colours}
 
 Jedes Farbfeld zeigt ein kleines Farbmuster. Ein Schachbrett dahinter scheint

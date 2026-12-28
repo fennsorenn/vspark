@@ -29,7 +29,8 @@
     "activeOff": "· off",
     "more": "More actions for {{name}}",
     "editDescription": "Edit description…",
-    "deleteProject": "Delete project…"
+    "deleteProject": "Delete project…",
+    "duplicate": "Duplicate"
   },
   "confirm": {
     "delete": "Delete project \"{{name}}\"? This cannot be undone."
@@ -41,7 +42,8 @@
   "help": {
     "overview": "Learn how vspark projects work and how to get started.",
     "archive": "How project export and import work.",
-    "active": "What active and inactive projects are."
+    "active": "What active and inactive projects are.",
+    "duplicate": "What a duplicate contains and why it starts inactive."
   },
   "defaultSceneName": "Main Scene",
   "archive": {
@@ -94,5 +96,12 @@
     "nameHint": "Click to rename",
     "descriptionHint": "Click to edit the description",
     "addDescription": "Add a description"
+  },
+  "duplicate": {
+    "copyName": "{{name}} (copy)",
+    "busy": "Duplicating…",
+    "busyFor": "Duplicating… {{seconds}} s",
+    "done": "Duplicated as “{{name}}”. The copy starts inactive.",
+    "failed": "Couldn’t duplicate the project. {{reason}}"
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { notifyError } from '../lib/notify';
 import { EditableName } from '../components/EditableName';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +23,9 @@ import { useConfirm } from '../components/DialogProvider';
 import {
   ExportProjectPanel,
   ImportProjectButton,
+  useArchiveErrorText,
 } from '../components/ProjectArchive';
+import { duplicateProject } from '../mesh/projectArchive';
 
 export function Home() {
   const navigate = useNavigate();
@@ -45,6 +47,12 @@ export function Home() {
     projectId?: string;
   } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  // Projects being copied (the server packs and unpacks the whole project,
+  // which takes a while for a big one).
+  const [duplicating, setDuplicating] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  const archiveErrorText = useArchiveErrorText();
   // The card's name or description being edited in place.
   const [editing, setEditing] = useState<{
     id: string;
@@ -115,6 +123,42 @@ export function Home() {
       await deleteProject(id);
     } catch (e: unknown) {
       notifyError(t('error.deleteFailed'), e);
+    }
+  };
+
+  // The copy stays on Home: a notice names it and offers to open it.
+  const handleDuplicate = async (id: string, name: string) => {
+    if (duplicating.has(id)) return;
+    setDuplicating((cur) => new Set(cur).add(id));
+    try {
+      const reply = await duplicateProject(
+        id,
+        t('duplicate.copyName', { name })
+      );
+      if (reply.ok && reply.projectId)
+        setNotice({
+          message: t('duplicate.done', { name: reply.projectName ?? '' }),
+          projectId: reply.projectId,
+        });
+      else
+        notifyError(
+          t('duplicate.failed', { reason: archiveErrorText(reply) }),
+          reply.message
+        );
+    } catch (e: unknown) {
+      notifyError(
+        t('duplicate.failed', {
+          reason: archiveErrorText({
+            message: e instanceof Error ? e.message : String(e),
+          }),
+        })
+      );
+    } finally {
+      setDuplicating((cur) => {
+        const next = new Set(cur);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -417,6 +461,13 @@ export function Home() {
                         onClick: () =>
                           setEditing({ id: p.id, field: 'description' }),
                       },
+                      {
+                        kind: 'item',
+                        label: t('card.duplicate'),
+                        className: 'vs-project-menu-duplicate',
+                        disabled: duplicating.has(p.id),
+                        onClick: () => void handleDuplicate(p.id, p.name),
+                      },
                       { kind: 'divider' },
                       {
                         kind: 'item',
@@ -507,6 +558,27 @@ export function Home() {
                     {t('card.export')}
                   </button>
                 </div>
+                {duplicating.has(p.id) && (
+                  <div
+                    className="vs-project-duplicating"
+                    role="status"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      color: '#aaa',
+                    }}
+                  >
+                    <DuplicatingText />
+                    <HelpButton
+                      topic="overview"
+                      anchor="duplicate"
+                      tip={t('help.duplicate')}
+                      size={12}
+                    />
+                  </div>
+                )}
                 {exporting === p.id && (
                   <ExportProjectPanel
                     project={p}
@@ -520,5 +592,25 @@ export function Home() {
       </div>
       <HelpWindow />
     </div>
+  );
+}
+
+/** "Duplicating…", then the seconds it has taken so far: the server gives no
+ *  percentage, but a big project should visibly still be working. */
+function DuplicatingText() {
+  const { t } = useTranslation('home');
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      1000
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span style={{ flex: 1, minWidth: 0 }}>
+      {seconds < 3 ? t('duplicate.busy') : t('duplicate.busyFor', { seconds })}
+    </span>
   );
 }

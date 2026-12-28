@@ -29,7 +29,8 @@
     "activeOff": "· aus",
     "more": "Weitere Aktionen für {{name}}",
     "editDescription": "Beschreibung bearbeiten…",
-    "deleteProject": "Projekt löschen…"
+    "deleteProject": "Projekt löschen…",
+    "duplicate": "Duplizieren"
   },
   "confirm": {
     "delete": "Projekt „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden."
@@ -41,7 +42,8 @@
   "help": {
     "overview": "Erfahre, wie vspark-Projekte funktionieren und wie du loslegen kannst.",
     "archive": "So funktionieren Export und Import von Projekten.",
-    "active": "Was aktive und inaktive Projekte sind."
+    "active": "Was aktive und inaktive Projekte sind.",
+    "duplicate": "Was ein Duplikat enthält und warum es inaktiv startet."
   },
   "defaultSceneName": "Hauptszene",
   "archive": {
@@ -94,5 +96,12 @@
     "nameHint": "Zum Umbenennen klicken",
     "descriptionHint": "Zum Bearbeiten der Beschreibung klicken",
     "addDescription": "Beschreibung hinzufügen"
+  },
+  "duplicate": {
+    "copyName": "{{name}} (Kopie)",
+    "busy": "Wird dupliziert…",
+    "busyFor": "Wird dupliziert… {{seconds}} s",
+    "done": "Als „{{name}}“ dupliziert. Die Kopie startet inaktiv.",
+    "failed": "Projekt konnte nicht dupliziert werden. {{reason}}"
   }
 }
