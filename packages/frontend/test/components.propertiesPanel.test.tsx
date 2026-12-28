@@ -11,9 +11,12 @@ import { useEditorStore, type StageObject } from '../src/store/editorStore';
 
 // PropertiesPanel pulls in network + media + 3D-adjacent modules; stub the ones
 // that aren't relevant to rendering a plain node's inspector.
-vi.mock('../src/api/client', () => ({
+vi.mock('../src/api/client', async (importOriginal) => ({
   // any api.* call resolves to a no-op promise
   api: new Proxy({}, { get: () => () => Promise.resolve({}) }),
+  // Logic documents → records (the node inspector reads the open graph).
+  mapLogic: (await importOriginal<typeof import('../src/api/client')>())
+    .mapLogic,
   fireSignalEvent: vi.fn(),
   updateScene: vi.fn(),
 }));
@@ -136,6 +139,37 @@ describe('PropertiesPanel — selection branches', () => {
     seed({ leftTab: 'graphs', activeLogicId: null });
     renderWithProviders(<PropertiesPanel />);
     expect(screen.getByText(tp('emptyState.graphsTabNoGraph'))).toBeTruthy();
+  });
+
+  it('graphs tab: one selected logic node shows the node inspector', () => {
+    seed({ leftTab: 'graphs', activeLogicId: 'g1' });
+    testPeer()
+      .collection('logic')
+      .create({
+        id: 'g1',
+        ownerKind: 'project',
+        ownerId: 'proj-1',
+        name: 'Hug',
+        enabled: true,
+        descriptor: {
+          id: 'g1',
+          label: 'Hug',
+          readonly: false,
+          nodes: { a: { id: 'a', kind: 'demo', position: { x: 0, y: 0 } } },
+          edges: {},
+        },
+      });
+    useEditorStore.setState({ selectedSignalNodeId: 'a' });
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    expect(container.querySelector('.vs-signal-inspector')).toBeTruthy();
+    expect(screen.queryByText(tp('emptyState.graphsTab'))).toBeNull();
+  });
+
+  it('graphs tab: no single node selected (none, or several) keeps the hint', () => {
+    seed({ leftTab: 'graphs', activeLogicId: 'g1' });
+    useEditorStore.setState({ selectedSignalNodeId: null });
+    renderWithProviders(<PropertiesPanel />);
+    expect(screen.getByText(tp('emptyState.graphsTab'))).toBeTruthy();
   });
 
   it('delegates to ComposeLayerProperties for a selected compose layer', () => {

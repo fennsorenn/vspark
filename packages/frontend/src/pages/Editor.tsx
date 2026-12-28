@@ -1,5 +1,5 @@
 import { isDeleteKey } from '../lib/keys';
-import { useEffect, useCallback, useRef, useState } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { elementRoots } from '../store/listSelection';
 import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
@@ -58,7 +58,6 @@ import {
   isFileDrag,
   hasCreatePayload,
 } from '../components/editor/dnd';
-import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useComposeScenes } from '../mesh/compose';
 import { useScenes } from '../mesh/nodes';
 
@@ -105,7 +104,10 @@ export function Editor() {
     activeLogicWritable,
     lookEditing,
   } = useEditorStore();
-  const [kindMeta, setKindMeta] = useState<NodeKindMeta[]>([]);
+  // The node catalog lives in the store: the node inspector in Properties
+  // needs it too.
+  const kindMeta = useEditorStore((s) => s.signalKindMeta);
+  const setKindMeta = useEditorStore((s) => s.setSignalKindMeta);
 
   // Scenes and compose scenes come from the replica: once there are some,
   // keep one of each open. An open one that disappears (deleted) gives way to
@@ -144,7 +146,7 @@ export function Editor() {
       .getBehaviorKinds()
       .then(setBehaviorKinds)
       .catch(() => {});
-  }, [setBehaviorKinds]);
+  }, [setBehaviorKinds, setKindMeta]);
 
   // Load presets when project changes
   useEffect(() => {

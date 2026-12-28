@@ -107,6 +107,7 @@ import { Check, Clapperboard } from 'lucide-react';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import {
   useCameraEffects,
+  useLogicRecord,
   useServerCapabilities,
   useTrackingStatuses,
 } from '../../mesh/hooks';
@@ -119,6 +120,7 @@ import {
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions, AssetUrlInput } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
+import { SignalNodeProperties } from './signal/SignalNodeProperties';
 import { useFold } from '../../lib/folds';
 import { numInput, textInput } from './properties/styles';
 import { PropSection } from './properties/PropSection';
@@ -6245,6 +6247,7 @@ export function PropertiesPanel({
     leftTab,
     activeLogicId,
     selectedGraphWire,
+    selectedSignalNodeId,
   } = useEditorStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
@@ -6255,6 +6258,13 @@ export function PropertiesPanel({
     useCollection<Behavior>('behavior'),
     selectedBehaviorId ?? ''
   );
+  // The logic node the inspector would show is in the open graph's document.
+  const activeLogicRecord = useLogicRecord(activeLogicId ?? '');
+  const hasInspectedNode =
+    !!selectedSignalNodeId &&
+    !!activeLogicRecord?.descriptor.nodes.some(
+      (n) => n.id === selectedSignalNodeId
+    );
   const activeScene = scenes.find((s) => s.id === activeSceneId) ?? null;
   // With its live transform: the transform fields follow a drag in progress.
   const node = useSceneNode(embeddedNodeId ?? selectedNodeId) ?? null;
@@ -6373,13 +6383,20 @@ export function PropertiesPanel({
       return emptyState(t('emptyState.selectLayer'));
     }
 
-    // Graphs tab: signal nodes are edited inline on the canvas, so the right
-    // inspector has nothing node-shaped to show here. Only claim a graph is being
-    // edited once one is actually open, otherwise the hint contradicts the
-    // canvas' "select or create a graph" prompt.
+    // Graphs tab: one selected node shows the node inspector (B18), a selected
+    // wire its From / Into panel. With none — or several nodes — the hint;
+    // only claim a graph is being edited once one is actually open, otherwise
+    // the hint contradicts the canvas' "select or create a graph" prompt.
     if (leftTab === 'graphs') {
       if (activeLogicId && selectedGraphWire)
         return panelShell(<GraphWireProperties />);
+      if (activeLogicId && selectedSignalNodeId && hasInspectedNode)
+        return panelShell(
+          <SignalNodeProperties
+            graphId={activeLogicId}
+            nodeId={selectedSignalNodeId}
+          />
+        );
       return emptyState(
         activeLogicId
           ? t('emptyState.graphsTab')

@@ -24,34 +24,28 @@ import { SIGNAL_TYPE_COLORS, edgeKey } from '@vspark/shared/signal';
 import type {
   GraphDescriptor,
   NodeKindMeta,
-  NodePortMeta,
   NodeStateSnapshot,
   GraphStateSnapshot,
   GraphNodeDescriptor,
   GraphEdgeDescriptor,
 } from '@vspark/shared/signal';
-import { InferGraph } from '@vspark/shared/inference';
+import type { InferGraph } from '@vspark/shared/inference';
 import { refusalText } from './connectRefusal';
-import { inferForKind } from '@vspark/shared/infer_nodes';
-import {
-  transportOf,
-  typeTagToResolved,
-  type ResolvedPort,
-} from '@vspark/shared/signal_types';
-import type { PortMeta } from '@vspark/shared/node';
+import { transportOf } from '@vspark/shared/signal_types';
 import type { LogicOwnerKind } from '@vspark/shared/types';
 import {
   commitGraphEdge,
   commitGraphEdgeDelete,
   commitGraphNode,
   commitGraphNodePosition,
-  commitGraphNodeConfig,
   commitGraphNodeDelete,
   commitGraphPaste,
   previewGraphNodePosition,
 } from '../../../mesh/logicWrites';
 import { SignalNodeCard } from './SignalNodeCard';
-import type { InputSource, SignalNodeData } from './SignalNodeCard';
+import type { SignalNodeData } from './SignalNodeCard';
+import { buildMirror, buildNodes, resolvedToPortMeta } from './graphModel';
+export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
 import { useEditorStore } from '../../../store/editorStore';
@@ -94,167 +88,6 @@ export const PALETTE_DRAG_KIND = 'application/x-vspark-signal-node-kind';
 // ──────────────────────────────────────────────────────────────────────────────
 // Descriptor → React Flow conversion
 // ──────────────────────────────────────────────────────────────────────────────
-
-/** Reconstruct a kind's static PortMeta list from its served NodeKindMeta. */
-function staticPortsOf(meta: NodeKindMeta | undefined): PortMeta[] {
-  if (!meta) return [];
-  const mk = (p: NodePortMeta, direction: 'in' | 'out'): PortMeta => ({
-    name: p.name,
-    direction,
-    transport: p.transport,
-    typeTag: p.typeTag,
-    member: p.name,
-  });
-  return [
-    ...meta.inputPorts.map((p) => mk(p, 'in')),
-    ...meta.outputPorts.map((p) => mk(p, 'out')),
-  ];
-}
-
-/**
- * Build an inference mirror of the descriptor so the editor can render resolved
- * (dynamic) ports and validate drags with the SAME shared logic the backend engine
- * uses. Edges that fail validation are skipped (mirrors the backend's load behaviour).
- */
-function buildMirror(
-  descriptor: GraphDescriptor,
-  kindMap: Map<string, NodeKindMeta>,
-  ownerKind?: LogicOwnerKind
-): InferGraph {
-  const g = new InferGraph(
-    inferForKind,
-    (kind) => staticPortsOf(kindMap.get(kind)),
-    ownerKind
-  );
-  for (const n of descriptor.nodes)
-    g.addNode(n.id, n.kind, n.defaultConfig ?? {});
-  // Fixpoint replay (see engine.fromDescriptor): adding an edge can materialise
-  // dynamic ports a later edge needs, so retry the pending set until no progress.
-  let pending = descriptor.edges.slice();
-  for (;;) {
-    const stillPending: typeof pending = [];
-    let progressed = false;
-    for (const e of pending) {
-      const res = g.tryAddEdge({
-        fromNodeId: e.fromNodeId,
-        fromPort: e.fromPort,
-        toNodeId: e.toNodeId,
-        toPort: e.toPort,
-      });
-      if (res.ok) progressed = true;
-      else stillPending.push(e);
-    }
-    pending = stillPending;
-    if (pending.length === 0 || !progressed) break;
-  }
-  return g;
-}
-
-/** Convert a resolved port into the NodePortMeta shape the card renders. */
-function resolvedToPortMeta(p: ResolvedPort): NodePortMeta {
-  const transport = transportOf(p.type);
-  // Leaf tag for colour: primitive name, or 'Any' for unknown/records/events.
-  let typeTag: NodePortMeta['typeTag'] = 'Any';
-  let t = p.type;
-  if (t.kind === 'event') t = t.payload;
-  if (t.kind === 'list') t = t.element;
-  if (t.kind === 'primitive') typeTag = t.name;
-  return { name: p.name, resolved: p.type, typeTag, transport };
-}
-
-/** Ports for a node of an unknown kind: whatever its stored edges use, typed
- *  Any (nothing is known about them). */
-export function missingKindPorts(
-  descriptor: GraphDescriptor,
-  nodeId: string
-): { inputPorts: ResolvedPort[]; outputPorts: ResolvedPort[] } {
-  const any = (name: string, transport: 'event' | 'value'): ResolvedPort => ({
-    name,
-    type: typeTagToResolved('Any', transport),
-  });
-  const ins = new Map<string, ResolvedPort>();
-  const outs = new Map<string, ResolvedPort>();
-  for (const e of descriptor.edges) {
-    if (e.toNodeId === nodeId && !ins.has(e.toPort))
-      ins.set(e.toPort, any(e.toPort, 'value'));
-    if (e.fromNodeId === nodeId && !outs.has(e.fromPort))
-      outs.set(e.fromPort, any(e.fromPort, 'value'));
-  }
-  return { inputPorts: [...ins.values()], outputPorts: [...outs.values()] };
-}
-
-function buildNodes(
-  descriptor: GraphDescriptor,
-  kindMap: Map<string, NodeKindMeta>,
-  mirror: InferGraph,
-  nodeStates: Record<string, NodeStateSnapshot>,
-  graphId: string
-): Node<SignalNodeData>[] {
-  // Pre-compute which input ports have an incoming edge per node, and what
-  // feeds each (the card shows "← source" where the field would be).
-  const kindOf = new Map(descriptor.nodes.map((n) => [n.id, n.kind]));
-  const connectedInputs = new Map<string, Set<string>>();
-  const inputSources = new Map<string, Record<string, InputSource>>();
-  for (const e of descriptor.edges) {
-    if (!connectedInputs.has(e.toNodeId))
-      connectedInputs.set(e.toNodeId, new Set());
-    connectedInputs.get(e.toNodeId)!.add(e.toPort);
-    const srcKind = kindOf.get(e.fromNodeId);
-    const sources = inputSources.get(e.toNodeId) ?? {};
-    // A list input fed by several wires keeps the first.
-    if (!sources[e.toPort])
-      sources[e.toPort] = {
-        port: e.fromPort,
-        node:
-          (srcKind && kindMap.get(srcKind)?.display?.label) ?? srcKind ?? '',
-        kind: (srcKind && kindMap.get(srcKind)) || { kind: srcKind ?? '' },
-      };
-    inputSources.set(e.toNodeId, sources);
-  }
-  // Where each node's `scope` input comes from: This Logic (the graph's own
-  // id) or something only known at run time — for name suggestions.
-  const scopeSource = new Map<string, 'graph' | 'other'>();
-  for (const e of descriptor.edges)
-    if (e.toPort === 'scope')
-      scopeSource.set(
-        e.toNodeId,
-        kindOf.get(e.fromNodeId) === 'logic_id' ? 'graph' : 'other'
-      );
-
-  return descriptor.nodes.map((n) => {
-    const meta = kindMap.get(n.kind);
-    const state = nodeStates[n.id];
-    // Resolved (dynamic) ports from the inference mirror — so pack_event grows
-    // named-field slots and unpack_event grows one output per record field live.
-    // A kind the catalog does not know (a plugin that is not installed) has no
-    // ports; it gets the ones its stored edges name, so they stay visible.
-    const resolved = meta
-      ? mirror.portsOf(n.id)
-      : missingKindPorts(descriptor, n.id);
-    return {
-      id: n.id,
-      type: 'signalNode',
-      position: n.position,
-      data: {
-        nodeId: n.id,
-        graphId,
-        kind: n.kind,
-        display: meta?.display,
-        labelKind: meta ?? { kind: n.kind },
-        missing: !meta,
-        inputPorts: resolved.inputPorts.map(resolvedToPortMeta),
-        outputPorts: resolved.outputPorts.map(resolvedToPortMeta),
-        connectedInputPorts: [...(connectedInputs.get(n.id) ?? [])],
-        inputSources: inputSources.get(n.id) ?? {},
-        scopeSource: scopeSource.get(n.id),
-        readonly: descriptor.readonly,
-        lastExecutedAt: state?.lastExecutedAt ?? null,
-        portValues: state?.portValues ?? {},
-        config: state?.config ?? n.defaultConfig ?? null,
-      },
-    };
-  });
-}
 
 /** Merge a freshly-built node list into the existing React Flow node list,
  *  preserving the prior node object (and therefore React Flow's internal
@@ -781,37 +614,6 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     [graphId, mirror, t]
   );
 
-  /**
-   * Inline-literal edits from SignalNodeCard arrive here via a window-level
-   * custom event because the card is rendered by React Flow and can't easily
-   * receive a fresh closure without a re-render storm. The mutateDescriptor
-   * call already short-circuits when the graph isn't writable, so attaching
-   * unconditionally is safe.
-   */
-  useEffect(() => {
-    const onLiteralChange = (e: Event) => {
-      const ce = e as CustomEvent<{
-        graphId: string;
-        nodeId: string;
-        portName: string;
-        value: unknown;
-      }>;
-      const d = ce.detail;
-      if (!d || d.graphId !== graphId) return;
-      if (!writableRef.current) return;
-      commitGraphNodeConfig(graphId, d.nodeId, d.portName, d.value);
-    };
-    window.addEventListener(
-      'vspark:project-graph-literal',
-      onLiteralChange as EventListener
-    );
-    return () =>
-      window.removeEventListener(
-        'vspark:project-graph-literal',
-        onLiteralChange as EventListener
-      );
-  }, [graphId]);
-
   // ── Drop from palette ──────────────────────────────────────────────────
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -882,15 +684,18 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
 
   // ── selection ──────────────────────────────────────────────────────────
 
-  const onNodeClick = useCallback(
-    (_: React.MouseEvent, node: Node) => setSelectedSignalNode(node.id),
-    [setSelectedSignalNode]
-  );
-
-  const onPaneClick = useCallback(
-    () => setSelectedSignalNode(null),
-    [setSelectedSignalNode]
-  );
+  // The node inspector in Properties follows React Flow's selection: one
+  // selected node is inspected; none or several (box or Shift selection)
+  // leave Properties on its "select nodes" text.
+  const selectedNodeIds = nodes
+    .filter((n) => n.selected)
+    .map((n) => n.id)
+    .join('\n');
+  useEffect(() => {
+    const ids = selectedNodeIds ? selectedNodeIds.split('\n') : [];
+    setSelectedSignalNode(ids.length === 1 ? ids[0]! : null);
+  }, [selectedNodeIds, setSelectedSignalNode]);
+  useEffect(() => () => setSelectedSignalNode(null), [setSelectedSignalNode]);
 
   // The selected wire goes to the side panel (with Remove), so a selected
   // wire is visible as such and its removal discoverable.
@@ -1140,8 +945,6 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
           }
           onEdgesChange={writable ? handleEdgesChange : undefined}
           onConnect={writable ? handleConnect : undefined}
-          onNodeClick={onNodeClick}
-          onPaneClick={onPaneClick}
           nodesDraggable={writable}
           nodesConnectable={writable}
           edgesReconnectable={writable}

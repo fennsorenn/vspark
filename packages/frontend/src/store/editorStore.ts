@@ -165,6 +165,7 @@ const LS = {
   composeAttach: 'vspark.composeAttach',
   workLight: 'vspark.workLight',
   collapsedSections: 'vspark.collapsedSections',
+  logicView: 'vspark.logicView',
 };
 function lsGet(key: string): string | null {
   try {
@@ -219,6 +220,9 @@ function initialCollapsedSections(): string[] {
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
+}
+function initialLogicCompact(): boolean {
+  return lsGet(LS.logicView) === 'compact'; // default Detailed
 }
 function initialWorkLight(): boolean {
   return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
@@ -404,6 +408,13 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** The logic canvas shows Compact cards: only selected nodes show every
+   *  port and setting. A view preference kept in this browser (decision 4 of
+   *  plan ux-layout-b-bundles: not a document field, not undoable). */
+  logicCompact: boolean;
+  /** The served signal node catalog (loaded once by Editor.tsx): the canvas,
+   *  the palette and the node inspector in Properties read it. */
+  signalKindMeta: import('@vspark/shared/signal').NodeKindMeta[];
   /** A palette card was clicked (or Enter pressed on it): the open canvas
    *  places that node in its middle and clears the request. */
   placeSignalNodeRequest: { kind: string; nonce: number } | null;
@@ -537,6 +548,10 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  setLogicCompact: (compact: boolean) => void;
+  setSignalKindMeta: (
+    kinds: import('@vspark/shared/signal').NodeKindMeta[]
+  ) => void;
   requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
@@ -706,6 +721,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  logicCompact: initialLogicCompact(),
+  signalKindMeta: [],
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
@@ -844,6 +861,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
+  setLogicCompact: (compact) => {
+    lsSet(LS.logicView, compact ? 'compact' : 'detailed');
+    set({ logicCompact: compact });
+  },
+  setSignalKindMeta: (kinds) => set({ signalKindMeta: kinds }),
   requestPlaceSignalNode: (kind) =>
     set((s) => ({
       placeSignalNodeRequest: kind

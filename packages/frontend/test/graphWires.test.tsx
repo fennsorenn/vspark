@@ -15,9 +15,25 @@ import {
 } from '../src/components/editor/signal/SignalNodeCard';
 
 const deleteEdge = vi.fn();
+// What the cards ask the shared node-setting write to write.
+const settingWrites = vi.hoisted(
+  () =>
+    [] as {
+      graphId: string;
+      nodeId: string;
+      portName: string;
+      value: unknown;
+    }[]
+);
 vi.mock('../src/mesh/logicWrites', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/logicWrites')>()),
   commitGraphEdgeDelete: (...a: unknown[]) => deleteEdge(...a),
+  commitNodeSetting: (
+    graphId: string,
+    nodeId: string,
+    portName: string,
+    value: unknown
+  ) => settingWrites.push({ graphId, nodeId, portName, value }),
 }));
 const { GraphWireProperties } =
   await import('../src/components/editor/signal/GraphWireProperties');
@@ -100,7 +116,9 @@ describe('the property box of Set Object Property', () => {
     const input = container.querySelector<HTMLInputElement>(
       '.vs-graph-param-path'
     )!;
-    const list = container.ownerDocument.getElementById(input.getAttribute('list')!)!;
+    const list = container.ownerDocument.getElementById(
+      input.getAttribute('list')!
+    )!;
     return [...list.querySelectorAll('option')].map((o) =>
       o.getAttribute('value')
     );
@@ -183,14 +201,10 @@ describe('the minimum rank of Chat Rank', () => {
   });
 
   it('picking a rank writes it', () => {
-    const seen: unknown[] = [];
-    const on = (e: Event) =>
-      seen.push((e as CustomEvent).detail);
-    window.addEventListener('vspark:project-graph-literal', on);
+    settingWrites.length = 0;
     const select = card({ minRank: 'sub' });
     fireEvent.change(select, { target: { value: 'mod' } });
-    window.removeEventListener('vspark:project-graph-literal', on);
-    expect(seen).toEqual([
+    expect(settingWrites).toEqual([
       { graphId: 'g', nodeId: 'n', portName: 'minRank', value: 'mod' },
     ]);
   });
@@ -233,15 +247,12 @@ describe('the System Hotkey card', () => {
       '.vs-graph-hotkey-record'
     )!;
     expect(button.textContent).toBe('F8');
-    const seen: Record<string, unknown> = {};
-    const on = (e: Event) => {
-      const d = (e as CustomEvent).detail;
-      seen[d.portName] = d.value;
-    };
-    window.addEventListener('vspark:project-graph-literal', on);
+    settingWrites.length = 0;
     fireEvent.click(button);
     fireEvent.keyDown(window, { code: 'KeyA', ctrlKey: true, shiftKey: true });
-    window.removeEventListener('vspark:project-graph-literal', on);
+    const seen = Object.fromEntries(
+      settingWrites.map((w) => [w.portName, w.value])
+    );
     expect(seen).toEqual({
       key: 'A',
       ctrl: true,

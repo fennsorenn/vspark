@@ -69,6 +69,8 @@ it right there, and use the **On** switch to turn the automation on or off
   [the behavior's graph](topic:behaviors#graph)).
 - **Read-only** means the graph is running but has no stored copy, so it
   can't be changed here.
+- **Detailed** and **Compact** choose how the nodes are drawn (see
+  [Detailed and Compact](#compact)).
 
 ### Several graphs at once {#select-several}
 
@@ -107,8 +109,28 @@ plain words (hover a name to see the id behind it). An input that takes a value 
 type — text, a number, a tick box, a picker — shows its field on the same row:
 type a value, or connect a wire instead. Once a wire feeds it, the field
 steps aside for **← name of what feeds it**; hover it to see which node that
-is. A few more settings may show under a line, then **+N more…**. Hover the
-node's name for its kind and categories.
+is. A few more settings may show under a line, then **+N more…**.
+
+### The node in Properties {#node-inspector}
+
+Click a node to see it in the **Properties** panel on the right: its name,
+what it does, its kind and categories (in small grey type, for example
+`text_contains · Utility`), and a full-size field for every input you can type
+a value into — the same values as the fields on the card, so changing one
+changes the other. Inputs a wire feeds are listed under **Connected**, with
+what feeds them. The **?** next to the name opens the help for that kind of
+node. With several nodes selected, Properties only asks you to pick one.
+
+### Detailed and Compact {#compact}
+
+The two buttons **Detailed** and **Compact** in the bar above the canvas
+choose how the nodes are drawn. **Detailed** shows every connection point and
+setting on every node. **Compact** keeps big graphs readable: a node shows
+only its name, the connection points that have wires, a count of the hidden
+ones (**+2 inputs**) and a one-line summary of its values (for example
+`Happy · 3 s`). The node you select shows everything, and while you drag a
+new wire every node opens up so you can drop it on any input. The choice is
+remembered in this browser; it changes nothing in the graph itself.
 
 The **Legend** at the bottom left of the canvas sums up shapes and colours;
 click its title to fold it away.
