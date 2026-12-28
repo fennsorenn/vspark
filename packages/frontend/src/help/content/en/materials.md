@@ -1,6 +1,6 @@
 # Materials {#materials}
 
-A material controls how a surface looks: its colour, shininess, transparency, and how it reacts to scene lights. Each material on a loaded VRM avatar can be configured independently in the **Material** section of the Properties panel.
+A material controls how a surface looks: its colour, shininess, transparency, and how it reacts to scene lights. Each material on a loaded VRM avatar can be configured independently in the **Materials** section of the Properties panel.
 
 ## Material mode {#mode}
 

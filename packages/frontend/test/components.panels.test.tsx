@@ -27,6 +27,8 @@ import {
   waitFor,
   userEvent,
   fireEvent,
+  render,
+  i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
 import type {
@@ -242,12 +244,13 @@ const INITIAL_STATE = {
   vrmExpressionsByNode: {},
   vrmMorphTargetsByNode: {},
   hoveredBoneName: null as string | null,
+  hoveredBoneNodeId: null as string | null,
   behaviorKinds: [],
   overliveAccounts: [],
   activeLogicWritable: false,
   activeLogicId: null as string | null,
   selectedSignalNodeId: null as string | null,
-  boneListExpanded: {} as Record<string, boolean>,
+  bodyMapNodeId: null as string | null,
   fbxDebugVisible: {},
   cameraEffects: [],
   previewEffectsCamera: null as string | null,
@@ -537,6 +540,212 @@ describe('SceneGraph', () => {
         (n) => n.id === 'node-1'
       );
       expect(updatedNode?.hidden).toBe(true);
+    });
+  });
+
+  describe('stage rows (B7)', () => {
+    const scene = makeScene({ id: 'scene-1', name: 'Stage' });
+
+    it('puts eye and trash on the one row line, revealed by CSS', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar', hidden: true })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-node-row')!;
+      expect(row.classList.contains('sg-row')).toBe(true);
+      const eye = row.querySelector('.vs-node-visibility')!;
+      const trash = row.querySelector('.vs-node-delete')!;
+      expect(trash.classList.contains('sg-reveal')).toBe(true);
+      expect(trash.classList.contains('sg-on')).toBe(false);
+      // A hidden node keeps its crossed eye in view when idle.
+      expect(eye.classList.contains('sg-on')).toBe(true);
+      // Trash is the last control, apart from the toggles.
+      const buttons = row.querySelectorAll('button');
+      expect(buttons[buttons.length - 1]).toBe(trash);
+    });
+
+    it('the ⚙ pill counts behaviors and effects and toggles the section', () => {
+      const cam = makeNode({ id: 'cam-1', name: 'Cam', kind: 'camera' });
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [cam],
+        behaviors: [
+          { id: 'b1', nodeId: 'cam-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+        cameraEffects: [
+          {
+            id: 'fx1',
+            nodeId: 'cam-1',
+            kind: 'fx_bloom',
+            enabled: true,
+            config: {},
+          },
+        ],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector(
+        '.vs-node-components-toggle'
+      ) as HTMLButtonElement;
+      expect(pill.textContent).toBe('2');
+      expect(pill.classList.contains('sg-reveal')).toBe(false);
+      expect(pill.getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(pill);
+      expect(pill.getAttribute('aria-pressed')).toBe('true');
+      expect(container.querySelector('.vs-behavior-enable')).toBeTruthy();
+      expect(container.querySelector('.vs-effect-enable')).toBeTruthy();
+    });
+
+    it('lists bone-attached children with an "on <bone>" note, no bone rows', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [
+          makeNode({ id: 'node-1', name: 'Avatar' }),
+          makeNode({
+            id: 'ears',
+            name: 'Cat Ears',
+            kind: 'prop',
+            parentId: 'node-1',
+            boneAttachment: 'head',
+          }),
+          makeNode({
+            id: 'free',
+            name: 'Free Child',
+            kind: 'prop',
+            parentId: 'node-1',
+          }),
+        ],
+        vrmBonesByNode: { 'node-1': ['hips', 'head'] },
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const rows = Array.from(container.querySelectorAll('.vs-node-row'));
+      expect(rows.map((r) => r.getAttribute('data-attach-name'))).toEqual([
+        'Avatar',
+        'Cat Ears',
+        'Free Child',
+      ]);
+      expect(rows[1]!.querySelector('.sg-bone-note')?.textContent).toBe(
+        'on Head'
+      );
+      expect(rows[2]!.querySelector('.sg-bone-note')).toBeNull();
+      // The bones toggle and its ? left the avatar row (the ? sits in the
+      // body map now).
+      expect(rows[0]!.querySelector('[data-testid="mock-help-button"]')).toBe(
+        null
+      );
+      expect(container.textContent).not.toContain('Expand all bones');
+    });
+
+    it('"Paste onto bone…" opens the body map and pastes onto the picked bone', async () => {
+      const { pasteFromClipboard } = await import('../src/clipboard');
+      const payload = { kind: 'scene-node', preset: { p: 1 } };
+      vi.mocked(pasteFromClipboard).mockResolvedValueOnce(payload as never);
+      const { api } = await import('../src/api/client');
+      vi.mocked(api.instantiatePreset).mockClear();
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        vrmBonesByNode: { 'node-1': ['hips', 'head', 'leftHand'] },
+        clipboardPayload: payload as never,
+      });
+      // Under the editor route, so the tree knows its project.
+      const { MemoryRouter, Routes, Route } = await import('react-router-dom');
+      const { MeshProvider } = await import('@fennsorenn/mesh-react');
+      const { I18nextProvider } = await import('react-i18next');
+      const { container } = render(
+        <MeshProvider peer={testPeer()}>
+          <I18nextProvider i18n={i18n}>
+            <MemoryRouter initialEntries={['/editor/proj-1']}>
+              <Routes>
+                <Route path="/editor/:projectId" element={<SceneGraph />} />
+              </Routes>
+            </MemoryRouter>
+          </I18nextProvider>
+        </MeshProvider>
+      );
+      fireEvent.contextMenu(container.querySelector('.vs-node-row')!);
+      fireEvent.click(container.querySelector('.vs-node-ctx-paste-bone')!);
+      const map = container.querySelector('.vs-bone-map')!;
+      expect(map).toBeTruthy();
+      // One dot per bone the avatar has.
+      expect(map.querySelectorAll('.vs-bone-dot')).toHaveLength(3);
+      fireEvent.click(map.querySelector('button[aria-label="Head"]')!);
+      await waitFor(() =>
+        expect(api.instantiatePreset).toHaveBeenCalledWith(
+          payload.preset,
+          'proj-1',
+          'scene-1',
+          null,
+          'node-1',
+          'head'
+        )
+      );
+      expect(container.querySelector('.vs-bone-map')).toBeNull();
+    });
+
+    it('offers no "Paste onto bone…" on a node without bones', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
+        clipboardPayload: { kind: 'scene-node', preset: {} } as never,
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      fireEvent.contextMenu(container.querySelector('.vs-node-row')!);
+      expect(container.querySelector('.vs-node-ctx-paste-bone')).toBeNull();
+    });
+
+    it('an empty ⚙ pill only shows on hover, focus or selection', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector('.vs-node-components-toggle')!;
+      expect(pill.textContent).toBe('0');
+      expect(pill.classList.contains('sg-reveal')).toBe(true);
+    });
+
+    it('the behavior switch turns the behavior off', async () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        behaviors: [
+          { id: 'b1', nodeId: 'node-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      fireEvent.click(container.querySelector('.vs-node-components-toggle')!);
+      const sw = container.querySelector(
+        '.vs-behavior-enable'
+      ) as HTMLInputElement;
+      expect(sw.getAttribute('role')).toBe('switch');
+      expect(sw.checked).toBe(true);
+      fireEvent.click(sw);
+      await waitFor(() =>
+        expect(
+          docsOf<Behavior>('behavior').find((b) => b.id === 'b1')?.enabled
+        ).toBe(false)
+      );
+      // Toggling doesn't select the behavior row.
+      expect(useEditorStore.getState().selectedBehaviorId).toBeNull();
+    });
+
+    it('the scene ⋯ menu holds Delete scene', () => {
+      seedEditor({ scenes: [scene], activeSceneId: 'scene-1' });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-scene-row')!;
+      // No delete button on the row itself any more.
+      expect(row.querySelector('.vs-scene-delete')).toBeNull();
+      fireEvent.click(row.querySelector('.vs-scene-more')!);
+      const item = document.querySelector('.vs-scene-delete');
+      expect(item?.textContent).toContain('Delete scene');
     });
   });
 

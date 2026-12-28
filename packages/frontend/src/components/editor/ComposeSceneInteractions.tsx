@@ -370,6 +370,31 @@ export function ComposeSceneInteractions({
     d.group.position.copy(localTarget);
     emitPreview(d.nodeId, d.group);
     syncToStore(d.nodeId, d.group);
+    highlightAttachBone(ev, d.nodeId);
+  };
+
+  /** While an attach drag (attach mode on, or Shift held) moves over an
+   *  avatar, light up the bone it would bind to — the same pick the release
+   *  uses (bone-workflow decision 10b). Throttled: the pick raycasts the
+   *  skinned meshes. */
+  const lastBonePick = useRef(0);
+  const highlightAttachBone = (ev: PointerEvent, nodeId: string) => {
+    const store = useEditorStore.getState();
+    if (!(store.composeAttachEnabled || ev.shiftKey)) {
+      if (store.hoveredBoneName) store.setHoveredBone(null);
+      return;
+    }
+    const now = performance.now();
+    if (now - lastBonePick.current < 50) return;
+    lastBonePick.current = now;
+    // The ray from the cursor was set by the caller (onMove).
+    const bhit = pickBoneUnderRay(wheelRay.ray.clone(), nodeId);
+    const vrm = bhit ? getVrmForScene(bhit.nodeId, scene) : null;
+    const humanoid = vrm && bhit ? humanoidBoneFor(vrm, bhit.bone) : null;
+    const name = humanoid ? (humanoid.name as string) : null;
+    const owner = humanoid ? bhit!.nodeId : null;
+    if (name !== store.hoveredBoneName || owner !== store.hoveredBoneNodeId)
+      store.setHoveredBone(name, owner);
   };
 
   const onUp = (ev: PointerEvent) => {
@@ -384,6 +409,7 @@ export function ComposeSceneInteractions({
 
     // Persist the new transform.
     const store = useEditorStore.getState();
+    if (store.hoveredBoneName) store.setHoveredBone(null);
     const node = sceneNodesNow().find((n) => n.id === d.nodeId);
     if (!node) return;
 

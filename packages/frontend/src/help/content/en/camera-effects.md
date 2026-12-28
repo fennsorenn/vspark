@@ -6,15 +6,15 @@ Camera effects are post-processing filters applied to a camera's rendered image 
 
 Each effect runs as a step in the post-processing pipeline. Because they run in sequence, the combined result depends on which effects are active together — for example, Bloom applied after colour grading will glow with the graded colours, not the originals. The pipeline order is fixed (colour adjustments run first, tone mapping last), so you control the look by choosing which effects to enable and how you configure them.
 
-Effects are only active for the camera that has the **✦** icon lit in the scene tree. Deselecting that icon turns off all effects at once, which is useful when you need full rendering performance.
+Effects are only active for the camera that has the **✦** icon lit in the scene tree. While it is lit the icon stays in view on the camera's row; on other cameras it appears when you point at the row or select it. Deselecting that icon turns off all effects at once, which is useful when you need full rendering performance.
 
 ## Adding and ordering effects {#adding}
 
-Effects are managed in the **scene tree** on the left, not in the Properties panel. Select a camera node, then use the effects section that appears beneath it:
+Effects are managed in the **scene tree** on the left, not in the Properties panel. Click the **⚙** pill on a camera's row (its number counts the camera's behaviors and effects) to open the section beneath it:
 
-- Click **+** to add a new effect and choose its type from the list.
-- Use the **toggle** next to an effect to enable or disable it without removing it.
-- Click the **trash** icon to remove an effect permanently.
+- Click **+ Add…** and choose **Effects** to add a new effect and pick its type from the list.
+- Use the **switch** next to an effect to enable or disable it without removing it.
+- Right-click an effect and choose **Remove effect** (or press **Delete** on it) to remove it permanently.
 - Click an effect's name to open its parameter controls in the Properties panel on the right.
 
 The rendering order is fixed by the pipeline (colour grading → bloom → depth/atmosphere → edge → distortion → tone mapping). You cannot manually reorder effects, but the order they run in is consistent and predictable.

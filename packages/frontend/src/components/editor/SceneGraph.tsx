@@ -7,6 +7,7 @@ import {
 } from '../../mesh/behaviorWrites';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BehaviorStatusDots, behaviorLiveStatus } from './BehaviorStatus';
 import { commitEffectCreate, commitEffectPatch } from '../../mesh/effectWrites';
 import { commitClipCreate } from '../../mesh/clipWrites';
 import {
@@ -37,6 +38,10 @@ import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { useShareWithItem } from './useShareWith';
 import { HelpButton } from '../../help/HelpButton';
+import { Switch } from '../Switch';
+import { MenuButton } from '../MenuButton';
+import { BoneBodyMap, boneLabel, useBoneLookup } from './BoneBodyMap';
+import './sceneGraph.css';
 import { useConnectionsStore } from '../../store/connectionsStore';
 import { isWritableRemoteNode as isWritableRemote } from '../../sync/remoteEdit';
 import { getCollabScenes } from '../../api/client';
@@ -69,7 +74,7 @@ import {
 } from '../icons';
 import {
   Antenna,
-  Bone,
+  Link2,
   Settings2,
   Sparkle,
   Hexagon,
@@ -333,6 +338,9 @@ function MergedSections({
 // Node kinds the user can add. Sourced from the shared registry so the scene
 // tree, compose tree, and bottom-dock Create palette stay in lockstep.
 const NODE_TYPES = NODE_KIND_DEFS;
+/** How long a node drag has to stay over an avatar row before its body map
+ *  opens (so a drag that only crosses the row leaves the tree still). */
+const BODY_MAP_OPEN_DELAY_MS = 300;
 
 // ---------- Context menu ----------
 interface CtxMenu {
@@ -453,8 +461,10 @@ function SceneNodeContextMenu({
   onDelete,
   onCopy,
   onPasteNode,
+  onPasteOntoBone,
   onPasteLogic,
   canPasteNode,
+  canPasteOntoBone,
   canPasteLogic,
 }: {
   menu: CtxMenu;
@@ -466,8 +476,12 @@ function SceneNodeContextMenu({
   onDelete: (nodeId: string) => void;
   onCopy: (nodeId: string) => void;
   onPasteNode: (parentNodeId: string) => void;
+  /** Opens the avatar's body map to pick the bone to paste onto. */
+  onPasteOntoBone: (avatarId: string) => void;
   onPasteLogic: (nodeId: string) => void;
   canPasteNode: boolean;
+  /** The node is an avatar or model with bones (and a node is copied). */
+  canPasteOntoBone: boolean;
   canPasteLogic: boolean;
 }) {
   const { t } = useTranslation(['sceneGraph', 'common']);
@@ -582,6 +596,13 @@ function SceneNodeContextMenu({
       kind: 'item',
       label: t('context.pasteNodeAsChild'),
       onClick: () => onPasteNode(id),
+    });
+  if (canPasteNode && canPasteOntoBone)
+    items.push({
+      kind: 'item',
+      className: 'vs-node-ctx-paste-bone',
+      label: t('context.pasteOntoBone'),
+      onClick: () => onPasteOntoBone(id),
     });
   if (canPasteLogic)
     items.push({
@@ -708,26 +729,7 @@ function BehaviorsSection({
       {components.map((comp) => {
         const ct = behaviorKinds.find((c) => c.kind === comp.kind);
         const isSelected = selectedBehaviorId === comp.id;
-        // The UDP receivers (VMC 3D, VMC 2D, iFacialMocap, Learned Tracking —
-        // its runtime sends VMC) have a connection dot; every tracking source
-        // also has a tracking dot (MediaPipe is browser-driven, so it has no
-        // connection concept).
-        // A lipsync behavior capturing server-side (PipeWire) has a connection
-        // dot too (audio arriving), but no tracking dot.
-        const lipsyncCapture =
-          comp.kind === 'lipsync_processor' &&
-          (comp.config as { inputMode?: string }).inputMode === 'pipewire';
-        const isReceiver =
-          comp.kind === 'vmc_receiver' ||
-          comp.kind === 'vmc_receiver_2d' ||
-          comp.kind === 'ifacialmocap_receiver' ||
-          comp.kind === 'learned_tracker';
-        const hasConnection = isReceiver || lipsyncCapture;
-        const hasTracking = isReceiver || comp.kind === 'mediapipe_tracker';
-        const isConnected =
-          hasConnection && receiverStatus[comp.id]?.connected === true;
-        const isTracking =
-          hasTracking && receiverStatus[comp.id]?.tracking === true;
+        const live = behaviorLiveStatus(comp, receiverStatus[comp.id]);
         return (
           <div
             key={comp.id}
@@ -773,71 +775,19 @@ function BehaviorsSection({
                 defaultValue: ct?.label ?? comp.kind,
               })}
             </span>
-            {hasConnection && (
-              <span
-                title={
-                  lipsyncCapture
-                    ? isConnected
-                      ? t('lipsync.audioArriving')
-                      : t('lipsync.noAudio')
-                    : isConnected
-                      ? t('vmc.clientConnected')
-                      : t('vmc.noClient')
-                }
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background: isConnected ? '#4ade80' : '#444',
-                  boxShadow: isConnected ? '0 0 4px #4ade80' : 'none',
-                }}
-              />
-            )}
-            {hasTracking && (
-              <span
-                title={
-                  hasConnection && !isConnected
-                    ? t('vmc.notConnected')
-                    : isTracking
-                      ? t('vmc.trackingActive')
-                      : t('vmc.trackingLost')
-                }
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background:
-                    hasConnection && !isConnected
-                      ? '#444'
-                      : isTracking
-                        ? '#facc15'
-                        : '#555',
-                  boxShadow: isTracking ? '0 0 4px #facc15' : 'none',
-                }}
-              />
-            )}
-            <button
+            <BehaviorStatusDots live={live} />
+            <Switch
+              className="vs-behavior-enable"
+              checked={comp.enabled}
+              onChange={() => handleToggleEnabled(comp)}
+              aria-label={
+                comp.enabled ? t('behaviors.disable') : t('behaviors.enable')
+              }
               title={
                 comp.enabled ? t('behaviors.disable') : t('behaviors.enable')
               }
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: comp.enabled ? '#4a9' : '#555',
-                fontSize: 13,
-                padding: '0 2px',
-                lineHeight: 1,
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleEnabled(comp);
-              }}
-            >
-              {comp.enabled ? '●' : '○'}
-            </button>
+              style={{ display: 'inline-flex', marginLeft: 2 }}
+            />
           </div>
         );
       })}
@@ -1162,26 +1112,18 @@ function CameraEffectsSection({
                 ? t(`kinds:effect.${ek.kind}.label`, { defaultValue: ek.label })
                 : effect.kind}
             </span>
-            <button
+            <Switch
+              className="vs-effect-enable"
+              checked={effect.enabled}
+              onChange={() => handleToggleEnabled(effect)}
+              aria-label={
+                effect.enabled ? t('effects.disable') : t('effects.enable')
+              }
               title={
                 effect.enabled ? t('effects.disable') : t('effects.enable')
               }
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: effect.enabled ? '#4a9' : '#555',
-                fontSize: 13,
-                padding: '0 2px',
-                lineHeight: 1,
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleEnabled(effect);
-              }}
-            >
-              {effect.enabled ? '●' : '○'}
-            </button>
+              style={{ display: 'inline-flex', marginLeft: 2 }}
+            />
           </div>
         );
       })}
@@ -1317,9 +1259,6 @@ function CameraEffectsSection({
   );
 }
 
-const formatBoneName = (name: string) =>
-  name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
-
 // ---------- Graph list panel ----------
 import type { GraphDescriptor } from '@vspark/shared/signal';
 import type { LogicRecord, ScopedLogicRecord } from '../../api/client';
@@ -1331,6 +1270,7 @@ import {
 } from '../../hooks/useComponentSelection';
 import {
   useAllBehaviors,
+  useAllCameraEffects,
   useCameraEffects,
   useLogicRecords,
   useNodeBehaviors,
@@ -1350,7 +1290,6 @@ import { commitActionPatch, useProjectActions } from '../../mesh/actions';
 import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
 import { actionTitleKey } from './actions/modelKeys';
-import { useAssets } from '../../mesh/assets';
 import { useFold, useFoldSet } from '../../lib/folds';
 
 function LogicListPanel() {
@@ -2022,20 +1961,16 @@ export function SceneGraph() {
   }, [setSharingScenes]);
   const shares = useShares();
   const behaviors = useAllBehaviors();
+  const allEffects = useAllCameraEffects();
   const {
     activeSceneId,
     selectedNodeId,
     selectNode,
-    vrmBonesByNode,
-    setHoveredBone,
-    boneListExpanded,
-    setBoneListExpanded,
     previewEffectsCamera,
     setPreviewEffectsCamera,
     sceneSelected,
     setSceneSelected,
   } = useEditorStore();
-  const assets = useAssets();
   const scenes = useScenes();
   // The scene root the active scene's nodes hang off: for a mounted scene,
   // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
@@ -2075,16 +2010,12 @@ export function SceneGraph() {
   const canPasteLogicClipboard =
     clipboardItems(clipboardPayload, 'graph').length > 0;
   // Folds, remembered per project (lib/folds.ts): collapsed scene roots
-  // (scene ids), collapsed nodes, collapsed bones (`${nodeId}:${boneName}`)
-  // and the nodes whose components are shown.
+  // (scene ids), collapsed nodes and the nodes whose components are shown.
   const [collapsedScenes, setCollapsedScenes] = useFoldSet(
     `sceneGraph.scenes:${projectId ?? ''}`
   );
   const [collapsedNodes, setCollapsedNodes] = useFoldSet(
     `sceneGraph.nodes:${projectId ?? ''}`
-  );
-  const [collapsedBones, setCollapsedBones] = useFoldSet(
-    `sceneGraph.bones:${projectId ?? ''}`
   );
   const [expandedBehaviors, setExpandedBehaviors] = useFoldSet(
     `sceneGraph.components:${projectId ?? ''}`
@@ -2096,31 +2027,23 @@ export function SceneGraph() {
     y: number;
   } | null>(null);
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
-  const [dragOverBone, setDragOverBone] = useState<{
+  // The body map open under an avatar row: while a node is dragged over the
+  // row (`drop`), or from the row's "Paste onto bone…" (`paste`).
+  const [bodyMap, setBodyMap] = useState<{
     nodeId: string;
-    bone: string;
+    mode: 'drop' | 'paste';
   } | null>(null);
+  // A drag that only passes over an avatar row doesn't open its map: the
+  // row has to hold the drag for a moment (`since`, ms).
+  const bodyMapPending = useRef<{ nodeId: string; since: number } | null>(null);
   const [dragOverNodeId, setDragOverNodeId] = useState<string | null>(null);
   // Which band of the hovered row the drag is over: `before`/`after` place the
   // dragged node as a *sibling* at that position, `inside` nests it as a child.
   const [dragOverZone, setDragOverZone] = useState<DropZone | null>(null);
 
-  const toggleBones = (id: string) =>
-    setBoneListExpanded(id, !(boneListExpanded[id] ?? false));
-
-  // Bone names pre-extracted into asset metadata at upload, keyed by file path.
-  // Lets the bone affordance show for any avatar with a model — even one in a
-  // non-active scene or whose VRM the viewport hasn't loaded yet — without
-  // waiting on the live `vrmBonesByNode` side-effect. Live bones (when present)
-  // still win, since they're the exact set for the loaded instance.
-  const bonesByFilePath = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const a of assets) {
-      const bones = a.metadata?.bones;
-      if (bones && bones.length) m.set(a.url, bones);
-    }
-    return m;
-  }, [assets]);
+  // An avatar's or model's bones: the loaded VRM's, else those its asset
+  // recorded at upload (so the map works before the viewport loads it).
+  const bonesOf = useBoneLookup();
 
   const sceneNodes = nodes.filter((n) => n.rootSceneNodeId === activeRoot);
 
@@ -2128,13 +2051,6 @@ export function SceneGraph() {
     setCollapsedNodes((s) => {
       const n = new Set(s);
       n.has(id) ? n.delete(id) : n.add(id);
-      return n;
-    });
-
-  const toggleBoneCollapse = (key: string) =>
-    setCollapsedBones((s) => {
-      const n = new Set(s);
-      n.has(key) ? n.delete(key) : n.add(key);
       return n;
     });
 
@@ -2483,14 +2399,17 @@ export function SceneGraph() {
     }
   };
 
+  /** Released over a dot of an avatar's body map: attach the dragged node
+   *  (or the dragged selection) to that bone; Ctrl/⌘ attaches a copy. */
   const handleDropOnBone = async (
     e: React.DragEvent,
     parentNodeId: string,
     boneName: string
   ) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOverBone(null);
+    setBodyMap(null);
+    bodyMapPending.current = null;
+    setDragOverNodeId(null);
+    setDragOverZone(null);
     if (!dragNodeId || dragNodeId === parentNodeId) return;
     const parent = nodes.find((n) => n.id === parentNodeId);
     await dropNode(
@@ -2568,6 +2487,34 @@ export function SceneGraph() {
     setDragNodeId(null);
   };
 
+  /** A node drag is over `node`'s row. Over an avatar or model with bones,
+   *  held for a moment, its body map opens under the row; over any other
+   *  row, an open drop map closes. Called on every dragover (cheap: state
+   *  changes only when the target changes). */
+  const trackBodyMapDrag = (node: StageObject, hasBones: boolean) => {
+    const canOpen =
+      hasBones &&
+      !!dragNodeId &&
+      dragNodeId !== node.id &&
+      !isSelfOrDescendant(dragNodeId, node.id);
+    if (!canOpen) {
+      bodyMapPending.current = null;
+      if (bodyMap?.mode === 'drop' && bodyMap.nodeId !== node.id)
+        setBodyMap(null);
+      return;
+    }
+    if (bodyMap?.nodeId === node.id) return;
+    const now = Date.now();
+    const p = bodyMapPending.current;
+    if (!p || p.nodeId !== node.id) {
+      bodyMapPending.current = { nodeId: node.id, since: now };
+      if (bodyMap?.mode === 'drop') setBodyMap(null);
+      return;
+    }
+    if (now - p.since >= BODY_MAP_OPEN_DELAY_MS)
+      setBodyMap({ nodeId: node.id, mode: 'drop' });
+  };
+
   const renderNode = (node: StageObject, depth = 0) => {
     const isSelected =
       selectedNodeId === node.id || !!selectedNodeIds?.includes(node.id);
@@ -2579,28 +2526,30 @@ export function SceneGraph() {
     const allChildren = nodes.filter(
       (n) => n.parentId === node.id && (!n.remote || isWritableRemote(n))
     );
-    const bones =
-      node.kind === 'avatar' || node.kind === 'model'
-        ? (vrmBonesByNode[node.id] ??
-          (node.filePath ? (bonesByFilePath.get(node.filePath) ?? null) : null))
-        : null;
-    const showBones = boneListExpanded[node.id] ?? false;
-
-    // Split children: bone-attached vs unattached
-    const attachedChildren = allChildren.filter((c) => c.boneAttachment);
+    const bones = bonesOf(node);
+    // Bone-attached children first, in the avatar's bone order, then the
+    // free ones. Attached rows carry an "on <bone>" note (no bone rows).
+    const boneRank = (b: string | null | undefined) => {
+      const i = b && bones ? bones.indexOf(b) : -1;
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+    };
+    const attachedChildren = allChildren
+      .filter((c) => c.boneAttachment)
+      .sort((a, b) => boneRank(a.boneAttachment) - boneRank(b.boneAttachment));
     const freeChildren = allChildren.filter((c) => !c.boneAttachment);
+    const childRows = [...attachedChildren, ...freeChildren];
 
-    const hasVisibleChildren =
-      freeChildren.length > 0 ||
-      (bones && attachedChildren.length > 0) ||
-      (bones && showBones && bones.length > 0);
+    const hasVisibleChildren = childRows.length > 0;
+    const mapOpen = bodyMap?.nodeId === node.id && !!bones;
     const isCollapsed = collapsedNodes.has(node.id);
     const showBehaviors = expandedBehaviors.has(node.id);
-    const compCount = behaviors.filter(
-      (c) =>
-        c.nodeId === node.id &&
-        !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
-    ).length;
+    // The pill counts behaviors and camera effects (decision 28).
+    const sectionCount =
+      behaviors.filter(
+        (c) =>
+          c.nodeId === node.id &&
+          !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
+      ).length + allEffects.filter((fx) => fx.nodeId === node.id).length;
     const NodeIco = NODE_KIND_ICON[node.kind] ?? NODE_KIND_FALLBACK;
     const isDragOver = dragOverNodeId === node.id;
     const dropZone = isDragOver ? dragOverZone : null;
@@ -2609,7 +2558,7 @@ export function SceneGraph() {
       <div key={node.id}>
         {/* Node row */}
         <div
-          className="vs-node-row"
+          className="vs-node-row sg-row"
           data-attach-kind="scene_node"
           data-attach-id={node.id}
           data-attach-name={node.name}
@@ -2619,6 +2568,8 @@ export function SceneGraph() {
             setDragNodeId(null);
             setDragOverNodeId(null);
             setDragOverZone(null);
+            bodyMapPending.current = null;
+            setBodyMap((m) => (m?.mode === 'drop' ? null : m));
           }}
           onDragOver={(e) => {
             e.preventDefault();
@@ -2627,17 +2578,22 @@ export function SceneGraph() {
               e.ctrlKey || e.metaKey ? 'copy' : 'move';
             setDragOverNodeId(node.id);
             setDragOverZone(dropZoneFromEvent(e));
-            setDragOverBone(null);
+            trackBodyMapDrag(node, !!bones);
           }}
           onDragLeave={() => {
             setDragOverNodeId(null);
             setDragOverZone(null);
           }}
-          onDrop={(e) => handleDropOnNode(e, node.id)}
+          onDrop={(e) => {
+            bodyMapPending.current = null;
+            setBodyMap((m) => (m?.mode === 'drop' ? null : m));
+            void handleDropOnNode(e, node.id);
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',
-            padding: `4px 8px 4px ${8 + depth * 16}px`,
+            minHeight: 26,
+            padding: `1px 4px 1px ${8 + depth * 16}px`,
             cursor: 'pointer',
             background: isSelected
               ? '#1a3a6a'
@@ -2645,7 +2601,7 @@ export function SceneGraph() {
                 ? '#1a2a1a'
                 : 'transparent',
             borderRadius: 4,
-            margin: '1px 4px',
+            margin: '0 4px',
             fontSize: 13,
             color: '#e0e0e0',
             userSelect: 'none',
@@ -2705,244 +2661,208 @@ export function SceneGraph() {
               flexShrink: 0,
               marginRight: 6,
               alignSelf: 'center',
+              color: isHidden ? '#5a5a5a' : undefined,
             }}
           >
             <NodeIco size={15} />
           </span>
-          {/* Two-row body: name on top, action controls beneath. Keeping the
-              actions on their own row stops them from crowding or being
-              clipped by long node names. */}
-          <div
+          {/* One line: name and its badges, then the row buttons. Buttons
+              marked sg-reveal show on hover, focus or selection
+              (sceneGraph.css). */}
+          <span
             style={{
               flex: 1,
               minWidth: 0,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
+              alignItems: 'center',
+              gap: 4,
+              overflow: 'hidden',
             }}
           >
             <span
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
                 overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: isHidden ? '#6a6a6a' : undefined,
               }}
             >
-              <span
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {node.name}
-              </span>
-              {loadErrors[node.id] && (
-                <span
-                  className="vs-node-load-error-badge"
-                  title={(['model', 'animation'] as const)
-                    .map((slot) => {
-                      const e = loadErrors[node.id]?.[slot];
-                      return e
-                        ? t(`properties:avatar.loadError.${slot}.${e.code}`, {
-                            file: decodeURIComponent(
-                              e.url.split('/').pop() ?? e.url
-                            ),
-                          })
-                        : null;
-                    })
-                    .filter(Boolean)
-                    .join('\n')}
-                  style={{
-                    flexShrink: 0,
-                    color: '#f87171',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  <TriangleAlert size={12} />
-                </span>
-              )}
-              {isCompositeRoot('scene_node', node.id) && <CompositeTag />}
-              {/* Opaque container for a peer's shared object: editable
-                  placement, but its contents live on the owner's server
-                  (read-only internals). */}
-              {node.kind === 'remote_object' && (
-                <span
-                  title={t('remote.tip')}
-                  style={{
-                    flexShrink: 0,
-                    opacity: 0.7,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Antenna size={12} />
-                </span>
-              )}
+              {node.name}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {/* Bones toggle — avatar/model only, shown once VRM is loaded.
-                  Given a subtle border/background so it reads as a distinct,
-                  discoverable control (it's the entry point for attaching
-                  objects to bones) rather than blending into the icon row. */}
-              {bones && (
-                <button
-                  title={showBones ? t('bones.collapse') : t('bones.expand')}
-                  style={{
-                    background: showBones ? '#16202e' : 'transparent',
-                    border: `1px solid ${showBones ? '#2a4060' : '#3a3a3a'}`,
-                    color: showBones ? '#8af' : '#9aa3b0',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    padding: '1px 4px',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                    lineHeight: 1,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleBones(node.id);
-                  }}
-                >
-                  <Bone size={13} />
-                </button>
-              )}
-              {bones && (
-                <HelpButton
-                  topic="scene"
-                  anchor="attach-bone"
-                  tip={t('bones.help')}
-                  size={12}
-                />
-              )}
-
-              {/* Components toggle */}
+            {/* Attached to a bone of the parent: "· on Head" (the kind
+                icon stays; the chain sits in the note). */}
+            {node.boneAttachment && (
+              <span
+                className="sg-bone-note"
+                title={t('bones.attachedTip', {
+                  bone: boneLabel(t, node.boneAttachment),
+                })}
+              >
+                <Link2 size={10} aria-hidden />
+                {t('bones.onBone', {
+                  bone: boneLabel(t, node.boneAttachment),
+                })}
+              </span>
+            )}
+            {mapOpen && bodyMap?.mode === 'drop' && (
+              <span className="sg-drop-cap">{t('bodyMap.dropOnBone')}</span>
+            )}
+            {loadErrors[node.id] && (
+              <span
+                className="vs-node-load-error-badge"
+                title={(['model', 'animation'] as const)
+                  .map((slot) => {
+                    const e = loadErrors[node.id]?.[slot];
+                    return e
+                      ? t(`properties:avatar.loadError.${slot}.${e.code}`, {
+                          file: decodeURIComponent(
+                            e.url.split('/').pop() ?? e.url
+                          ),
+                        })
+                      : null;
+                  })
+                  .filter(Boolean)
+                  .join('\n')}
+                style={{
+                  flexShrink: 0,
+                  color: '#f87171',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <TriangleAlert size={12} />
+              </span>
+            )}
+            {isCompositeRoot('scene_node', node.id) && <CompositeTag />}
+            {/* Opaque container for a peer's shared object: editable
+                placement, but its contents live on the owner's server
+                (read-only internals). */}
+            {node.kind === 'remote_object' && (
+              <span
+                title={t('remote.tip')}
+                style={{
+                  flexShrink: 0,
+                  opacity: 0.7,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Antenna size={12} />
+              </span>
+            )}
+          </span>
+          {/* Camera-only controls: the effect preview stays in view while it
+              is on; Open viewer only on hover, focus or selection. */}
+          {node.kind === 'camera' && (
+            <>
               <button
-                className="vs-node-components-toggle"
+                className={`sg-ib sg-reveal${
+                  previewEffectsCamera === node.id ? ' sg-on sg-lit' : ''
+                }`}
                 title={
-                  showBehaviors ? t('components.hide') : t('components.show')
+                  previewEffectsCamera === node.id
+                    ? t('camera.previewDisable')
+                    : t('camera.previewEnable')
                 }
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: showBehaviors
-                    ? '#4a8'
-                    : compCount > 0
-                      ? '#666'
-                      : '#333',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  padding: '0 3px',
-                  flexShrink: 0,
-                  lineHeight: 1,
-                }}
+                aria-pressed={previewEffectsCamera === node.id}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleBehaviors(node.id);
+                  setPreviewEffectsCamera(node.id);
                 }}
               >
-                <Settings2 size={13} />
-                {compCount > 0 ? (
-                  <sup style={{ fontSize: 8 }}>{compCount}</sup>
-                ) : null}
+                <Sparkle size={13} />
               </button>
-
-              {/* Camera-only controls */}
-              {node.kind === 'camera' && (
-                <>
-                  <button
-                    title={
-                      previewEffectsCamera === node.id
-                        ? t('camera.previewDisable')
-                        : t('camera.previewEnable')
-                    }
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: previewEffectsCamera === node.id ? '#7ab' : '#444',
-                      cursor: 'pointer',
-                      fontSize: 11,
-                      padding: '0 2px',
-                      flexShrink: 0,
-                      lineHeight: 1,
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPreviewEffectsCamera(node.id);
-                    }}
-                  >
-                    <Sparkle size={13} />
-                  </button>
-                  {projectId && (
-                    <a
-                      href={`/viewer/${projectId}/${node.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={t('camera.openViewer')}
-                      style={{
-                        color: '#555',
-                        fontSize: 12,
-                        padding: '0 2px',
-                        flexShrink: 0,
-                        lineHeight: 1,
-                        textDecoration: 'none',
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <ExternalLink size={12} />
-                    </a>
-                  )}
-                </>
+              {projectId && (
+                <a
+                  className="sg-ib sg-reveal"
+                  href={`/viewer/${projectId}/${node.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={t('camera.openViewer')}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <ExternalLink size={12} />
+                </a>
               )}
+            </>
+          )}
 
-              {/* Visibility toggle */}
-              <button
-                className="vs-node-visibility"
-                title={isHidden ? t('visibility.show') : t('visibility.hide')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: isHidden ? '#444' : '#666',
-                  cursor: 'pointer',
-                  padding: '0 2px',
-                  fontSize: 12,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  commitNodePatch(node.id, { hidden: !isHidden });
-                }}
-              >
-                {isHidden ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
+          {/* "⚙ N" opens the section under the object (behaviors, effects,
+              clips, logic and + Add…). With nothing in it, the pill only
+              shows on hover, focus or selection (decision 29). */}
+          <button
+            className={`vs-node-components-toggle sg-pill${
+              sectionCount === 0 && !showBehaviors ? ' sg-reveal' : ''
+            }`}
+            aria-pressed={showBehaviors}
+            title={showBehaviors ? t('components.hide') : t('components.show')}
+            aria-label={`${
+              showBehaviors ? t('components.hide') : t('components.show')
+            } (${sectionCount})`}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleBehaviors(node.id);
+            }}
+          >
+            <Settings2 size={11} aria-hidden />
+            {sectionCount}
+          </button>
 
-              {/* Delete button */}
-              <button
-                className="vs-node-delete"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#555',
-                  cursor: 'pointer',
-                  padding: '0 2px',
-                  fontSize: 14,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(node.id);
-                }}
-                title={t('nodes.deleteTitle')}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </div>
+          {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
+          <button
+            className={`vs-node-visibility sg-ib sg-reveal${
+              isHidden ? ' sg-on sg-eye-off' : ''
+            }`}
+            title={isHidden ? t('visibility.show') : t('visibility.hide')}
+            aria-label={isHidden ? t('visibility.show') : t('visibility.hide')}
+            onClick={(e) => {
+              e.stopPropagation();
+              commitNodePatch(node.id, { hidden: !isHidden });
+            }}
+          >
+            {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+
+          {/* Delete button: rightmost, apart from the toggles. */}
+          <button
+            className="vs-node-delete sg-ib sg-reveal"
+            style={{ marginLeft: 2 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDelete(node.id);
+            }}
+            title={t('nodes.deleteTitle')}
+            aria-label={t('nodes.deleteTitle')}
+          >
+            <Trash2 size={14} />
+          </button>
         </div>
+
+        {/* Body map: drop on a dot (drag) or click one (paste). */}
+        {mapOpen && bones && (
+          <div style={{ margin: `0 4px 2px ${4 + depth * 16}px` }}>
+            <BoneBodyMap
+              avatarId={node.id}
+              bones={bones}
+              mode={bodyMap!.mode === 'drop' ? 'drop' : 'pick'}
+              title={
+                bodyMap!.mode === 'paste'
+                  ? t('bodyMap.pasteTitle')
+                  : t('bodyMap.title')
+              }
+              onDropBone={(bone, e) => void handleDropOnBone(e, node.id, bone)}
+              onPick={(bone) => {
+                setBodyMap(null);
+                void handlePasteNodeAsChild(
+                  node.id,
+                  bone,
+                  sceneIdOf(node.rootSceneNodeId)
+                );
+              }}
+              onClose={() => setBodyMap(null)}
+            />
+          </div>
+        )}
 
         {/* Inline attachments: behaviors, camera effects, clips and logic
             merged into one section with a shared + Add menu. */}
@@ -2956,127 +2876,8 @@ export function SceneGraph() {
           </div>
         )}
 
-        {/* Children + bone rows (not collapsed) */}
-        {!isCollapsed && (
-          <>
-            {/* Bone rows for skeletal nodes */}
-            {bones &&
-              (() => {
-                const bonesWithChildren = bones.filter((b) =>
-                  attachedChildren.some((c) => c.boneAttachment === b)
-                );
-                const emptyBones = bones.filter(
-                  (b) => !attachedChildren.some((c) => c.boneAttachment === b)
-                );
-                const visibleBones = [
-                  ...bonesWithChildren,
-                  ...(showBones ? emptyBones : []),
-                ];
-
-                return visibleBones.map((boneName) => {
-                  const boneKey = `${node.id}:${boneName}`;
-                  const boneChildren = attachedChildren.filter(
-                    (c) => c.boneAttachment === boneName
-                  );
-                  const hasBoneChildren = boneChildren.length > 0;
-                  const isBoneCollapsed = collapsedBones.has(boneKey);
-                  const isDragOverThis =
-                    dragOverBone?.nodeId === node.id &&
-                    dragOverBone.bone === boneName;
-
-                  return (
-                    <div key={boneKey}>
-                      {/* Bone row */}
-                      <div
-                        onContextMenu={(e) => {
-                          if (!canPasteSceneNodeClipboard) return;
-                          e.preventDefault();
-                          // Single-action prompt — full menu is overkill
-                          // when "paste here" is the only meaningful action
-                          // a bone can host.
-                          void confirm({
-                            message: t('bones.pasteConfirm', {
-                              bone: formatBoneName(boneName),
-                            }),
-                          }).then((yes) => {
-                            if (yes)
-                              void handlePasteNodeAsChild(node.id, boneName);
-                          });
-                        }}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setDragOverBone({ nodeId: node.id, bone: boneName });
-                          setDragOverNodeId(null);
-                        }}
-                        onDragLeave={() => setDragOverBone(null)}
-                        onDrop={(e) => handleDropOnBone(e, node.id, boneName)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          padding: `3px 8px 3px ${8 + (depth + 1) * 16}px`,
-                          fontSize: 11,
-                          color: isDragOverThis ? '#8af' : '#556',
-                          userSelect: 'none',
-                          gap: 4,
-                          background: isDragOverThis
-                            ? '#1a2a3a'
-                            : 'transparent',
-                          borderRadius: 3,
-                          margin: '1px 4px',
-                          outline: isDragOverThis ? '1px dashed #4a8' : 'none',
-                        }}
-                        onMouseEnter={() => setHoveredBone(boneName)}
-                        onMouseLeave={() => setHoveredBone(null)}
-                      >
-                        <span
-                          style={{
-                            width: 14,
-                            flexShrink: 0,
-                            color: '#444',
-                            fontSize: 9,
-                            textAlign: 'center',
-                            visibility: hasBoneChildren ? 'visible' : 'hidden',
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => toggleBoneCollapse(boneKey)}
-                        >
-                          {isBoneCollapsed ? '▶' : '▼'}
-                        </span>
-                        <span
-                          style={{
-                            flexShrink: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <Bone size={12} />
-                        </span>
-                        <span
-                          style={{
-                            flex: 1,
-                            fontFamily: 'monospace',
-                            fontSize: 10,
-                          }}
-                        >
-                          {formatBoneName(boneName)}
-                        </span>
-                      </div>
-
-                      {/* Bone's attached children */}
-                      {!isBoneCollapsed &&
-                        boneChildren.map((child) =>
-                          renderNode(child, depth + 2)
-                        )}
-                    </div>
-                  );
-                });
-              })()}
-
-            {/* Free children (no bone attachment) */}
-            {freeChildren.map((child) => renderNode(child, depth + 1))}
-          </>
-        )}
+        {/* Children (not collapsed) */}
+        {!isCollapsed && childRows.map((child) => renderNode(child, depth + 1))}
       </div>
     );
   };
@@ -3222,18 +3023,10 @@ export function SceneGraph() {
               palette and flashes it as a hint, rather than opening its own
               menu. The palette adds to whichever scene is active. */}
           <button
-            className="vs-scene-add-node"
+            className="vs-scene-add-node sg-ib"
             title={t('nodes.addNodeTitle')}
-            style={{
-              background: '#2563eb',
-              border: 'none',
-              color: '#fff',
-              borderRadius: 4,
-              padding: '2px 7px',
-              cursor: 'pointer',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
+            aria-label={t('nodes.addNodeTitle')}
+            style={{ fontSize: 16 }}
             onClick={(e) => {
               e.stopPropagation();
               setActiveScene(scene.id);
@@ -3245,27 +3038,35 @@ export function SceneGraph() {
           >
             +
           </button>
-          {/* Delete scene */}
-          <button
-            className="vs-scene-delete"
-            title={t('nodes.deleteScene')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#555',
-              cursor: 'pointer',
-              padding: '0 2px',
-              fontSize: 14,
-              lineHeight: 1,
-              flexShrink: 0,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteScene(scene);
-            }}
-          >
-            ×
-          </button>
+          {/* More: Delete scene (Remove for a scene mounted from a peer).
+              The right-click menu keeps everything else (decision 30). */}
+          <MenuButton
+            className="vs-scene-more"
+            label={t('scenes.more')}
+            style={{ marginLeft: 2 }}
+            items={() => [
+              {
+                kind: 'item',
+                label: (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    {scene.mount
+                      ? t('scenes.removeMounted')
+                      : t('nodes.deleteScene')}
+                  </span>
+                ),
+                danger: true,
+                className: 'vs-scene-delete',
+                onClick: () => void handleDeleteScene(scene),
+              },
+            ]}
+          />
         </div>
 
         {/* Scene-level clips + graphs (owned by the scene node itself), merged
@@ -3535,8 +3336,16 @@ export function SceneGraph() {
                 onPasteNode={(parentId) =>
                   void handlePasteNodeAsChild(parentId, null)
                 }
+                onPasteOntoBone={(avatarId) =>
+                  // The map opens under the avatar's row (the one clicked).
+                  setBodyMap({ nodeId: avatarId, mode: 'paste' })
+                }
                 onPasteLogic={(id) => void handlePasteLogicAtNode(id)}
                 canPasteNode={canPasteSceneNodeClipboard}
+                canPasteOntoBone={(() => {
+                  const n = nodes.find((x) => x.id === ctxMenu.nodeId);
+                  return !!n && !!bonesOf(n);
+                })()}
                 canPasteLogic={canPasteLogicClipboard}
               />
             )

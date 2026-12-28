@@ -1,6 +1,6 @@
 # Materialien {#materials}
 
-Ein Material steuert, wie eine Oberfläche aussieht: ihre Farbe, Glanz, Transparenz und wie sie auf Szenenlichter reagiert. Jedes Material eines geladenen VRM-Avatars kann im Bereich **Material** des Eigenschaften-Panels unabhängig konfiguriert werden.
+Ein Material steuert, wie eine Oberfläche aussieht: ihre Farbe, Glanz, Transparenz und wie sie auf Szenenlichter reagiert. Jedes Material eines geladenen VRM-Avatars kann im Abschnitt **Materialien** des Eigenschaften-Panels unabhängig konfiguriert werden.
 
 ## Material-Modus {#mode}
 

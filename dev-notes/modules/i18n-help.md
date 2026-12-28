@@ -261,7 +261,7 @@ Available anchors per topic:
 | Topic | Anchors |
 |-------|---------|
 | `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `server` (the top bar's server status), `language`, `remembered`, `rename`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `keyboard` ("Keyboard and mouse", the top-bar help menu's target), `settings`, `updates` |
-| `avatar` | `loading`, `animation`, `expressions`, `materials`, `calibration` |
+| `avatar` | `avatar`, `loading`, `settings` (the avatar's Properties sections), `animation`, `tracking` (the Tracking section intro), `motion-filter`, `tracking-mix`, `tracking-mix-order`, `base-animation`, `expressions`, `materials`, `calibration`, `twist` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `media-button`, `api` |
 | `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `live-values` (the Properties panels' Live marker) |

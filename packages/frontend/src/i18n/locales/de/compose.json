@@ -77,7 +77,19 @@
       "centresV": "Mitten vertikal gleichmäßig",
       "sameWidth": "Gleiche Breite (Durchschnitt)",
       "sameHeight": "Gleiche Höhe (Durchschnitt)"
-    }
+    },
+    "foldTitle": "Einklappen: Ebenen darin ausblenden",
+    "unfoldTitle": "Aufklappen: Ebenen darin zeigen",
+    "layerCount_one": "{{count}} Ebene",
+    "layerCount_other": "{{count}} Ebenen",
+    "clipCount_zero": "keine Clips",
+    "clipCount_one": "{{count}} Clip",
+    "clipCount_other": "{{count}} Clips",
+    "logicCount_zero": "keine Logik",
+    "logicCount_one": "{{count}} Logikgraph",
+    "logicCount_other": "{{count}} Logikgraphen",
+    "openInProperties": "In den Eigenschaften zeigen",
+    "more": "Mehr"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",
@@ -106,8 +118,6 @@
     "obsWindowUnavailable": "OBS-Fensteraufnahme ist in dieser Installation nicht verfügbar."
   },
   "properties": {
-    "scopeAllCameras": "Szenenweit (alle Kameras)",
-    "scopeCamera": "Kamera · {{name}}",
     "scopeUnknown": "unbekannt",
     "pickBtn": "Auswählen …",
     "pickBtnTitle": "Aus der Asset-Leiste auswählen",
@@ -234,7 +244,9 @@
     "fitContain": "Einpassen",
     "fitFill": "Strecken",
     "weightNormal": "Normal",
-    "weightBold": "Fett"
+    "weightBold": "Fett",
+    "sectionClips": "Clips",
+    "sectionLogic": "Logik"
   },
   "stack": {
     "noCamera": "Keine Kamera",

@@ -8,6 +8,29 @@ You add behaviors from the **Behaviors** tab and attach them to a node. A single
 avatar can have several behaviors running at once — for example tracking *and*
 lip sync.
 
+## A behavior's settings {#settings}
+
+Click a behavior under its node in the **Stage** tree to open its settings:
+they take over the Properties panel. The line at the top (**← node name /
+behavior name**) takes you back to the node the behavior belongs to.
+
+The top of the settings shows:
+
+- **?** — opens the help section for this kind of behavior.
+- **On / Off** — switches the behavior on or off, the same as the dot at the
+  end of its row in the tree. A behavior that is off keeps its settings but
+  does nothing.
+- **Status** — for behaviors that receive something, whether it arrives:
+  *Waiting for a connection* until the sending app connects, then
+  *Receiving · tracking* while a face or body is being tracked. Lip sync
+  capturing on the server shows whether audio arrives.
+
+Tracking receivers fold their settings into **Gaze**, **Face mappers** and
+**Calibration**; each section remembers whether you left it open.
+
+An avatar's own panel ends with a **Behaviors** list: every behavior on it
+with its status dots, and **Settings ›** to open that behavior's settings.
+
 ## A behavior's graph {#graph}
 
 Under the hood every behavior (except **API control**) runs a

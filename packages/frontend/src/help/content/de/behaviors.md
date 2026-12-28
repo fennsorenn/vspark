@@ -8,6 +8,33 @@ Du fügst Verhalten über den **Verhalten**-Tab hinzu und hängst sie an einen
 Knoten. Ein einzelner Avatar kann mehrere Verhalten gleichzeitig ausführen — zum
 Beispiel Tracking *und* Lippensynchronisation.
 
+## Die Einstellungen eines Verhaltens {#settings}
+
+Klicke im **Bühne**-Baum auf ein Verhalten unter seinem Knoten, um seine
+Einstellungen zu öffnen: Sie ersetzen den Inhalt des Eigenschaften-Panels. Die
+Zeile ganz oben (**← Name des Knotens / Name des Verhaltens**) bringt dich
+zurück zu dem Knoten, zu dem das Verhalten gehört.
+
+Oben in den Einstellungen findest du:
+
+- **?** — öffnet den Hilfe-Abschnitt zu dieser Art von Verhalten.
+- **An / Aus** — schaltet das Verhalten ein oder aus, genau wie der Punkt am
+  Ende seiner Zeile im Baum. Ein ausgeschaltetes Verhalten behält seine
+  Einstellungen, tut aber nichts.
+- **Status** — bei Verhalten, die etwas empfangen, ob es ankommt:
+  *Wartet auf eine Verbindung*, bis die sendende App sich verbindet, danach
+  *Empfängt · Tracking aktiv*, solange ein Gesicht oder Körper erkannt wird.
+  Eine Lippensynchronisation, die auf dem Server aufnimmt, zeigt, ob Audio
+  ankommt.
+
+Tracking-Empfänger falten ihre Einstellungen in **Blick**, **Gesichts-Mapper**
+und **Kalibrierung**; jeder Abschnitt merkt sich, ob du ihn offen gelassen
+hast.
+
+Das Panel eines Avatars endet mit einer Liste **Verhalten**: jedes Verhalten
+darauf mit seinen Statuspunkten und **Einstellungen ›**, um die Einstellungen
+dieses Verhaltens zu öffnen.
+
 ## Der Graph eines Verhaltens {#graph}
 
 Unter der Haube führt jedes Verhalten (außer der **API-Steuerung**) einen

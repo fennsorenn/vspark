@@ -12,6 +12,9 @@ import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
+import { ClipsSection } from './ClipsSection';
+import { LogicSection } from './LogicSection';
+import { LAYER_SECTION_CLASS } from './composeLayerSections';
 import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
@@ -121,6 +124,7 @@ export function ComposeLayerProperties({
   multi?: boolean;
 }) {
   const { t } = useTranslation('compose');
+  const { t: tk } = useTranslation('kinds');
   const assets = useAssets();
   const composeLayers = useComposeLayers();
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
@@ -130,11 +134,17 @@ export function ComposeLayerProperties({
   const cameraNode = layer.cameraNodeId
     ? nodes.find((n) => n.id === layer.cameraNodeId)
     : null;
-  const scopeLabel = layer.cameraNodeId
-    ? t('properties.scopeCamera', {
-        name: cameraNode?.name ?? t('properties.scopeUnknown'),
-      })
-    : t('properties.scopeAllCameras');
+  // Under the name: the layer's kind, and a camera view's camera (U94,
+  // decision 32), as on the layer's row in the compose tree.
+  const kindLabel = tk(`layer.${layer.kind}`, { defaultValue: layer.kind });
+  const scopeLabel =
+    layer.kind === 'camera_view'
+      ? `${kindLabel} · ${
+          layer.cameraNodeId
+            ? (cameraNode?.name ?? t('properties.scopeUnknown'))
+            : t('properties.optionNone')
+        }`
+      : kindLabel;
 
   const commit = (patch: Partial<ComposeLayerRecord>) =>
     commitLayerPatch(layer.id, patch);
@@ -1334,6 +1344,17 @@ export function ComposeLayerProperties({
             }}
           >
             {t('properties.stackOrderHint')}
+          </div>
+
+          {/* The layer's clips and logic graphs; the compose tree's links on
+              the selected row scroll here (decision 31). */}
+          <div className={LAYER_SECTION_CLASS.clips}>
+            <div style={sectionHeader}>{t('properties.sectionClips')}</div>
+            <ClipsSection owner={{ kind: 'layer', id: layer.id }} inPanel />
+          </div>
+          <div className={LAYER_SECTION_CLASS.logic}>
+            <div style={sectionHeader}>{t('properties.sectionLogic')}</div>
+            <LogicSection owner={{ kind: 'layer', id: layer.id }} inPanel />
           </div>
         </>
       )}

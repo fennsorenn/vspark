@@ -526,6 +526,10 @@ export interface VecInputProps {
   inputStyle?: CSSProperties;
   /** Targeting class(es) for the row container (per-call-site `vs-` handle). */
   className?: string;
+  /** Opt-in label-column layout: `groupLabel` sits on the left in a column
+   *  this many px wide, the cells follow, and the group keyframe button is a
+   *  ◆ at the end of the row (instead of the label-above header). */
+  labelColumn?: number;
 }
 
 const ax = (
@@ -557,10 +561,102 @@ export function VecInput({
   inputStyle,
   className,
   mixedPaths,
+  labelColumn,
 }: VecInputProps) {
   const { t } = useTranslation('misc');
-  const hasHeader =
-    groupLabel != null || (onSetGroupKeyframe != null && (canRecord ?? true));
+  const showGroupKf = onSetGroupKeyframe != null && (canRecord ?? true);
+  const hasHeader = labelColumn == null && (groupLabel != null || showGroupKf);
+  const cells = (
+    <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+      {values.map((v, i) => {
+        const isFirst = i === 0;
+        const isLast = i === values.length - 1;
+        // Visually connect the cells: collapse internal borders, only the
+        // first/last cells keep rounded corners. A 1px negative margin on
+        // non-first cells overlaps the shared edge so we don't see a double border.
+        const joinedStyle: CSSProperties = {
+          flex: 1,
+          minWidth: 0,
+          borderTopLeftRadius: isFirst ? 4 : 0,
+          borderBottomLeftRadius: isFirst ? 4 : 0,
+          borderTopRightRadius: isLast ? 4 : 0,
+          borderBottomRightRadius: isLast ? 4 : 0,
+          marginLeft: isFirst ? 0 : -1,
+          ...inputStyle,
+        };
+        return (
+          <NumInput
+            key={i}
+            value={v}
+            mixedPath={mixedPaths?.[i]}
+            prefix={labels?.[i]}
+            suffix={suffix}
+            suffixNode={axisSuffix?.(i)}
+            step={ax(step, i, 0.01)}
+            min={ax(min, i)}
+            max={ax(max, i)}
+            precision={ax(precision, i)}
+            onChange={(nv) => {
+              const next = values.slice();
+              next[i] = nv;
+              onChange?.(next, i);
+            }}
+            onCommit={(nv) => {
+              const next = values.slice();
+              next[i] = nv;
+              onCommit?.(next, i);
+            }}
+            onSetKeyframe={
+              onSetAxisKeyframe ? (cur) => onSetAxisKeyframe(i, cur) : undefined
+            }
+            canRecord={canRecord}
+            style={joinedStyle}
+          />
+        );
+      })}
+    </div>
+  );
+  if (labelColumn != null) {
+    return (
+      <div
+        className={className}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `${labelColumn}px minmax(0, 1fr) auto`,
+          alignItems: 'center',
+          gap: 8,
+          ...style,
+        }}
+      >
+        <span
+          style={{
+            fontSize: 12,
+            color: '#b0b0b0',
+            minWidth: 0,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {groupLabel}
+        </span>
+        {cells}
+        {showGroupKf ? (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              void onSetGroupKeyframe?.(values);
+            }}
+            title={t('numericInputs.setKeyframeAll')}
+            aria-label={t('numericInputs.setKeyframeAll')}
+            style={kfBtnStyle}
+          >
+            ◆
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className={className}
@@ -578,11 +674,11 @@ export function VecInput({
           }}
         >
           <span>{groupLabel}</span>
-          {onSetGroupKeyframe != null && (canRecord ?? true) && (
+          {showGroupKf && (
             <button
               onClick={(e) => {
                 e.preventDefault();
-                void onSetGroupKeyframe(values);
+                void onSetGroupKeyframe?.(values);
               }}
               title={t('numericInputs.setKeyframeAll')}
               style={kfGroupBtnStyle}
@@ -592,56 +688,7 @@ export function VecInput({
           )}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-        {values.map((v, i) => {
-          const isFirst = i === 0;
-          const isLast = i === values.length - 1;
-          // Visually connect the cells: collapse internal borders, only the
-          // first/last cells keep rounded corners. A 1px negative margin on
-          // non-first cells overlaps the shared edge so we don't see a double border.
-          const joinedStyle: CSSProperties = {
-            flex: 1,
-            minWidth: 0,
-            borderTopLeftRadius: isFirst ? 4 : 0,
-            borderBottomLeftRadius: isFirst ? 4 : 0,
-            borderTopRightRadius: isLast ? 4 : 0,
-            borderBottomRightRadius: isLast ? 4 : 0,
-            marginLeft: isFirst ? 0 : -1,
-            ...inputStyle,
-          };
-          return (
-            <NumInput
-              key={i}
-              value={v}
-              mixedPath={mixedPaths?.[i]}
-              prefix={labels?.[i]}
-              suffix={suffix}
-              suffixNode={axisSuffix?.(i)}
-              step={ax(step, i, 0.01)}
-              min={ax(min, i)}
-              max={ax(max, i)}
-              precision={ax(precision, i)}
-              onChange={(nv) => {
-                const next = values.slice();
-                next[i] = nv;
-                onChange?.(next, i);
-              }}
-              onCommit={(nv) => {
-                const next = values.slice();
-                next[i] = nv;
-                onCommit?.(next, i);
-              }}
-              onSetKeyframe={
-                onSetAxisKeyframe
-                  ? (cur) => onSetAxisKeyframe(i, cur)
-                  : undefined
-              }
-              canRecord={canRecord}
-              style={joinedStyle}
-            />
-          );
-        })}
-      </div>
+      {cells}
     </div>
   );
 }

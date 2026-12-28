@@ -66,7 +66,12 @@ async function openPanel(
   await expect(page.getByText('TrackedAvatar', { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await page.locator('button[title="Show components"]').first().click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
   const row = page.getByText('MediaPipe Tracking', { exact: true }).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.click();

@@ -116,10 +116,14 @@ describe('Expression Limits panel', () => {
     expect(screen.getByText(tp('blendshapeLimits.enabled'))).toBeTruthy();
     // Section headers carry a count of the rules they hold.
     expect(
-      screen.getByText(`${tp('blendshapeLimits.groupsHeader')} (1)`)
+      screen.getByRole('button', {
+        name: `${tp('blendshapeLimits.groupsHeader')} (1)`,
+      })
     ).toBeTruthy();
     expect(
-      screen.getByText(`${tp('blendshapeLimits.clampsHeader')} (2)`)
+      screen.getByRole('button', {
+        name: `${tp('blendshapeLimits.clampsHeader')} (2)`,
+      })
     ).toBeTruthy();
     // The default rules are editable by label.
     expect(screen.getByDisplayValue('Joy limits eye close')).toBeTruthy();

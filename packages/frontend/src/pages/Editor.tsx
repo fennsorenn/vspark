@@ -19,6 +19,7 @@ import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
 import {
   deleteKeyDeletesElement,
+  behaviorPanelHidesNode,
   useDeleteElement,
 } from '../hooks/useDeleteElement';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
@@ -206,6 +207,7 @@ export function Editor() {
       // Delete or Backspace removes the selected element (no modifier).
       if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!deleteKeyDeletesElement(state.leftTab, target)) return;
+        if (behaviorPanelHidesNode(state)) return;
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();
@@ -213,6 +215,14 @@ export function Editor() {
       }
 
       if (!e.ctrlKey && !e.metaKey) return;
+
+      // A behavior's panel replaces the node's: copy, duplicate and paste
+      // would act on a node no longer shown.
+      if (
+        ['c', 'd', 'v'].includes(e.key.toLowerCase()) &&
+        behaviorPanelHidesNode(state)
+      )
+        return;
 
       // The signal-graph canvas copies / pastes its own nodes; an element copy
       // here would overwrite them on the clipboard.

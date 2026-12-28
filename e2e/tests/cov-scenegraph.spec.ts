@@ -15,7 +15,10 @@ import { seedProjectScene, seedNode, listNodes } from '../fixtures/seed';
  *   vs-scene-add-node       — Per-scene "+ node" button
  *   vs-node-row             — Node row select
  *   vs-node-visibility      — Node visibility toggle
- *   vs-node-components-toggle — "Show components" (⚙) button
+ *   vs-node-components-toggle — "⚙ N" pill (opens the section under a node)
+ *   vs-behavior-enable      — behavior on/off switch in that section
+ *   vs-effect-enable        — camera-effect on/off switch in that section
+ *   vs-scene-more           — scene row "⋯" menu (holds Delete scene)
  *
  * Each spec seeds project+scene (and where needed a node) via REST so we start
  * from a known state, then loads /editor/:projectId and drives the controls.
@@ -137,8 +140,11 @@ test('SceneGraph visibility toggle: hides and shows a node (persists)', async ({
     timeout: 30_000,
   });
 
-  // Click the visibility toggle button (vs-node-visibility).
-  const visBtn = page.locator('.vs-node-visibility').first();
+  // Row buttons show on hover, focus or selection: hover the row first, then
+  // click the visibility toggle button (vs-node-visibility).
+  const nodeRow = page.locator('.vs-node-row').filter({ hasText: 'ToggleMe' });
+  await nodeRow.hover();
+  const visBtn = nodeRow.locator('.vs-node-visibility');
   await expect(visBtn).toBeVisible();
   await visBtn.click();
 
@@ -185,18 +191,22 @@ test('SceneGraph components toggle: opens and closes the behaviours section', as
     timeout: 30_000,
   });
 
-  // Click the ⚙ components toggle (vs-node-components-toggle).
-  const toggleBtn = page.locator('.vs-node-components-toggle').first();
-  await expect(toggleBtn).toBeVisible();
+  // Click the ⚙ components toggle (vs-node-components-toggle). With an empty
+  // section it only shows on hover, so hover the row first.
+  const nodeRow = page.locator('.vs-node-row').filter({ hasText: 'CompNode' });
+  await nodeRow.hover();
+  const toggleBtn = nodeRow.locator('.vs-node-components-toggle');
+  await expect(toggleBtn).toHaveText('0');
   await toggleBtn.click();
 
-  // The behaviours section should now be expanded — it shows an "Add component"
-  // button or the "no components" hint text.  Either indicates the section opened.
-  // We assert the toggle button is still visible (it stays mounted).
-  await expect(toggleBtn).toBeVisible();
+  // The section under the object opens: the pill is pressed and the shared
+  // "+ Add…" button appears.
+  await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.vs-merged-add').first()).toBeVisible();
 
   // Toggle closed again.
   await toggleBtn.click();
+  await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
 });
 
 // ---------------------------------------------------------------------------
@@ -320,4 +330,97 @@ test('SceneGraph add-scene button: creates a new scene and it persists', async (
       { timeout: 10_000 }
     )
     .toBe(true);
+});
+
+// ---------------------------------------------------------------------------
+// 10. Behavior and effect switches, and the ⚙ pill count
+// ---------------------------------------------------------------------------
+test('SceneGraph section switches: turn a behavior and an effect off', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const camId = await seedNode(request, sceneId, 'SwitchCam', 'camera');
+  const beh = await request.post(`/api/scene-nodes/${camId}/behaviors`, {
+    data: { kind: 'breathing' },
+  });
+  expect(beh.ok()).toBe(true);
+  const fx = await request.post(`/api/scene-nodes/${camId}/effects`, {
+    data: { kind: 'fx_bloom' },
+  });
+  expect(fx.ok()).toBe(true);
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.locator('.vs-node-row').filter({ hasText: 'SwitchCam' });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+
+  // The pill counts behaviors and effects, and shows without hovering.
+  const pill = row.locator('.vs-node-components-toggle');
+  await expect(pill).toHaveText('2');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+
+  const behSwitch = page.locator('.vs-behavior-enable').first();
+  await expect(behSwitch).toBeChecked();
+  await behSwitch.click();
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`/api/scene-nodes/${camId}/behaviors`);
+        const body = (await res.json()) as { data: { enabled: unknown }[] };
+        return body.data.map((b) => Boolean(b.enabled));
+      },
+      { timeout: 10_000 }
+    )
+    .toEqual([false]);
+
+  const fxSwitch = page.locator('.vs-effect-enable').first();
+  await expect(fxSwitch).toBeChecked();
+  await fxSwitch.click();
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`/api/scene-nodes/${camId}/effects`);
+        const body = (await res.json()) as { data: { enabled: unknown }[] };
+        return body.data.map((e) => Boolean(e.enabled));
+      },
+      { timeout: 10_000 }
+    )
+    .toEqual([false]);
+});
+
+// ---------------------------------------------------------------------------
+// 11. Scene row ⋯ menu: Delete scene
+// ---------------------------------------------------------------------------
+test('SceneGraph scene ⋯ menu: Delete scene removes it (persists)', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneName = `DoomedScene ${Date.now()}`;
+  const res = await request.post(`/api/projects/${projectId}/scenes`, {
+    data: { name: sceneName },
+  });
+  expect(res.ok()).toBe(true);
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.locator('.vs-scene-row').filter({ hasText: sceneName });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+
+  await row.locator('.vs-scene-more').click();
+  await page.locator('.vs-scene-delete').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect
+    .poll(
+      async () => {
+        const r = await request.get(`/api/projects/${projectId}/scenes`);
+        const body = (await r.json()) as {
+          data: { scenes: { name: string }[] };
+        };
+        return body.data.scenes.some((s) => s.name === sceneName);
+      },
+      { timeout: 10_000 }
+    )
+    .toBe(false);
 });

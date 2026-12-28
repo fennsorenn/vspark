@@ -34,8 +34,11 @@ test('cov-behavior-multiselect: several behaviors across nodes', async ({
   const node = (name: string) =>
     page.locator(`.vs-node-row[data-attach-name="${name}"]`);
   await expect(node('Cid')).toBeVisible({ timeout: 30_000 });
-  for (const name of ['Ava', 'Bea', 'Cid'])
+  for (const name of ['Ava', 'Bea', 'Cid']) {
+    // An empty pill (Cid) only shows while the row is hovered.
+    await node(name).hover();
     await node(name).locator('.vs-node-components-toggle').click();
+  }
   const rows = page.locator('.vs-behavior-row');
   await expect(rows).toHaveCount(2);
 

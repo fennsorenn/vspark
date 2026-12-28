@@ -21,6 +21,19 @@ Every item in a scene is a **node**. Common kinds include:
 
 Select a node to edit it in the **Properties** panel on the right.
 
+Each node is one line in the tree. Its buttons show when you point at the
+row, move to it with **Tab**, or select it (also when several are selected):
+the **eye** hides or shows the node, and the **trash** icon deletes it. A
+hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
+number opens the section under the node: its behaviors, camera effects, clips
+and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
+node with none shows the pill only when you point at it or select it. On a
+camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
+
+On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
+holds **Delete scene** (**Remove** for a scene shared with you by someone
+else). Right-click a row for everything else.
+
 ## Hierarchy {#hierarchy}
 
 ![Parent and children](/help/diagrams/scene-hierarchy.svg)
@@ -51,19 +64,33 @@ at the scene's top level.
 A hat on the head, a sword in a hand: attach a node to one of an avatar's
 **bones** and it follows that bone as the avatar moves.
 
-In the scene list, an avatar row has a small **bone button** (once its model is
-loaded). Click it to show all of the avatar's bones as rows under it; click it
-again to hide the bones that hold nothing. Then:
+In the scene list, **drag** the node onto the avatar's row and hold it there
+for a moment. A **body map** opens under the row: a figure with a dot for each
+main bone (head, neck, chest, spine, hips, shoulders, arms, hands, legs and
+feet). Move onto a dot — it lights up, and so does the bone on the avatar in
+the 3D view — and release to attach the node there. Hold **Ctrl** (**⌘** on
+Mac) while you release to attach a **copy** instead. Releasing on the row itself
+still makes the node a plain child of the avatar.
 
-- **Drag** a node onto a bone row (for example *Head* or *Right Hand*) to
-  attach it there. Hold **Ctrl** (**⌘** on Mac) while you drop to attach a
-  copy instead.
-- Or copy a node, **right-click** a bone row and confirm to paste it onto that
-  bone.
+To paste a copied node onto a bone, **right-click** the avatar's row and choose
+**Paste onto bone…**. The body map opens; click a dot, or type a bone's name
+into **Type a bone…** and pick it from the list.
 
-An attached node is listed under its bone. Its Transform is then measured from
-the bone, so adjust its position and rotation to sit right on the body part. To
-detach it, drag it onto another node or onto the scene.
+An attached node is listed under the avatar with a note such as **on Head**.
+Its Transform is then measured from the bone, so adjust its position and
+rotation to sit right on the body part.
+
+In the node's **Properties**, **Attached to** shows the bone. Click it to open
+the body map and choose another bone: the node stays where it is on screen and
+from then on follows the new bone. **Detach** takes it off the bone and puts it
+at the scene's top level, also where it is on screen. Dragging the node onto
+another node or onto the scene detaches it too.
+
+Fingers, eyes, jaw and toes have no dot on the map. Type their name in the
+search (for example *index* or *left eye*) — when you drag, drop the node on
+the hand or head first, then pick the exact bone under **Attached to**.
+
+While the body map is open, the 3D view shows the avatar's skeleton.
 
 You can also attach in a **camera view** in Compose, by dropping an object
 onto the body part you want — see [Attach to a bone](topic:compose#attach-bone).
