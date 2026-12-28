@@ -59,7 +59,10 @@ Reconnection is owned by the manager so the client stays unit-testable.
 `ObsWsManager` owns per-project connect + auto-reconnect, a status state machine
 (`connecting`/`connected`/`reconnecting`/`disconnected`/`error`) persisted to the
 row and published as an `obs_connection` document in the `server_status` mesh
-collection (`publishStatus`, see [mesh.md](mesh.md#runtime-state-the-runtime-channel)),
+collection (`publishStatus`, see [mesh.md](mesh.md#runtime-state-the-runtime-channel);
+`refreshProject` clears it with `clearStatus` when the connection is removed,
+disabled or replaced, or its project goes inactive — the top bar's Output button
+reads these documents),
 inbound event fan-out, and the
 outbound request methods the action nodes call.
 
