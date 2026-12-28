@@ -56,8 +56,16 @@
 .sg-ib.sg-lit {
   color: #7ab8d8;
 }
+/* Bones list toggle: always visible and outlined so it stands out as the
+ * way to attach objects to bones (kept as on dev until B23). */
+.sg-ib.sg-bones {
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  color: #9aa3b0;
+}
 /* Bones list toggle while the list is open. */
 .sg-ib.sg-pressed {
+  border-color: #2a4060;
   background: #16202e;
   color: #8af;
 }

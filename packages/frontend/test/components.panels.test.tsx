@@ -595,6 +595,28 @@ describe('SceneGraph', () => {
       expect(container.querySelector('.vs-effect-enable')).toBeTruthy();
     });
 
+    it('keeps the bones toggle and its help always in view', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        vrmBonesByNode: { 'node-1': ['hips', 'head'] },
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-node-row')!;
+      const bonesBtn = row.querySelector(
+        'button[title="Expand all bones"]'
+      ) as HTMLButtonElement;
+      expect(bonesBtn).toBeTruthy();
+      expect(bonesBtn.classList.contains('sg-bones')).toBe(true);
+      expect(bonesBtn.closest('.sg-reveal')).toBeNull();
+      const help = row.querySelector('[data-testid="mock-help-button"]');
+      expect(help).toBeTruthy();
+      expect(help!.closest('.sg-reveal')).toBeNull();
+      fireEvent.click(bonesBtn);
+      expect(bonesBtn.classList.contains('sg-pressed')).toBe(true);
+    });
+
     it('an empty ⚙ pill only shows on hover, focus or selection', () => {
       seedEditor({
         scenes: [scene],

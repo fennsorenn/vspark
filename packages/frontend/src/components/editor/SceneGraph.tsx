@@ -2921,12 +2921,13 @@ export function SceneGraph() {
               </span>
             )}
           </span>
-          {/* Bones toggle — avatar/model only, shown once VRM is loaded. The
-              entry point for attaching objects to bones; stays in view while
-              the bone list is open. */}
+          {/* Bones toggle — avatar/model only, shown once VRM is loaded.
+              Always in view and outlined so it reads as a distinct,
+              discoverable control (it's the entry point for attaching
+              objects to bones). Unchanged until B23's body map replaces it. */}
           {bones && (
             <button
-              className={`sg-ib sg-reveal${showBones ? ' sg-on sg-pressed' : ''}`}
+              className={`sg-ib sg-bones${showBones ? ' sg-pressed' : ''}`}
               title={showBones ? t('bones.collapse') : t('bones.expand')}
               aria-pressed={showBones}
               onClick={(e) => {
@@ -2938,10 +2939,7 @@ export function SceneGraph() {
             </button>
           )}
           {bones && (
-            <span
-              className={`sg-reveal${showBones ? ' sg-on' : ''}`}
-              style={{ display: 'inline-flex', flexShrink: 0 }}
-            >
+            <span style={{ display: 'inline-flex', flexShrink: 0 }}>
               <HelpButton
                 topic="scene"
                 anchor="attach-bone"
