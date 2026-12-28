@@ -786,6 +786,20 @@ describe('AssetManager', () => {
     ).toContain('Live2D Zip');
   });
 
+  it('the ▾ menu opens the uploading help section', async () => {
+    const { useHelpStore } = await import('../src/help/helpStore');
+    useHelpStore.setState({ open: false, topic: null, anchor: null });
+    const user = userEvent.setup();
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-upload-menu')!);
+    await user.click(document.querySelector('.vs-upload-help')!);
+    const help = useHelpStore.getState();
+    expect(help.open).toBe(true);
+    expect(help.topic).toBe('assets');
+    expect(help.anchor).toBe('uploading');
+  });
+
   it('a picked zip without a Live2D model is stored as a plain file', async () => {
     const { api } = await import('../src/api/client');
     vi.mocked(api.uploadAsset).mockClear();

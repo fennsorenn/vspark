@@ -51,6 +51,7 @@ import {
   nodeKindI18nKey,
 } from './createKinds';
 import { HelpButton } from '../../help/HelpButton';
+import { useHelpStore } from '../../help/helpStore';
 import { MenuButton } from '../MenuButton';
 import { dockTabGroups, FILE_TABS, shownDockTab } from '../../store/dockTabs';
 import { Live2dBundleReportWindow } from './Live2dBundleReportWindow';
@@ -93,9 +94,9 @@ const tabHelp: Partial<
     anchor: 'animation',
     tipKey: 'help.animations',
   },
-  images: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
-  videos: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
-  audio: { topic: 'assets', anchor: 'kinds', tipKey: 'help.assets' },
+  images: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
+  videos: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
+  audio: { topic: 'assets', anchor: 'tabs', tipKey: 'help.tabs' },
   components: { topic: 'behaviors', anchor: 'vmc', tipKey: 'help.behaviors' },
   effects: { topic: 'camera-effects', anchor: 'what', tipKey: 'help.effects' },
   clips: { topic: 'track-clips', anchor: 'what', tipKey: 'help.clips' },
@@ -105,6 +106,7 @@ const tabHelp: Partial<
 
 export function AssetManager() {
   const { t } = useTranslation('assets');
+  const openHelp = useHelpStore((s) => s.openHelp);
   const { activeSceneId, projectId, selectedNodeId, behaviorKinds } =
     useEditorStore();
   const assets = useAssets();
@@ -1370,6 +1372,13 @@ export function AssetManager() {
                   t('upload.live2dZipTitle')
                 ),
                 onClick: () => live2dZipInputRef.current?.click(),
+              },
+              { kind: 'divider' },
+              {
+                kind: 'item',
+                className: 'vs-upload-help',
+                label: uploadItem(t('upload.help'), t('upload.helpHint')),
+                onClick: () => openHelp('assets', 'uploading'),
               },
             ]}
           >

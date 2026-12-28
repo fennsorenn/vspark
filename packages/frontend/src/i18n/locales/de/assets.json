@@ -37,7 +37,9 @@
     "live2dTitle": "Einen Live2D-Modellordner hochladen (.model3.json + .moc3 + Texturen)",
     "live2dZip": "Live2D-Zip",
     "live2dZipTitle": "Ein gezipptes Live2D-Modell hochladen — vspark entpackt es für dich",
-    "uploadingCount": "Lade {{current}} von {{total}} hoch…"
+    "uploadingCount": "Lade {{current}} von {{total}} hoch…",
+    "help": "? So funktioniert das Hochladen",
+    "helpHint": "Welche Dateien wohin kommen und was bei Live2D-Modellen zu tun ist"
   },
   "empty": {
     "noAssets": "Noch keine Dateien unter „{{tab}}“. Lade oben welche hoch.",
@@ -120,13 +122,13 @@
     "behaviors": "Erfahre, wie du VMC-Motion-Capture und weitere Verhalten mit deinen Knoten verbindest.",
     "models": "Erfahre, wie du VRM- und 3D-Modell-Assets in deine Szene lädst.",
     "clips": "Erfahre, wie du Szenenänderungen mit der Timeline und Trigger-Clips automatisierst.",
-    "assets": "Erfahre, was Assets sind und wie du Dateien in deinem Projekt hochlädst und verwendest.",
     "create": "Erfahre, wie du Objekte (Avatare, Kameras, Lichter, Requisiten) zu deiner Szene hinzufügst.",
     "effects": "Erfahre, was Kameraeffekte bewirken und wie du sie hinzufügst.",
     "presets": "Erfahre, wie du Bausteine als Vorlagen speicherst und wiederverwendest.",
     "live2dMissing": "Erfahre, was ein Live2D-Bundle enthalten muss und was du bei fehlenden Dateien tun kannst.",
     "looks": "Designs und Themes",
-    "layers": "Erfahre, wie du Ebenen (Text, Bilder, Video, Kameraansichten, Widgets) zu deiner Compose-Szene hinzufügst."
+    "layers": "Erfahre, wie du Ebenen (Text, Bilder, Video, Kameraansichten, Widgets) zu deiner Compose-Szene hinzufügst.",
+    "tabs": "Erfahre, wie die Reiter des Bereichs gruppiert sind, was der gelbe Punkt bedeutet und wo ausgeblendete Reiter bleiben."
   },
   "live2d": {
     "report": {

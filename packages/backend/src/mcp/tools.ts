@@ -225,11 +225,12 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-settings-close',
   ],
   uploads: [
-    'vs-upload-model',
-    'vs-upload-image',
-    'vs-upload-video',
-    'vs-upload-audio',
-    'vs-upload-animation',
+    'vs-upload',
+    'vs-upload-menu',
+    'vs-upload-files',
+    'vs-upload-live2d',
+    'vs-upload-live2d-zip',
+    'vs-upload-help',
   ],
   assets: [
     'vs-asset-search',
@@ -256,14 +257,17 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-preset-export',
   ],
   tabs: [
+    'vs-tab-create',
     'vs-tab-models',
     'vs-tab-animations',
     'vs-tab-images',
     'vs-tab-videos',
     'vs-tab-audio',
+    'vs-tab-components',
     'vs-tab-effects',
     'vs-tab-clips',
     'vs-tab-presets',
+    'vs-tab-looks',
   ],
 };
 
