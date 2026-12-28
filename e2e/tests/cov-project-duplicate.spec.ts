@@ -14,8 +14,8 @@ const projects = async (request: APIRequestContext) =>
 
 const scenesOf = async (request: APIRequestContext, projectId: string) =>
   (
-    (await (await request.get(`/api/projects/${projectId}/scenes`)).json())
-      .data as unknown[]
+    (await (await request.get(`/api/projects/${projectId}/scenes`)).json()).data
+      .scenes as unknown[]
   ).length;
 
 test('cov-project-duplicate: Duplicate makes an inactive copy', async ({
@@ -40,9 +40,9 @@ test('cov-project-duplicate: Duplicate makes an inactive copy', async ({
   expect(copy).toBeTruthy();
   expect(copy!.id).not.toBe(projectId);
   expect(copy!.active).toBe(0);
-  expect(await scenesOf(request, copy!.id)).toBe(
-    await scenesOf(request, projectId)
-  );
+  const originalScenes = await scenesOf(request, projectId);
+  expect(originalScenes).toBeGreaterThan(0);
+  expect(await scenesOf(request, copy!.id)).toBe(originalScenes);
   // The original is untouched.
   expect(
     (await projects(request)).find((p) => p.id === projectId)
