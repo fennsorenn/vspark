@@ -332,6 +332,55 @@ describe('FloatingWindow Escape', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves focus in a text field when it is shown', () => {
+    const onClose = vi.fn();
+    const ui = (hidden: boolean) => (
+      <>
+        <textarea aria-label="chat" />
+        <FloatingWindow
+          id="e"
+          title="W"
+          defaultPlace={place}
+          onClose={onClose}
+          hidden={hidden}
+        >
+          body
+        </FloatingWindow>
+      </>
+    );
+    const { rerender } = renderWithProviders(ui(true));
+    const chat = screen.getByRole('textbox', { name: 'chat' });
+    chat.focus();
+    rerender(ui(false));
+    expect(document.activeElement).toBe(chat);
+    escape(chat);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves focus in another floating window when it is shown', () => {
+    const ui = (hidden: boolean) => (
+      <>
+        <FloatingWindow id="a" title="A" defaultPlace={place} onClose={vi.fn()}>
+          <button>in a</button>
+        </FloatingWindow>
+        <FloatingWindow
+          id="b"
+          title="B"
+          defaultPlace={place}
+          onClose={vi.fn()}
+          hidden={hidden}
+        >
+          body
+        </FloatingWindow>
+      </>
+    );
+    const { rerender } = renderWithProviders(ui(true));
+    const btn = screen.getByRole('button', { name: 'in a' });
+    btn.focus();
+    rerender(ui(false));
+    expect(document.activeElement).toBe(btn);
+  });
+
   it('a modal opened above it takes Escape first', () => {
     const onClose = vi.fn();
     const onModal = vi.fn();

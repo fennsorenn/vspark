@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../help/HelpButton';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { isTypingTarget } from '../lib/keys';
 import {
   clampPlace,
   setWindowPlace,
@@ -63,7 +64,8 @@ interface FloatingWindowProps {
     defaultSize: (vw: number, vh: number) => { w: number; h: number };
   };
   /** Focus the window when it opens, so Escape reaches it (default: when
-   *  `escape` is `focus`). */
+   *  `escape` is `focus`). Focus stays put if it is in a text field or in
+   *  another floating window. */
   focusOnOpen?: boolean;
   zIndex?: number;
   /** Class for the window (e.g. a `vs-` handle). */
@@ -181,7 +183,16 @@ export function FloatingWindow({
 
   const wantsFocus = focusOnOpen ?? escape === 'focus';
   useEffect(() => {
-    if (!hidden && wantsFocus) rootRef.current?.focus({ preventScroll: true });
+    if (hidden || !wantsFocus) return;
+    const root = rootRef.current;
+    if (!root) return;
+    // A window shown while the user types elsewhere (e.g. one the assistant
+    // opens) leaves their focus alone, as does one shown over another window.
+    const active = document.activeElement;
+    if (active && !root.contains(active)) {
+      if (isTypingTarget(active) || active.closest('.ui-win')) return;
+    }
+    root.focus({ preventScroll: true });
   }, [hidden, wantsFocus]);
 
   useEscapeKey(
