@@ -107,6 +107,53 @@ describe('ObsWsManager connection status', () => {
     expect(mgr.isConnected('p1')).toBe(false);
   });
 
+  it('keeps the last failure on the status through close and retry', async () => {
+    await insertConnection();
+    const mgr = new ObsWsManager(makeWsStub().ws, () => fake);
+    mgr.refreshProject('p1');
+
+    // ECONNREFUSED: 'error' is followed straight away by 'close'.
+    fake.emit('error', new Error('connect ECONNREFUSED 127.0.0.1:4455'));
+    fake.emit('close', { code: 1006, reason: '' });
+    expect(statusCalls.at(-1)).toMatchObject({
+      fields: {
+        status: 'reconnecting',
+        message: 'connect ECONNREFUSED 127.0.0.1:4455',
+      },
+    });
+
+    // The retry (same connection id) starts with that message still shown.
+    mgr.refreshProject('p1');
+    expect(statusCalls.at(-1)).toMatchObject({
+      fields: {
+        status: 'connecting',
+        message: 'connect ECONNREFUSED 127.0.0.1:4455',
+      },
+    });
+
+    // Connecting clears it.
+    fake.goLive();
+    expect(statusCalls.at(-1)).toMatchObject({
+      fields: { status: 'connected', message: null },
+    });
+    mgr.close();
+  });
+
+  it("shows OBS's close reason for a wrong password", async () => {
+    await insertConnection();
+    const mgr = new ObsWsManager(makeWsStub().ws, () => fake);
+    mgr.refreshProject('p1');
+    fake.emit('close', { code: 4009, reason: '' });
+    expect(statusCalls.at(-1)).toMatchObject({
+      fields: { status: 'reconnecting', message: 'Authentication failed.' },
+    });
+    fake.emit('close', { code: 4009, reason: 'Authentication failed. Bad pw' });
+    expect(statusCalls.at(-1)).toMatchObject({
+      fields: { message: 'Authentication failed. Bad pw' },
+    });
+    mgr.close();
+  });
+
   it('fires obs_connection_state nodes on connect', async () => {
     await insertConnection();
     const fire = vi.spyOn(logicManager, 'fire').mockImplementation(() => {});
