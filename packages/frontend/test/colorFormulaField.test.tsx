@@ -231,6 +231,53 @@ describe('colour formulas in the editor', () => {
     expect(p.onSet).not.toHaveBeenCalled();
   });
 
+  it('restores the value it was opened on when the field is handed another target', () => {
+    const a = props();
+    const b = props();
+    const { container, rerender } = renderWithProviders(
+      <LookVarsEditor resolved={formulaRows()} level="theme" {...a} />
+    );
+    fireEvent.click(container.querySelector('.vs-look-var-adjust')!);
+    fireEvent.change(win()!.querySelector('.vs-color-adjust-opacity')!, {
+      target: { value: '50' },
+    });
+    // Same field instance, now bound to another layer's callbacks.
+    rerender(
+      <LookVarsEditor
+        resolved={formulaRows().map((r) =>
+          r.key === 'line' ? { ...r, formula: 'var(--surface)' } : r
+        )}
+        level="theme"
+        {...b}
+      />
+    );
+    fireEvent.click(win()!.querySelector('.vs-color-adjust-cancel')!);
+    expect(win()).toBeNull();
+    expect(a.onPreview).toHaveBeenLastCalledWith('line', 'var(--accent)');
+    expect(b.onPreview).not.toHaveBeenCalled();
+    expect(b.onSet).not.toHaveBeenCalled();
+  });
+
+  it('closes and restores the first layer when another layer is selected', () => {
+    // The inspector keys the layer panel by layer id, so switching layers
+    // remounts the fields.
+    const a = props();
+    const b = props();
+    const { container, rerender } = renderWithProviders(
+      <LookVarsEditor key="A" resolved={formulaRows()} level="theme" {...a} />
+    );
+    fireEvent.click(container.querySelector('.vs-look-var-adjust')!);
+    fireEvent.change(win()!.querySelector('.vs-color-adjust-opacity')!, {
+      target: { value: '50' },
+    });
+    rerender(
+      <LookVarsEditor key="B" resolved={formulaRows()} level="theme" {...b} />
+    );
+    expect(win()).toBeNull();
+    expect(a.onPreview).toHaveBeenLastCalledWith('line', 'var(--accent)');
+    expect(b.onPreview).not.toHaveBeenCalled();
+  });
+
   it('only one formula window is open at a time', () => {
     const p = props();
     const resolved = [

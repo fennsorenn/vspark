@@ -82,6 +82,9 @@ export function ColorFormulaField({
     before: string;
     start: string;
     original: VarValue;
+    /** Restores the value it was opened on, even if the field has since
+     *  been handed another target. */
+    restore: () => void;
     anchor: DOMRect | null;
   } | null>(null);
   // Σ back to a plain colour keeps what the window previews.
@@ -95,10 +98,13 @@ export function ColorFormulaField({
     r.value === null || r.value === undefined ? '' : String(r.value);
   const open = (from: HTMLElement | null, start: string) => {
     keepPreview.current = false;
+    const original = r.formula ?? r.value;
+    const previewOpened = onPreview;
     setOpened({
       before: shown,
       start,
-      original: r.formula ?? r.value,
+      original,
+      restore: () => previewOpened(original),
       anchor: from?.getBoundingClientRect() ?? null,
     });
     setAdjusting(true);
@@ -123,11 +129,11 @@ export function ColorFormulaField({
           close();
         }}
         onCancel={() => {
-          onPreview(opened.original);
+          opened.restore();
           close();
         }}
         onAbandon={() => {
-          if (!keepPreview.current) onPreview(opened.original);
+          if (!keepPreview.current) opened.restore();
         }}
       />
     ) : null;
@@ -201,7 +207,7 @@ export function ColorFormulaField({
         aria-expanded={adjusting}
         onClick={() =>
           adjusting && opened
-            ? (onPreview(opened.original), close())
+            ? (opened.restore(), close())
             : open(adjustRef.current, formula || shown || '#ffffff')
         }
         style={iconBtn(adjusting)}
