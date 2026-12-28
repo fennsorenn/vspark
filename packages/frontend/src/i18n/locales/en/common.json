@@ -63,7 +63,9 @@
     "delete": "Del",
     "rename": "F2",
     "bringToFront": "Ctrl+]",
-    "sendToBack": "Ctrl+["
+    "sendToBack": "Ctrl+[",
+    "group": "Ctrl+G",
+    "ungroup": "Ctrl+Shift+G"
   },
   "titles": {
     "editor": "Editor",

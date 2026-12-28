@@ -4,13 +4,15 @@
  * the two can't drift apart.
  *
  * One layer: Rename…, Copy / Duplicate, the paste entries the clipboard
- * allows, Dissolve composite, Bring to front / Send to back, Frame ▸ and
- * Remove frame, Lock / Lock 3D / Hide, Send to 3D, Delete. Several selected
- * (the layer among them): Copy N / Duplicate N, Arrange ▸, Lock / Lock 3D /
- * Hide for all of them, Delete N.
+ * allows, Dissolve composite, Bring to front / Send to back, Group
+ * selection / Ungroup, Frame ▸ and Remove frame, Lock / Lock 3D / Hide, Send to
+ * 3D, Delete. Several selected (the layer among them): Copy N / Duplicate N,
+ * Arrange ▸, Group selection / Ungroup, Lock / Lock 3D / Hide for all of
+ * them, Delete N.
  *
  * The actions themselves are exported too: the tree row's lock, eye and trash
- * buttons and the compose keys (Ctrl+] / Ctrl+[, F2) run the same code.
+ * buttons and the compose keys (Ctrl+] / Ctrl+[, Ctrl+G / Ctrl+Shift+G, F2)
+ * run the same code.
  */
 import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
@@ -40,6 +42,12 @@ import { useDeleteElement } from '../../hooks/useDeleteElement';
 import { arrangeMenu } from './composeArrange';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { restackLayer, stackPlace } from './composeOrder';
+import {
+  canUngroupNow,
+  groupBlockedNow,
+  groupLayers,
+  ungroupLayers,
+} from './composeGroup';
 import {
   contentLookOf,
   elementFrameOf,
@@ -222,6 +230,35 @@ function flagItems(
   return items;
 }
 
+/** Group selection (disabled with the reason when it can't) and, when a
+ *  group is among `ids`, Ungroup. */
+function groupItems(t: TFunction, ids: readonly string[]): ContextMenuItem[] {
+  const blocked = groupBlockedNow(ids);
+  const items: ContextMenuItem[] = [
+    {
+      kind: 'item',
+      label: t('tree.ctx.group'),
+      shortcut: t('common:shortcuts.group'),
+      className: 'vs-layer-menu-group',
+      disabled: blocked !== 'none',
+      title:
+        blocked === 'none' || blocked === 'empty'
+          ? undefined
+          : t(`tree.ctx.groupBlocked.${blocked}`),
+      onClick: () => void groupLayers(ids),
+    },
+  ];
+  if (ids.some(canUngroupNow))
+    items.push({
+      kind: 'item',
+      label: t('tree.ctx.ungroup'),
+      shortcut: t('common:shortcuts.ungroup'),
+      className: 'vs-layer-menu-ungroup',
+      onClick: () => void ungroupLayers(ids),
+    });
+  return items;
+}
+
 /** The menu builder: `menuFor(layerId)` gives the items for a right-click on
  *  that layer — the selection's menu when several layers are selected and it
  *  is one of them. Reads the store and the documents when called. */
@@ -259,6 +296,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
             onClick: () => void duplicateElements('compose_layer', current),
           },
           arrangeMenu(t, current),
+          ...groupItems(t, current),
           { kind: 'divider' },
           ...flagItems(t, selected),
           { kind: 'divider' },
@@ -331,7 +369,8 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
           className: 'vs-layer-menu-back',
           disabled: place.atBack,
           onClick: () => void restackLayer(layer.id, 'back'),
-        }
+        },
+        ...groupItems(t, [layer.id])
       );
 
       if (canHaveFrame(layer.kind)) {

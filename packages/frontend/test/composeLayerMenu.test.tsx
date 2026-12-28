@@ -221,6 +221,47 @@ describe('compose layer menu (B10)', () => {
       container.querySelector<HTMLInputElement>('.vs-layer-name-input')?.value
     ).toBe('Title');
   });
+
+  it('groups the selection from the menu, and ungroups a group (B24)', () => {
+    seed([
+      layer('a', null, { orderKey: 'a2', x: 300, y: 200 }),
+      layer('b', null, { orderKey: 'a1', x: 100, y: 100 }),
+    ]);
+    useEditorStore.getState().setSelection('compose_layer', ['a', 'b']);
+    const { container } = renderWithProviders(<ComposeTree />);
+    fireEvent.contextMenu(rowOf(container, 'a'));
+    expect(menuLabels()).toContain('Group selection');
+    click('.vs-layer-menu-group');
+    const group = docsOf<Layer & { kind: string; parentId: string | null }>(
+      'compose_layer'
+    ).find((l) => l.kind === 'group')!;
+    expect(group).toBeTruthy();
+    expect(doc('a')).toMatchObject({ parentId: group.id });
+    expect(doc('b')).toMatchObject({ parentId: group.id });
+
+    fireEvent.contextMenu(rowOf(container, group.id));
+    click('.vs-layer-menu-ungroup');
+    expect(
+      docsOf<{ kind: string }>('compose_layer').some((l) => l.kind === 'group')
+    ).toBe(false);
+    expect(doc('a')).toMatchObject({ parentId: null, x: 300, y: 200 });
+  });
+
+  it('disables Group with a hint for layers in different parents (B24)', () => {
+    seed([
+      layer('grp', null, { kind: 'group', orderKey: 'a2' }),
+      layer('in', 'grp'),
+      layer('out', null, { orderKey: 'a1' }),
+    ]);
+    useEditorStore.getState().setSelection('compose_layer', ['in', 'out']);
+    const { container } = renderWithProviders(<ComposeTree />);
+    fireEvent.contextMenu(rowOf(container, 'out'));
+    const item = document.querySelector('.vs-layer-menu-group')!;
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.getAttribute('title')).toMatch(/same parent/);
+    // A group among the selection offers Ungroup too.
+    expect(document.querySelector('.vs-layer-menu-ungroup')).toBeNull();
+  });
 });
 
 describe('compose canvas menu (B10)', () => {
@@ -317,6 +358,31 @@ describe('compose canvas menu (B10)', () => {
     expect(doc('b').orderKey > doc('a').orderKey).toBe(true);
     fireEvent.keyDown(window, { key: 'ü', code: 'BracketLeft', ctrlKey: true });
     expect(doc('b').orderKey < doc('a').orderKey).toBe(true);
+  });
+
+  it('groups with Ctrl+G and ungroups with Ctrl+Shift+G (B24)', () => {
+    seed([
+      layer('a', null, { orderKey: 'a2' }),
+      layer('b', null, { orderKey: 'a1' }),
+    ]);
+    useEditorStore.getState().setSelection('compose_layer', ['a', 'b']);
+    renderCapture();
+    const ev = fireEvent.keyDown(window, {
+      key: 'g',
+      code: 'KeyG',
+      ctrlKey: true,
+    });
+    expect(ev).toBe(false); // no browser "find next"
+    const groupId = useEditorStore.getState().selectedComposeLayerId!;
+    expect(doc('a')).toMatchObject({ parentId: groupId });
+    fireEvent.keyDown(window, {
+      key: 'G',
+      code: 'KeyG',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(doc('a')).toMatchObject({ parentId: null });
+    expect(docsOf('compose_layer').some((l) => l.id === groupId)).toBe(false);
   });
 
   it('matches the restack keys by code, not by character', () => {

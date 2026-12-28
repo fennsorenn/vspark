@@ -145,6 +145,9 @@ Stelle der Leinwand öffnet sich nichts.
 - **In den Vordergrund** (**Strg++**) und **In den Hintergrund** (**Strg+Ü**)
   setzen die Ebene an den Anfang bzw. das Ende ihrer Ebene (siehe
   [Reihenfolge der Ebenen](#ordering)).
+- **Auswahl gruppieren** (**Strg+G**) legt die Ebene in eine neue Gruppe, und
+  bei einer Gruppe holt **Gruppierung aufheben** (**Strg+Umschalt+G**) ihre
+  Ebenen wieder heraus (siehe [Ebenen gruppieren](#group)).
 - **Rahmen** wählt einen Rahmen-Look, **Rahmen entfernen** nimmt ihn ab (siehe
   [Rahmen an Elementen](#element-frames)).
 - **Sperren** / **Entsperren**, **3D sperren** / **3D entsperren**
@@ -156,7 +159,8 @@ Stelle der Leinwand öffnet sich nichts.
 
 Sind mehrere Ebenen ausgewählt, öffnet ein Rechtsklick auf eine von ihnen das
 Menü der ganzen Auswahl: **N Ebenen kopieren**, **N Ebenen duplizieren**,
-**Anordnen** (siehe [Ebenen anordnen](#arrange)), **Sperren**, **3D sperren**,
+**Anordnen** (siehe [Ebenen anordnen](#arrange)), **Auswahl gruppieren** (und
+**Gruppierung aufheben**, wenn eine Gruppe dabei ist), **Sperren**, **3D sperren**,
 **Ausblenden** und **N Ebenen löschen**. Sperren und Ausblenden wirken auf alle:
 Sind schon alle gesperrt (oder ausgeblendet), werden alle entsperrt
 (eingeblendet), sonst werden alle gesperrt (ausgeblendet).
@@ -221,6 +225,33 @@ Verteilen braucht drei Ebenen, eine gleiche Größe zwei. Ebenen werden mit den
 anderen in derselben Gruppe angeordnet (Ebenen in verschiedenen Gruppen jeweils
 in ihrer Gruppe), eine gedrehte mit dem Rahmen um sie herum. Gesperrte Ebenen
 bleiben außen vor. **Strg+Z** macht eine Anordnung in einem Schritt rückgängig.
+
+## Ebenen gruppieren {#group}
+
+**Auswahl gruppieren** (**Strg+G**, **⌘+G** auf dem Mac) legt die
+ausgewählten Ebenen in eine neue Gruppenebene. Der Rahmen der Gruppe passt
+sich um sie herum an, und auf der Leinwand bewegt sich nichts: Jede Ebene
+behält ihre Einheiten (px oder %) und ihren Ankerpunkt, nur ihre Zahlen
+ändern sich, damit sie von der Gruppe aus messen. Die Gruppe nimmt den Platz
+der vordersten von ihnen in der Liste ein, und in ihr behalten sie ihre
+Reihenfolge. Die neue Gruppe ist danach ausgewählt, sodass du die Ebenen
+gleich gemeinsam verschieben, drehen oder ausblenden kannst.
+
+**Gruppierung aufheben** (**Strg+Umschalt+G**) macht das Umgekehrte für die
+ausgewählten Gruppen: Ihre Ebenen rücken an den Platz der Gruppe in der
+Liste, wieder ohne sich auf der Leinwand zu bewegen, und die Gruppe selbst
+wird gelöscht. War die Gruppe gedreht, behalten ihre Ebenen die Drehung. Was
+an der Gruppe selbst eingestellt war (ihre Deckkraft, ihr Farbset oder ihre
+Logik), verschwindet mit ihr.
+
+Beides steht auch im [Ebenenmenü](#layer-menu), und **Strg+Z** macht es in
+einem Schritt rückgängig. Gruppieren lassen sich nur Ebenen mit derselben
+übergeordneten Ebene (alle auf der obersten Stufe oder alle in derselben
+Gruppe); eine Ebene in einer anderen ausgewählten geht mit dieser mit.
+Gesperrte Ebenen und die Teile eines Widgets lassen sich nicht gruppieren,
+und die Gruppierung eines Widgets lässt sich nicht aufheben. Geht das
+Gruppieren nicht, ist der Menüeintrag ausgegraut; zeig mit der Maus darauf,
+um den Grund zu sehen.
 
 ## Reihenfolge der Ebenen {#ordering}
 
@@ -308,6 +339,8 @@ anfassen musst.
 - **Strg++** setzt die ausgewählte Ebene nach ganz vorne in ihrer Ebene,
   **Strg+Ü** nach ganz hinten (auf einer US-Tastatur **Strg+]** und
   **Strg+[**).
+- **Strg+G** gruppiert die ausgewählten Ebenen, **Strg+Umschalt+G** hebt die
+  Gruppierung der ausgewählten Gruppen auf (siehe [Ebenen gruppieren](#group)).
 - **F2** benennt die ausgewählte Ebene in ihrer Zeile um.
 
 Wenn eine Bild- oder Videoebene eine **Kameraansicht**-Ebene überlappt, bietet ein
@@ -325,7 +358,14 @@ das Ganze rückgängig.
 ## 3D-Objekte in einer Kameraansicht bearbeiten {#camera-view-editing}
 
 Klicke ein in einer **Kameraansicht**-Ebene gezeigtes 3D-Objekt an, um es
-auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu verlassen:
+auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu
+verlassen. Das ausgewählte Modell bekommt ein warmes oranges Leuchten hinter
+sich, einen dünnen orangen Rahmen und darüber ein kleines Schild, zum Beispiel
+**Avatar · 3D in Kameraansicht**, egal wie du es ausgewählt hast (auf der
+Leinwand, im Bühnen-Baum oder anderswo). Feste 3D-Kulissen um das Modell, etwa
+ein Raum oder ein Boden dahinter, können das Leuchten verdecken; Rahmen und
+Schild bleiben sichtbar. Das alles gibt es nur im Editor; deine Zuschauer und
+OBS sehen es nie.
 
 - **Ziehen** — bewegt es auf der zur Kamera zeigenden Ebene.
 - **Strg + Ziehen** — dreht es um seine eigenen Achsen: nach links/rechts ziehen

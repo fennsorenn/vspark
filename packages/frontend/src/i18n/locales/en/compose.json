@@ -48,7 +48,14 @@
       "lock3d": "Lock 3D",
       "unlock3d": "Unlock 3D",
       "hide": "Hide",
-      "show": "Show"
+      "show": "Show",
+      "group": "Group selection",
+      "ungroup": "Ungroup",
+      "groupBlocked": {
+        "parent": "Only layers with the same parent can be grouped. Move them next to each other first.",
+        "locked": "A locked layer can't be grouped. Unlock it first.",
+        "composite": "The parts of a composite stay where they are. Dissolve the composite first."
+      }
     },
     "duplicateName": "{{name}} (copy)",
     "errors": {
@@ -220,6 +227,7 @@
     },
     "sectionTextLook": "Text look",
     "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole.",
+    "groupHint": "Group selection (Ctrl+G) puts selected layers into a new group; Ungroup (Ctrl+Shift+G) takes them out again. Neither moves them on the canvas.",
     "sectionImageLook": "Image look",
     "visNormal": "Normal",
     "visNormalTip": "How visible the element is normally. Multiplies its opacity above.",
@@ -279,7 +287,8 @@
     "noUrl": "no URL",
     "emptyTemplate": "empty template",
     "templateSyntaxError": "template syntax error",
-    "noFrameImage": "no frame image"
+    "noFrameImage": "no frame image",
+    "modelTag": "{{name}} · 3D in {{view}}"
   },
   "help": {
     "compose": "Learn about Compose: what it is, scenes, and how layers build your stream layout.",
@@ -290,6 +299,7 @@
     "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks",
     "textLook": "Text looks: font, colour, outline, shadow and panel",
     "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
+    "group": "Grouping layers: Group selection and Ungroup",
     "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour",
     "elementVisibility": "Visibility: normal, idle and after a change",
     "colours": "Colour sets: help",

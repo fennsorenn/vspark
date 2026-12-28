@@ -1,7 +1,8 @@
 /**
  * Compose view keys: Arrow nudges the selected layers 1 px (Shift: 10 px),
  * Escape clears the layer selection, Ctrl+] / Ctrl+[ bring the selected
- * layer to the front / send it to the back of its level. A gesture in progress takes Escape
+ * layer to the front / send it to the back of its level, Ctrl+G groups the
+ * selected layers and Ctrl+Shift+G ungroups the selected groups. A gesture in progress takes Escape
  * itself (composeLayerInteractions cancels it), so this only sees Escape when
  * nothing is being dragged.
  */
@@ -17,6 +18,7 @@ import { topmostIds } from '../../store/listSelection';
 import { isTypingTarget } from '../../lib/keys';
 import { inEscapeScope, overlayOpen } from '../../hooks/useEscapeKey';
 import { restackLayer } from './composeOrder';
+import { groupLayers, selectedLayerIds, ungroupLayers } from './composeGroup';
 import {
   movedLayerPosition,
   type ComposeFrame,
@@ -52,6 +54,13 @@ export function restackKey(e: KeyboardEvent): 'front' | 'back' | null {
   if (e.code === 'BracketRight') return 'front';
   if (e.code === 'BracketLeft') return 'back';
   return null;
+}
+
+/** Ctrl+G / Ctrl+Shift+G (⌘ on a Mac), matched by the physical key like
+ *  the restack keys. Returns which, or null for any other key. */
+export function groupKey(e: KeyboardEvent): 'group' | 'ungroup' | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyG') return null;
+  return e.shiftKey ? 'ungroup' : 'group';
 }
 
 /** Bring to front / send to back for one selected layer (with several
@@ -140,6 +149,19 @@ export function useComposeKeys(
   useEffect(() => {
     const nudger = createNudger(frameFor);
     const onKey = (e: KeyboardEvent) => {
+      const grouping = groupKey(e);
+      if (grouping) {
+        if (e.defaultPrevented || isTypingTarget(e.target) || overlayOpen())
+          return;
+        const ids = selectedLayerIds();
+        if (!ids.length) return;
+        // With layers selected the key is ours, even when it can't group
+        // them (the menu entry says why): no browser "find next".
+        e.preventDefault();
+        if (grouping === 'group') groupLayers(ids);
+        else ungroupLayers(ids);
+        return;
+      }
       const restack = restackKey(e);
       if (restack) {
         if (e.defaultPrevented || isTypingTarget(e.target) || overlayOpen())

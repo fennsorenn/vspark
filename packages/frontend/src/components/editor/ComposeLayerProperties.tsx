@@ -1077,6 +1077,24 @@ export function ComposeLayerProperties({
         </div>
       )}
 
+      {layer.kind === 'group' && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            alignItems: 'flex-start',
+            marginTop: 8,
+          }}
+        >
+          <div
+            style={{ fontSize: 11, color: '#888', lineHeight: 1.4, flex: 1 }}
+          >
+            {t('properties.groupHint')}
+          </div>
+          <HelpButton topic="compose" anchor="group" tip={t('help.group')} />
+        </div>
+      )}
+
       {layer.kind === 'frame' && (
         <ComposeFrameProperties layer={layer} pickButton={pickBtn('images')} />
       )}
