@@ -50,8 +50,9 @@ Archives usually wrap everything in one top-level folder (`Hiyori/…`). That
 wrapper is removed automatically, so you do not need to dig into the archive to
 find the right level.
 
-Once uploaded, the model appears in the Models tab. Use **Add to Scene** to place
-it, or select an existing Live2D object and use **Apply**.
+Once uploaded, the model appears in the Models tab. Use **Add to 3D scene** on
+its card to place it, or select an existing Live2D object and pick **Apply to
+[name]** from the card's **⋯** menu.
 
 vspark uploads **one model at a time**. If a folder or archive contains several
 `*.model3.json` files, it asks which model you meant rather than guessing — pick

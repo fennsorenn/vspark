@@ -168,7 +168,9 @@ animation**. When tracking drops, the avatar falls back to the idle. If you
 don't set a base animation, the idle doubles as the base.
 
 You can assign either loop straight from the **Assets** panel: with the avatar
-selected, each animation clip shows **Set as idle** and **Set as base** buttons.
+selected, each animation card's main button is **Set as idle**, and **Set as
+base** is in its **⋯** menu (or right-click the card). See
+[Using an asset in your scene](topic:assets#using).
 
 > Note: driving the **legs** from tracking needs a full-body tracking source
 > (a full-body VMC sender). Webcam tracking doesn't send legs yet, so with a

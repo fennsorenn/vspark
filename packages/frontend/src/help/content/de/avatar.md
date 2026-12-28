@@ -182,8 +182,10 @@ auf den Leerlauf zurück. Ohne gesetzte Basis-Animation dient der Leerlauf als
 Basis.
 
 Beide Schleifen lassen sich direkt im **Assets**-Panel zuweisen: bei
-ausgewähltem Avatar zeigt jeder Animations-Clip die Schaltflächen **Als Idle
-setzen** und **Als Basis setzen**.
+ausgewähltem Avatar ist die Hauptschaltfläche jeder Animationskarte **Als Idle
+setzen**, **Als Basis setzen** findest du in ihrem **⋯**-Menü (oder per
+Rechtsklick auf die Karte). Siehe
+[Ein Asset in der Szene verwenden](topic:assets#using).
 
 > Hinweis: Beine per Tracking brauchen eine Ganzkörperquelle (ein Ganzkörper-
 > VMC-Sender). Webcam-Tracking sendet noch keine Beine — mit einer Webcam folgen
