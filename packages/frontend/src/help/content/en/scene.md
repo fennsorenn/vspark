@@ -136,7 +136,7 @@ final framing for your stream, independent of the 3D scene itself.
 
 ## Undo & redo {#undo}
 
-The **↶** and **↷** buttons in the top bar (or **Ctrl+Z** / **Ctrl+Shift+Z**,
+The undo and redo arrows in the top bar (or **Ctrl+Z** / **Ctrl+Shift+Z**,
 **Ctrl+Y** to redo) step your recent edits backward and forward. Undo works per
 action — one press reverses one change. In a shared session, undo only affects
 *your own* edits, and it steps aside safely if a collaborator has changed the

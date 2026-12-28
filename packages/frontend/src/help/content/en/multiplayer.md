@@ -4,6 +4,11 @@ Connect your vspark server to another person's server to **share avatars live** 
 their tracked avatar appears in your scene, driven in real time, with no port
 forwarding on either side.
 
+All of it happens in the **Multiplayer** window: open it with **Multiplayer**
+in the top bar. The button turns green while someone is connected (hover it to
+see who), and a red number on it counts the connection requests waiting for
+you.
+
 Connections go through a small public **rendezvous** server. vspark ships with a
 default one, so this works out of the box — your host can point at a different
 one, or turn multiplayer off entirely. The actual avatar/pose data flows
@@ -14,7 +19,7 @@ each other.
 
 Each server has a permanent **ID** (a cryptographic fingerprint). It's how
 contacts recognise you even when your IP changes. You don't have to handle it
-yourself: pairing exchanges the IDs, and Connections shows people by their
+yourself: pairing exchanges the IDs, and the Multiplayer window shows people by their
 name.
 
 ## Pairing {#pairing}
@@ -37,7 +42,7 @@ To open vspark from **another device** (a laptop, a tablet):
 
 1. Open vspark's address in that device's browser.
 2. It asks for a **device code**. The current code is printed in vspark's console
-   window, and shown at the top of **Connections** on the vspark computer.
+   window, and shown at the top of the **Multiplayer** window on the vspark computer.
 3. Enter it. The browser stays connected from then on.
 
 Two settings decide this, each a comma-separated list of networks:
@@ -105,7 +110,7 @@ disconnects (the container stays and refills when they're back).
 When you share a **scene** with someone, they can mount it into their own
 project. Your project's sounds — **Play sound** responses, alerts, text to
 speech — normally play only in *your* viewers. To let one of them hear them
-too, open **Connections → Shared by you** and tick **Play this project's
+too, open **Multiplayer → Shared by you** and tick **Play this project's
 sounds for *name*** under the scene. It's off until you turn it on, and it's
 per person. They hear the sounds in the project where they mounted your scene,
 as long as you're connected.

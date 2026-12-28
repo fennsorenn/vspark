@@ -155,7 +155,7 @@ Layout für deinen Stream auf, unabhängig von der 3D-Szene selbst.
 
 ## Rückgängig & Wiederholen {#undo}
 
-Die Schaltflächen **↶** und **↷** in der oberen Leiste (oder **Strg+Z** /
+Die Pfeile für Rückgängig und Wiederholen in der oberen Leiste (oder **Strg+Z** /
 **Strg+Umschalt+Z**, **Strg+Y** zum Wiederholen) machen deine letzten
 Änderungen Schritt für Schritt rückgängig bzw. stellen sie wieder her.
 Rückgängig arbeitet pro Aktion — ein Druck macht eine Änderung rückgängig. In

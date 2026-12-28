@@ -4,6 +4,11 @@ Verbinde deinen vspark-Server mit dem Server einer anderen Person, um **Avatare
 live zu teilen** – ihr getrackter Avatar erscheint in deiner Szene, in Echtzeit
 gesteuert, ganz ohne Portfreigabe auf beiden Seiten.
 
+Das alles geschieht im Fenster **Mehrspieler**: Öffne es mit **Mehrspieler** in
+der oberen Leiste. Der Knopf wird grün, solange jemand verbunden ist (fahre mit
+der Maus darüber, um zu sehen, wer), und eine rote Zahl darauf zählt die
+Verbindungsanfragen, die auf dich warten.
+
 Verbindungen laufen über einen kleinen öffentlichen **Rendezvous**-Server. vspark
 bringt standardmäßig einen mit, sodass es sofort funktioniert – dein Host kann
 einen anderen festlegen oder Mehrspieler ganz ausschalten. Die eigentlichen
@@ -14,8 +19,8 @@ der Rendezvous-Server hilft ihnen nur, sich zu finden.
 
 Jeder Server hat eine dauerhafte **ID** (ein kryptografischer Fingerabdruck).
 Damit erkennen dich Kontakte auch dann, wenn sich deine IP ändert. Du musst sie
-nicht selbst weitergeben: Die Kopplung tauscht die IDs aus, und die
-Verbindungen zeigen Personen mit ihrem Namen.
+nicht selbst weitergeben: Die Kopplung tauscht die IDs aus, und das Fenster
+**Mehrspieler** zeigt Personen mit ihrem Namen.
 
 ## Kopplung {#pairing}
 
@@ -38,7 +43,7 @@ So öffnest du vspark auf einem **anderen Gerät** (Laptop, Tablet):
 
 1. Öffne die Adresse von vspark im Browser dieses Geräts.
 2. Er fragt nach einem **Gerätecode**. Der aktuelle Code steht im Konsolenfenster
-   von vspark und oben unter **Verbindungen** auf dem vspark-Computer.
+   von vspark und oben im Fenster **Mehrspieler** auf dem vspark-Computer.
 3. Gib ihn ein. Der Browser bleibt danach verbunden.
 
 Das regeln zwei Einstellungen, jeweils eine kommagetrennte Liste von Netzwerken:
@@ -113,7 +118,7 @@ zurück ist).
 Wenn du eine **Szene** mit jemandem teilst, kann diese Person sie in ihr eigenes
 Projekt einbinden. Die Sounds deines Projekts – Reaktionen mit **Sound
 abspielen**, Alerts, Sprachausgabe – laufen normalerweise nur in *deinen*
-Viewern. Damit eine dieser Personen sie auch hört, öffne **Verbindungen → Von
+Viewern. Damit eine dieser Personen sie auch hört, öffne **Mehrspieler → Von
 dir geteilt** und setze unter der Szene das Häkchen bei **Sounds dieses
 Projekts auch bei *Name* abspielen**. Das ist aus, bis du es einschaltest, und
 gilt pro Person. Sie hört die Sounds in dem Projekt, in das sie deine Szene

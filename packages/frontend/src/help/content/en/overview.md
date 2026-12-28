@@ -6,7 +6,11 @@ vspark streams the result to a viewport you can put on stream or record.
 
 You don't need to know any of the technical details to get started — this guide
 explains each part in plain language. Look for the small **?** buttons around
-the app: hover for a quick hint, click for the full explanation.
+the app: hover for a quick hint, click for the full explanation. The **?** at
+the top right of the editor opens a help menu: **Help for this screen** (the
+page for the tab you are on), **Getting started**, **Keyboard and mouse**,
+**About undo & redo**, and **All help pages**, which opens this guide in a
+new browser tab.
 
 ## The main pieces {#pieces}
 
@@ -43,10 +47,20 @@ and alert. The **Sound off / Sound on** button in the top bar switches that for
 this editor tab: audio and video objects, sounds that actions play, and
 generated speech. Viewers always play audio, whatever the button says.
 
+## Server status {#server}
+
+The top bar shows whether the editor is connected to the vspark server. A
+quiet grey **Server online** with a green dot means all is well. When the
+connection drops, for example while vspark restarts, it turns into a red
+**Server offline · reconnecting…**: the editor keeps trying and comes back by
+itself, so there is nothing to click. If vspark was updated while this page
+stayed open, the page asks to be reloaded instead.
+
 ## Changing the language {#language}
 
-Use the language selector in the top bar to switch between **English** and
-**Deutsch**. Your choice is remembered the next time you open vspark.
+Open **Settings → General** and pick **English** or **Deutsch** under
+**Language**. The start page has its own language selector at the top. Your
+choice is remembered in this browser the next time you open vspark.
 
 ## What the editor remembers {#remembered}
 
@@ -56,14 +70,16 @@ every object has (for example **Materials**) are remembered once for all
 objects; tree branches, material slots and bones each for themselves. A
 different browser or computer starts with its own.
 
-Floating windows (Help, Media, Connections, the assistant, the camera preview)
+Floating windows (Help, Media, Multiplayer, the assistant, the camera preview)
 open where you left them, and Help at the size you left it. If the screen got
 smaller, a window is moved back onto it.
 
 ## Renaming a project {#rename}
 
 On the start page, click a project's name on its card (or **Rename…**) and type
-the new name; **Enter** keeps it, **Esc** leaves it as it was. Click the
+the new name; **Enter** keeps it, **Esc** leaves it as it was. In the editor,
+click the project's name in the top bar (the one with the pencil) to rename it
+the same way. Click the
 description, or **Add a description** when there is none, to change it;
 **Ctrl+Enter** or clicking elsewhere keeps it.
 
@@ -132,12 +148,17 @@ is set yet. Click the swatch to open the colour picker:
 
 Click outside the picker or press Escape to close it.
 
-## Keyboard {#keyboard}
+## Keyboard and mouse {#keyboard}
 
+- **Ctrl+Z** undoes your last change, **Ctrl+Shift+Z** or **Ctrl+Y** redoes
+  it (**⌘** instead of **Ctrl** on a Mac). The arrows in the top bar do the
+  same; see [Undo & redo](topic:scene#undo).
+- **Ctrl+C**, **Ctrl+V** and **Ctrl+D** copy, paste and duplicate the
+  selected objects or layers.
 - **Esc** closes the window or menu on top, one at a time: a question asked
   inside Settings closes and Settings stays open. In a field you have just
   changed, **Esc** first puts the old value back.
-- **Floating windows** that stay open beside your work (Media, Connections,
+- **Floating windows** that stay open beside your work (Media, Multiplayer,
   the assistant, the camera preview) close with **Esc** only while you are
   working in them — click into one first. Elsewhere **Esc** keeps its usual
   job, such as clearing the layer selection in Compose. In the assistant's
@@ -154,10 +175,34 @@ Click outside the picker or press Escape to close it.
 - **F2** renames the selected scene (Stage tab) or the open logic graph
   (Logic tab) right in its row.
 
+With the mouse, in the lists of the editor:
+
+- **Click** selects an entry, **Ctrl-click** adds one or takes it out again,
+  **Shift-click** selects a range, and **Ctrl+A** selects everything the list
+  shows (see [Selecting several nodes](topic:scene#select-nodes) and
+  [Selecting several layers](topic:compose#select-layers)).
+- **Drag** a node or layer to move it; hold **Ctrl** while you drop to drop a
+  **copy** instead. Files from the dock work the same way
+  ([Selecting several files](topic:assets#select)).
+
+In the Compose preview:
+
+- **Alt** while dragging moves a layer without snapping; **Shift** keeps it on
+  one axis, keeps its proportions while resizing, and turns it in 15° steps
+  while rotating. The **arrow keys** nudge the selected layers, **Shift+arrow**
+  by ten ([Keys while placing layers](topic:compose#layer-keys)).
+- Over a camera view, **Ctrl + drag** rotates a 3D object, **Ctrl + scroll**
+  rolls it and **scroll** resizes it or moves it closer
+  ([Editing 3D objects in a camera view](topic:compose#camera-view-editing)).
+  **Shift** while dragging one attaches it to a bone
+  ([Attach to a bone](topic:compose#attach-bone)).
+
 ## Settings {#settings}
 
-**Settings** in the top bar opens one window with a tab for each area:
+**Settings** in the top bar opens one window with a tab for each area. It opens
+on the tab you used last:
 
+- **General** — the language of the editor (see [Changing the language](#language)).
 - **Video** — how your output pages render, such as slowing down scenes that
   are not on air (see [Scenes that are not on air](topic:obs#off-air)).
 - **Audio** — which page plays your project's sound (see [Audio output](topic:audio#audio)).
@@ -167,7 +212,9 @@ Click outside the picker or press Escape to close it.
 - **Plugins** — install, update and manage plugins (see [Plugins](topic:plugins#manage)).
 
 A yellow dot on the button or a tab means something waits for you there, such as
-a plugin update.
+a plugin update. While an update downloads, Settings shows **Updating** in its
+title bar and stays open until the download is done: **Esc**, a click beside it
+and **✕** are off, and so are the other tabs.
 
 ## Updating vspark {#updates}
 

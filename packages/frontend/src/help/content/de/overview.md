@@ -8,7 +8,11 @@ Ergebnis in eine Ansicht, die du aufnehmen oder live zeigen kannst.
 Du brauchst keinerlei technisches Vorwissen, um loszulegen — diese Anleitung
 erklärt jeden Teil in einfacher Sprache. Achte auf die kleinen **?**-Schaltflächen
 in der App: Fahre mit der Maus darüber für einen kurzen Hinweis, oder klicke für
-die ausführliche Erklärung.
+die ausführliche Erklärung. Das **?** oben rechts im Editor öffnet ein
+Hilfemenü: **Hilfe zu dieser Ansicht** (die Seite zum Tab, auf dem du gerade
+bist), **Erste Schritte**, **Tastatur und Maus**, **Über Rückgängig &
+Wiederholen** und **Alle Hilfeseiten**, das diese Anleitung in einem neuen
+Browser-Tab öffnet.
 
 ## Die wichtigsten Bereiche {#pieces}
 
@@ -53,11 +57,21 @@ schaltet das für diesen Editor-Tab um: Audio- und Videoobjekte, Sounds aus
 Aktionen und die Sprachausgabe. Viewer spielen Audio immer ab, egal was der
 Knopf anzeigt.
 
+## Serverstatus {#server}
+
+Die obere Leiste zeigt, ob der Editor mit dem vspark-Server verbunden ist. Ein
+unauffälliges graues **Server online** mit grünem Punkt heißt: Alles in
+Ordnung. Bricht die Verbindung ab, etwa während vspark neu startet, wird daraus
+ein rotes **Server offline · verbinde neu…**: Der Editor versucht es weiter und
+verbindet sich von selbst wieder, du musst nichts anklicken. Wurde vspark
+aktualisiert, während diese Seite offen war, bittet die Seite stattdessen
+darum, neu geladen zu werden.
+
 ## Sprache ändern {#language}
 
-Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
-**Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
-gespeichert.
+Öffne **Einstellungen → Allgemein** und wähle unter **Sprache** **English**
+oder **Deutsch**. Die Startseite hat oben ihre eigene Sprachauswahl. Deine Wahl
+wird in diesem Browser für das nächste Öffnen von vspark gespeichert.
 
 ## Was sich der Editor merkt {#remembered}
 
@@ -67,7 +81,7 @@ aus. Abschnitte, die jedes Objekt hat (zum Beispiel **Materialien**), merkt er
 sich einmal für alle Objekte; Zweige im Baum, Material-Slots und Knochen jeweils
 für sich. Ein anderer Browser oder Computer fängt mit seinen eigenen an.
 
-Schwebende Fenster (Hilfe, Medien, Verbindungen, der Assistent, die
+Schwebende Fenster (Hilfe, Medien, Mehrspieler, der Assistent, die
 Kameravorschau) öffnen sich dort, wo du sie gelassen hast, die Hilfe auch in
 der zuletzt gewählten Größe. Ist der Bildschirm kleiner geworden, rückt ein
 Fenster wieder auf ihn.
@@ -76,7 +90,8 @@ Fenster wieder auf ihn.
 
 Klicke auf der Startseite in der Karte eines Projekts auf seinen Namen (oder auf
 **Umbenennen…**) und tippe den neuen Namen; **Enter** übernimmt ihn, mit **Esc**
-bleibt alles, wie es war. Klicke auf die Beschreibung, oder auf
+bleibt alles, wie es war. Im Editor klickst du dafür auf den Namen des Projekts
+in der oberen Leiste (den mit dem Stift). Klicke auf die Beschreibung, oder auf
 **Beschreibung hinzufügen**, wenn es noch keine gibt, um sie zu ändern;
 **Strg+Enter** oder ein Klick daneben übernimmt sie.
 
@@ -152,14 +167,20 @@ keine Farbe gesetzt ist. Ein Klick auf das Muster öffnet die Farbauswahl:
 
 Ein Klick neben die Farbauswahl oder Escape schließt sie.
 
-## Tastatur {#keyboard}
+## Tastatur und Maus {#keyboard}
 
+- **Strg+Z** macht deine letzte Änderung rückgängig, **Strg+Umschalt+Z** oder
+  **Strg+Y** stellt sie wieder her (auf dem Mac **⌘** statt **Strg**). Die
+  Pfeile in der oberen Leiste tun dasselbe; siehe
+  [Rückgängig & Wiederholen](topic:scene#undo).
+- **Strg+C**, **Strg+V** und **Strg+D** kopieren, fügen ein und duplizieren
+  die ausgewählten Objekte oder Ebenen.
 - **Esc** schließt das oberste Fenster oder Menü, eines nach dem anderen:
   Eine Rückfrage in den Einstellungen schließt sich, die Einstellungen
   bleiben offen. In einem Feld, das du gerade geändert hast, setzt **Esc**
   zuerst den alten Wert zurück.
 - **Schwebende Fenster**, die neben deiner Arbeit offen bleiben (Medien,
-  Verbindungen, der Assistent, die Kameravorschau), schließt **Esc** nur,
+  Mehrspieler, der Assistent, die Kameravorschau), schließt **Esc** nur,
   während du darin arbeitest — klicke zuerst hinein. Anderswo behält **Esc**
   seine übliche Aufgabe, etwa die Ebenenauswahl in Compose aufzuheben. Im
   Anhängen-Modus des Assistenten beendet das erste **Esc** nur diesen Modus.
@@ -177,10 +198,37 @@ Ein Klick neben die Farbauswahl oder Escape schließt sie.
 - **F2** benennt die ausgewählte Szene (Tab **Bühne**) oder den geöffneten
   Logikgraphen (Tab **Logik**) direkt in seiner Zeile um.
 
+Mit der Maus, in den Listen des Editors:
+
+- **Klick** wählt einen Eintrag aus, **Strg-Klick** fügt einen hinzu oder nimmt
+  ihn wieder heraus, **Umschalt-Klick** wählt einen Bereich, und **Strg+A**
+  wählt alles, was die Liste zeigt (siehe
+  [Mehrere Knoten auswählen](topic:scene#select-nodes) und
+  [Mehrere Ebenen auswählen](topic:compose#select-layers)).
+- **Ziehe** einen Knoten oder eine Ebene, um sie zu verschieben; halte beim
+  Loslassen **Strg** gedrückt, um stattdessen eine **Kopie** abzulegen. Dateien
+  aus dem Dock funktionieren genauso
+  ([Mehrere Dateien auswählen](topic:assets#select)).
+
+In der Vorschau der Komposition:
+
+- **Alt** beim Ziehen verschiebt eine Ebene ohne Einrasten; **Umschalt** hält
+  sie auf einer Achse, behält beim Skalieren ihre Proportionen und dreht sie
+  beim Drehen in 15°-Schritten. Die **Pfeiltasten** schieben die ausgewählten
+  Ebenen, **Umschalt+Pfeil** um zehn
+  ([Tasten beim Platzieren von Ebenen](topic:compose#layer-keys)).
+- Über einer Kameraansicht dreht **Strg + Ziehen** ein 3D-Objekt, **Strg +
+  Scrollen** rollt es und **Scrollen** skaliert es oder bewegt es näher heran
+  ([3D-Objekte in einer Kameraansicht bearbeiten](topic:compose#camera-view-editing)).
+  **Umschalt** beim Ziehen heftet es an einen Knochen
+  ([An einen Knochen anheften](topic:compose#attach-bone)).
+
 ## Einstellungen {#settings}
 
-**Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:
+**Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je
+Bereich. Es öffnet sich auf dem Tab, den du zuletzt benutzt hast:
 
+- **Allgemein** — die Sprache des Editors (siehe [Sprache ändern](#language)).
 - **Video** — wie deine Ausgabeseiten gezeichnet werden, etwa Szenen, die
   nicht auf Sendung sind, zu verlangsamen (siehe
   [Szenen, die nicht auf Sendung sind](topic:obs#off-air)).
@@ -193,7 +241,10 @@ Ein Klick neben die Farbauswahl oder Escape schließt sie.
   [Plugins](topic:plugins#manage)).
 
 Ein gelber Punkt am Button oder an einem Tab zeigt, dass dort etwas auf dich
-wartet, zum Beispiel ein Plugin-Update.
+wartet, zum Beispiel ein Plugin-Update. Während ein Update heruntergeladen
+wird, zeigt die Titelleiste der Einstellungen **Update läuft**, und das Fenster
+bleibt offen, bis der Download fertig ist: **Esc**, ein Klick daneben und
+**✕** sind dann aus, ebenso die anderen Tabs.
 
 ## vspark aktualisieren {#updates}
 
