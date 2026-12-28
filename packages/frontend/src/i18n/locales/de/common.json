@@ -56,7 +56,9 @@
     "delete": "Entf",
     "rename": "F2",
     "bringToFront": "Strg++",
-    "sendToBack": "Strg+Ü"
+    "sendToBack": "Strg+Ü",
+    "group": "Strg+G",
+    "ungroup": "Strg+Umschalt+G"
   },
   "titles": {
     "editor": "Editor",

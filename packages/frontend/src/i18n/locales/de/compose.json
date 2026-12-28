@@ -48,7 +48,14 @@
       "lock3d": "3D sperren",
       "unlock3d": "3D entsperren",
       "hide": "Ausblenden",
-      "show": "Einblenden"
+      "show": "Einblenden",
+      "group": "Auswahl gruppieren",
+      "ungroup": "Gruppierung aufheben",
+      "groupBlocked": {
+        "parent": "Nur Ebenen mit derselben übergeordneten Ebene lassen sich gruppieren. Bring sie zuerst auf dieselbe Stufe.",
+        "locked": "Eine gesperrte Ebene lässt sich nicht gruppieren. Entsperre sie zuerst.",
+        "composite": "Die Teile eines Widgets bleiben, wo sie sind. Löse das Widget zuerst auf."
+      }
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -220,6 +227,7 @@
     },
     "sectionTextLook": "Textdesign",
     "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum.",
+    "groupHint": "Auswahl gruppieren (Strg+G) legt ausgewählte Ebenen in eine neue Gruppe; Gruppierung aufheben (Strg+Umschalt+G) holt sie wieder heraus. Auf der Leinwand bewegt sich dabei nichts.",
     "sectionImageLook": "Bilddesign",
     "visNormal": "Normal",
     "visNormalTip": "Wie sichtbar das Element normalerweise ist. Wird mit seiner Deckkraft oben multipliziert.",
@@ -288,6 +296,7 @@
     "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
     "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
     "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
+    "group": "Ebenen gruppieren: Auswahl gruppieren und Gruppierung aufheben",
     "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
     "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung",
     "colours": "Farbsets: Hilfe",

@@ -229,6 +229,73 @@ export function commitLayersMove(
   return moving;
 }
 
+/** One child's part of a group / ungroup: its new order key and changed
+ *  geometry (components/editor/composeGroup.ts plans them). */
+export interface RegroupedChild {
+  id: string;
+  orderKey: string;
+  patch: Partial<
+    Pick<ComposeLayerRecord, 'x' | 'y' | 'width' | 'height' | 'rotation'>
+  >;
+}
+
+/** Await a batch's acks and report the first refusal. */
+async function settle(
+  acks: Promise<{ status: string; reason?: string }>[]
+): Promise<boolean> {
+  const outcomes = await Promise.all(acks);
+  const refused = outcomes.find((o) => o.status === 'rejected');
+  if (refused) reportRejected(actionLabel(RTYPE), refused.reason);
+  return !refused;
+}
+
+/** Create the group layer `group` and move `children` into it — ONE undo
+ *  action (the writes are issued inside the batch, the acks awaited after). */
+export function commitGroupLayers(
+  group: ComposeLayerRecord,
+  children: readonly RegroupedChild[]
+): Promise<boolean> {
+  const col = collectionOf(RTYPE);
+  const acks = meshBatch(() => [
+    col.create(group as unknown as Record<string, unknown>).ack,
+    ...children.map(
+      (c) =>
+        col.update(c.id, {
+          ...c.patch,
+          parentId: group.id,
+          orderKey: c.orderKey,
+        }).ack
+    ),
+  ]);
+  return settle(acks);
+}
+
+/** Move each group's children into its parent with their new geometry and
+ *  delete the group — ONE undo action for all of them. */
+export function commitUngroupLayer(
+  plans: readonly {
+    groupId: string;
+    parentId: string | null;
+    children: readonly RegroupedChild[];
+  }[]
+): Promise<boolean> {
+  const col = collectionOf(RTYPE);
+  const acks = meshBatch(() =>
+    plans.flatMap((p) => [
+      ...p.children.map(
+        (c) =>
+          col.update(c.id, {
+            ...c.patch,
+            parentId: p.parentId,
+            orderKey: c.orderKey,
+          }).ack
+      ),
+      col.remove(p.groupId).ack,
+    ])
+  );
+  return settle(acks);
+}
+
 /** Create a layer; the backend re-derives `projectId`. A new layer goes to the
  *  FRONT of its sibling group. */
 export function commitLayerCreate(
