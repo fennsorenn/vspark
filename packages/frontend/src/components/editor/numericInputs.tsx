@@ -355,6 +355,9 @@ export function NumInput({
       className={className}
       style={{
         ...baseInputStyle,
+        // Shrinks to its column; the inner input's natural width would
+        // otherwise be the minimum.
+        minWidth: 0,
         display: 'inline-flex',
         alignItems: 'center',
         padding: 0,

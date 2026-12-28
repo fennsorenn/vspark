@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
+import { sidewaysOverflow } from '../fixtures/layout';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 
 /** The node's behaviors, read back over REST. */
@@ -68,6 +69,8 @@ test('behavior panel: open from the avatar, switch off, go back (REST-verified)'
   await expect(page.locator('.vs-eye-range-enabled')).toHaveCount(0);
   await page.locator('.vs-section-behavior-gaze').click();
   await expect(page.locator('.vs-eye-range-enabled')).toBeVisible();
+  // Every field fits the panel's width (no sideways scroll).
+  expect(await sidewaysOverflow(page.locator('.vs-behavior-back'))).toBe(0);
 
   // On / Off writes `enabled` (controlled: click, then poll REST).
   await page.locator('.vs-behavior-enabled').click();

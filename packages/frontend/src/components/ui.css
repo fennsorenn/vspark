@@ -231,3 +231,10 @@
     transparent 80%
   );
 }
+
+/* LabelRow's control column (properties/LabelRow.tsx): a text field or
+ * select keeps its natural width as its minimum unless told otherwise, which
+ * in the narrow Properties panel pushes the panel into a sideways scroll. */
+.ui-label-row-ctl > * {
+  min-width: 0;
+}

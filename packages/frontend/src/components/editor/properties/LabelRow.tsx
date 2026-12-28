@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import '../../ui.css';
 
 /** Width of the label column of the avatar and behavior panels (wide enough
  *  for the German labels). */
@@ -48,7 +49,10 @@ export function LabelRow({
         {label}
         {help}
       </span>
+      {/* ui-label-row-ctl lets the controls shrink to the column instead of
+          widening the panel (an input's natural width is wider). */}
       <div
+        className="ui-label-row-ctl"
         style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}
       >
         {children}

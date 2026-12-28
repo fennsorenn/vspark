@@ -8,6 +8,7 @@
  */
 import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
+import { sidewaysOverflow } from '../fixtures/layout';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Page } from '@playwright/test';
 
@@ -133,6 +134,10 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   const newSet = async (label: string) => {
     await page.locator('.vs-looks-add-look').first().selectOption('colours');
     await expect(page.locator('.vs-colour-set-editor')).toBeVisible();
+    // The mode buttons wrap instead of widening the panel.
+    expect(await sidewaysOverflow(page.locator('.vs-colour-set-editor'))).toBe(
+      0
+    );
     await name.fill(label);
     await name.blur();
     await expect(
