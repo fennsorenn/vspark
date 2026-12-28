@@ -449,6 +449,29 @@ export function MediaInputWindow({
     []
   );
 
+  // ── Capture state for the top bar (red dot, "Stop all") ──────────────────
+  const setMediaCapture = useEditorStore((s) => s.setMediaCapture);
+  useEffect(() => {
+    setMediaCapture({ mic: lipsyncActive, camera: trackingActive });
+  }, [lipsyncActive, trackingActive, setMediaCapture]);
+  useEffect(
+    () => () => setMediaCapture({ mic: false, camera: false }),
+    [setMediaCapture]
+  );
+  // "Stop all" from the top bar: stop the microphone and the camera.
+  const stopNonce = useEditorStore((s) => s.mediaStopNonce);
+  const stopNonceSeen = useRef(stopNonce);
+  useEffect(() => {
+    if (stopNonce === stopNonceSeen.current) return;
+    stopNonceSeen.current = stopNonce;
+    const cam = cameraRef.current;
+    cameraRef.current = null;
+    void micRef.current?.stop();
+    void cam?.stop();
+    setLipsyncActive(false);
+    setTrackingActive(false);
+  }, [stopNonce]);
+
   // ── Lipsync status indicator for title bar ────────────────────────────────
   const lipsyncStatus = lipsyncActive
     ? resolvedLipsyncId

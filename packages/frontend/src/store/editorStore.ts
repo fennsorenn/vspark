@@ -33,6 +33,13 @@ export interface OutputAudio {
   sinkId: string | null;
 }
 
+/** The captures the Media window runs: microphone (lip sync), camera
+ *  (tracking). */
+export interface MediaCapture {
+  mic: boolean;
+  camera: boolean;
+}
+
 export interface ScheduledAnimation {
   id: string;
   avatarNodeId: string;
@@ -561,6 +568,17 @@ export interface EditorState {
   openAccounts: (provider?: string) => void;
   mediaModalOpen: boolean;
   setMediaModalOpen: (open: boolean) => void;
+  /** Which captures this tab's Media window is running (lip sync from the
+   *  microphone, tracking from the camera), so the top bar can show them
+   *  while the window is hidden. Written by MediaInputWindow; the standalone
+   *  `/media-input` tab runs in another tab and is not seen here. */
+  mediaCapture: MediaCapture;
+  setMediaCapture: (c: Partial<MediaCapture>) => void;
+  /** Bumped by {@link stopMediaCapture}; MediaInputWindow stops the
+   *  microphone and the camera whenever it changes. */
+  mediaStopNonce: number;
+  /** Ask the Media window to stop every capture it runs ("Stop all"). */
+  stopMediaCapture: () => void;
   /** Learned Tracking behavior whose camera preview window is open, if any. */
   learnedPreviewBehavior: string | null;
   setLearnedPreviewBehavior: (behaviorId: string | null) => void;
@@ -889,6 +907,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   mediaModalOpen: false,
   setMediaModalOpen: (open) => set({ mediaModalOpen: open }),
+  mediaCapture: { mic: false, camera: false },
+  setMediaCapture: (c) =>
+    set((s) => {
+      const next = { ...s.mediaCapture, ...c };
+      return next.mic === s.mediaCapture.mic &&
+        next.camera === s.mediaCapture.camera
+        ? s
+        : { mediaCapture: next };
+    }),
+  mediaStopNonce: 0,
+  stopMediaCapture: () =>
+    set((s) => ({ mediaStopNonce: s.mediaStopNonce + 1 })),
   learnedPreviewBehavior: null,
   setLearnedPreviewBehavior: (behaviorId) =>
     set({ learnedPreviewBehavior: behaviorId }),
@@ -1047,7 +1077,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         break;
       }
       case 'highlight_control': {
-        if (typeof a.handle === 'string') highlightControl(a.handle);
+        if (typeof a.handle === 'string') {
+          // The Media button only shows while the project uses it; with it
+          // hidden, open the window it stands for instead.
+          if (
+            !highlightControl(a.handle) &&
+            a.handle.trim().replace(/^\.?(vs-)?/, '') === 'topbar-media'
+          )
+            s.setMediaModalOpen(true);
+        }
         break;
       }
     }
