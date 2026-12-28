@@ -10,18 +10,28 @@
     "effects": "Effekte",
     "clips": "Timeline",
     "presets": "Vorlagen",
-    "looks": "Designs"
+    "looks": "Designs",
+    "layers": "Ebenen",
+    "fitsSelection": "Passt zum ausgewählten Objekt"
+  },
+  "tabGroups": {
+    "add": "Hinzufügen",
+    "files": "Dateien",
+    "attach": "Anhängen",
+    "libraries": "Bibliotheken"
   },
   "search": {
-    "placeholder": "Suchen…"
+    "placeholder": "Suchen…",
+    "placeholderTab": "{{tab}} durchsuchen…",
+    "disabledHint": "Die Suche filtert die Datei-Reiter: Modelle, Animationen, Bilder, Videos und Audio."
   },
   "upload": {
+    "button": "Hochladen…",
+    "buttonTitle": "Dateien hochladen — vspark erkennt den Typ (Modelle, Animationen, Bilder, Videos, Audio, gezippte Live2D-Modelle)",
+    "moreOptions": "Weitere Upload-Optionen",
+    "files": "Dateien…",
+    "filesHint": "Modelle, Animationen, Bilder, Videos, Audio — der Typ wird erkannt",
     "uploading": "Wird hochgeladen…",
-    "model": "Modell hochladen",
-    "animation": "Animation hochladen",
-    "image": "Bild hochladen",
-    "video": "Video hochladen",
-    "audio": "Audio hochladen",
     "dropFiles": "⬆ Dateien hierher ziehen zum Hochladen",
     "live2d": "Live2D hochladen",
     "live2dTitle": "Einen Live2D-Modellordner hochladen (.model3.json + .moc3 + Texturen)",
@@ -115,7 +125,8 @@
     "effects": "Erfahre, was Kameraeffekte bewirken und wie du sie hinzufügst.",
     "presets": "Erfahre, wie du Bausteine als Vorlagen speicherst und wiederverwendest.",
     "live2dMissing": "Erfahre, was ein Live2D-Bundle enthalten muss und was du bei fehlenden Dateien tun kannst.",
-    "looks": "Designs und Themes"
+    "looks": "Designs und Themes",
+    "layers": "Erfahre, wie du Ebenen (Text, Bilder, Video, Kameraansichten, Widgets) zu deiner Compose-Szene hinzufügst."
   },
   "live2d": {
     "report": {

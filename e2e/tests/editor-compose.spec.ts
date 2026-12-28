@@ -178,8 +178,8 @@ test('compose layer creation: palette tile adds layer to tree and persists', asy
   // palette will target it).
   await page.getByText(sceneName, { exact: true }).first().click();
 
-  // Open the bottom-dock "Create" tab.
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  // Open the bottom-dock "Create" tab (called "Layers" on Compose).
+  await page.locator('.vs-tab-create').click();
 
   // Wait for the compose-layer palette to appear — the "Camera View" tile is
   // always present in compose mode and uniquely identifies the palette.

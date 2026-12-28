@@ -10,18 +10,28 @@
     "effects": "Effects",
     "clips": "Timeline",
     "presets": "Presets",
-    "looks": "Looks"
+    "looks": "Looks",
+    "layers": "Layers",
+    "fitsSelection": "Fits the selected object"
+  },
+  "tabGroups": {
+    "add": "Add",
+    "files": "Files",
+    "attach": "Attach",
+    "libraries": "Libraries"
   },
   "search": {
-    "placeholder": "Search…"
+    "placeholder": "Search…",
+    "placeholderTab": "Search {{tab}}…",
+    "disabledHint": "Search filters the file tabs: Models, Animations, Images, Videos and Audio."
   },
   "upload": {
+    "button": "Upload…",
+    "buttonTitle": "Upload files — vspark works out the type (models, animations, images, videos, audio, zipped Live2D models)",
+    "moreOptions": "More upload options",
+    "files": "Files…",
+    "filesHint": "Models, animations, images, videos, audio — the type is worked out",
     "uploading": "Uploading…",
-    "model": "Upload Model",
-    "animation": "Upload Animation",
-    "image": "Upload Image",
-    "video": "Upload Video",
-    "audio": "Upload Audio",
     "dropFiles": "⬆ Drop files to upload",
     "live2d": "Upload Live2D",
     "live2dTitle": "Upload a Live2D model folder (.model3.json + .moc3 + textures)",
@@ -115,7 +125,8 @@
     "effects": "Learn what camera effects do and how to add them.",
     "presets": "Learn how to save and reuse building blocks as presets.",
     "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files.",
-    "looks": "Looks and themes"
+    "looks": "Looks and themes",
+    "layers": "Learn how to add layers (text, images, video, camera views, widgets) to your compose scene."
   },
   "live2d": {
     "report": {

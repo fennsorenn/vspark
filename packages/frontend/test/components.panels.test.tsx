@@ -577,7 +577,7 @@ describe('AssetManager', () => {
     seedEditor({ bottomTab: 'models' });
     const { container } = renderWithProviders(<AssetManager />);
     const input = container.querySelector(
-      'input[accept=".vrm,.glb,.gltf"]'
+      'input[type="file"][accept*=".vrm"]'
     ) as HTMLInputElement;
     fireEvent.change(input, {
       target: {
@@ -734,10 +734,144 @@ describe('AssetManager', () => {
     });
   });
 
-  it('shows upload section in Models tab', () => {
-    seedEditor({ bottomTab: 'models', assets: [] });
+  it('shows the one Upload button on every tab', () => {
+    for (const bottomTab of ['models', 'create', 'presets'] as const) {
+      seedEditor({ bottomTab, assets: [] });
+      const { container, unmount } = renderWithProviders(<AssetManager />);
+      expect(container.querySelector('.vs-upload')?.textContent).toBe(
+        'Upload…'
+      );
+      expect(container.querySelector('.vs-upload-menu')).toBeTruthy();
+      // The pickers are always mounted, the Live2D folder one as a folder
+      // picker.
+      expect(
+        container.querySelector('input[type="file"][webkitdirectory]')
+      ).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it('the Upload picker accepts every supported file type', () => {
+    seedEditor({ bottomTab: 'images', assets: [] });
     const { container } = renderWithProviders(<AssetManager />);
-    // assets.json upload.model = "Upload Model"
-    expect(container.textContent).toContain('Upload Model');
+    const accept = container
+      .querySelector('input[type="file"][accept*=".vrm"]')
+      ?.getAttribute('accept');
+    for (const ext of [
+      '.glb',
+      '.fbx',
+      '.bvh',
+      '.png',
+      '.svg',
+      '.mp4',
+      '.mp3',
+      '.zip',
+    ])
+      expect(accept).toContain(ext);
+  });
+
+  it('the ▾ menu offers Files…, Upload Live2D and Live2D Zip', async () => {
+    const user = userEvent.setup();
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-upload-menu')!);
+    expect(document.querySelector('.vs-upload-files')?.textContent).toContain(
+      'Files…'
+    );
+    expect(document.querySelector('.vs-upload-live2d')?.textContent).toContain(
+      'Upload Live2D'
+    );
+    expect(
+      document.querySelector('.vs-upload-live2d-zip')?.textContent
+    ).toContain('Live2D Zip');
+  });
+
+  it('a picked zip without a Live2D model is stored as a plain file', async () => {
+    const { api } = await import('../src/api/client');
+    vi.mocked(api.uploadAsset).mockClear();
+    vi.mocked(api.uploadAsset).mockResolvedValueOnce({
+      id: 'z',
+      name: 'stuff.zip',
+      kind: 'image',
+      url: '/x',
+    } as never);
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    const input = container.querySelector(
+      'input[type="file"][accept*=".vrm"]'
+    ) as HTMLInputElement;
+    const zip = new File(['not a zip'], 'stuff.zip', {
+      type: 'application/zip',
+    });
+    fireEvent.change(input, { target: { files: [zip] } });
+    await waitFor(() =>
+      expect(vi.mocked(api.uploadAsset)).toHaveBeenCalledWith(
+        expect.any(String),
+        zip
+      )
+    );
+  });
+
+  it('groups the tabs under labels, with Timeline last', () => {
+    seedEditor({ bottomTab: 'models' });
+    const { container } = renderWithProviders(<AssetManager />);
+    const groups = Array.from(container.querySelectorAll('[role="group"]'));
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Add',
+      'Files',
+      'Attach',
+      'Libraries',
+      null,
+    ]);
+    expect(groups[4].textContent).toBe('Timeline');
+  });
+
+  it('on Compose hides the 3D-only tabs and calls Create "Layers"', () => {
+    seedEditor({ bottomTab: 'models', leftTab: 'compose' });
+    const { container } = renderWithProviders(<AssetManager />);
+    for (const cls of ['models', 'animations', 'components', 'effects'])
+      expect(container.querySelector(`.vs-tab-${cls}`)).toBeNull();
+    const create = container.querySelector('.vs-tab-create');
+    expect(create?.textContent).toBe('Layers');
+    // The remembered Models tab shows as Layers but is not overwritten.
+    expect(create?.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-testid="mock-create-palette"]')
+    ).toBeTruthy();
+    expect(useEditorStore.getState().bottomTab).toBe('models');
+  });
+
+  it('search names the tab on file tabs and is disabled elsewhere', () => {
+    seedEditor({ bottomTab: 'images' });
+    const first = renderWithProviders(<AssetManager />);
+    const search =
+      first.container.querySelector<HTMLInputElement>('.vs-asset-search')!;
+    expect(search.placeholder).toBe('Search Images…');
+    expect(search.disabled).toBe(false);
+    first.unmount();
+    seedEditor({ bottomTab: 'create' });
+    const { container } = renderWithProviders(<AssetManager />);
+    expect(
+      container.querySelector<HTMLInputElement>('.vs-asset-search')!.disabled
+    ).toBe(true);
+  });
+
+  it('marks tabs that fit the selection with a described dot', () => {
+    seedEditor({
+      bottomTab: 'create',
+      nodes: [makeNode({ kind: 'camera' })],
+      selectedNodeId: 'node-1',
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const effects = container.querySelector('.vs-tab-effects')!;
+    const models = container.querySelector('.vs-tab-models')!;
+    const id = effects.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)?.textContent).toBe(
+      'Fits the selected object'
+    );
+    // The name stays the label.
+    expect(effects.textContent).toBe('Effects');
+    expect(models.getAttribute('aria-describedby')).toBeNull();
   });
 });
