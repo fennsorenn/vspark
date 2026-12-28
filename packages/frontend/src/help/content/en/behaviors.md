@@ -186,10 +186,6 @@ joint angles. It's experimental: it can keep hands apart when they should touch.
 It takes effect immediately, so you can switch it on and off to compare. It
 needs an avatar loaded from a VRM file.
 
-**Camera preview** opens a floating window with what the runtime's camera sees:
-the picture, the detected landmarks, or both. The runtime only sends it while
-the window is open.
-
 **Frame rate** sets how many camera frames per second the runtime processes.
 Higher rates respond faster (at 20 fps about twice as fast as at 10) but use
 more CPU (about twice as much at 20 fps) and show a little more shake; the
@@ -206,6 +202,13 @@ tracker uses noticeably more CPU than the others.
 
 The avatar follows only while a body is in view; the avatar's idle fallback
 takes over after that. Calibration works like the VMC receiver's.
+
+### Camera preview {#learned-preview}
+
+**Camera preview** opens a floating window with what the runtime's camera sees:
+the picture, the detected landmarks, or both, at the size you pick. The runtime
+only sends it while the window is open. Close it with **✕**, or with **Esc**
+while you are working in it.
 
 ## Lip sync {#lipsync}
 
@@ -519,6 +522,11 @@ sets how unfamiliar the face has to be; *Hold* how long the emotions stay.
 The **Media** window is where you choose which webcam and microphone vspark
 uses. Open it from the toolbar; it can also run in a separate browser tab so
 it stays active while you switch windows.
+
+Its title bar shows what is running (lip sync, tracking, or that tracking
+stopped). **−** folds the window down to its title bar. **✕**, or **Esc**
+while you are working in the window, only hides it: the microphone and the
+camera keep running until you stop them.
 
 **Choosing devices.** Use the drop-down menus to pick the camera or
 microphone you want. The list is populated the first time a capture session

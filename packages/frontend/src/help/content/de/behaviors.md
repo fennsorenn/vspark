@@ -200,10 +200,6 @@ berühren sollten, können dabei getrennt bleiben. Sie wirkt sofort, du kannst s
 also zum Vergleichen ein- und ausschalten. Sie braucht einen Avatar aus einer
 VRM-Datei.
 
-**Kameravorschau** öffnet ein schwebendes Fenster mit dem, was die Kamera der
-Runtime sieht: das Bild, die erkannten Landmarks oder beides. Die Runtime sendet
-es nur, solange das Fenster offen ist.
-
 **Bildrate** legt fest, wie viele Kamerabilder pro Sekunde die Runtime
 verarbeitet. Höhere Raten reagieren schneller (mit 20 fps etwa doppelt so
 schnell wie mit 10), brauchen aber mehr CPU (bei 20 fps etwa doppelt so viel)
@@ -222,6 +218,13 @@ der deterministische Tracker braucht deutlich mehr CPU als die anderen.
 Der Avatar folgt nur, solange ein Körper im Bild ist; danach übernimmt die
 Leerlauf-Animation des Avatars. Die Kalibrierung funktioniert wie beim
 VMC-Empfänger.
+
+### Kameravorschau {#learned-preview}
+
+**Kameravorschau** öffnet ein schwebendes Fenster mit dem, was die Kamera der
+Runtime sieht: das Bild, die erkannten Landmarks oder beides, in der gewählten
+Größe. Die Runtime sendet es nur, solange das Fenster offen ist. Du schließt es
+mit **✕** oder mit **Esc**, während du darin arbeitest.
 
 ## Lippensynchronisation {#lipsync}
 
@@ -561,6 +564,11 @@ Im **Medienfenster** wählst du aus, welche Kamera und welches Mikrofon vspark
 verwenden soll. Öffne es über die Werkzeugleiste; es kann auch in einem
 separaten Browser-Tab laufen, damit es aktiv bleibt, während du das Fenster
 wechselst.
+
+Seine Titelleiste zeigt, was läuft (Lippensynchronisation, Tracking oder dass
+das Tracking angehalten hat). **−** klappt das Fenster bis auf die Titelleiste
+ein. **✕** oder **Esc**, während du im Fenster arbeitest, blendet es nur aus:
+Mikrofon und Kamera laufen weiter, bis du sie anhältst.
 
 **Gerät auswählen.** Nutze die Auswahlmenüs, um die gewünschte Kamera oder
 das gewünschte Mikrofon festzulegen. Die Liste wird beim ersten Start einer

@@ -9,6 +9,8 @@ import { HelpButton } from '../help/HelpButton';
 import { useAllBehaviors } from '../mesh/hooks';
 import { useSceneNodes } from '../mesh/nodes';
 import { useFold } from '../lib/folds';
+import { useEditorStore } from '../store/editorStore';
+import { FloatingWindow } from './FloatingWindow';
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
@@ -28,46 +30,6 @@ function deviceErrorReason(e: unknown, t: (key: string) => string): string {
 }
 
 const S = {
-  window: (x: number, y: number): React.CSSProperties => ({
-    position: 'fixed',
-    left: x,
-    top: y,
-    width: 320,
-    background: '#181818',
-    border: '1px solid #333',
-    borderRadius: 8,
-    boxShadow: '0 4px 24px rgba(0,0,0,.6)',
-    fontFamily: 'system-ui, sans-serif',
-    fontSize: 12,
-    color: '#ccc',
-    zIndex: 9000,
-    userSelect: 'none',
-  }),
-  titleBar: {
-    display: 'flex',
-    alignItems: 'center',
-    padding: '6px 10px',
-    background: '#222',
-    borderRadius: '8px 8px 0 0',
-    cursor: 'grab',
-    borderBottom: '1px solid #2a2a2a',
-    gap: 8,
-  } as React.CSSProperties,
-  title: {
-    flex: 1,
-    fontWeight: 600,
-    fontSize: 12,
-    color: '#e0e0e0',
-  } as React.CSSProperties,
-  iconBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#888',
-    cursor: 'pointer',
-    fontSize: 14,
-    lineHeight: 1,
-    padding: '0 2px',
-  } as React.CSSProperties,
   section: {
     padding: '8px 10px',
     borderBottom: '1px solid #222',
@@ -265,9 +227,7 @@ export function MediaInputWindow({
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [expanded, setExpanded] = useFold('mediaInput.window', true);
-  const [pos, setPos] = useState({ x: 24, y: 72 });
-  const [dragging, setDragging] = useState(false);
-  const dragStart = useRef({ mx: 0, my: 0, wx: 0, wy: 0 });
+  const setMediaModalOpen = useEditorStore((s) => s.setMediaModalOpen);
 
   // Lipsync
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([]);
@@ -480,39 +440,6 @@ export function MediaInputWindow({
   // ── Uplink hooks ───────────────────────────────────────────────────────────
   useLipsyncUplink(wsRef, resolvedLipsyncId, micRef, lipsyncActive);
 
-  // ── Drag handling ─────────────────────────────────────────────────────────
-  const onMouseDownBar = useCallback(
-    (e: React.MouseEvent) => {
-      if ((e.target as HTMLElement).closest('button')) return;
-      setDragging(true);
-      dragStart.current = {
-        mx: e.clientX,
-        my: e.clientY,
-        wx: pos.x,
-        wy: pos.y,
-      };
-      e.preventDefault();
-    },
-    [pos]
-  );
-
-  useEffect(() => {
-    if (!dragging) return;
-    const onMove = (e: MouseEvent) => {
-      setPos({
-        x: dragStart.current.wx + e.clientX - dragStart.current.mx,
-        y: dragStart.current.wy + e.clientY - dragStart.current.my,
-      });
-    };
-    const onUp = () => setDragging(false);
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-    return () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-  }, [dragging]);
-
   // ── Cleanup on unmount ────────────────────────────────────────────────────
   useEffect(
     () => () => {
@@ -531,51 +458,55 @@ export function MediaInputWindow({
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div
-      style={{
-        ...S.window(pos.x, pos.y),
-        display: visible ? undefined : 'none',
-      }}
+    <FloatingWindow
+      id="media"
+      title={t('window.title')}
+      icon={<div style={S.dot(lipsyncActive || trackingActive)} />}
+      headerExtra={
+        <>
+          {lipsyncStatus === 'active' && (
+            <span style={{ fontSize: 10, color: '#4ade80' }}>
+              {t('status.lipsync')}
+            </span>
+          )}
+          {lipsyncStatus === 'no-component' && (
+            <span style={{ fontSize: 10, color: '#fbbf24' }}>
+              {t('status.noComponent')}
+            </span>
+          )}
+          {trackingActive && (
+            <span style={{ fontSize: 10, color: '#60a5fa' }}>
+              {t('status.tracking')}
+            </span>
+          )}
+          {!trackingActive && trackingError && (
+            <span
+              className="vs-tracking-error-badge"
+              style={{ fontSize: 10, color: '#f87171' }}
+              title={trackingError}
+            >
+              {t('status.trackingStopped')}
+            </span>
+          )}
+        </>
+      }
+      // The standalone page (alwaysExpanded) has nothing to close and stays
+      // in place. ✕ and Escape only hide the window: capture keeps running.
+      onClose={alwaysExpanded ? undefined : () => setMediaModalOpen(false)}
+      movable={!alwaysExpanded}
+      hidden={!visible}
+      collapsed={!expanded}
+      onToggleCollapse={
+        alwaysExpanded ? undefined : () => setExpanded((v) => !v)
+      }
+      help={{ topic: 'behaviors', anchor: 'devices', tip: t('help.devices') }}
+      defaultPlace={() => ({ x: 24, y: 72 })}
+      width={320}
+      className="vs-media-window"
+      closeClassName="vs-media-close"
+      collapseClassName="vs-media-collapse"
+      bodyStyle={{ userSelect: 'none' }}
     >
-      {/* Title bar */}
-      <div style={S.titleBar} onMouseDown={onMouseDownBar}>
-        <div style={S.dot(lipsyncActive || trackingActive)} />
-        <span style={S.title}>{t('window.title')}</span>
-        {lipsyncStatus === 'active' && (
-          <span style={{ fontSize: 10, color: '#4ade80' }}>
-            {t('status.lipsync')}
-          </span>
-        )}
-        {lipsyncStatus === 'no-component' && (
-          <span style={{ fontSize: 10, color: '#fbbf24' }}>
-            {t('status.noComponent')}
-          </span>
-        )}
-        {trackingActive && (
-          <span style={{ fontSize: 10, color: '#60a5fa' }}>
-            {t('status.tracking')}
-          </span>
-        )}
-        {!trackingActive && trackingError && (
-          <span
-            className="vs-tracking-error-badge"
-            style={{ fontSize: 10, color: '#f87171' }}
-            title={trackingError}
-          >
-            {t('status.trackingStopped')}
-          </span>
-        )}
-        {!alwaysExpanded && (
-          <button
-            style={S.iconBtn}
-            onClick={() => setExpanded((v) => !v)}
-            title={expanded ? t('titleBar.collapse') : t('titleBar.expand')}
-          >
-            {expanded ? '−' : '+'}
-          </button>
-        )}
-      </div>
-
       {expanded && (
         <>
           {/* ── LIPSYNC SECTION ── */}
@@ -763,6 +694,6 @@ export function MediaInputWindow({
           </div>
         </>
       )}
-    </div>
+    </FloatingWindow>
   );
 }
