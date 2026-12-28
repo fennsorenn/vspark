@@ -224,7 +224,12 @@
       "editingLook": "Editing look · {{kind}}",
       "editingBuiltin": "Built-in look · {{kind}} (read-only)",
       "editingSet": "Editing colour set"
-    }
+    },
+    "setUsedByLooks_one": "{{count}} look",
+    "setUsedByLooks_other": "{{count}} looks",
+    "setDefaultOf": "default of {{names}}",
+    "setFallbackOf": "fallback of {{names}}",
+    "slotsFromSet": "From colour set {{name}}: the standard colours are changed there."
   },
   "remove": {
     "title": "Still in use",
@@ -305,7 +310,9 @@
     "confirmTitle": "Delete looks?",
     "confirmOne": "Delete “{{name}}”?",
     "confirmMany": "Delete {{count}} looks?",
-    "confirmLabel": "Delete"
+    "confirmLabel": "Delete",
+    "confirmSetPicked_one": "Delete “{{name}}”? 1 element or look picks this colour set.",
+    "confirmSetPicked_other": "Delete “{{name}}”? {{count}} elements or looks pick this colour set."
   },
   "frameKind": {
     "image": "Images",
@@ -423,7 +430,9 @@
       "explicit": "You set every colour yourself",
       "harmonic": "Colours worked out from a harmony and a hue you pick on the wheel",
       "dynamic": "Like Harmony, but a picture picks the hue — the element’s own, or one a plugin offers (Spotify’s current song)"
-    }
+    },
+    "now": "now {{name}}",
+    "newSet": "+ New colour set…"
   },
   "chooser": {
     "search": "Search…",

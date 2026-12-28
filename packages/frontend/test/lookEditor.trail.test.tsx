@@ -62,6 +62,8 @@ const LOOKS: Look[] = [
     vars: {},
   },
 ];
+/** The themes the editor sees (a test may take the colour set away). */
+let themesShown: Theme[] = [THEME];
 const LAYERS = [
   {
     id: 'scene1',
@@ -89,7 +91,7 @@ vi.mock('../src/help/HelpButton', () => ({ HelpButton: () => null }));
 vi.mock('../src/mesh/looks', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/looks')>()),
   useLooks: () => LOOKS,
-  useThemes: () => [THEME],
+  useThemes: () => themesShown,
   ensureOwnTheme: async () => THEME,
 }));
 vi.mock('../src/mesh/compose', async (orig) => ({
@@ -118,6 +120,7 @@ const look = (id: string) => ({ kind: 'look' as const, id });
 const theme = (id: string) => ({ kind: 'theme' as const, id });
 
 beforeEach(() => {
+  themesShown = [THEME];
   localStorage.clear();
   resetFoldsForTests();
   useEditorStore.setState({
@@ -364,7 +367,10 @@ describe('look editor sections', () => {
 });
 
 describe('theme editor', () => {
-  it('shows 9 standard colours, folds 6 more, lists own values apart', async () => {
+  it('without a colour set: 9 standard colours, 6 more folded, own values apart', async () => {
+    // No set gives the standard colours their values: the theme's own apply
+    // and can be edited (U111).
+    themesShown = [{ ...THEME, defaults: {} }];
     store().editLook(theme('t1'));
     const { container } = renderWithProviders(<LookEditorPanel />);
     const keys = () =>

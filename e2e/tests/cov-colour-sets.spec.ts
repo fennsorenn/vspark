@@ -186,7 +186,10 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   await expect(chooser.locator('.vs-look-chooser-tile')).toHaveCount(1);
   await chooser.locator('.vs-look-chooser-close').click();
   await expect(chooser).toHaveCount(0);
-  await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Inherited');
+  // Inherited shows the set it stands for now (LOOKS-8).
+  await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText(
+    /^Inherited now \S/
+  );
   await chooseLook(page, '.vs-look-colour-set', 'Blue');
   await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Blue');
   // "Edit ›" opens the named set on the trail; its crumb leads back.
@@ -206,7 +209,7 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   // ── The element picks Blue, then changes its accent ──
   await page.locator('.vs-layer-row', { hasText: 'Banner' }).first().click();
   const pick = page.locator('.vs-layer-colour-set');
-  await expect(chosenLook(page, pick)).toHaveText('Inherited');
+  await expect(chosenLook(page, pick)).toHaveText(/^Inherited now \S/);
   await chooseLook(page, pick, 'Blue');
   await expect
     .poll(async () => bluish(await drawn(page, bannerId, '--background')), {
@@ -246,6 +249,26 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   await expect
     .poll(async () => bluish(await drawn(page, coverId, '--color')), {
       timeout: 10_000,
+    })
+    .toBe(true);
+
+  // ── "+ New colour set…" on the element: made, picked (its single colours
+  // kept) and opened from the element, as one step (LOOKS-9) ──
+  await page.locator('.vs-layer-row', { hasText: 'Banner' }).first().click();
+  await page.locator('.vs-layer-colour-set').first().click();
+  await page.locator('.vs-look-chooser .vs-colour-set-new').click();
+  await expect(page.locator('.vs-look-editing-kind')).toHaveText(
+    'Editing colour set'
+  );
+  await expect(page.locator('.vs-look-used-by')).toHaveText(
+    'Used by 1 element'
+  );
+  await expect
+    .poll(async () => {
+      const c = (await layerConfig(request, sceneId, bannerId)).colours as
+        | { id?: string; vars?: Record<string, string> }
+        | undefined;
+      return !!c?.id && c.id !== blueId && c.vars?.accent === '#00ff00';
     })
     .toBe(true);
 });

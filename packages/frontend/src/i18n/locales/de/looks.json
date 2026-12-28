@@ -224,7 +224,12 @@
       "editingLook": "Design bearbeiten · {{kind}}",
       "editingBuiltin": "Mitgeliefertes Design · {{kind}} (nur lesen)",
       "editingSet": "Farbset bearbeiten"
-    }
+    },
+    "setUsedByLooks_one": "{{count}} Design",
+    "setUsedByLooks_other": "{{count}} Designs",
+    "setDefaultOf": "Standard-Set von {{names}}",
+    "setFallbackOf": "Ersatzset von {{names}}",
+    "slotsFromSet": "Aus dem Farbset {{name}}: Die Standardfarben änderst du dort."
   },
   "remove": {
     "title": "Noch in Verwendung",
@@ -305,7 +310,9 @@
     "confirmTitle": "Designs löschen?",
     "confirmOne": "„{{name}}“ löschen?",
     "confirmMany": "{{count}} Designs löschen?",
-    "confirmLabel": "Löschen"
+    "confirmLabel": "Löschen",
+    "confirmSetPicked_one": "„{{name}}“ löschen? 1 Element oder Design verwendet dieses Farbset.",
+    "confirmSetPicked_other": "„{{name}}“ löschen? {{count}} Elemente oder Designs verwenden dieses Farbset."
   },
   "frameKind": {
     "image": "Bilder",
@@ -423,7 +430,9 @@
       "explicit": "Du setzt jede Farbe selbst",
       "harmonic": "Farben aus einer Harmonie und einem Farbton, den du auf dem Kreis wählst",
       "dynamic": "Wie Harmonie, aber ein Bild wählt den Farbton – das eigene des Elements oder eins, das ein Plugin anbietet (Spotifys aktueller Song)"
-    }
+    },
+    "now": "jetzt {{name}}",
+    "newSet": "+ Neues Farbset …"
   },
   "chooser": {
     "search": "Suchen …",

@@ -4,6 +4,10 @@
  * its name — opens a window of preview tiles, grouped by theme, with the
  * special choices (Custom, None, From look, Inherited, …) first and a
  * search field. Replaces the look selects.
+ *
+ * A colour set chooser (`sets`) draws each set as a one-row strip of its
+ * colours, and can end its list with actions such as "+ New colour set…"
+ * (ux-layout plan, LOOKS-8/9; plan decision 50: the tile window stays).
  */
 import {
   useEffect,
@@ -16,8 +20,9 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, X } from 'lucide-react';
-import type { Look } from '@vspark/shared/looks';
+import { COLOUR_SET_KIND, type Look } from '@vspark/shared/looks';
 import { CARD_W, LookPreview } from './LookCard';
+import { SetStrip } from './SetStrip';
 
 /** One choice. `look`: drawn as its preview (a special choice may show the
  *  look it stands for, e.g. "From look" its frame). `group`: the theme's
@@ -30,17 +35,42 @@ export interface ChooserItem {
   group?: string;
   /** A second line (e.g. what a special choice means). */
   hint?: string;
+  /** Grey text after the name, e.g. what "Inherited" stands for now
+   *  ("now Fern"). */
+  note?: string;
 }
+
+/** An entry after the choices, below a divider: it does something instead
+ *  of being picked ("+ New colour set…"). The window closes first. */
+export interface ChooserAction {
+  key: string;
+  label: string;
+  className: string;
+  onRun: () => void;
+}
+
+/** A strip's height in a tile and in the button. */
+const STRIP_TILE_H = 28;
+const STRIP_BUTTON_H = 14;
 
 const PREVIEW_H = (w: number) => Math.round((w * 315) / 560);
 
-function Blank({ width, text }: { width: number; text?: string }) {
+function Blank({
+  width,
+  height,
+  text,
+}: {
+  width: number;
+  height?: number;
+  text?: string;
+}) {
   return (
     <div
       aria-hidden
       style={{
         width,
-        height: PREVIEW_H(width),
+        flexShrink: 0,
+        height: height ?? PREVIEW_H(width),
         borderRadius: 4,
         border: '1px dashed #444',
         boxSizing: 'border-box',
@@ -48,13 +78,18 @@ function Blank({ width, text }: { width: number; text?: string }) {
         alignItems: 'center',
         justifyContent: 'center',
         color: '#666',
-        fontSize: width > 80 ? 22 : 12,
+        fontSize: width > 80 && !height ? 22 : 12,
       }}
     >
       {text ?? '—'}
     </div>
   );
 }
+
+const itemTitle = (item: ChooserItem): string =>
+  [item.note ? `${item.label} (${item.note})` : item.label, item.hint]
+    .filter(Boolean)
+    .join(' — ');
 
 const tileStyle = (selected: boolean): CSSProperties => ({
   display: 'flex',
@@ -71,12 +106,47 @@ const tileStyle = (selected: boolean): CSSProperties => ({
   fontSize: 12,
 });
 
+/** A choice's picture: a set's strip in a colour set chooser, else the
+ *  look's preview; a dashed blank without one. */
+function ItemPicture({
+  item,
+  width,
+  sets,
+  inButton,
+}: {
+  item: ChooserItem | undefined;
+  width: number;
+  sets: boolean;
+  inButton?: boolean;
+}) {
+  const h = inButton ? STRIP_BUTTON_H : STRIP_TILE_H;
+  if (item?.look && (sets || item.look.kind === COLOUR_SET_KIND))
+    return (
+      <SetStrip look={item.look} width={width} height={h} tag={!inButton} />
+    );
+  if (item?.look) return <LookPreview look={item.look} width={width} />;
+  return <Blank width={width} height={sets ? h : undefined} />;
+}
+
+/** "now Fern" after a choice's name. */
+function Note({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <span className="vs-look-chooser-note" style={{ color: '#888' }}>
+      {' '}
+      {text}
+    </span>
+  );
+}
+
 function Tile({
   item,
   selected,
   tabStop,
   onPick,
+  sets,
 }: {
+  sets: boolean;
   item: ChooserItem;
   selected: boolean;
   /** The one tile Tab lands on (roving focus); arrows reach the rest. */
@@ -90,11 +160,11 @@ function Tile({
       aria-label={item.label}
       aria-selected={selected}
       tabIndex={tabStop ? 0 : -1}
-      title={item.hint ? `${item.label} — ${item.hint}` : item.label}
+      title={itemTitle(item)}
       onClick={onPick}
       style={tileStyle(selected)}
     >
-      {item.look ? <LookPreview look={item.look} /> : <Blank width={CARD_W} />}
+      <ItemPicture item={item} width={CARD_W} sets={sets} />
       <span
         style={{
           padding: '0 2px',
@@ -104,6 +174,7 @@ function Tile({
         }}
       >
         {item.label}
+        <Note text={item.note} />
       </span>
       {item.hint && (
         <span
@@ -127,12 +198,16 @@ function ChooserWindow({
   value,
   onPick,
   onClose,
+  sets,
+  actions,
 }: {
   title: string;
   items: readonly ChooserItem[];
   value: string;
   onPick: (key: string) => void;
   onClose: () => void;
+  sets: boolean;
+  actions: readonly ChooserAction[];
 }) {
   const { t } = useTranslation('looks');
   const [query, setQuery] = useState('');
@@ -341,6 +416,7 @@ function ChooserWindow({
                 {s.items.map((item) => (
                   <Tile
                     key={item.key}
+                    sets={sets}
                     item={item}
                     selected={item.key === value}
                     tabStop={item.key === tabKey}
@@ -350,6 +426,41 @@ function ChooserWindow({
               </div>
             </div>
           ))}
+          {actions.length > 0 && (
+            <div
+              style={{
+                borderTop: '1px solid #2e2e2e',
+                marginTop: 10,
+                paddingTop: 6,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
+              }}
+            >
+              {actions.map((a) => (
+                <button
+                  key={a.key}
+                  type="button"
+                  className={`vs-look-chooser-action ${a.className}`}
+                  onClick={() => {
+                    onClose();
+                    a.onRun();
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '3px 2px',
+                    color: '#93b4f5',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>,
@@ -366,6 +477,8 @@ export function LookChooser({
   onPick,
   disabled,
   compact,
+  sets = false,
+  actions = [],
 }: {
   className: string;
   /** The window's title and the button's tooltip. */
@@ -377,6 +490,10 @@ export function LookChooser({
   disabled?: boolean;
   /** A narrow button (a table cell): a smaller preview. */
   compact?: boolean;
+  /** A colour set chooser: every choice drawn as a strip. */
+  sets?: boolean;
+  /** Entries after the choices ("+ New colour set…"). */
+  actions?: readonly ChooserAction[];
 }) {
   const [open, setOpen] = useState(false);
   const current = items.find((i) => i.key === value);
@@ -386,7 +503,7 @@ export function LookChooser({
       <button
         type="button"
         className={`vs-look-chooser-button ${className}`}
-        title={current ? `${title}: ${current.label}` : title}
+        title={current ? `${title}: ${itemTitle(current)}` : title}
         aria-label={title}
         aria-haspopup="dialog"
         disabled={disabled}
@@ -409,11 +526,7 @@ export function LookChooser({
         }}
       >
         <span style={{ flexShrink: 0, display: 'flex' }}>
-          {current?.look ? (
-            <LookPreview look={current.look} width={w} />
-          ) : (
-            <Blank width={w} />
-          )}
+          <ItemPicture item={current} width={w} sets={sets} inButton />
         </span>
         <span
           className="vs-look-chooser-value"
@@ -426,6 +539,7 @@ export function LookChooser({
           }}
         >
           {current?.label ?? '—'}
+          <Note text={current?.note} />
         </span>
         {!disabled && (
           <ChevronDown size={12} style={{ flexShrink: 0, color: '#888' }} />
@@ -438,6 +552,8 @@ export function LookChooser({
           value={value}
           onPick={onPick}
           onClose={() => setOpen(false)}
+          sets={sets}
+          actions={actions}
         />
       )}
     </>

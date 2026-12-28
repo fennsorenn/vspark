@@ -69,7 +69,7 @@
   "components/looks/ColourSetSection.tsx": "6d06dd28d8e8",
   "components/looks/EditLink.tsx": "36fa66af6cea",
   "components/looks/LookCard.tsx": "3d8fdf664880",
-  "components/looks/LookChooser.tsx": "d3650728fa72",
+  "components/looks/LookChooser.tsx": "e04d5ccad34c",
   "components/looks/LookEditorPanel.tsx": "63bdc8aba834",
   "components/looks/LookSection.tsx": "9b07fae3f2ed",
   "components/looks/LooksLibrary.tsx": "dc1062839a8a",

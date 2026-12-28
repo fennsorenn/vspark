@@ -69,8 +69,10 @@ import {
   ensureOwnTheme,
 } from '../../mesh/looks';
 import {
+  colourSetUses,
   duplicateLook,
   elementsUsingLooks,
+  type ColourSetUses,
   removeLooksWithUses,
   type LookUse,
   type RemoveChoice,
@@ -86,15 +88,19 @@ import {
 import { LookChooser } from './LookChooser';
 import { ThemeColours, ThemeDefaults } from './ThemeDefaults';
 import { ColourSetEditor } from './ColourSetEditor';
-import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
-import { colourChoiceOf } from './colourSets';
+import {
+  SET_INHERITED,
+  useColourSetItems,
+  useInheritedItem,
+  useNewColourSetAction,
+} from './ColourSetSection';
+import { inheritedColourSetId, useSetThumbnailColours } from './colourSets';
 import { EditLink } from './EditLink';
 import { useComposeAll, useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
 import { isTypingTarget } from '../../lib/keys';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { FoldSection } from '../FoldHeader';
-import type { ComposeLayerRecord } from '../../api/client';
 
 const VAR_TYPES: VarType[] = [
   'color',
@@ -569,6 +575,82 @@ function EditingLine({
 
 // ── Theme ───────────────────────────────────────────────────────────────────
 
+/** The standard colours as colour set `set` gives them, read-only, with
+ *  "Edit ›" to the set (U111, plan decision 48 (b)): the first nine, then
+ *  "N more" folded. */
+function SlotsFromSet({
+  set,
+  slots,
+}: {
+  set: Look;
+  slots: readonly ResolvedVar[];
+}) {
+  const { t } = useTranslation('looks');
+  const label = useVarLabel();
+  const lookName = useLookName();
+  const { colours } = useSetThumbnailColours(set);
+  const rows = (list: readonly ResolvedVar[]) =>
+    list.map((r) => {
+      const c = colours[r.key];
+      return (
+        <div key={r.key} className="vs-theme-slot-from-set" style={row}>
+          <span style={lbl}>{label(r)}</span>
+          <span
+            aria-hidden
+            style={{
+              width: 22,
+              height: 16,
+              flexShrink: 0,
+              borderRadius: 3,
+              border: '1px solid #3a3a3a',
+              background: c ?? 'transparent',
+            }}
+          />
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontFamily: 'monospace',
+              fontSize: 11,
+              color: '#999',
+            }}
+          >
+            {c ?? '—'}
+          </span>
+        </div>
+      );
+    });
+  return (
+    <>
+      <div style={{ ...row, alignItems: 'flex-start', color: '#999' }}>
+        <span className="vs-theme-slots-from" style={{ flex: 1 }}>
+          {t('editor.slotsFromSet', { name: lookName(set) })}
+        </span>
+        <EditLink
+          className="vs-theme-slots-set-edit"
+          tip={t('editor.editSetTip')}
+          target={{ kind: 'look', id: set.id }}
+        />
+      </div>
+      {rows(slots.slice(0, SLOTS_SHOWN))}
+      {slots.length > SLOTS_SHOWN && (
+        <FoldSection
+          fold="themeEditor.moreSlots"
+          variant="group"
+          className="vs-theme-more-slots"
+          title={t('editor.moreSlots', { count: slots.length - SLOTS_SHOWN })}
+          style={groupStyle}
+        >
+          {rows(slots.slice(SLOTS_SHOWN))}
+        </FoldSection>
+      )}
+    </>
+  );
+}
+
 function ThemeEditor({ theme }: { theme: Theme }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
@@ -593,6 +675,14 @@ function ThemeEditor({ theme }: { theme: Theme }) {
       return { ...r, decl };
     });
   const own = resolved.filter((r) => !SLOT_INDEX.has(r.key));
+  // U111 (plan decision 48 (b)): while a colour set gives the standard
+  // colours their values — the theme's default set, else the next theme's —
+  // they show read-only from it, with "Edit ›". Without any set the
+  // theme's own values apply, so they stay editable.
+  const slotSetId = themeColourSetId(themes, COLOURS_DEFAULT, theme.id);
+  const slotSet = slotSetId
+    ? colourSets(looks).find((l) => l.id === slotSetId)
+    : undefined;
   const vars = (rows: readonly ResolvedVar[]) => (
     <LookVarsEditor
       resolved={rows}
@@ -701,22 +791,28 @@ function ThemeEditor({ theme }: { theme: Theme }) {
         }
         style={foldStyle}
       >
-        <div style={{ color: '#777', marginBottom: 6 }}>
-          {t('editor.palerHint')}
-        </div>
-        {vars(slots.slice(0, SLOTS_SHOWN))}
-        {slots.length > SLOTS_SHOWN && (
-          <FoldSection
-            fold="themeEditor.moreSlots"
-            variant="group"
-            className="vs-theme-more-slots"
-            title={t('editor.moreSlots', {
-              count: slots.length - SLOTS_SHOWN,
-            })}
-            style={groupStyle}
-          >
-            {vars(slots.slice(SLOTS_SHOWN))}
-          </FoldSection>
+        {slotSet ? (
+          <SlotsFromSet set={slotSet} slots={slots} />
+        ) : (
+          <>
+            <div style={{ color: '#777', marginBottom: 6 }}>
+              {t('editor.palerHint')}
+            </div>
+            {vars(slots.slice(0, SLOTS_SHOWN))}
+            {slots.length > SLOTS_SHOWN && (
+              <FoldSection
+                fold="themeEditor.moreSlots"
+                variant="group"
+                className="vs-theme-more-slots"
+                title={t('editor.moreSlots', {
+                  count: slots.length - SLOTS_SHOWN,
+                })}
+                style={groupStyle}
+              >
+                {vars(slots.slice(SLOTS_SHOWN))}
+              </FoldSection>
+            )}
+          </>
         )}
         <FoldSection
           fold="themeEditor.own"
@@ -1058,31 +1154,6 @@ function LookFrameEditor({ look }: { look: Look }) {
   );
 }
 
-/** The set "Inherited" stands for where the editor was opened: the nearest
- *  group's or the scene's around the element (an included scene's chain
- *  is not followed), else null (the theme's default applies). */
-function inheritedSetId(
-  origin: LookOrigin | null,
-  all: readonly ComposeLayerRecord[]
-): string | null {
-  if (origin?.kind !== 'compose_layer') return null;
-  const byId = new Map(all.map((l) => [l.id, l]));
-  const el = byId.get(origin.id);
-  if (!el) return null;
-  const seen = new Set<string>();
-  let cur = el.parentId ? byId.get(el.parentId) : undefined;
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    const id = colourChoiceOf(cur.config)?.id;
-    if (id) return id;
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-  }
-  const scene = el.rootComposeSceneId
-    ? byId.get(el.rootComposeSceneId)
-    : undefined;
-  return colourChoiceOf(scene?.config)?.id ?? null;
-}
-
 /** The colour set a look uses (user decision 2026-12-21): the inherited one
  *  (a group's or scene's, else the theme's default), or one it names.
  *  "Edit ›" opens the named set, or the one Inherited resolves to (plan
@@ -1094,10 +1165,15 @@ function LookColoursEditor({ look }: { look: Look }) {
   const themes = useThemes();
   const all = useComposeAll();
   const origin = useEditorStore((s) => s.lookEditing?.origin ?? null);
-  const target =
-    look.colours ||
-    inheritedSetId(origin, all) ||
-    themeColourSetId(themes, COLOURS_DEFAULT, look.themeId);
+  const inheritedItem = useInheritedItem();
+  const newSet = useNewColourSetAction();
+  // What Inherited gives now: the set of the group or scene around the
+  // element it was opened from, else the theme's default.
+  const inherited =
+    (origin?.kind === 'compose_layer'
+      ? inheritedColourSetId(origin.id, all)
+      : null) || themeColourSetId(themes, COLOURS_DEFAULT, look.themeId);
+  const target = look.colours || inherited;
   const exists = !!target && colourSets(looks).some((l) => l.id === target);
   return (
     <>
@@ -1107,13 +1183,21 @@ function LookColoursEditor({ look }: { look: Look }) {
           className="vs-look-colour-set"
           title={t('colourSet.lookSet')}
           value={look.colours || SET_INHERITED}
+          sets
           items={[
-            {
+            inheritedItem({
               key: SET_INHERITED,
               label: t('colourSet.inherited'),
               hint: t('colourSet.lookSetTip'),
-            },
+              resolvesTo: inherited,
+            }),
             ...setItems,
+          ]}
+          actions={[
+            newSet({
+              themeId: look.themeId,
+              assign: (id) => setLookField(look.id, 'colours', id),
+            }),
           ]}
           onPick={(k) =>
             setLookField(look.id, 'colours', k === SET_INHERITED ? '' : k)
@@ -1129,6 +1213,21 @@ function LookColoursEditor({ look }: { look: Look }) {
   );
 }
 
+/** A colour set's usage line: "Used by 9 elements · 2 looks · default of
+ *  Kiraya Fern" (LOOKS-12). */
+function SetUsage({ uses }: { uses: ColourSetUses }) {
+  const { t } = useTranslation('looks');
+  const names = (list: readonly Theme[]) =>
+    list.map((th) => th.name).join(', ');
+  const parts = [t('editor.usedBy', { count: uses.elements })];
+  if (uses.looks) parts.push(t('editor.setUsedByLooks', { count: uses.looks }));
+  if (uses.defaultOf.length)
+    parts.push(t('editor.setDefaultOf', { names: names(uses.defaultOf) }));
+  if (uses.fallbackOf.length)
+    parts.push(t('editor.setFallbackOf', { names: names(uses.fallbackOf) }));
+  return <>{parts.join(' · ')}</>;
+}
+
 /** The copy of a built-in look just made by Duplicate: its Code section
  *  opens once, without changing the remembered Code fold of other looks. */
 let codeOpenFor: string | null = null;
@@ -1138,6 +1237,7 @@ function LookEditor({ look }: { look: Look }) {
   const themes = useThemes();
   const looks = useLooks();
   const layers = useComposeLayers();
+  const all = useComposeAll();
   const editLook = useEditorStore((s) => s.editLook);
   const replaceLookEdit = useEditorStore((s) => s.replaceLookEdit);
   const lookName = useLookName();
@@ -1158,6 +1258,12 @@ function LookEditor({ look }: { look: Look }) {
   // Re-read on every layer change: "used by" follows edits elsewhere.
   void layers;
   const uses = elementsUsingLooks(new Set([look.id])).length;
+  // A colour set is used by what picks it (LOOKS-12, plan decision 53).
+  const isSet = look.kind === COLOUR_SET_KIND;
+  const setUses = isSet
+    ? colourSetUses(look.id, { layers: all, looks, themes })
+    : null;
+  const setPicks = setUses ? setUses.elements + setUses.looks : 0;
   // Folded sections say what is inside (LOOKS-4).
   const lf = look.frame ?? null;
   const frameTarget = lf?.look
@@ -1232,8 +1338,15 @@ function LookEditor({ look }: { look: Look }) {
           />
         </div>
       )}
-      <div style={{ color: '#777', marginBottom: 6 }}>
-        {t('editor.usedBy', { count: uses })}
+      <div
+        className="vs-look-used-by"
+        style={{ color: '#777', marginBottom: 6 }}
+      >
+        {setUses ? (
+          <SetUsage uses={setUses} />
+        ) : (
+          t('editor.usedBy', { count: uses })
+        )}
       </div>
 
       {look.kind === COLOUR_SET_KIND ? (
@@ -1288,6 +1401,13 @@ function LookEditor({ look }: { look: Look }) {
               defaultOpen
               className="vs-look-colours-fold"
               title={t('colourSet.lookSection')}
+              help={
+                <HelpButton
+                  topic="looks"
+                  anchor="colour-sets"
+                  tip={t('colourSet.help')}
+                />
+              }
               style={foldStyle}
             >
               <LookColoursEditor look={look} />
@@ -1352,12 +1472,19 @@ function LookEditor({ look }: { look: Look }) {
             className="vs-look-delete"
             onClick={async () => {
               // Without elements using it nothing else asks: confirm like
-              // the dock's delete does.
+              // the dock's delete does. A colour set elements or looks
+              // pick says so (they lose it; the remove choice is for looks
+              // worn as code, which a set is not).
               if (
                 uses === 0 &&
                 !(await confirm({
                   title: t('selection.confirmTitle'),
-                  message: t('selection.confirmOne', { name: lookName(look) }),
+                  message: setPicks
+                    ? t('selection.confirmSetPicked', {
+                        name: lookName(look),
+                        count: setPicks,
+                      })
+                    : t('selection.confirmOne', { name: lookName(look) }),
                   confirmLabel: t('selection.confirmLabel'),
                   danger: true,
                 }))

@@ -19,6 +19,7 @@ import {
   colourSets,
   colourSetSettings,
   isDynamicSet,
+  themeColourSetId,
   DEFAULT_SLOTS,
   ELEMENT_FRAME_KINDS,
   FROM_LOOK,
@@ -38,6 +39,7 @@ import { FoldSection } from '../FoldHeader';
 import { useFromLookLabel, useKindLabel, useLookItems } from './LookPicker';
 import { LookChooser } from './LookChooser';
 import { EditLink } from './EditLink';
+import { useInheritedItem, useNewColourSetAction } from './ColourSetSection';
 
 /** A sub-group header inside a section (FoldSection `group`). */
 const subFold: CSSProperties = { marginTop: 4 };
@@ -140,7 +142,9 @@ function SlotSelect({
 /** The theme's colour sets (colour sets plan, user decision 2026-12-21):
  *  the one looks use unless something picks another, and the one any
  *  set following a source falls back to while it has no picture — which
- *  must not follow a source itself. The default set has "Edit ›". */
+ *  must not follow a source itself. The default set has "Edit ›". Each
+ *  chooser draws the sets as strips, shows what "No say" gives now (the
+ *  next theme's set) and ends with "+ New colour set…" (LOOKS-8/9). */
 export function ThemeColours({
   theme,
   looks,
@@ -153,6 +157,10 @@ export function ThemeColours({
   const { t } = useTranslation('looks');
   const sets = colourSets(looks);
   const name = new Map(themes.map((th) => [th.id, th.name]));
+  const inheritedItem = useInheritedItem();
+  const newSet = useNewColourSetAction();
+  // "No say": the next theme's set (the topmost other theme naming one).
+  const others = themes.filter((th) => th.id !== theme.id);
   const pick = (slot: string, statics: boolean) => {
     const v = theme.defaults?.[slot];
     const list = statics
@@ -163,8 +171,20 @@ export function ThemeColours({
         className={`vs-theme-default vs-theme-default-${slot}`}
         title={t(`colourSet.theme.${slot}`)}
         value={typeof v === 'string' && v ? v : NO_SAY}
+        sets
+        actions={[
+          // A new set is harmonic, so it is a valid fallback too.
+          newSet({
+            themeId: theme.id,
+            assign: (id) => setThemeField(theme.id, `defaults.${slot}`, id),
+          }),
+        ]}
         items={[
-          { key: NO_SAY, label: t('editor.noSay') },
+          inheritedItem({
+            key: NO_SAY,
+            label: t('editor.noSay'),
+            resolvesTo: themeColourSetId(others, slot),
+          }),
           ...list.map((l) => ({
             key: l.id,
             label: l.name,

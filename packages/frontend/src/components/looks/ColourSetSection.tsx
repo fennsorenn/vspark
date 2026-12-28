@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  COLOUR_SET_KIND,
   COLOURS_DEFAULT,
   colourSetColours,
   colourSets,
@@ -19,11 +20,27 @@ import {
 } from '@vspark/shared/looks';
 import { LookVarsEditor } from './LookVarsEditor';
 import { PALETTE } from './ColourSetEditor';
-import { LookChooser, type ChooserItem } from './LookChooser';
+import {
+  LookChooser,
+  type ChooserAction,
+  type ChooserItem,
+} from './LookChooser';
 import type { ComposeLayerRecord } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { useLooks, useThemes } from '../../mesh/looks';
-import { colourChoiceOf, type ColourChoice } from './colourSets';
+import { useComposeAll } from '../../mesh/compose';
+import { newColourSetAssigned } from '../../mesh/lookActions';
+import {
+  useEditorStore,
+  type LookEntry,
+  type LookOrigin,
+} from '../../store/editorStore';
+import { useKindLabel } from './LookPicker';
+import {
+  colourChoiceOf,
+  inheritedColourSetId,
+  type ColourChoice,
+} from './colourSets';
 import { label, row, sectionHeader } from '../editor/composePropStyles';
 import { useFold } from '../../lib/folds';
 
@@ -43,6 +60,59 @@ export function useColourSetItems(skip?: string): ChooserItem[] {
   );
 }
 
+/** A chooser's "Inherited" (or "No say", "Theme's fallback set") with the
+ *  set it stands for now, `resolvesTo`: its strip and "now <set>"
+ *  (LOOKS-8). Without one: the plain choice. */
+export function useInheritedItem(): (
+  item: ChooserItem & { resolvesTo: string | null }
+) => ChooserItem {
+  const { t } = useTranslation('looks');
+  const looks = useLooks();
+  return ({ resolvesTo, ...item }) => {
+    const set = resolvesTo
+      ? colourSets(looks).find((l) => l.id === resolvesTo)
+      : undefined;
+    return set
+      ? { ...item, look: set, note: t('colourSet.now', { name: set.name }) }
+      : item;
+  };
+}
+
+/** "+ New colour set…" at the end of a colour set chooser (LOOKS-9, plan
+ *  decision 51): a new harmonic set in `themeId` (null: the project's own
+ *  theme), assigned by `assign` in the same undo step, then opened in the
+ *  look editor — one step further along its trail, or (`origin` given,
+ *  from an element's properties) as a new trail from that element. */
+export function useNewColourSetAction(): (opts: {
+  themeId: string | null;
+  assign: (id: string) => void;
+  origin?: LookOrigin | null;
+}) => ChooserAction {
+  const { t } = useTranslation('looks');
+  const kindLabel = useKindLabel();
+  const editLook = useEditorStore((s) => s.editLook);
+  const push = useEditorStore((s) => s.pushLookEdit);
+  return ({ themeId, assign, origin }) => ({
+    key: '__new-set',
+    label: t('colourSet.newSet'),
+    className: 'vs-colour-set-new',
+    onRun: () => {
+      const { id, done } = newColourSetAssigned({
+        themeId,
+        name: t('dock.newLookName', { kind: kindLabel(COLOUR_SET_KIND) }),
+        ownThemeName: t('dock.ownThemeName'),
+        assign,
+      });
+      const entry: LookEntry = { kind: 'look', id };
+      if (origin !== undefined) editLook(entry, origin);
+      else push(entry);
+      done.catch((e: unknown) =>
+        console.error('Failed to create colour set:', e)
+      );
+    },
+  });
+}
+
 /** "Colours: <set>" for an element, group or scene. */
 export function ColourSetSection({
   layer,
@@ -54,10 +124,24 @@ export function ColourSetSection({
   const { t } = useTranslation('compose');
   const choice = colourChoiceOf(layer.config);
   const looks = useLooks();
+  const themes = useThemes();
+  const all = useComposeAll();
+  const inheritedItem = useInheritedItem();
+  const newSet = useNewColourSetAction();
   const id = choice?.id ?? '';
   const missing = !!id && !looks.some((l) => l.id === id);
   const vars: Record<string, VarValue> | undefined = choice?.vars;
   const items = useColourSetItems();
+  // What Inherited gives now: the set the element's look names, else its
+  // group's or scene's, else the theme's default.
+  const ownLook = findLook(
+    (layer.config?.look as { id?: string | null } | undefined)?.id ?? null,
+    looks
+  );
+  const resolvesTo =
+    ownLook?.colours ||
+    inheritedColourSetId(layer.id, all) ||
+    themeColourSetId(themes, COLOURS_DEFAULT, ownLook?.themeId);
   return (
     <>
       <div style={{ ...sectionHeader, display: 'flex', alignItems: 'center' }}>
@@ -74,16 +158,25 @@ export function ColourSetSection({
           className="vs-layer-colour-set"
           title={t('properties.colourSet')}
           value={id || SET_INHERITED}
+          sets
           items={[
-            {
+            inheritedItem({
               key: SET_INHERITED,
               label: t('properties.colourSetInherited'),
               hint: t('properties.colourSetInheritedHint'),
-            },
+              resolvesTo,
+            }),
             ...(missing
               ? [{ key: id, label: t('properties.colourSetMissing') }]
               : []),
             ...items,
+          ]}
+          actions={[
+            newSet({
+              themeId: null,
+              origin: { kind: 'compose_layer', id: layer.id },
+              assign: (set) => commit({ id: set, ...(vars ? { vars } : {}) }),
+            }),
           ]}
           onPick={(k) => {
             const next = k === SET_INHERITED ? null : k;
