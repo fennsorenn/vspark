@@ -46,11 +46,10 @@ async function openWithClip(
 
   // The components toggle is remembered per browser (lib/folds.ts): a second
   // tab of the same browser opens with them already shown.
-  const toggle = page
-    .locator('button[title="Show components"], button[title="Hide components"]')
-    .first();
+  // The row is selected above, so its ⚙ pill is in view.
+  const toggle = page.locator('.vs-node-components-toggle').first();
   await expect(toggle).toBeVisible({ timeout: 15_000 });
-  if ((await toggle.getAttribute('title')) === 'Show components')
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true')
     await toggle.click();
 
   const clipRow = page.locator('.vs-clip-row').first();

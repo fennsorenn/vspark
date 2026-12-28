@@ -60,8 +60,12 @@ test('cov-trackclip: the add menu creates a clip and persists it via REST', asyn
   await row.click();
 
   // Expand the components panel.
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   const addBtn = page.locator('.vs-merged-add').first();
   await expect(addBtn).toBeVisible({ timeout: 5_000 });
@@ -106,8 +110,12 @@ test('cov-trackclip: vs-clip-row click opens the clip in the timeline editor', a
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // Wait for the clip row to appear in ClipsSection.
   const clipRow = page.locator('.vs-clip-row').first();
@@ -142,8 +150,12 @@ test('cov-trackclip: vs-clip-name renames the clip and persists via REST', async
   await expect(nodeRow).toBeVisible({ timeout: 30_000 });
   await nodeRow.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // Click the clip row to open it in the timeline editor.
   const clipRow = page.locator('.vs-clip-row').first();
@@ -193,8 +205,12 @@ test('cov-trackclip: vs-clip-duration and vs-clip-blend controls are exercised',
   await expect(nodeRow).toBeVisible({ timeout: 30_000 });
   await nodeRow.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 10_000 });
@@ -248,8 +264,12 @@ test('cov-trackclip: vs-clip-loop toggles loop and persists via REST', async ({
   await expect(nodeRow).toBeVisible({ timeout: 30_000 });
   await nodeRow.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 10_000 });
@@ -298,8 +318,12 @@ test('cov-trackclip: vs-clip-play button is reachable', async ({
   await expect(nodeRow).toBeVisible({ timeout: 30_000 });
   await nodeRow.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 10_000 });
@@ -312,9 +336,11 @@ test('cov-trackclip: vs-clip-play button is reachable', async ({
   // verifies the control is reachable and fires its handler.
   await playBtn.click();
   // The button should still be present (it doesn't navigate away).
-  await expect(playBtn).toBeVisible({ timeout: 3_000 }).catch(() => {
-    // If playback started the button may have changed to pause/stop; that's fine.
-  });
+  await expect(playBtn)
+    .toBeVisible({ timeout: 3_000 })
+    .catch(() => {
+      // If playback started the button may have changed to pause/stop; that's fine.
+    });
 });
 
 // ---------------------------------------------------------------------------
@@ -339,8 +365,12 @@ test('cov-trackclip: vs-clip-add-lane opens lane picker', async ({
   await expect(nodeRow).toBeVisible({ timeout: 30_000 });
   await nodeRow.click();
 
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 10_000 });

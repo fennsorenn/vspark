@@ -47,8 +47,12 @@ test('behaviors: adding Breathing to a node persists via REST', async ({
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   // Click the ⚙ (Show components) toggle to open the inline behaviors panel.
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   // Behaviors, effects, clips and logic share one "+ Add…" menu now (the
   // merged section) — there is no per-group add button in the scene tree.
@@ -95,8 +99,12 @@ test('effects: adding Bloom to a camera node persists via REST', async ({
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   // Open the inline behaviors / effects panel via the ⚙ toggle.
-  const compToggle = page.locator('button[title="Show components"]').first();
-  await compToggle.click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
 
   await openAddMenu(page);
   await page.getByText('Effects', { exact: true }).first().click();
@@ -140,7 +148,12 @@ test('behaviors: Stylized Tracking panel edits persist via REST', async ({
     timeout: 30_000,
   });
 
-  await page.locator('button[title="Show components"]').first().click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
   await openAddMenu(page);
   await page.getByText('Behaviors', { exact: true }).first().click();
 

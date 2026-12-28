@@ -76,7 +76,12 @@ test('cov-clip-multiselect: delete several keyframes and clips at once', async (
   const node = page.getByText('ClipNode', { exact: true });
   await expect(node).toBeVisible({ timeout: 30_000 });
   await node.click();
-  await page.locator('button[title="Show components"]').first().click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
   const clipRow = (name: string) =>
     page.locator('.vs-clip-row').filter({ hasText: name });
   await clipRow('Anim').click();
