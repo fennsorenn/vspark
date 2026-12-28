@@ -20,7 +20,7 @@
   "components/editor/actions/TemplateInput.tsx": "5a92aeb3ac0d",
   "components/editor/actions/TriggerForms.tsx": "8e6e4020b522",
   "components/editor/AddToObsSection.tsx": "7d95cdb1de05",
-  "components/editor/AssetManager.tsx": "0f5a2aaddbf0",
+  "components/editor/AssetManager.tsx": "b1fe21c8eb8e",
   "components/editor/AssetOptions.tsx": "865567ac2177",
   "components/editor/AssistantWindow.tsx": "d19dbbc96f5a",
   "components/editor/AttachOverlay.tsx": "ddc57671901f",

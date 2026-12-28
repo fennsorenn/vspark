@@ -102,18 +102,27 @@ Once a file is uploaded, you can put it to work in several ways:
 - **Drag into the scene** — drag an asset card from the dock onto the scene
   tree on the left or onto the 3D viewport. A new object is created for you
   automatically.
-- **Add to Scene / Add as Billboard / Add as Video** — click the button on an
-  asset card to instantly add it to your current scene as the appropriate type
-  of object.
-- **Apply to a selected object** — select an object in the scene first, then
-  click **Apply to [name]** on an asset card to swap out its model, texture, or
-  animation.
-- **Set as background** — select a camera, then click **Set as BG** on an image
-  to use it as that camera's background.
+- **Add to 3D scene / Add to Compose scene** — the main button on a card
+  says where the file goes. While the left side shows **Stage**, it adds the
+  file to the 3D scene (a model or avatar, an image as a billboard, a video
+  or audio object). While it shows **Compose**, an image, video or audio
+  file becomes a layer in the open compose scene.
+- **Set as idle** — the main button on an animation card. It plays the clip
+  as the selected avatar's idle loop. Until an avatar or model is selected
+  it is greyed out, and its tooltip says what to select.
+- **⋯ (More actions)** — opens the same menu as right-clicking the card:
+  - **Apply to [name]** swaps the model, texture, video, audio or Live2D
+    model of the selected object (or the source of the selected layer).
+  - **Set as base** (animations) makes the clip the loop that live tracking
+    stacks onto.
+  - **Set as BG** (images, with a camera selected) uses the image as that
+    camera's background.
+  - **Move to** / **Copy to** a theme, and **Delete file…**.
 
-If a button does not appear on a card, check that the right kind of object is
-selected in the scene. For example, the **Apply** button for an animation only
-shows up when an avatar or model is selected.
+An apply entry only shows in the menu when the right kind of object is
+selected. When one can't be used yet, it is greyed out and its tooltip says
+what to select — for example a billboard, particle system or camera for an
+image.
 
 ## Selecting several files {#select}
 
@@ -125,8 +134,8 @@ You can work with several files at once in the Assets dock:
 - Click an empty spot or press **Esc** to clear the selection.
 - **Drag** one of the selected cards onto a theme's section to move them all
   there; hold **Ctrl** while dropping to copy them instead.
-- **Right-click** a selected card: **Move to**, **Copy to** and **Delete**
-  act on all selected files.
+- **Right-click** a selected card, or click its **⋯**: **Move to**,
+  **Copy to** and **Delete** act on all selected files.
 - **Ctrl+Z** undoes a move or a copy of several files in one step (undoing
   a copy deletes the copies). Deleting can't be undone, so vspark asks first.
 - Only the cards you can see stay selected: switching tabs, searching or

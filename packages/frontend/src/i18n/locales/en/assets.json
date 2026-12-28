@@ -42,7 +42,29 @@
     "helpHint": "Which files go where, and what to do with Live2D models"
   },
   "empty": {
-    "noAssets": "No {{tab}} yet. Upload one above.",
+    "drop": {
+      "models": {
+        "title": "No models yet",
+        "text": "Drop .vrm, .glb or Live2D files here — vspark works out the type."
+      },
+      "animations": {
+        "title": "No animations yet",
+        "text": "Drop .fbx or .bvh files here — vspark works out the type."
+      },
+      "images": {
+        "title": "No images yet",
+        "text": "Drop .png, .jpg, .webp, .gif or .svg files here — vspark works out the type."
+      },
+      "videos": {
+        "title": "No videos yet",
+        "text": "Drop .mp4, .webm or .mov files here — vspark works out the type."
+      },
+      "audio": {
+        "title": "No audio yet",
+        "text": "Drop .mp3, .wav, .ogg or .m4a files here — vspark works out the type."
+      }
+    },
+    "getModel": "Where do I get a model?",
     "noMatch": "No {{tab}} match \"{{query}}\".",
     "selectNode": "Select an object in the scene to add behaviors.",
     "selectCamera": "Select a camera node to add effects.",
@@ -56,11 +78,11 @@
     "added": "✓ Added",
     "add": "+ Add",
     "remove": "Delete file…",
+    "more": "More actions",
     "missing": "File missing",
     "missingHint": "The file was deleted from the project's uploads folder. Put it back at the same place and everything that uses it works again."
   },
   "actions": {
-    "addToScene": "Add to Scene",
     "applyToNode": "Apply to {{name}}",
     "applyToNodeTitle": "Set as model for \"{{name}}\"",
     "applyAnimTitle": "Apply to \"{{name}}\"",
@@ -68,8 +90,8 @@
     "applyAnimIdleTitle": "Set as the idle animation for \"{{name}}\"",
     "applyAnimBase": "Set as base",
     "applyAnimBaseTitle": "Set as the base animation for \"{{name}}\" — the loop live tracking stacks onto",
-    "addAsLayer": "Add as Layer",
-    "addAsBillboard": "Add as Billboard",
+    "addTo3d": "Add to 3D scene",
+    "addToCompose": "Add to Compose scene",
     "addAsBillboardTitle": "Add as an image layer in the active compose scene",
     "addAsBillboard3dTitle": "Add as a billboard in the 3D scene",
     "applyTexture": "Apply to {{name}}",
@@ -78,12 +100,12 @@
     "setAsBgTitle": "Set as background for \"{{name}}\"",
     "applyToLayer": "Apply to {{name}}",
     "applyToLayerTitle": "Apply to \"{{name}}\"",
-    "addAsVideo": "Add as Video",
     "addAsVideoLayerTitle": "Add as a video layer in the active compose scene",
     "addAsVideo3dTitle": "Add as a 3D video node in the scene",
-    "addAsAudio": "Add as Audio",
     "applyVideoTitle": "Apply to \"{{name}}\"",
-    "applyAudioTitle": "Apply to \"{{name}}\""
+    "applyAudioTitle": "Apply to \"{{name}}\"",
+    "addAsAudioLayerTitle": "Add as an audio layer in the active compose scene",
+    "addAsAudio3dTitle": "Add as an audio node in the 3D scene"
   },
   "behaviors": {
     "otherBehaviors": "Other behaviors (not typical for {{kind}})"

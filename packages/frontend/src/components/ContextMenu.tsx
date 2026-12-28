@@ -20,6 +20,8 @@ export type ContextMenuItem =
       keepOpen?: boolean;
       /** Extra class for the row (e.g. a `vs-` test handle). */
       className?: string;
+      /** Tooltip for the row (e.g. why a disabled item can't run yet). */
+      title?: string;
     }
   | {
       kind: 'submenu';
@@ -319,6 +321,7 @@ function MenuList({
             aria-disabled={it.disabled || undefined}
             aria-keyshortcuts={it.shortcut}
             className={it.className}
+            title={it.title}
             style={{
               ...itemStyle,
               color: it.disabled ? '#555' : it.danger ? '#e05555' : '#e0e0e0',

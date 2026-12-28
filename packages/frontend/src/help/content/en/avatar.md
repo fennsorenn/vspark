@@ -14,6 +14,25 @@ A freshly loaded avatar stands in a neutral rest pose. It only starts moving
 once a [behavior](topic:behaviors) feeds it motion — for example webcam
 tracking or a VMC connection.
 
+## Where do I get a model? {#get-a-model}
+
+Any character in the **VRM** format (`.vrm`) works as an avatar; `.glb` and
+`.gltf` files work as props.
+
+- **Make your own** — [VRoid Studio](https://vroid.com/en/studio) is a free
+  program for building an anime-style character and exporting it as `.vrm`.
+- **Download one** — [VRoid Hub](https://hub.vroid.com/en) and other model
+  sites have many ready-made VRM characters. Live2D models (for a flat, 2D
+  character) are uploaded through **Upload Live2D** (see
+  [Live2D](topic:live2d#uploading)).
+- **Check the licence** — every downloaded model comes with terms of use set
+  by its creator. Look at them before you stream with it: some models may
+  not be used commercially, for streaming, or edited. VRM files carry these
+  terms inside the file, and model sites show them on the model's page.
+
+Once you have a file, drop it onto the dock's **Models** tab or use
+**Upload…** (see [Uploading files](topic:assets#uploading)).
+
 ## Animation {#animation}
 
 Animation is movement applied to the avatar's skeleton over time. It comes from

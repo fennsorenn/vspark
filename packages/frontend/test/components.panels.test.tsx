@@ -637,11 +637,48 @@ describe('AssetManager', () => {
     expect(container.textContent).toContain('Sidekick.vrm');
   });
 
-  it('shows no-assets placeholder when Models tab is empty', () => {
+  it('an empty Models tab is a drop area with Upload… and model help (DOCK-9)', async () => {
+    const { useHelpStore } = await import('../src/help/helpStore');
+    useHelpStore.setState({ open: false, topic: null, anchor: null });
     seedEditor({ bottomTab: 'models', assets: [] });
     const { container } = renderWithProviders(<AssetManager />);
-    // assets.json empty.noAssets: "No {{tab}} yet. Upload one above."
-    expect(container.textContent).toMatch(/No.*yet/i);
+    const area = container.querySelector('.vs-empty-drop')!;
+    expect(area.textContent).toContain('No models yet');
+    expect(area.textContent).toContain('Drop .vrm, .glb or Live2D files here');
+    expect(area.querySelector('.vs-empty-upload')?.textContent).toBe('Upload…');
+    fireEvent.click(area.querySelector('.vs-empty-help-link')!);
+    const help = useHelpStore.getState();
+    expect(help.topic).toBe('avatar');
+    expect(help.anchor).toBe('get-a-model');
+  });
+
+  it('the empty-tab Upload… opens the same file picker as the main button', () => {
+    seedEditor({ bottomTab: 'images', assets: [] });
+    const { container } = renderWithProviders(<AssetManager />);
+    const picker = container.querySelector<HTMLInputElement>(
+      'input[type="file"][accept*=".vrm"]'
+    )!;
+    const click = vi.spyOn(picker, 'click').mockImplementation(() => {});
+    expect(container.textContent).toContain('No images yet');
+    // Only Models links to the "get a model" help.
+    expect(container.querySelector('.vs-empty-help-link')).toBeNull();
+    fireEvent.click(container.querySelector('.vs-empty-upload')!);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('a search with no hits keeps the plain no-match line', () => {
+    seedEditor({
+      bottomTab: 'models',
+      assets: [
+        { id: 'a1', name: 'Hero.vrm', kind: 'model', url: '/assets/hero.vrm' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    fireEvent.change(container.querySelector('.vs-asset-search')!, {
+      target: { value: 'zzz' },
+    });
+    expect(container.querySelector('.vs-empty-drop')).toBeNull();
+    expect(container.textContent).toContain('match');
   });
 
   it('switching to Animations tab shows animation assets', () => {
@@ -714,7 +751,7 @@ describe('AssetManager', () => {
     });
   });
 
-  it('the card × asks before deleting the file (U133)', async () => {
+  it('Delete file… in the card ⋯ asks before deleting the file (U133)', async () => {
     const user = userEvent.setup();
     confirmMock.mockClear();
     seedEditor({
@@ -724,14 +761,131 @@ describe('AssetManager', () => {
       ],
     });
     const { container } = renderWithProviders(<AssetManager />);
-    const x = container.querySelector<HTMLButtonElement>('.vs-asset-delete');
-    expect(x?.title).toBe('Delete file…');
-    await user.click(x!);
+    // No × on the card face any more (DOCK-7).
+    expect(container.querySelector('.vs-asset-delete')).toBeNull();
+    const more = container.querySelector<HTMLButtonElement>('.vs-asset-more')!;
+    expect(more.getAttribute('aria-label')).toBe('More actions');
+    await user.click(more);
+    const del = document.querySelector<HTMLElement>('.vs-asset-delete')!;
+    expect(del.textContent).toBe('Delete file…');
+    await user.click(del);
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(confirmMock.mock.calls[0][0]).toMatchObject({
       danger: true,
       message: expect.stringContaining('Hero.vrm'),
     });
+  });
+
+  it('the card Add button names its destination (DOCK-6)', () => {
+    const asset = {
+      id: 'i1',
+      name: 'Logo.png',
+      kind: 'image',
+      url: '/assets/logo.png',
+    };
+    seedEditor({ bottomTab: 'images', leftTab: 'scene', assets: [asset] });
+    const stage = renderWithProviders(<AssetManager />);
+    expect(
+      stage.container.querySelector('.vs-asset-add-image')?.textContent
+    ).toBe('Add to 3D scene');
+    stage.unmount();
+    seedEditor({ bottomTab: 'images', leftTab: 'compose', assets: [asset] });
+    const { container } = renderWithProviders(<AssetManager />);
+    expect(container.querySelector('.vs-asset-add-image')?.textContent).toBe(
+      'Add to Compose scene'
+    );
+  });
+
+  it('an audio card on Compose adds an audio layer (D78)', async () => {
+    seedEditor({
+      bottomTab: 'audio',
+      leftTab: 'compose',
+      activeComposeSceneId: 'cs-1',
+      assets: [
+        { id: 'au1', name: 'Song.mp3', kind: 'audio', url: '/assets/song.mp3' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const add = container.querySelector<HTMLButtonElement>(
+      '.vs-asset-add-audio'
+    )!;
+    expect(add.textContent).toBe('Add to Compose scene');
+    fireEvent.click(add);
+    await waitFor(() => {
+      const layer = docsOf<{ kind: string; assetId: string | null }>(
+        'compose_layer'
+      ).find((l) => l.kind === 'audio');
+      expect(layer?.assetId).toBe('au1');
+    });
+  });
+
+  it('an animation card leads with Set as idle, disabled until an avatar is selected (D77)', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'animations',
+      selectedNodeId: null,
+      assets: [
+        { id: 'an1', name: 'Wave.fbx', kind: 'animation', url: '/a/wave.fbx' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const idle = container.querySelector<HTMLButtonElement>(
+      '.vs-asset-apply-animation'
+    )!;
+    expect(idle.textContent).toBe('Set as idle');
+    expect(idle.getAttribute('aria-disabled')).toBe('true');
+    expect(idle.title).toBe('Select an avatar first');
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const base = document.querySelector<HTMLElement>(
+      '.vs-asset-apply-animation-base'
+    )!;
+    expect(base.getAttribute('aria-disabled')).toBe('true');
+    expect(base.title).toBe('Select an avatar first');
+  });
+
+  it('the ⋯ menu holds the apply actions that fit the selection, before Delete (DOCK-7)', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'images',
+      nodes: [makeNode({ kind: 'camera', name: 'Cam' })],
+      selectedNodeId: 'node-1',
+      assets: [
+        { id: 'i1', name: 'Sky.png', kind: 'image', url: '/assets/sky.png' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    // Apply actions are no longer on the card face.
+    expect(container.querySelector('.vs-asset-set-camera-bg')).toBeNull();
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const rows = Array.from(document.querySelectorAll('[role="menuitem"]'));
+    const bg = rows.findIndex((r) =>
+      r.classList.contains('vs-asset-set-camera-bg')
+    );
+    const del = rows.findIndex((r) => r.classList.contains('vs-asset-delete'));
+    expect(bg).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(bg);
+    // A camera isn't a texture target: no texture entry, and no hint either.
+    expect(document.querySelector('.vs-asset-apply-texture')).toBeNull();
+    expect(document.querySelector('.vs-asset-apply-image-hint')).toBeNull();
+  });
+
+  it('an image with an unfitting object selected shows a disabled hint entry', async () => {
+    const user = userEvent.setup();
+    seedEditor({
+      bottomTab: 'images',
+      nodes: [makeNode({ kind: 'light', name: 'Lamp' })],
+      selectedNodeId: 'node-1',
+      assets: [
+        { id: 'i1', name: 'Sky.png', kind: 'image', url: '/assets/sky.png' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    await user.click(container.querySelector('.vs-asset-more')!);
+    const hint = document.querySelector<HTMLElement>(
+      '.vs-asset-apply-image-hint'
+    )!;
+    expect(hint.getAttribute('aria-disabled')).toBe('true');
+    expect(hint.title).toBe('Select billboard/particle/camera');
   });
 
   it('shows the one Upload button on every tab', () => {

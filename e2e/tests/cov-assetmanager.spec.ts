@@ -12,7 +12,9 @@ import type { APIRequestContext } from '@playwright/test';
  *            vs-tab-clips, vs-tab-presets
  *   Upload:  vs-upload, vs-upload-menu, vs-upload-files
  *   Search:  vs-asset-search
- *   Actions: vs-asset-add-to-scene, vs-asset-add-image, vs-asset-delete
+ *   Actions: vs-asset-add-to-scene, vs-asset-add-image, vs-asset-more,
+ *            vs-asset-delete (in the card's ⋯ menu)
+ *   Empty:   vs-empty-upload, vs-empty-help-link
  *
  * Each test seeds its own project so tests are fully isolated.
  */
@@ -251,9 +253,11 @@ test('AssetManager: search filters the list; delete removes an asset', async ({
   await page.locator('.vs-asset-search').fill('');
   await expect(page.getByText(nameB, { exact: true })).toBeVisible();
 
-  // Delete the first visible asset — exercises vs-asset-delete.
-  await page.locator('.vs-asset-delete').first().click();
-  // The × asks first (U133), like the menu and the Delete key.
+  // Delete the first visible asset from its ⋯ menu — exercises
+  // vs-asset-more and vs-asset-delete.
+  await page.locator('.vs-asset-more').first().click();
+  await page.locator('.vs-asset-delete').click();
+  // Delete file… asks first (U133), like right-click and the Delete key.
   await page.locator('.vs-dialog-confirm').click();
 
   // Confirm the deletion propagated to the backend.
@@ -352,5 +356,31 @@ test('AssetManager: API-seeded model renders in Models tab and can be added to s
   // The asset is still listed (we added it to the scene but did not delete it).
   await expect(
     page.getByText(modelName, { exact: true }).first()
+  ).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Test 7: an empty file tab is a drop area with Upload… and, on Models, a
+// link to the "Where do I get a model?" help
+// ---------------------------------------------------------------------------
+test('AssetManager: empty Models tab offers Upload… and model help', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  await openEditor(page, projectId);
+
+  await page.locator('.vs-tab-models').click();
+  await expect(page.getByText('No models yet', { exact: true })).toBeVisible();
+
+  // Upload… opens the same multi-file picker as the main button.
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-empty-upload').click();
+  expect((await chooserPromise).isMultiple()).toBe(true);
+
+  // The help link opens the help window on the new section.
+  await page.locator('.vs-empty-help-link').click();
+  await expect(
+    page.getByRole('heading', { name: 'Where do I get a model?' })
   ).toBeVisible();
 });

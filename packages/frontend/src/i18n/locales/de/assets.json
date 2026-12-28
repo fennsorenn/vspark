@@ -42,7 +42,29 @@
     "helpHint": "Welche Dateien wohin kommen und was bei Live2D-Modellen zu tun ist"
   },
   "empty": {
-    "noAssets": "Noch keine Dateien unter „{{tab}}“. Lade oben welche hoch.",
+    "drop": {
+      "models": {
+        "title": "Noch keine Modelle",
+        "text": "Lege .vrm-, .glb- oder Live2D-Dateien hier ab – vspark erkennt die Art selbst."
+      },
+      "animations": {
+        "title": "Noch keine Animationen",
+        "text": "Lege .fbx- oder .bvh-Dateien hier ab – vspark erkennt die Art selbst."
+      },
+      "images": {
+        "title": "Noch keine Bilder",
+        "text": "Lege .png-, .jpg-, .webp-, .gif- oder .svg-Dateien hier ab – vspark erkennt die Art selbst."
+      },
+      "videos": {
+        "title": "Noch keine Videos",
+        "text": "Lege .mp4-, .webm- oder .mov-Dateien hier ab – vspark erkennt die Art selbst."
+      },
+      "audio": {
+        "title": "Noch kein Audio",
+        "text": "Lege .mp3-, .wav-, .ogg- oder .m4a-Dateien hier ab – vspark erkennt die Art selbst."
+      }
+    },
+    "getModel": "Woher bekomme ich ein Modell?",
     "noMatch": "Keine Dateien unter „{{tab}}“ passen zu „{{query}}“.",
     "selectNode": "Objekt in der Szene auswählen, um Verhalten hinzuzufügen.",
     "selectCamera": "Kameraknoten auswählen, um Effekte hinzuzufügen.",
@@ -56,11 +78,11 @@
     "added": "✓ Hinzugefügt",
     "add": "+ Hinzufügen",
     "remove": "Datei löschen…",
+    "more": "Weitere Aktionen",
     "missing": "Datei fehlt",
     "missingHint": "Die Datei wurde aus dem Upload-Ordner des Projekts gelöscht. Lege sie wieder an dieselbe Stelle, dann funktioniert alles, was sie verwendet, wieder."
   },
   "actions": {
-    "addToScene": "Zur Szene hinzufügen",
     "applyToNode": "Auf {{name}} anwenden",
     "applyToNodeTitle": "Als Modell für „{{name}}“ festlegen",
     "applyAnimTitle": "Auf „{{name}}“ anwenden",
@@ -68,8 +90,8 @@
     "applyAnimIdleTitle": "Als Idle-Animation für „{{name}}“ festlegen",
     "applyAnimBase": "Als Basis setzen",
     "applyAnimBaseTitle": "Als Basis-Animation für „{{name}}“ festlegen – die Schleife, auf die Live-Tracking stapelt",
-    "addAsLayer": "Als Ebene hinzufügen",
-    "addAsBillboard": "Als Billboard hinzufügen",
+    "addTo3d": "Zur 3D-Szene hinzufügen",
+    "addToCompose": "Zur Compose-Szene hinzufügen",
     "addAsBillboardTitle": "Als Bildebene in der aktiven Compose-Szene hinzufügen",
     "addAsBillboard3dTitle": "Als Billboard in der 3D-Szene hinzufügen",
     "applyTexture": "Auf {{name}} anwenden",
@@ -78,12 +100,12 @@
     "setAsBgTitle": "Als Hintergrund für „{{name}}“ festlegen",
     "applyToLayer": "Auf {{name}} anwenden",
     "applyToLayerTitle": "Auf „{{name}}“ anwenden",
-    "addAsVideo": "Als Video hinzufügen",
     "addAsVideoLayerTitle": "Als Videoebene in der aktiven Compose-Szene hinzufügen",
     "addAsVideo3dTitle": "Als 3D-Videoknoten in der Szene hinzufügen",
-    "addAsAudio": "Als Audio hinzufügen",
     "applyVideoTitle": "Auf „{{name}}“ anwenden",
-    "applyAudioTitle": "Auf „{{name}}“ anwenden"
+    "applyAudioTitle": "Auf „{{name}}“ anwenden",
+    "addAsAudioLayerTitle": "Als Audioebene in der aktiven Compose-Szene hinzufügen",
+    "addAsAudio3dTitle": "Als Audioknoten in der 3D-Szene hinzufügen"
   },
   "behaviors": {
     "otherBehaviors": "Weitere Verhalten (nicht typisch für {{kind}})"
