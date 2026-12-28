@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
 import { useEditorStore } from '../../../../store/editorStore';
@@ -7,6 +7,7 @@ import type { AssetFile } from '../../../../api/client';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { assetNow, useAssets } from '../../../../mesh/assets';
+import { sceneNodeNow } from '../../../../mesh/nodes';
 import { api } from '../../../../api/client';
 import { notifyError } from '../../../../lib/notify';
 import { DND_ASSET, assetDrag, isFileDrag } from '../../dndPayloads';
@@ -57,13 +58,18 @@ function ModelDropArea({ node }: { node: StageObject }) {
   const projectId = useEditorStore((s) => s.projectId);
   const [over, setOver] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  /** Set synchronously while an upload runs, so a second drop that lands
+   *  before the re-render is refused too. */
+  const busy = useRef(false);
 
   /** A model card, or OS files. Other dock cards (images, animations…) are
-   *  not taken; during the hover only the card's kind is known. */
+   *  not taken; during the hover only the card's kind is known. Nothing is
+   *  taken while an upload runs. */
   const accepts = (e: DragEvent) =>
-    isFileDrag(e) ||
-    (e.dataTransfer.types.includes(DND_ASSET) &&
-      (assetDrag.current?.kind ?? 'model') === 'model');
+    !busy.current &&
+    (isFileDrag(e) ||
+      (e.dataTransfer.types.includes(DND_ASSET) &&
+        (assetDrag.current?.kind ?? 'model') === 'model'));
 
   const assign = (url: string) => commitNodePath(node.id, 'filePath', url);
 
@@ -87,14 +93,18 @@ function ModelDropArea({ node }: { node: StageObject }) {
       return;
     }
     if (!projectId) return;
+    busy.current = true;
     setUploading(file.name);
     try {
       const asset = await api.uploadAsset(projectId, file);
-      if (asset.kind === 'model') assign(asset.url);
-      else notifyError(t('avatar.modelDropNotModel'));
+      if (asset.kind !== 'model') notifyError(t('avatar.modelDropNotModel'));
+      // A model picked (chip, field) while the upload ran stays: the
+      // upload is assigned only to a node that still has none.
+      else if (!sceneNodeNow(node.id)?.filePath) assign(asset.url);
     } catch (err) {
       notifyError(t('avatar.modelDropFailed', { file: file.name }), err);
     } finally {
+      busy.current = false;
       setUploading(null);
     }
   };

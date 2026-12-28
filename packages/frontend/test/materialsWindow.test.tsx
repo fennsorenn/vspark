@@ -374,6 +374,57 @@ describe('Model drop area', () => {
     expect(uploadAsset).toHaveBeenCalledWith('proj-1', file);
   });
 
+  it('a second drop during an upload is ignored', async () => {
+    seed([avatar('nm1', { filePath: undefined })]);
+    let finish!: (v: unknown) => void;
+    uploadAsset.mockReturnValue(new Promise((r) => (finish = r)));
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    const area = container.querySelector('.vs-model-drop')!;
+    fireEvent.drop(area, {
+      dataTransfer: transfer({}, [new File(['x'], 'c.vrm')]),
+    });
+    fireEvent.drop(area, {
+      dataTransfer: transfer({}, [new File(['y'], 'd.vrm')]),
+    });
+    fireEvent.drop(area, {
+      dataTransfer: transfer({ [DND_ASSET]: 'asset-m' }),
+    });
+    expect(uploadAsset).toHaveBeenCalledTimes(1);
+    expect(nodeDoc('nm1').filePath ?? '').toBe('');
+    await act(async () => {
+      finish({
+        id: 'up1',
+        name: 'c.vrm',
+        url: '/uploads/proj-1/models/c.vrm',
+        kind: 'model',
+      });
+    });
+    await waitFor(() =>
+      expect(nodeDoc('nm1').filePath).toBe('/uploads/proj-1/models/c.vrm')
+    );
+  });
+
+  it('a model picked during an upload is not overwritten by it', async () => {
+    seed([avatar('nm1', { filePath: undefined })]);
+    let finish!: (v: unknown) => void;
+    uploadAsset.mockReturnValue(new Promise((r) => (finish = r)));
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    fireEvent.drop(container.querySelector('.vs-model-drop')!, {
+      dataTransfer: transfer({}, [new File(['x'], 'c.vrm')]),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'b.vrm' }));
+    expect(nodeDoc('nm1').filePath).toBe('/uploads/proj-1/models/b.vrm');
+    await act(async () => {
+      finish({
+        id: 'up1',
+        name: 'c.vrm',
+        url: '/uploads/proj-1/models/c.vrm',
+        kind: 'model',
+      });
+    });
+    expect(nodeDoc('nm1').filePath).toBe('/uploads/proj-1/models/b.vrm');
+  });
+
   it('a file that is not a model is not uploaded', () => {
     seed([avatar('nm1', { filePath: undefined })]);
     const { container } = renderWithProviders(<PropertiesPanel />);
