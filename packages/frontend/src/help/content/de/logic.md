@@ -38,17 +38,17 @@ Wenn OBS zu einer Szene namens *BRB* wechselt, schaut der Avatar entspannt.
    einen Namen.
 2. Ziehe aus der Palette **OBS Scene Changed**, **Regex Match**, **If / Else**
    und **Set Expression** auf die Arbeitsfläche.
-3. Verbinde **name** von **OBS Scene Changed** mit **text** von **Regex Match**
-   und tippe `^BRB$` in dessen **pattern**.
-4. Verbinde **matched** von **Regex Match** mit **condition** von **If / Else**.
-5. Verbinde **event** von **OBS Scene Changed** mit **in** von **If / Else** und
-   **then** mit **fire** von **Set Expression**.
-6. Wähle bei **Set Expression** unter **nodeId** deinen Avatar, tippe `relaxed`
-   in **expression** und `1` in **weight**.
+3. Verbinde **Name** von **OBS Scene Changed** mit **Text** von **Regex Match**
+   und tippe `^BRB$` in dessen **Muster**.
+4. Verbinde **Passt** von **Regex Match** mit **Bedingung** von **If / Else**.
+5. Verbinde **Ereignis** von **OBS Scene Changed** mit **Eingang** von
+   **If / Else** und **Dann** mit **Ausführen** von **Set Expression**.
+6. Wähle bei **Set Expression** unter **Avatar** deinen Avatar, tippe `relaxed`
+   in **Mimik** und `1` in **Gewichtung**.
 
 Schalte OBS auf *BRB*: Das Ereignis läuft über die durchgezogenen Verbindungen,
 und **If / Else** liest zum Entscheiden die gestrichelten Wertverbindungen. Um
-das Gesicht bei deiner Rückkehr zurückzusetzen, verbinde **else** mit einem
+das Gesicht bei deiner Rückkehr zurückzusetzen, verbinde **Sonst** mit einem
 zweiten **Set Expression** mit Gewicht `0`.
 
 ## Automatisierungen {#automations}
@@ -115,8 +115,8 @@ zeigt, wo sie verläuft, mit **Verbindung entfernen**. **Entf** oder die
 
 Der Kopf eines Knotens zeigt seinen Namen und wann er zuletzt lief („vor
 120 ms“ in Grün, solange es frisch ist, „nie“, wenn er noch nicht lief). Jede
-Zeile ist ein Verbindungspunkt, in einfachen Worten (`minRank` heißt *Min
-rank*). Ein Eingang, der einen eintippbaren Wert nimmt — Text, eine Zahl, ein
+Zeile ist ein Verbindungspunkt, in einfachen Worten (fahr über einen Namen, um
+die ID dahinter zu sehen). Ein Eingang, der einen eintippbaren Wert nimmt — Text, eine Zahl, ein
 Häkchen, eine Auswahl —, zeigt sein Feld in derselben Zeile: Tippe einen Wert
 ein oder schließ stattdessen eine Verbindung an. Sobald eine Verbindung ihn
 speist, macht das Feld Platz für **← Name dessen, was ihn speist**; fahr
@@ -174,7 +174,7 @@ abspielen, einen Ausdruck wechseln oder ein Overlay einblenden.
 
 Klicke im Knoten auf **Tastenkürzel festlegen…** und drücke die gewünschten
 Tasten, zum Beispiel `Strg + F8` (**Escape** bricht ab). Die Häkchen für die
-Zusatztasten — **ctrl**, **shift**, **alt**, **meta** (die
+Zusatztasten — **Strg**, **Umschalt**, **Alt**, **Win / Cmd** (die
 Windows-/Command-Taste) — folgen dem, was du gedrückt hast; du kannst sie auch
 von Hand setzen oder entfernen. Die Übereinstimmung ist exakt: Ein
 Kürzel `Strg + S` löst nicht bei `Strg + Umschalt + S` aus. Verbinde den
@@ -190,8 +190,8 @@ blockiert, löst das Kürzel einfach nie aus — sonst wird nichts beeinträchti
 Ein paar kleine Knoten helfen dir zu entscheiden, *ob* etwas passieren soll und
 *was* gesagt wird:
 
-- **If / Else** gibt ein Ereignis an seinen Ausgang **then** weiter, wenn die
-  Bedingung wahr ist, sonst an **else**. Verbinde einen beliebigen Ja/Nein-Wert
+- **If / Else** gibt ein Ereignis an seinen Ausgang **Dann** weiter, wenn die
+  Bedingung wahr ist, sonst an **Sonst**. Verbinde einen beliebigen Ja/Nein-Wert
   mit der Bedingung.
 - **Equals** sagt dir, ob zwei Werte gleich sind (bei Text zählt
   Groß-/Kleinschreibung).
@@ -219,38 +219,38 @@ aus.
 Alle Automatisierungen im Projekt teilen sich dieselben Variablen: Eine
 Automatisierung kann zählen und eine andere den Zählerstand anzeigen. Soll eine
 Variable nur einer Automatisierung gehören, verbinde den Knoten **This Logic**
-mit ihrem **scope**. Setze das Häkchen bei **persistent**, damit der Wert einen
-Neustart von vspark übersteht; sonst beginnt er von vorn.
+mit ihrem **Bereich**. Setze das Häkchen bei **Nach Neustart behalten**, damit
+der Wert einen Neustart von vspark übersteht; sonst beginnt er von vorn.
 
-Beim Tippen von **name** oder **scope** schlägt das Feld die Namen vor, die in
-diesem Bereich schon verwendet werden (bei **scope** die Automatisierungen des
+Beim Tippen von **Name** oder **Bereich** schlägt das Feld die Namen vor, die in
+diesem Bereich schon verwendet werden (bei **Bereich** die Automatisierungen des
 Projekts) – wähle einen, um dieselbe Variable zu nutzen, oder tippe einen neuen
-Namen. Dasselbe gilt für **group**-Namen von Cooldowns und, weiter unten, für
+Namen. Dasselbe gilt für **Gruppe**-Namen von Cooldowns und, weiter unten, für
 Auslösernamen.
 
 ## Abklingzeiten und Combos {#combos}
 
 - **Cooldown** lässt ein Ereignis höchstens einmal pro eingestellter Sekundenzahl
-  durch; Ereignisse, die zu früh kommen, gehen stattdessen über **blocked**
-  hinaus. Gib mehreren Abklingzeiten denselben **group**-Namen, dann teilen sie
+  durch; Ereignisse, die zu früh kommen, gehen stattdessen über **Blockiert**
+  hinaus. Gib mehreren Abklingzeiten denselben **Gruppe**-Namen, dann teilen sie
   sich eine — praktisch, wenn mehrere Chat-Befehle nicht zusammen gespammt
   werden sollen.
 - **Combo Threshold** zählt Ereignisse, die kurz hintereinander kommen
-  (innerhalb des **window**), und löst einmal aus, sobald die Anzahl die
+  (innerhalb von **Zeitfenster (s)**), und löst einmal aus, sobald die Anzahl die
   Schwelle erreicht — etwa fünf Leute, die dasselbe Emote posten.
 - **Combo Timeout** löst aus, wenn eine Serie von Ereignissen abreißt, und
-  liefert die endgültige Anzahl (**count**).
-- Verbinde den Namen der Person im Chat mit dem **key** einer Combo, damit jede
-  Person nur einmal zählt.
+  liefert die endgültige Anzahl (**Anzahl**).
+- Verbinde den Namen der Person im Chat mit **Einmal zählen pro** einer Combo,
+  damit jede Person nur einmal zählt.
 
 ## Auslöser zwischen Automatisierungen {#custom-triggers}
 
 **Send Trigger** feuert einen benannten Auslöser, und jeder **On Trigger**-Knoten
 mit demselben Namen — in jeder Automatisierung dieses Projekts — reagiert darauf.
-Als **payload** kannst du Daten mitschicken. So kann eine Automatisierung eine
+Über **Daten** kannst du Daten mitschicken. So kann eine Automatisierung eine
 andere starten, zum Beispiel ein Chat-Befehl, der einen woanders gebauten Alarm
 auslöst. Ein Auslöser kann sich nicht erneut selbst auslösen, solange er noch
-verarbeitet wird — Schleifen brechen also von selbst ab. Das Feld **name** schlägt
+verarbeitet wird — Schleifen brechen also von selbst ab. Das Feld **Name** schlägt
 die Auslösernamen vor, die im Projekt schon verwendet werden.
 
 ## Kopien erzeugen {#spawn-clip}
@@ -265,7 +265,7 @@ verschwindet.
 Eine Kopie verschwindet, wenn:
 
 - der Clip sein Ende erreicht;
-- das **timeout** abläuft, falls du eines einstellst (in Sekunden; leer oder 0
+- das **Zeitlimit (s)** abläuft, falls du eines einstellst (in Sekunden; leer oder 0
   heißt kein Zeitlimit). Mit Zeitlimit verschwindet die Kopie bei dem, was
   zuerst kommt: dem Ende des Clips oder dem Zeitlimit;
 - du den Clip stoppst (die Stopp-Taste in der Zeitleiste oder ein Stopp von
@@ -285,19 +285,19 @@ anderen Knoten kommt, zählt als gesetzt.
 ## Lichter in Theme-Farben {#colour-lights}
 
 **Colour Set Colour** liefert eine Farbe aus dem Standard-Farbset deines
-Projekts (dem, das dein oberstes Theme nennt): Trag ihren Namen bei **name**
+Projekts (dem, das dein oberstes Theme nennt): Trag ihren Namen bei **Name**
 ein, etwa `accent`, `accent-2`, `accent-3`, `text`, `surface`, `backdrop` oder
-`frame`. Der Knoten feuert **changed**, wenn sich diese Farbe ändert — du
+`frame`. Der Knoten feuert **Geändert**, wenn sich diese Farbe ändert — du
 bearbeitest das Set, oder ein anderes Lied beginnt bei einem Set, das dem
 Cover des Lieds folgt — und einmal beim Start der Automatisierung. Ein Set,
 das dem Bild eines Elements folgt, hat hier kein Element und nimmt sein
 Ersatzset.
 
-So färbst du ein Licht: Verbinde **changed** mit **fire** von **Set Object
-Property**, die Farbe mit **value**, das Licht mit **target**, und stelle als
-Eigenschaft `light.color` ein (`light.intensity` setzt die Helligkeit). Das
+So färbst du ein Licht: Verbinde **Geändert** mit **Ausführen** von **Set
+Object Property**, die Farbe mit **Wert**, das Licht mit **Ziel**, und stelle
+bei **Eigenschaft** `light.color` ein (`light.intensity` setzt die Helligkeit). Das
 Licht behält seine eigene gespeicherte Farbe; die Farbe der Automatisierung
-gilt, solange sie läuft. Mit **persist** wird die Farbe stattdessen im Licht
+gilt, solange sie läuft. Mit **Änderung speichern** wird die Farbe stattdessen im Licht
 gespeichert: Seine Einstellungen zeigen sie dann, und sie bleibt, wenn die
 Automatisierung endet. Jede Änderung ist dann eine gespeicherte Bearbeitung –
 lass es also aus bei Werten, die sich viele Male pro Sekunde ändern.
@@ -310,6 +310,6 @@ Eigenschaften zeigt und bearbeitet weiter den gespeicherten Wert, und eine Zeile
 **Live** darunter zeigt den Wert, der gerade gilt. Endet die Automatisierung,
 gilt wieder der gespeicherte Wert.
 
-**Smooth** führt eine Zahl oder Farbe über **time** Sekunden an ihren
+**Smooth** führt eine Zahl oder Farbe über **Zeit (s)** Sekunden an ihren
 Eingang heran, statt zu springen. Für ein weiches Überblenden feuerst du Set
 Object Property von einer **Clock** aus und führst den Wert durch Smooth.
