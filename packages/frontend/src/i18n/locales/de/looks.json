@@ -312,7 +312,8 @@
     "confirmMany": "{{count}} Designs löschen?",
     "confirmLabel": "Löschen",
     "confirmSetPicked_one": "„{{name}}“ löschen? 1 Element oder Design verwendet dieses Farbset.",
-    "confirmSetPicked_other": "„{{name}}“ löschen? {{count}} Elemente oder Designs verwenden dieses Farbset."
+    "confirmSetPicked_other": "„{{name}}“ löschen? {{count}} Elemente oder Designs verwenden dieses Farbset.",
+    "confirmSetThemes": "Es ist das Standard-Set oder Ersatzset von {{names}}: Alles, was deren Standardfarben verwendet, ändert seine Farben."
   },
   "frameKind": {
     "image": "Bilder",

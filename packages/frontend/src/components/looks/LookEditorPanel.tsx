@@ -1264,6 +1264,13 @@ function LookEditor({ look }: { look: Look }) {
     ? colourSetUses(look.id, { layers: all, looks, themes })
     : null;
   const setPicks = setUses ? setUses.elements + setUses.looks : 0;
+  // Themes whose default or fallback it is: their elements change colour
+  // when it goes, so the delete confirm names them too.
+  const setThemes = setUses
+    ? [...new Set([...setUses.defaultOf, ...setUses.fallbackOf])]
+        .map((th) => th.name)
+        .join(', ')
+    : '';
   // Folded sections say what is inside (LOOKS-4).
   const lf = look.frame ?? null;
   const frameTarget = lf?.look
@@ -1474,17 +1481,23 @@ function LookEditor({ look }: { look: Look }) {
               // Without elements using it nothing else asks: confirm like
               // the dock's delete does. A colour set elements or looks
               // pick says so (they lose it; the remove choice is for looks
-              // worn as code, which a set is not).
+              // worn as code, which a set is not), and so does one a theme
+              // has as its default or fallback.
               if (
                 uses === 0 &&
                 !(await confirm({
                   title: t('selection.confirmTitle'),
-                  message: setPicks
-                    ? t('selection.confirmSetPicked', {
-                        name: lookName(look),
-                        count: setPicks,
-                      })
-                    : t('selection.confirmOne', { name: lookName(look) }),
+                  message: [
+                    setPicks
+                      ? t('selection.confirmSetPicked', {
+                          name: lookName(look),
+                          count: setPicks,
+                        })
+                      : t('selection.confirmOne', { name: lookName(look) }),
+                    ...(setThemes
+                      ? [t('selection.confirmSetThemes', { names: setThemes })]
+                      : []),
+                  ].join(' '),
                   confirmLabel: t('selection.confirmLabel'),
                   danger: true,
                 }))

@@ -84,8 +84,9 @@ const LAYERS = [
 ];
 
 const newSet = vi.fn();
+const confirm = vi.fn().mockResolvedValue(false);
 vi.mock('../src/components/DialogProvider', () => ({
-  useConfirm: () => vi.fn(),
+  useConfirm: () => confirm,
   useChoose: () => vi.fn().mockResolvedValue(null),
 }));
 vi.mock('../src/help/HelpButton', () => ({ HelpButton: () => null }));
@@ -130,6 +131,7 @@ beforeEach(() => {
   localStorage.clear();
   resetFoldsForTests();
   newSet.mockClear();
+  confirm.mockClear();
   vi.mocked(setLookField).mockClear();
   useEditorStore.setState({ lookEditing: null });
 });
@@ -183,6 +185,41 @@ describe('Inherited shows what it resolves to (LOOKS-8)', () => {
       container.querySelector('.vs-layer-colour-set .vs-look-chooser-value')!
         .textContent
     ).toBe('Inherited now Night');
+  });
+
+  it('on a frame-only element: the set its frame look names', () => {
+    // A video outside any scene: Inherited would be the theme's Fern, but
+    // its frame look picks Night and the frame is drawn in Night.
+    const frame: Look = {
+      id: 'nightframe',
+      themeId: 't1',
+      kind: 'frame',
+      name: 'Night frame',
+      template: '',
+      css: '',
+      vars: {},
+      colours: 'night',
+    };
+    LOOKS.push(frame);
+    try {
+      const video = {
+        id: 'vid1',
+        kind: 'video',
+        name: 'Clip',
+        parentId: null,
+        rootComposeSceneId: null,
+        config: { frame: { id: 'nightframe', vars: {} } },
+      };
+      const { container } = renderWithProviders(
+        <ColourSetSection layer={video as never} commit={vi.fn()} />
+      );
+      expect(
+        container.querySelector('.vs-layer-colour-set .vs-look-chooser-value')!
+          .textContent
+      ).toBe('Inherited now Night');
+    } finally {
+      LOOKS.pop();
+    }
   });
 });
 
@@ -252,6 +289,21 @@ describe('colour set usage line (LOOKS-12)', () => {
     const { container } = renderWithProviders(<LookEditorPanel />);
     expect(container.querySelector('.vs-look-used-by')!.textContent).toBe(
       'Used by 1 element · fallback of Cozy'
+    );
+  });
+});
+
+describe('deleting a colour set (LOOKS-12)', () => {
+  it('the confirm names the themes it is the default or fallback of', async () => {
+    store().editLook(look('night'));
+    const { container } = renderWithProviders(<LookEditorPanel />);
+    const user = userEvent.setup();
+    await user.click(container.querySelector('.vs-look-delete')!);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect((confirm.mock.calls[0]![0] as { message: string }).message).toBe(
+      'Delete “Night”? 1 element or look picks this colour set. ' +
+        'It is the default or fallback colour set of Cozy: everything using ' +
+        'their standard colours changes colour.'
     );
   });
 });

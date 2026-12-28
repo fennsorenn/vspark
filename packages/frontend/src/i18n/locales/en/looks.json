@@ -312,7 +312,8 @@
     "confirmMany": "Delete {{count}} looks?",
     "confirmLabel": "Delete",
     "confirmSetPicked_one": "Delete “{{name}}”? 1 element or look picks this colour set.",
-    "confirmSetPicked_other": "Delete “{{name}}”? {{count}} elements or looks pick this colour set."
+    "confirmSetPicked_other": "Delete “{{name}}”? {{count}} elements or looks pick this colour set.",
+    "confirmSetThemes": "It is the default or fallback colour set of {{names}}: everything using their standard colours changes colour."
   },
   "frameKind": {
     "image": "Images",

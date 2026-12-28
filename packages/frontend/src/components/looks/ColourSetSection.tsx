@@ -42,6 +42,7 @@ import {
   type ColourChoice,
 } from './colourSets';
 import { label, row, sectionHeader } from '../editor/composePropStyles';
+import { drawnElementFrame } from '../editor/elementFrame';
 import { useFold } from '../../lib/folds';
 
 /** The key of "Inherited" / "the theme's" in a colour set chooser. */
@@ -133,11 +134,14 @@ export function ColourSetSection({
   const vars: Record<string, VarValue> | undefined = choice?.vars;
   const items = useColourSetItems();
   // What Inherited gives now: the set the element's look names, else its
-  // group's or scene's, else the theme's default.
-  const ownLook = findLook(
-    (layer.config?.look as { id?: string | null } | undefined)?.id ?? null,
-    looks
-  );
+  // group's or scene's, else the theme's default. A kind with only a frame
+  // (video, camera view, browser, feed, cutout) is drawn by its frame look,
+  // so that look's set counts (a "From look" frame resolved as drawn).
+  const ownLook =
+    findLook(
+      (layer.config?.look as { id?: string | null } | undefined)?.id ?? null,
+      looks
+    ) ?? drawnElementFrame(layer, looks)?.look;
   const resolvesTo =
     ownLook?.colours ||
     inheritedColourSetId(layer.id, all) ||
