@@ -422,7 +422,7 @@ Wires MediaPipe camera result callback. On each frame, sends `{ kind: 'tracking_
 - **Toast action** — `pushToast(kind, message, action?)` (`store/toastStore.ts`) takes an optional `{ label, run }`; the toast shows a button that runs it and dismisses the toast. Send to 3D (`composeSendTo3D.ts`) uses it: the toast says which scene the new node went to, and "Show in 3D" switches to that scene on the Stage tab and selects the node.
 - **Shared building blocks** (B1 of [the UX layout plan](../plans/ux-layout-b-bundles.md)), styled by `components/ui.css`; each forwards `className` for a `vs-` handle:
   - `Switch` — a native `<input type=checkbox role=switch>` drawn as a 26×14 track, so `.checked` and `.click()` work as for a checkbox. Controlled (`checked`, `onChange(next)`); optional visible `label`. Its clicks don't reach the row around it.
-  - `FoldHeader` / `FoldSection` — a `<button aria-expanded>` with caret, title and `count`; `help` and `action` sit beside the button, so they never fold the section. `FoldSection` remembers open / closed with `useFold('section:<fold>')`, the key PropertiesPanel's `CollapsibleSection` uses, so states carry over when sections switch to it.
+  - `FoldHeader` / `FoldSection` — a `<button aria-expanded>` with caret, title and `count`; `help` and `action` sit beside the button, so they never fold the section. `FoldSection` remembers open / closed with `useFold('section:<fold>')`; the Properties panel's sections use it through `PropSection` (see [Properties panel layout](#properties-panel-layout--propertiespaneltsx--componentseditorproperties)).
   - `MenuButton` — opens `ContextMenu` below itself (click, Enter, Space, ArrowDown); a second click, Escape or an outside click closes it and focus returns to the button. `items` may be a function, built when the menu opens. The menu's clicks and keys don't bubble to the surrounding row.
   - `ContextMenu` lives in `components/ContextMenu.tsx`; `components/editor/ContextMenu.tsx` re-exports it.
 
@@ -569,7 +569,7 @@ API:
 - `resetFoldsForTests` — called (with `localStorage` cleanup) in `packages/frontend/test/setup.ts` `afterEach`.
 
 Keying, as built (implementation choices, not user decisions):
-- Sections every object has are keyed by section, not by object: `CollapsibleSection` in `PropertiesPanel` takes a required `fold` prop (its i18n title key); the `ConnectionsWindow` `Collapsible` also takes `fold`.
+- Sections every object has are keyed by section, not by object: `PropSection` (and the `CollapsibleSection` wrapper around it) in the Properties panel takes a required `fold` prop (usually its i18n title key, e.g. `light.header`; avatar sections use `avatar.model|animation|tracking|face|advanced`, Transform `transform`, Materials `material.header`); the `ConnectionsWindow` `Collapsible` also takes `fold`.
 - Per-item folds are keyed by id: scene graph sets per project (`sceneGraph.scenes|nodes|bones|components:<projectId>`), `material:<node>:<slot>`, `mapper:<behavior>:<mapper>`, `calibration:` / `rigBone:<behavior>:<bone>`, `compose.scene:<id>`, `connections.member:<peer>`, `plugin.setup:<provider>`, `colourSet.single:<element>`, `lookVars.group:<group>`, `trackingMix:<tab>:<group>`.
 - Content-dependent defaults (e.g. open when there is something to show) apply until the user toggles that fold.
 
@@ -586,6 +586,21 @@ Node hierarchy tree. Context menu: Add Child, Move Into, Unparent, Delete. The M
 
 ### Main view ↔ tab binding
 The center view is bound strictly to the left-dock tab (`leftTab`, `Editor.tsx`): **Scene** → 3D `Viewport` (kept mounted, just hidden under other tabs, to preserve the WebGL context), **Logic** (the tab labelled "Logic"; `leftTab` value is still `'graphs'`) → `SignalGraphCanvas` (or a placeholder when no logic is open), **Compose** → `ComposeView`. The bottom dock shows the signal `NodePalette` on the Logic tab and the `AssetManager` otherwise. Opening any logic routes through `setActiveLogic`, which also switches `leftTab` to `'graphs'` (see [project-graphs.md](project-graphs.md)).
+
+### Properties panel layout — `PropertiesPanel.tsx` + `components/editor/properties/`
+
+B13 of [the UX layout plan](../plans/ux-layout-b-bundles.md) (implemented on `feature/ux-b13-properties-headers`). The node part of the panel is split into files under `components/editor/properties/`:
+
+- `NameRow.tsx` — kind icon (kind name as tooltip / accessible name), the name field (`vs-node-name`) and a `HelpButton` from `kindHelp.ts` (`NODE_KIND_HELP`, per node kind; fallback `scene#nodes`). Hidden in the embedded (multi-selection) panel. The old "Properties" title bar and kind badge are gone.
+- `PropSection.tsx` — one section: `FoldSection` (components/FoldHeader.tsx) drawn edge to edge across the panel padding, toggle handle `vs-section-<fold>` (dots → dashes), body a flex column (`bodyStyle` overrides; the converted node-kind sections pass `display: 'block'` to keep their old layout). Every node kind's sections use it (default open); `CollapsibleSection.tsx` wraps it for the behavior panels.
+- `SubHeading.tsx` — a small non-folding group heading inside a section (Idle animation, Motion filter, Tracking mix, Calibration, Face mappers, Gaze…).
+- `LabelRow.tsx` — the label column (`LABEL_COL` = 104 px) of the avatar and behavior panels, plus `UnderControl` for content lined up with the control column. `VecInput` (`numericInputs.tsx`) has an opt-in `labelColumn` variant: label left, cells, group keyframe ◆ at the row end.
+- `TransformSection.tsx` — position / rotation / scale, opacity, shadows. Avatars and models use the label column; embedded mode shows only opacity and shadows.
+- `avatar/` — `ModelSection` (field, ×, load errors, chips, File row), `AnimationSection` (Idle / Base / Switching: blend transition, idle after), `TrackingSection` (`PoseFilterSection` + `TrackingMixSection`), `FaceSection` (first `FACE_EXPRESSIONS_SHOWN` = 5 default-expression sliders + "N more…", morph-target list behind "Show list"; absent until the model's lists are known), `MaterialSection` (+ `MaterialRow`), `AdvancedSection` (forearm twist, FBX debug).
+
+Avatar order: Model, Animation, Transform, Tracking, Face, Materials, Advanced; a `model` node shows Model, Animation, Transform. **Decided (user, 2026-12-28, plan section 3, D54–D58):** those section names and order; Model, Transform and Materials open by default; folding headers on every node kind, the label column only for the avatar and behavior panels; the kind name only as the icon's tooltip with the `?` opening the kind's help; a File row; a help button on Blend transition; no per-clip Pick…; five expressions before "N more…".
+
+*Extension point:* a new section is a `PropSection` with a stable `fold`; rows in avatar/behavior panels use `LabelRow`.
 
 The right-hand `PropertiesPanel` is likewise tab-scoped: **Scene** targets 3D scene nodes (and their behaviors / camera effects / scene settings) only, **Compose** targets compose layers, **Logic** shows a placeholder (signal nodes are edited inline on the canvas). A leftover selection from another tab never leaks into the inspector.
 
