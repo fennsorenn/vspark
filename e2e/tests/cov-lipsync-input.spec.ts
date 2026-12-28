@@ -68,7 +68,12 @@ test('lipsync input: browser by default, PipeWire mode and source persist', asyn
   request,
 }) => {
   const { nodeId } = await openPanel(page, request);
-  const mediaInput = page.getByRole('button', { name: /Open Media Input/ });
+  // The behavior's own button; the top bar's Media split button has an
+  // "Open Media Input in new tab" half, shown now that the project has a
+  // lip-sync behavior.
+  const mediaInput = page.getByRole('button', {
+    name: /^🎤 Open Media Input$/,
+  });
   const source = page.locator('.vs-lipsync-pipewire-source');
 
   // Browser input: the media-input window button, no source field.
