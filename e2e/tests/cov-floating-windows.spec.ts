@@ -103,10 +103,13 @@ test('help window: resize grip, pop-out and ✕', async ({ page, request }) => {
   await page.goto(`/editor/${projectId}`);
   await waitForEditor(page);
 
-  const open = page.getByRole('button', {
-    name: 'Open help & documentation',
-    exact: true,
-  });
+  // The top bar's "?" is a help menu; "Help for this screen" opens Help.
+  const open = {
+    click: async () => {
+      await page.locator('.vs-topbar-help').click();
+      await page.locator('.vs-topbar-help-screen').click();
+    },
+  };
   await open.click();
   const win = page.locator('.vs-help-window');
   await expect(win).toBeVisible();

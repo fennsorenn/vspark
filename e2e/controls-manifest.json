@@ -53,7 +53,7 @@
   "components/editor/signal/SignalGraphCanvas.tsx": "b335e029f8d3",
   "components/editor/signal/SignalNodeCard.tsx": "aae4c06da5d8",
   "components/editor/ThemeSections.tsx": "6e7e28e3c707",
-  "components/editor/TopBar.tsx": "9e4da6e696a2",
+  "components/editor/TopBar.tsx": "0cbb646f1b41",
   "components/editor/TrackClipTimeline.tsx": "64f257492f60",
   "components/editor/TrackingMix.tsx": "b7cce35666d1",
   "components/editor/UpdatesPanel.tsx": "2dd97c78b65a",
