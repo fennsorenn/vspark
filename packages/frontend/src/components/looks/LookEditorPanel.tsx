@@ -49,6 +49,7 @@ import {
   type LookOrigin,
 } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
+import { useHelpStore } from '../../help/helpStore';
 import { useChoose, useConfirm } from '../DialogProvider';
 import { exportTheme } from '../../mesh/themeFiles';
 import {
@@ -662,6 +663,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const label = useVarLabel();
   const alert = useNotice();
   const confirm = useConfirm();
+  const openHelp = useHelpStore((h) => h.openHelp);
   const [exporting, setExporting] = useState(false);
   const resolved: ResolvedVar[] = resolveThemeVars(theme);
   // The standard colours (by their fixed order, without their group
@@ -719,6 +721,25 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   );
   return (
     <>
+      {/* Plan decision 52: a link only; the diagram is in the help. */}
+      <button
+        type="button"
+        className="vs-theme-restyling-help"
+        title={t('editor.restylingTip')}
+        onClick={() => openHelp('looks', 'restyling')}
+        style={{
+          background: 'none',
+          border: 'none',
+          color: '#8ab',
+          padding: 0,
+          marginBottom: 8,
+          fontSize: 11,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
+      >
+        {t('editor.restyling')}
+      </button>
       <div style={row}>
         <span style={lbl}>{t('editor.name')}</span>
         <DraftText

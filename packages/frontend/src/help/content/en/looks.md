@@ -4,6 +4,37 @@ A **look** is a reusable design for one kind of element: frames, text,
 images, and plugin elements such as chat overlays and widgets. A **theme** is a named set of looks
 of your project, with shared values such as an accent colour or a font.
 
+## How restyling works {#restyling}
+
+```
+Themes ─ project-wide, in the order of your theme list; the top one wins
+ ├─ theme values   fonts, sizes, spacing, colours
+ └─ looks          frame, text, chat … and colour sets (one is the default)
+        │
+        ▼  an element wears a look
+Element ─ may pick another colour set, or override single colours or values
+```
+
+**A value** comes from the first of these that sets it:
+
+1. the element (a value you set on it),
+2. the look,
+3. the theme — only where the look follows a theme value.
+
+**A colour** comes from the first of these that has one:
+
+1. a single colour set on the element,
+2. the colour set the element picks,
+3. the colour set the look names,
+4. the colour set of the nearest group around the element, then of the
+   scene,
+5. the default colour set of the look's theme (or, when that theme names
+   none, of the topmost theme that does).
+
+A colour set whose colours come from a picture that isn't there yet uses
+its **Without picture** set instead, else the theme's **Fallback set** (see
+[Colour sets](#colour-sets)).
+
 ## Picking a look {#picking}
 
 An element that has looks shows its **Look** in its settings as a small
@@ -45,11 +76,23 @@ overrides the one before.
 ### Colours from other colours {#derived-colours}
 
 A colour value — in a theme, a look or on an element — can be worked out
-from other colours instead of being fixed. Click **Σ** next to the colour
-and either use **Adjust** (pick a colour to start **From**, then move
-**Lightness**, **Saturation**, **Hue**, **Opacity**, or **Mix with**
-another colour) or type the formula yourself. It is written in CSS, so
-anything you learn about CSS colours works here:
+from other colours instead of being fixed. Click **Σ** next to the colour:
+the row then shows the result as a swatch with the formula under it, and
+the **colour formula** window opens. **Adjust** (the sliders button on the
+row) opens it again later.
+
+The window shows the colour **before** and **after** your change, with the
+result's code, and the **Formula** itself, which you can type into. Pick a
+colour to start **From**, then move **Lightness**, **Saturation**, **Hue**,
+**Opacity**, or **Mix with** another colour (**Amount** appears once you
+pick one). The value changes live while you work; **Apply** keeps it,
+**Cancel**, **✕** or **Esc** put back what was there, and **Reset** puts
+the sliders and **Mix with** back, so the result is the **From** colour
+unchanged. Only one formula window is
+open at a time, and it closes without changing anything when its row goes
+away (you select something else, or fold the row's group). You can also
+type a formula straight into the row. It is written in CSS, so anything you
+learn about CSS colours works here:
 
 - `oklch(from var(--accent) calc(l - 0.1) c h)` — the accent, 10 points darker
 - `oklch(from var(--accent) l c calc(h + 30))` — the accent with its hue turned

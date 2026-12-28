@@ -145,6 +145,8 @@
     "image": "Bild"
   },
   "editor": {
+    "restyling": "So funktioniert das Umgestalten ›",
+    "restylingTip": "Themes, Designs, Farbsets und Elemente: woher ein Wert und eine Farbe kommen (öffnet die Hilfe)",
     "name": "Name",
     "kind": "Für",
     "inTheme": "Theme",
@@ -327,7 +329,11 @@
     "toFormula": "Als Formel schreiben (aus anderen Farben abgeleitet)",
     "toPlain": "Zurück zu einer festen Farbe (behält, was sie gerade zeigt)",
     "tip": "Eine Farbe in CSS-Schreibweise, von vspark berechnet: z. B. oklch(from var(--accent) calc(l - 0.1) c h), color-mix(in oklch, var(--accent) 30%, var(--surface)), contrast-color(var(--surface))",
-    "adjust": "Anpassen: die Formel mit Schiebereglern bauen",
+    "adjust": "Anpassen: die Formel mit Schiebereglern bauen, in einem eigenen Fenster",
+    "windowTitle": "Farbformel – {{name}}",
+    "before": "Vorher",
+    "after": "Nachher",
+    "formula": "Formel",
     "base": "Aus",
     "baseOwn": "Diese Farbe ({{value}})",
     "lightness": "Helligkeit",

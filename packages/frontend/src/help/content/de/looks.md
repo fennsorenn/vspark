@@ -5,6 +5,38 @@ Rahmen, Text, Bilder und Plugin-Elemente wie Chat-Overlays und Widgets. Ein **Th
 eine benannte Sammlung von Designs deines Projekts mit gemeinsamen Werten, etwa
 einer Akzentfarbe oder einer Schrift.
 
+## So funktioniert das Umgestalten {#restyling}
+
+```
+Themes ─ für das ganze Projekt, in der Reihenfolge deiner Theme-Liste;
+ │       das oberste gewinnt
+ ├─ Theme-Werte   Schriften, Größen, Abstände, Farben
+ └─ Designs       Rahmen, Text, Chat … und Farbsets (eins ist der Standard)
+        │
+        ▼  ein Element trägt ein Design
+Element ─ kann ein anderes Farbset wählen oder einzelne Farben und Werte
+          überschreiben
+```
+
+**Ein Wert** kommt vom ersten dieser Orte, der ihn setzt:
+
+1. vom Element (ein Wert, den du dort gesetzt hast),
+2. vom Design,
+3. vom Theme – nur, wo das Design einem Theme-Wert folgt.
+
+**Eine Farbe** kommt vom ersten dieser Orte, der eine hat:
+
+1. eine einzelne Farbe am Element,
+2. das Farbset, das das Element wählt,
+3. das Farbset, das das Design nennt,
+4. das Farbset der nächsten Gruppe um das Element, danach das der Szene,
+5. das Standard-Farbset des Themes, zu dem das Design gehört (oder, wenn
+   dieses keins nennt, des obersten Themes, das eins nennt).
+
+Ein Farbset, dessen Farben aus einem Bild kommen, das noch nicht da ist,
+nimmt stattdessen sein Set unter **Ohne Bild**, sonst das **Ersatzset** des
+Themes (siehe [Farbsets](#colour-sets)).
+
 ## Ein Design wählen {#picking}
 
 Ein Element mit Designs zeigt sein **Design** in seinen Einstellungen als
@@ -49,11 +81,24 @@ hat Vorrang vor der davor.
 
 Ein Farbwert – in einem Theme, einem Design oder an einem Element – kann
 aus anderen Farben berechnet werden, statt fest zu sein. Klick auf **Σ**
-neben der Farbe und nimm entweder **Anpassen** (wähle unter **Aus** eine
-Farbe als Start und verschiebe dann **Helligkeit**, **Sättigung**,
-**Farbton**, **Deckkraft** oder **Mischen mit** einer anderen Farbe) oder
-schreib die Formel selbst. Sie wird in CSS geschrieben, alles, was du über
-CSS-Farben lernst, gilt also auch hier:
+neben der Farbe: Die Zeile zeigt dann das Ergebnis als Farbfeld mit der
+Formel darunter, und das Fenster **Farbformel** öffnet sich. **Anpassen**
+(der Knopf mit den Reglern in der Zeile) öffnet es später wieder.
+
+Das Fenster zeigt die Farbe **vorher** und **nachher**, mit dem Code des
+Ergebnisses, und die **Formel** selbst, in die du auch tippen kannst. Wähle
+unter **Aus** eine Farbe als Start und verschiebe dann **Helligkeit**,
+**Sättigung**, **Farbton**, **Deckkraft** oder **Mischen mit** einer anderen
+Farbe (**Anteil** erscheint, sobald du eine gewählt hast). Der Wert ändert
+sich schon beim Einstellen; **Übernehmen** behält ihn, **Abbrechen**, **✕**
+oder **Esc** stellen wieder her, was vorher da war, und **Zurücksetzen**
+stellt die Regler und **Mischen mit** zurück, sodass das Ergebnis die
+unveränderte Farbe unter **Aus** ist. Es ist immer nur
+ein Farbformel-Fenster offen, und es schließt sich ohne Änderung, wenn seine
+Zeile verschwindet (du wählst etwas anderes oder klappst die Gruppe der
+Zeile zu). Du kannst eine Formel auch direkt in die Zeile schreiben. Sie
+wird in CSS geschrieben, alles, was du über CSS-Farben lernst, gilt also
+auch hier:
 
 - `oklch(from var(--accent) calc(l - 0.1) c h)` – der Akzent, 10 Punkte dunkler
 - `oklch(from var(--accent) l c calc(h + 30))` – der Akzent mit gedrehtem Farbton

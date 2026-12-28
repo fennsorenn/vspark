@@ -6367,7 +6367,12 @@ export function PropertiesPanel({
         : null;
       if (selectedComposeLayer) {
         return panelShell(
-          <ComposeLayerProperties layer={selectedComposeLayer} />
+          // Keyed per layer: another layer gets fresh fields, so an open
+          // formula window closes and restores the layer it was opened on.
+          <ComposeLayerProperties
+            key={selectedComposeLayer.id}
+            layer={selectedComposeLayer}
+          />
         );
       }
       // No layer selected → show the active compose scene's own settings
