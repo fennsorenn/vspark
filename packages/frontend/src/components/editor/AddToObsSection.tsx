@@ -52,17 +52,19 @@ export function useObsConnected(projectId: string | null): boolean {
   );
 }
 
-export function AddToObsSection({
-  scene,
-  headerStyle,
-}: {
-  scene: { id: string; name: string; config?: Record<string, unknown> };
-  headerStyle: CSSProperties;
-}) {
+type AddToObsScene = {
+  id: string;
+  name: string;
+  config?: Record<string, unknown>;
+};
+
+/** The Add to OBS action for one compose scene: the target choice, the new
+ *  OBS scene's name, the busy flag and OBS's answer. Shared by the scene
+ *  settings section and the compose toolbar's Add to OBS popover. */
+export function useAddToObs(scene: AddToObsScene) {
   const { t } = useTranslation('compose');
   const projectId = useEditorStore((s) => s.projectId);
   const connected = useObsConnected(projectId);
-  const openAccounts = useEditorStore((s) => s.openAccounts);
   const windowMode = scene.config?.obsWindowCapture === true;
   const [target, setTarget] = useState<'current' | 'new'>('current');
   const [sceneName, setSceneName] = useState<string | null>(null);
@@ -104,10 +106,51 @@ export function AddToObsSection({
     });
   };
 
+  return {
+    connected,
+    windowMode,
+    target,
+    setTarget,
+    name,
+    setSceneName,
+    busy,
+    result,
+    add,
+    resultText,
+  };
+}
+
+export function AddToObsSection({
+  scene,
+  headerStyle,
+}: {
+  scene: AddToObsScene;
+  headerStyle: CSSProperties;
+}) {
+  const { t } = useTranslation('compose');
+  const openAccounts = useEditorStore((s) => s.openAccounts);
+  const {
+    connected,
+    windowMode,
+    target,
+    setTarget,
+    name,
+    setSceneName,
+    busy,
+    result,
+    add,
+    resultText,
+  } = useAddToObs(scene);
+
   return (
     <>
       <div
-        style={{ ...headerStyle, display: 'flex', alignItems: 'center', gap: 6 }}
+        style={{
+          ...headerStyle,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
       >
         {t('addToObs.header')}
         <HelpButton
@@ -117,7 +160,12 @@ export function AddToObsSection({
         />
       </div>
       <div
-        style={{ fontSize: 10, color: '#666', lineHeight: 1.4, marginBottom: 6 }}
+        style={{
+          fontSize: 10,
+          color: '#666',
+          lineHeight: 1.4,
+          marginBottom: 6,
+        }}
       >
         {connected ? (
           t(windowMode ? 'addToObs.asWindow' : 'addToObs.asBrowser')
