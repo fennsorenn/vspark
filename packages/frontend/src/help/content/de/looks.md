@@ -49,11 +49,24 @@ hat Vorrang vor der davor.
 
 Ein Farbwert – in einem Theme, einem Design oder an einem Element – kann
 aus anderen Farben berechnet werden, statt fest zu sein. Klick auf **Σ**
-neben der Farbe und nimm entweder **Anpassen** (wähle unter **Aus** eine
-Farbe als Start und verschiebe dann **Helligkeit**, **Sättigung**,
-**Farbton**, **Deckkraft** oder **Mischen mit** einer anderen Farbe) oder
-schreib die Formel selbst. Sie wird in CSS geschrieben, alles, was du über
-CSS-Farben lernst, gilt also auch hier:
+neben der Farbe: Die Zeile zeigt dann das Ergebnis als Farbfeld mit der
+Formel darunter, und das Fenster **Farbformel** öffnet sich. **Anpassen**
+(der Knopf mit den Reglern in der Zeile) öffnet es später wieder.
+
+Das Fenster zeigt die Farbe **vorher** und **nachher**, mit dem Code des
+Ergebnisses, und die **Formel** selbst, in die du auch tippen kannst. Wähle
+unter **Aus** eine Farbe als Start und verschiebe dann **Helligkeit**,
+**Sättigung**, **Farbton**, **Deckkraft** oder **Mischen mit** einer anderen
+Farbe (**Anteil** erscheint, sobald du eine gewählt hast). Der Wert ändert
+sich schon beim Einstellen; **Übernehmen** behält ihn, **Abbrechen**, **✕**
+oder **Esc** stellen wieder her, was vorher da war, und **Zurücksetzen**
+stellt die Regler und **Mischen mit** zurück, sodass das Ergebnis die
+unveränderte Farbe unter **Aus** ist. Es ist immer nur
+ein Farbformel-Fenster offen, und es schließt sich ohne Änderung, wenn seine
+Zeile verschwindet (du wählst etwas anderes oder klappst die Gruppe der
+Zeile zu). Du kannst eine Formel auch direkt in die Zeile schreiben. Sie
+wird in CSS geschrieben, alles, was du über CSS-Farben lernst, gilt also
+auch hier:
 
 - `oklch(from var(--accent) calc(l - 0.1) c h)` – der Akzent, 10 Punkte dunkler
 - `oklch(from var(--accent) l c calc(h + 30))` – der Akzent mit gedrehtem Farbton

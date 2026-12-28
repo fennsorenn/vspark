@@ -1,5 +1,6 @@
 /**
- * vs-look-var-fx / -formula / -adjust / vs-color-adjust-* — derived colours
+ * vs-look-var-fx / -formula / -adjust / vs-color-adjust-* /
+ * vs-color-formula-window / -close — derived colours
  * (colour-sources plan, step 1; user decision 2026-12-21): a theme colour
  * written as a CSS formula over another theme value with the Adjust helper,
  * a bad formula explained, back to a plain colour; and an element's colour
@@ -72,9 +73,22 @@ test('cov-color-formulas: colours derived from other colours', async ({
   await panel.locator('.vs-color-adjust-reset').click();
   await panel.locator('.vs-color-adjust-cancel').click();
   await expect(panel).toHaveCount(0);
+  // The formula window: before/after, the formula text, ✕ cancels.
+  await edge.locator('.vs-look-var-adjust').click();
+  const win = page.locator('.vs-color-formula-window');
+  await expect(win).toContainText('edge');
+  await expect(win.locator('.vs-color-adjust-before')).toBeVisible();
+  await expect(win.locator('.vs-color-adjust-after')).toBeVisible();
+  await win.locator('.vs-color-adjust-formula').fill('var(--nope)');
+  await expect(win.locator('.vs-color-adjust-error')).toContainText('nope');
+  await win.locator('.vs-color-formula-close').click();
+  await expect(win).toHaveCount(0);
   await edge.locator('.vs-look-var-adjust').click();
   await panel.locator('.vs-color-adjust-base').selectOption('var(--brand)');
   await panel.locator('.vs-color-adjust-lightness').fill('-10');
+  await expect(panel.locator('.vs-color-adjust-formula')).toHaveValue(
+    'oklch(from var(--brand) calc(l - 0.1) c h)'
+  );
   await panel.locator('.vs-color-adjust-apply').click();
   const formula = edge.locator('.vs-look-var-formula');
   await expect(formula).toHaveValue(
