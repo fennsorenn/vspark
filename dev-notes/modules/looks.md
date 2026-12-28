@@ -528,7 +528,14 @@ text and frame layers are wrapped too (`LayerView`); children are wrapped in
   as "Used by N elements · M looks · default of X · fallback of Y" (`vs-look-used-by`).
   Delete still decides on `elementsUsingLooks` (look/frame refs, always 0 for a set), so a
   set always confirms; when it is picked the confirm names the count
-  (`selection.confirmSetPicked`).
+  (`selection.confirmSetPicked`), and when a theme has it as default or fallback the
+  confirm names those themes too (`selection.confirmSetThemes`). A set gets this confirm
+  only, never the remove chooser (no "replace with…" for sets); that was the B20
+  implementer's choice, not a recorded decision — open for the user to confirm.
+- The element "Inherited · now <set>" hint (`ColourSetSection`) reads the element's
+  content look's set, else — for frame-only kinds (video, camera view, browser, feed,
+  cutout) — its drawn frame look's (`drawnElementFrame`, "From look" resolved), matching
+  `lookColourSetId` in the renderer.
 - U111 (plan decision 48 (b)): while `themeColourSetId(themes, COLOURS_DEFAULT, theme.id)`
   names an existing set, the theme editor's standard colours are read-only rows
   (`SlotsFromSet`, `vs-theme-slot-from-set`) showing that set's colours, with "Edit ›"
