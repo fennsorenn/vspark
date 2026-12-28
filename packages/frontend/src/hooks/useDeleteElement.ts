@@ -9,10 +9,7 @@ import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,
 } from '../mesh/layerWrites';
-import {
-  commitElementsDelete,
-  elementsDeletePlan,
-} from '../mesh/elementBatch';
+import { commitElementsDelete, elementsDeletePlan } from '../mesh/elementBatch';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
 import { partDeleteBlocked } from '../mesh/composites';
@@ -29,6 +26,24 @@ export function deleteKeyDeletesElement(
     (leftTab === 'scene' || leftTab === 'compose') &&
     !hasOwnClipboardKeys(target)
   );
+}
+
+/** Whether the Properties panel shows a selected behavior in place of the
+ *  selected node (UX bundle B14): then the editor-wide element keys
+ *  (Delete, Ctrl+C / D / V) leave the node alone, since nothing on screen
+ *  shows it any more. Several selected nodes keep the multi-selection panel,
+ *  so the keys still act on them. */
+export function behaviorPanelHidesNode(state: {
+  leftTab: LeftDockTab;
+  selectedBehaviorId: string | null;
+  selectedNodeId: string | null;
+  selections: { scene_node?: { ids: readonly string[] } };
+}): boolean {
+  if (state.leftTab !== 'scene' || !state.selectedBehaviorId) return false;
+  const ids = state.selections.scene_node?.ids;
+  const multi =
+    !!ids && ids.length > 1 && ids.includes(state.selectedNodeId ?? '');
+  return !multi;
 }
 
 /**
@@ -110,7 +125,9 @@ export function useDeleteElement() {
       }
       if (plan.ids.length === 1) return single(plan.ids[0]!);
       const ns =
-        rtype === 'compose_layer' ? 'compose:tree.multi' : 'sceneGraph:nodes.multi';
+        rtype === 'compose_layer'
+          ? 'compose:tree.multi'
+          : 'sceneGraph:nodes.multi';
       const count = plan.ids.length;
       const skipped = plan.skippedParts
         ? '\n\n' + t(`${ns}.skippedParts`, { count: plan.skippedParts })

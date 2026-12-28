@@ -15,6 +15,31 @@ Ein frisch geladener Avatar steht in einer neutralen Ruhepose. Er beginnt sich
 erst zu bewegen, wenn ihn ein [Verhalten](topic:behaviors) mit Bewegung
 versorgt — zum Beispiel Webcam-Tracking oder eine VMC-Verbindung.
 
+## Die Einstellungen des Avatars {#settings}
+
+Wähle den Avatar aus, um seine Einstellungen im Eigenschaften-Panel zu sehen,
+neben seinem Symbol, seinem Namen und einem **?**, das diese Seite öffnet. Sie
+sind in Abschnitte gegliedert; ein Klick auf den Titel eines Abschnitts klappt
+ihn zu oder wieder auf, und das Panel merkt sich, welche du offen lässt:
+
+- **Modell** — die `.vrm`-Datei, darunter ihr Pfad.
+- **Animation** — Leerlauf- und Basis-Animation, unter **Wechsel** die
+  Überblendzeit und **Zurück zum Leerlauf nach** (siehe [Animation](#animation)).
+- **Transformation** — Position, Rotation, Skalierung, Deckkraft und Schatten.
+- **Tracking** — der [Bewegungsfilter](#motion-filter) und der
+  [Tracking-Mix](#tracking-mix).
+- **Gesicht** — die [Standard-Mimik](#expressions) und die Morph-Targets des
+  Modells.
+- **Materialien** — das Aussehen jedes [Materials](#materials).
+- **Erweitert** — [Unterarm-Drehung](#twist) und eine Debug-Ansicht des
+  FBX-Animationsmodells, die nur in deinem eigenen Editor erscheint.
+- **Verhalten** — die [Verhalten](topic:behaviors#settings) des Avatars, jedes
+  mit **Einstellungen ›**, um seine Einstellungen zu öffnen. Erscheint, sobald
+  der Avatar eines hat.
+
+Modell, Transformation, Materialien und Verhalten sind zu Beginn offen, die
+anderen zugeklappt.
+
 ## Animation {#animation}
 
 Animation ist Bewegung, die über die Zeit auf das Skelett des Avatars angewendet
@@ -32,7 +57,9 @@ sodass alle Betrachter — auch Mitbearbeiter — sie an derselben Stelle der
 Schleife sehen.
 
 Wenn beides aktiv ist, überblendet vspark sie, damit der Übergang sanft wirkt
-statt zu springen. Die Überblendzeit lässt sich pro Avatar einstellen.
+statt zu springen. Die Überblendzeit lässt sich pro Avatar einstellen:
+**Überblendzeit** in der Gruppe **Wechsel** des Animations-Abschnitts, in
+Sekunden.
 
 Tracking ist selten perfekt: Das Signal kann kurz einfrieren oder ein paar Pakete
 können ausbleiben, ohne dass die Verbindung tatsächlich abbricht. **Zurück zum
@@ -46,6 +73,18 @@ Tracking-Quellen des Avatars (VMC, Kamera-Tracking) nutzen dieselbe Einstellung.
 
 > Tipp: Wirkt dein Avatar eingefroren, prüfe, ob ein Motion-Capture-Verhalten
 > angehängt und verbunden ist — siehe [Verhalten](topic:behaviors).
+
+## Tracking {#tracking}
+
+Der Abschnitt **Tracking** des Avatars bestimmt, was mit der Bewegung geschieht,
+die deine Tracking-Verhalten senden. Er hat zwei Gruppen:
+
+- **Bewegungsfilter** — wie sich der Avatar zwischen den Tracking-Updates
+  bewegt: gleitend, beruhigt oder federnd. Siehe
+  [Bewegungsfilter](#motion-filter).
+- **Tracking-Mix** — wie stark jede Quelle (die Animation und jedes
+  Tracking-Verhalten) jeden Teil des Avatars bewegt. Siehe
+  [Tracking-Mix](#tracking-mix).
 
 ## Bewegungsfilter {#motion-filter}
 
@@ -67,8 +106,8 @@ Wähle eine **Voreinstellung**:
   ein lebendigeres Gefühl.
 - **Eigene**: deine eigenen Werte.
 
-Unter **Erweitert** kannst du die vier Regler selbst einstellen (eine Änderung
-schaltet die Voreinstellung auf Eigene):
+Unter **Glättung, Tempo, Dämpfung, Reaktion** kannst du die vier Regler selbst
+einstellen (eine Änderung schaltet die Voreinstellung auf Eigene):
 
 - **Glättung**: 0 gleitet nur zwischen den Updates; höhere Werte beruhigen
   Zittern im Stillstand stärker.
@@ -178,6 +217,11 @@ Mundformen für Vokale. Sie werden getrennt von der Körperbewegung gesteuert:
 - **Gesichts-Tracking** überträgt deine echte Mimik von der Webcam.
 - **Standard-Mimik** legt ein Ruhegesicht fest, das der Avatar hält, wenn nichts
   anderes es überschreibt.
+
+Die Standard-Mimik steht im Abschnitt **Gesicht** des Avatars, sobald das Modell
+geladen ist. Er zeigt die ersten fünf Mimiken; ein Klick auf **… weitere** zeigt
+den Rest. Darunter öffnet **Liste anzeigen** die Namen der Morph-Targets des
+Modells.
 
 ## Materialien {#materials}
 

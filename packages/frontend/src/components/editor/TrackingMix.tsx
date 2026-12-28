@@ -51,6 +51,8 @@ import { useEditorStore } from '../../store/editorStore';
 import type { Behavior, StageObject } from '../../store/editorStore';
 import { SliderInput } from './numericInputs';
 import { useFoldMap } from '../../lib/folds';
+import { SubHeading } from './properties/SubHeading';
+import { LabelRow, UnderControl } from './properties/LabelRow';
 
 // ── Sources ──────────────────────────────────────────────────────────────────
 
@@ -288,34 +290,37 @@ export function TrackingMixSection({ node }: { node: StageObject }) {
 
   return (
     <>
-      <div style={sectionHeaderStyle}>
+      <SubHeading
+        help={
+          <HelpButton
+            topic="avatar"
+            anchor="tracking-mix"
+            tip={t('help.trackingMix')}
+            size={12}
+          />
+        }
+      >
         {t('trackingMix.header')}
-        <HelpButton
-          topic="avatar"
-          anchor="tracking-mix"
-          tip={t('help.trackingMix')}
-        />
-      </div>
+      </SubHeading>
       <div style={hintStyle}>{t('trackingMix.hint')}</div>
       {sources.map((s) => (
-        <div key={s.id} style={rowStyle}>
-          <span style={sourceLabelStyle} title={s.label}>
-            {s.label}
-          </span>
+        <LabelRow key={s.id} label={<span title={s.label}>{s.label}</span>}>
           <GroupCell
             values={membersOf(s)}
             onSet={(v, p) => setAll(s, v, p)}
             master
           />
-        </div>
+        </LabelRow>
       ))}
-      <button
-        className="vs-mix-open"
-        style={openBtnStyle}
-        onClick={() => setOpen(true)}
-      >
-        {t('trackingMix.open')}
-      </button>
+      <UnderControl>
+        <button
+          className="vs-mix-open"
+          style={openBtnStyle}
+          onClick={() => setOpen(true)}
+        >
+          {t('trackingMix.open')}
+        </button>
+      </UnderControl>
       {open && <TrackingMixModal node={node} onClose={() => setOpen(false)} />}
     </>
   );
@@ -565,38 +570,11 @@ export function TrackingMixModal({
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
-const sectionHeaderStyle: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#888',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 8,
-  marginTop: 16,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
 const hintStyle: React.CSSProperties = {
   fontSize: 10,
   color: '#555',
   lineHeight: 1.4,
   marginBottom: 6,
-};
-const rowStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  marginBottom: 4,
-};
-const sourceLabelStyle: React.CSSProperties = {
-  fontSize: 12,
-  color: '#999',
-  width: 96,
-  flexShrink: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
 };
 const customCellStyle: React.CSSProperties = {
   flex: 1,

@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
 import { seedProjectScene, seedNode, listNodes } from '../fixtures/seed';
+import { openSection } from '../fixtures/sections';
 
 /**
  * Control-coverage spec (Phase 4a): instruments and exercises the common +
@@ -474,6 +475,8 @@ test('cov-properties: avatar tracking grace period persists via REST', async ({
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
+  // Idle after sits in Animation › Switching; the section starts closed.
+  await openSection(page, 'avatar.animation');
   const grace = page.locator('.vs-avatar-tracking-grace input');
   await expect(grace).toBeVisible({ timeout: 10_000 });
   await grace.fill('4.5');
@@ -507,6 +510,8 @@ test('cov-properties: avatar motion filter preset and advanced parameters persis
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
+  // The motion filter is in the Tracking section, which starts closed.
+  await openSection(page, 'avatar.tracking');
   const preset = page.locator('.vs-pose-filter-preset');
   await expect(preset).toBeVisible({ timeout: 10_000 });
   await expect(preset).toHaveValue('minimal'); // the default
@@ -531,4 +536,51 @@ test('cov-properties: avatar motion filter preset and advanced parameters persis
     response: 0,
   });
   await expect(preset).toHaveValue('custom');
+});
+
+// ---------------------------------------------------------------------------
+// 10. The avatar's folding sections (B13): Animation › Switching's blend
+// transition, and Advanced's forearm-twist switches, each persisting to
+// `properties`. Exercises the section headers (vs-section-*), which start
+// closed for Animation and Advanced.
+// ---------------------------------------------------------------------------
+test('cov-properties: avatar Switching and Advanced controls persist via REST', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'PropAvatarAdv', 'avatar');
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.getByText('PropAvatarAdv', { exact: true });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  const props = async () => properties(await getNode(request, sceneId, nodeId));
+
+  await openSection(page, 'avatar.animation');
+  const blend = page.locator('.vs-avatar-blend-transition input');
+  await expect(blend).toBeVisible();
+  await blend.fill('1.25');
+  await blend.press('Enter');
+  await expect
+    .poll(async () => (await props()).blendTransitionTime, { timeout: 10_000 })
+    .toBe(1.25);
+
+  await openSection(page, 'avatar.advanced');
+  await page.locator('.vs-avatar-twist-force').click();
+  await expect
+    .poll(async () => (await props()).forceTwistBone, { timeout: 10_000 })
+    .toBe(true);
+  await page.locator('.vs-avatar-twist-exclude-sleeves').click();
+  await expect
+    .poll(async () => (await props()).excludeSleeves, { timeout: 10_000 })
+    .toBe(true);
+  // Debug is local editor state (no document field): it just toggles.
+  const debug = page.locator('.vs-avatar-fbx-debug');
+  await debug.click();
+  await expect(debug).toBeChecked();
+
+  // Clicking the header again folds the section away.
+  await page.locator('.vs-section-avatar-advanced').click();
+  await expect(page.locator('.vs-avatar-twist-force')).toHaveCount(0);
 });
