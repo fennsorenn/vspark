@@ -6,5 +6,20 @@
     "message": "This project is switched off. You can edit it, but nothing in it runs: no behaviors, logic, hotkeys, autoplay or connections.",
     "activate": "Activate",
     "help": "What an inactive project is."
+  },
+  "gettingStarted": {
+    "title": "Getting started",
+    "hide": "Hide",
+    "hideLabel": "Hide getting started",
+    "help": "The first steps of a new project.",
+    "done": "Done",
+    "showMe": "Show me",
+    "footer": "Shown until every step is done or you hide it.",
+    "steps": {
+      "avatar": "Add an avatar",
+      "model": "Load your .vrm model",
+      "tracking": "Connect tracking",
+      "obs": "Add the output to OBS"
+    }
   }
 }

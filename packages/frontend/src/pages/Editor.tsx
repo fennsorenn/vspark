@@ -38,6 +38,7 @@ import { NotFound } from '../components/NotFound';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { renameKey, startRename } from '../store/renameStore';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
+import { GettingStartedCard } from '../components/editor/GettingStartedCard';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
@@ -354,6 +355,9 @@ export function Editor() {
           >
             <Viewport />
           </div>
+          {leftTab === 'scene' && projectId && (
+            <GettingStartedCard projectId={projectId} />
+          )}
           {leftTab === 'graphs' &&
             (activeLogicId ? (
               <div style={{ position: 'absolute', inset: 0 }}>

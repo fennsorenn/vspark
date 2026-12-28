@@ -42,12 +42,26 @@ zwischen ihnen:
 2. Hänge ein **Verhalten** an, das deine Bewegung erfasst (Webcam-Tracking oder
    VMC).
 3. Sieh zu, wie dein Avatar in der Ansicht zum Leben erwacht.
-4. Füge optional **Logik** und **Compose**-Ebenen hinzu, um auf deinen Stream zu
+4. Bring die Ausgabe in **OBS**: Richte unter **Einstellungen → Konten** eine
+   OBS-Verbindung ein und füge dann über die Schaltfläche
+   **[Ausgabe](topic:obs#output-button)** in der oberen Leiste eine
+   Compose-Szene zu OBS hinzu.
+5. Füge optional **Logik** und **Compose**-Ebenen hinzu, um auf deinen Stream zu
    reagieren.
 
 Jeder dieser Schritte hat eine eigene Seite in dieser Anleitung — nutze die
 Themenliste links oder die **?**-Schaltflächen neben den Bedienelementen in der
 App.
+
+Ein neues Projekt zeigt oben links in der 3D-Ansicht eine Karte **Erste
+Schritte**. Sie hakt jeden Schritt ab, sobald du ihn erledigt hast: einen Avatar
+hinzufügen, sein `.vrm`-Modell laden, Tracking verbinden (ein Tracking-Verhalten
+am Avatar) und die Ausgabe zu OBS hinzufügen (der Schritt gilt als erledigt,
+solange die OBS-Verbindung des Projekts steht). **Zeig es mir** neben einem
+Schritt zeigt auf das Bedienelement dafür und öffnet den passenden Abschnitt
+dieser Anleitung. Die Karte bleibt, bis alle Schritte erledigt sind oder du auf
+**Ausblenden** klickst; beides merkt sich dieser Browser für das Projekt. Klicks
+neben ihre Schaltflächen gehen direkt an die 3D-Ansicht darunter.
 
 ## Ton im Editor {#editor-audio}
 

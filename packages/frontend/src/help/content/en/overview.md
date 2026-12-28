@@ -35,10 +35,22 @@ vspark is organised into four areas. The tabs on the left switch between them:
 1. Add an **avatar** to the Stage and load a `.vrm` character file.
 2. Attach a **behavior** that captures your movement (webcam tracking or VMC).
 3. Watch your avatar come to life in the viewport.
-4. Optionally add **Logic** and **Compose** layers to react to your stream.
+4. Get the output into **OBS**: set up an OBS connection in **Settings →
+   Accounts**, then use the **[Output](topic:obs#output-button)** button in the
+   top bar to add a compose scene to OBS.
+5. Optionally add **Logic** and **Compose** layers to react to your stream.
 
 Each of those steps has its own page in this guide — use the topic list on the
 left, or the **?** buttons next to the controls in the app.
+
+A new project shows a **Getting started** card at the top left of the 3D view.
+It ticks off each step as you do it: adding an avatar, loading its `.vrm`
+model, connecting tracking (a tracking behavior on the avatar) and adding the
+output to OBS (the step counts as done while the project's OBS connection is
+up). **Show me** next to a step points at the control to use and opens the
+section of this guide about it. The card stays until every step is done or you
+click **Hide**; either is remembered for that project in this browser. Clicks
+outside its buttons go straight through to the 3D view underneath.
 
 ## Sound in the editor {#editor-audio}
 

@@ -6,5 +6,20 @@
     "message": "Dieses Projekt ist ausgeschaltet. Du kannst es bearbeiten, aber nichts darin läuft: keine Verhalten, Logik, Hotkeys, Autoplay oder Verbindungen.",
     "activate": "Aktivieren",
     "help": "Was ein inaktives Projekt ist."
+  },
+  "gettingStarted": {
+    "title": "Erste Schritte",
+    "hide": "Ausblenden",
+    "hideLabel": "Erste Schritte ausblenden",
+    "help": "Die ersten Schritte in einem neuen Projekt.",
+    "done": "Erledigt",
+    "showMe": "Zeig es mir",
+    "footer": "Bleibt sichtbar, bis alle Schritte erledigt sind oder du es ausblendest.",
+    "steps": {
+      "avatar": "Avatar hinzufügen",
+      "model": "Dein .vrm-Modell laden",
+      "tracking": "Tracking verbinden",
+      "obs": "Die Ausgabe zu OBS hinzufügen"
+    }
   }
 }
