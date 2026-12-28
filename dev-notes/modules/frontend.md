@@ -540,6 +540,15 @@ Layout, left to right: `← vspark` (`vs-topbar-home`), the project name, undo/r
 - **Server status** (`ServerStatus`) reads `useServerLink()` from [`mesh/serverLink.ts`](../../packages/frontend/src/mesh/serverLink.ts), which watches the tab mesh peer's link to its server through the peer's status observers: `online` (green dot), `offline` (red pill; the transport reconnects by itself) or `refused` (the server refused the link because the versions differ). TopBar opens no WebSocket of its own for this; the earlier TopBar `/ws` socket was replaced by the mesh link.
 - **Help** (`HelpMenu`, `vs-topbar-help`, menu `vs-topbar-help-menu`) is a `MenuButton` with five entries: help for the current left-dock tab (`vs-topbar-help-screen`), getting started (`vs-topbar-help-start`), keyboard shortcuts (`vs-topbar-help-keyboard`), undo help (`vs-topbar-help-undo`) and all help pages in a new `/docs` tab (`vs-topbar-help-all`).
 
+## Getting started card — `components/editor/GettingStartedCard.tsx`
+
+UX bundle B22 (MAIN-15). Mounted by `Editor.tsx` in the main-view container while the Stage tab is showing (`vs-getting-started`), top-left over the 3D view. Four steps, each derived live from mesh hooks by `gettingStartedDone()` (no copies): an `avatar` / `live2d` node of ours (not `remote`), such a node with a `filePath`, an enabled tracking behavior on one (`vmc_receiver`, `vmc_receiver_2d`, `ifacialmocap_receiver`, `mediapipe_tracker`, `learned_tracker`), and a connected OBS connection (`useObsLink` from `OutputPopover.tsx`). **Show me** (`vs-getting-started-show-<avatar|model|tracking|obs>`) switches to the Stage tab, flashes the step's dock tab, selects an avatar for the tracking step, opens the help section and pulses the control via `highlightControl` (`lib/uiHighlight.ts`). **Hide** (`vs-getting-started-hide`).
+
+- **Decided (user, plan D26):** Hide is remembered per project in this browser (localStorage `vspark.gettingStarted.<projectId>` = `hidden`); step 4 is done while an OBS connection is connected; Show me highlights plus opens help; only new projects show the card.
+- "New" is implemented (inferred, not specified further by the plan) as the project document's `createdAt` on or after `GETTING_STARTED_SINCE` (`2026-12-28`, the day the card shipped). Finishing every step writes `done` to the same key, so the card does not return when a step later falls back (OBS closed).
+- The card container has `pointer-events: none`; only its buttons and `?` take the pointer, so viewport clicks, gizmo drags and dock drops reach the canvas underneath.
+- Help: `overview.md#first-session` (the OBS step and the card).
+
 ## Settings window — `components/editor/SettingsWindow.tsx`
 
 One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<video|audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
