@@ -81,10 +81,11 @@ test('connections window reopens where it was dragged to', async ({
   await page.locator('.vs-topbar-connections').click();
   const win = page.locator('.vs-connections-window');
   const bar = win.locator('.ui-win-bar');
-  const before = (await bar.boundingBox())!;
-  await page.mouse.move(before.x + 40, before.y + before.height / 2);
+  const grip = (await bar.boundingBox())!;
+  const before = (await win.boundingBox())!;
+  await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
   await page.mouse.down();
-  await page.mouse.move(before.x + 140, before.y + before.height / 2 + 60, {
+  await page.mouse.move(grip.x + 140, grip.y + grip.height / 2 + 60, {
     steps: 5,
   });
   await page.mouse.up();
