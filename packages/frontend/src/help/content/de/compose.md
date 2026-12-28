@@ -88,7 +88,10 @@ Arten:
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
-Namen.
+Namen oder wähle **Umbenennen…** in ihrem Rechtsklick-Menü (oder drücke **F2**,
+während die Ebene ausgewählt ist): Der Name wird direkt in ihrer Zeile zu einem
+Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
+behält den alten.
 
 Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
 Kameraansicht mit ihrer Kamera, bei einer eingebundenen Szene mit deren Namen,
@@ -124,6 +127,39 @@ Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
 stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
 der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
 Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
+
+## Das Ebenenmenü {#layer-menu}
+
+Ein Rechtsklick auf eine Ebene — auf ihre Zeile im Baum **oder** auf die Ebene
+selbst in der Vorschau — öffnet ihr Menü. An beiden Stellen ist es dasselbe
+Menü. In der Vorschau gehört es zur vordersten Ebene unter dem Mauszeiger, die
+ein Klick auswählen könnte (gesperrte Ebenen werden wie beim Klick
+übersprungen), und diese Ebene wird ausgewählt. Über den 3D-Objekten einer
+Kameraansicht ist es das Menü der Kameraansicht-Ebene. Über einer leeren
+Stelle der Leinwand öffnet sich nichts.
+
+- **Umbenennen…** (**F2**) bearbeitet den Namen in der Zeile der Ebene.
+- **Ebene kopieren**, **Ebene duplizieren**, **Ebene als Kind einfügen** (wenn
+  eine Ebene kopiert ist), **Logik hier einfügen** (wenn Logik kopiert ist) und
+  **Widget auflösen** (bei einem Widget).
+- **In den Vordergrund** (**Strg++**) und **In den Hintergrund** (**Strg+Ü**)
+  setzen die Ebene an den Anfang bzw. das Ende ihrer Ebene (siehe
+  [Reihenfolge der Ebenen](#ordering)).
+- **Rahmen** wählt einen Rahmen-Look, **Rahmen entfernen** nimmt ihn ab (siehe
+  [Rahmen an Elementen](#element-frames)).
+- **Sperren** / **Entsperren**, **3D sperren** / **3D entsperren**
+  (Kameraansichten) und **Ausblenden** / **Einblenden** tun dasselbe wie die
+  Schaltflächen Schloss, 3D und Auge in der Zeile. Eine Ebene, die du in der
+  Vorschau sperrst, reagiert dort sofort nicht mehr auf Klicks; wähle sie im
+  Baum aus, um sie zu entsperren.
+- **In 3D senden** (siehe unten) und **Löschen**.
+
+Sind mehrere Ebenen ausgewählt, öffnet ein Rechtsklick auf eine von ihnen das
+Menü der ganzen Auswahl: **N Ebenen kopieren**, **N Ebenen duplizieren**,
+**Anordnen** (siehe [Ebenen anordnen](#arrange)), **Sperren**, **3D sperren**,
+**Ausblenden** und **N Ebenen löschen**. Sperren und Ausblenden wirken auf alle:
+Sind schon alle gesperrt (oder ausgeblendet), werden alle entsperrt
+(eingeblendet), sonst werden alle gesperrt (ausgeblendet).
 
 ## Mehrere Ebenen auswählen {#select-layers}
 
@@ -205,7 +241,11 @@ Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens ei
 Die Schaltflächen unter **Stapelreihenfolge** in den Eigenschaften einer Ebene
 tun dasselbe ohne Ziehen: **Ganz vorne** und **Ganz hinten** setzen sie an den
 Anfang bzw. das Ende ihrer Ebene, **Nach vorne** und **Nach hinten** um einen
-Schritt.
+Schritt. **In den Vordergrund** und **In den Hintergrund** im
+[Ebenenmenü](#layer-menu) tun dasselbe wie Ganz vorne und Ganz hinten, ebenso
+**Strg++** und **Strg+Ü** (**⌘** auf dem Mac), wenn eine Ebene ausgewählt ist.
+Diese Tasten richten sich nach der Lage der Taste, nicht nach dem Zeichen, das
+sie tippt: Auf einer US-Tastatur sind es **Strg+]** und **Strg+[**.
 
 Die 3D-Szene ist kein fester Hintergrund: Sie kommt über eine
 **Kameraansicht**-Ebene in die Ausgabe, die sich wie jede andere Ebene
@@ -265,6 +305,10 @@ anfassen musst.
   beim Drehen in 15°-Schritten zu drehen.
 - **Esc** während des Ziehens, Skalierens oder Drehens bricht ab: Die Ebene
   kehrt an ihren Platz zurück.
+- **Strg++** setzt die ausgewählte Ebene nach ganz vorne in ihrer Ebene,
+  **Strg+Ü** nach ganz hinten (auf einer US-Tastatur **Strg+]** und
+  **Strg+[**).
+- **F2** benennt die ausgewählte Ebene in ihrer Zeile um.
 
 Wenn eine Bild- oder Videoebene eine **Kameraansicht**-Ebene überlappt, bietet ein
 Rechtsklick darauf (in der Ebenenliste **oder** in der Vorschau) **In 3D senden**:

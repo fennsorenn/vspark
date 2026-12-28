@@ -78,7 +78,10 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right. To rename it, click its name at the top of the settings.
+the right. To rename it, click its name at the top of the settings, or choose
+**Rename…** in its right-click menu (or press **F2** with the layer selected):
+the name turns into a field right in its row. **Enter** or clicking elsewhere
+keeps the new name, **Esc** the old one.
 
 Each layer row shows its name and, below it, its kind — with the camera of a
 camera view, the scene a scene include shows, or how many layers a group holds.
@@ -108,6 +111,35 @@ layer of the same kind — an image onto an image layer — it **replaces** that
 layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
 group, it goes into the group. Tiles from the Create palette can be dropped onto
 the preview too, and the new layer appears where you drop it.
+
+## The layer menu {#layer-menu}
+
+Right-click a layer — its row in the tree **or** the layer itself in the
+preview — for its menu. Both places show the same menu. In the preview it
+belongs to the front-most layer under the pointer that a click could select
+(locked layers are skipped, as by a click), and that layer becomes selected.
+Over the 3D objects of a camera view it is the camera view layer's menu.
+Over an empty part of the canvas nothing opens.
+
+- **Rename…** (**F2**) edits the name in the layer's row.
+- **Copy layer**, **Duplicate layer**, **Paste layer as child** (when a layer
+  is copied), **Paste logic here** (when logic is copied) and **Dissolve
+  composite** (on a composite).
+- **Bring to front** (**Ctrl+]**) and **Send to back** (**Ctrl+[**) move the
+  layer to the top or the bottom of its level (see [Layer ordering](#ordering)).
+- **Frame** picks a frame look, **Remove frame** takes it off (see
+  [Frames on elements](#element-frames)).
+- **Lock** / **Unlock**, **Lock 3D** / **Unlock 3D** (camera views) and
+  **Hide** / **Show** do the same as the lock, 3D and eye buttons on the row.
+  A layer you lock from the preview stops reacting to clicks there at once;
+  select it in the tree to unlock it.
+- **Send to 3D** (see below) and **Delete**.
+
+With several layers selected, right-click one of them for the menu of the whole
+selection: **Copy N layers**, **Duplicate N layers**, **Arrange** (see
+[Arranging layers](#arrange)), **Lock**, **Lock 3D**, **Hide** and **Delete N
+layers**. Lock and Hide act on all of them: if every one is locked (or hidden)
+already they unlock (show) them all, otherwise they lock (hide) them all.
 
 ## Selecting several layers {#select-layers}
 
@@ -181,7 +213,11 @@ instead of moving.
 
 The **Stack order** buttons in a layer's Properties do the same without
 dragging: **Front** and **Back** move it to the top or bottom of its level,
-**Forward** and **Backward** one step.
+**Forward** and **Backward** one step. **Bring to front** and **Send to back**
+in the [layer menu](#layer-menu) do the same as Front and Back, and so do
+**Ctrl+]** and **Ctrl+[** (**⌘** on a Mac) with one layer selected. These keys
+go by where the key sits, not by the character it types: on a German keyboard
+they are **Ctrl++** and **Ctrl+Ü**.
 
 The 3D scene is not a fixed backdrop: it reaches the output through a
 **Camera View** layer, which sorts like any other layer. Put an overlay above
@@ -235,6 +271,9 @@ to touch while live.
   15° steps.
 - **Esc** while dragging, resizing or rotating cancels it: the layer goes back
   to where it was.
+- **Ctrl+]** brings the selected layer to the front of its level, **Ctrl+[**
+  sends it to the back (on a German keyboard **Ctrl++** and **Ctrl+Ü**).
+- **F2** renames the selected layer in its row.
 
 When an image or video layer overlaps a **camera view** layer, right-clicking it
 (in the layer list **or** in the preview) offers **Send to 3D**: this creates a
