@@ -101,8 +101,13 @@ Rahmen und [Farbsets](#colour-sets) wissen, was sie nehmen:
 | Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
 
 Der Theme-Editor zeigt alle unter **Theme-Werte**: die ersten neun, dann
-**6 weitere Standardfarben**, das klappt den Rest auf. Die blasseren sind
-in diesem Theme nicht gesetzt. Die abgeleiteten (Zeile, Text auf dem
+**6 weitere Standardfarben**, das klappt den Rest auf. Solange ein
+[Farbset](#colour-sets) ihnen ihre Werte gibt – das Standard-Set des
+Themes oder das des nächsten Themes –, stehen sie dort so, wie das Set sie
+hat, nur zum Ansehen, unter *Aus dem Farbset …*: Ändern kannst du sie im
+Set, das **Bearbeiten ›** öffnet. Nur ein Projekt ganz ohne Farbset nutzt
+die eigenen Standardfarben des Themes; dann bearbeitest du sie direkt
+dort. Die blasseren sind in diesem Theme nicht gesetzt. Die abgeleiteten (Zeile, Text auf dem
 Rahmen, Linie, Gedämpfter Text, Text auf dem Akzent, Leere Leiste) folgen
 einer Formel, bis du ihnen einen Wert gibst; der Zurücksetzen-Knopf
 daneben holt die Formel zurück. Die eigenen Werte des Themes, die keine
@@ -114,6 +119,22 @@ auch neue hinzu.
 Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
 Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
 alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Design → Farbset** unter einem Theme im Designs-Dock; seine Karte zeigt seine Farben.
+
+Überall, wo du ein Farbset wählst – unter **Farben** eines Elements oder
+eines Designs, beim **Farbset** und **Ersatzset** des Themes, bei **Ohne
+Bild** eines Sets –, erscheint jedes Set als Streifen seiner Farben.
+**Geerbt** (oder **Keine Vorgabe**, **Ersatzset des Themes**) zeigt den
+Streifen des Sets, für das es gerade steht, mit *jetzt …* und seinem
+Namen. Am Ende der Liste steht **+ Neues Farbset …**: Es legt ein neues
+Set an (Harmonie, Standard-Regler), wählt es gleich dort und öffnet es im
+Design-Editor – alles in einem Schritt, den ein Rückgängig zurücknimmt.
+Von einem Element aus kommt das neue Set in dein eigenes Theme, von einem
+Design, Theme oder Set aus in dessen Theme.
+
+Unter seinem Namen zeigt ein Farbset, wo es verwendet wird: wie viele Elemente
+(Gruppen, Szenen) und Designs es wählen und bei welchen Themes es das
+Standard- oder Ersatzset ist. Elemente, die es nur erben, zählen nicht
+mit.
 
 Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 

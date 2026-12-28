@@ -95,8 +95,13 @@ and [colour sets](#colour-sets) all know what to use:
 | Empty bar | the empty part of a bar (Text, see-through) |
 
 The theme editor lists all of them under **Theme values**: the first nine,
-then **6 more standard colours**, which unfolds the rest. The paler ones
-are not set in this theme. The derived ones (Row, Text on frame, Line,
+then **6 more standard colours**, which unfolds the rest. As long as a
+[colour set](#colour-sets) gives them their values — the theme's default
+set, or the next theme's — they are shown as that set has them, read-only,
+under *From colour set …*: you change them in the set, which **Edit ›**
+opens. Only a project without any colour set uses the theme's own standard
+colours; then you edit them right there. The paler ones are not set in
+this theme. The derived ones (Row, Text on frame, Line,
 Muted text, Text on accent, Empty bar) follow a formula until you give
 them a value; the reset button next to one brings the formula back. The
 theme's own values, the ones that are not standard colours, are listed
@@ -107,6 +112,20 @@ apart under **Own values**, where you also add new ones.
 A **colour set** gives the [standard colours](#colour-slots) their values.
 Every theme has one as its default; looks follow it, so changing the set
 recolours everything of the theme, frames included. Add one with **+ Look → Colour set** under a theme in the Looks dock; its card shows its colours.
+
+Wherever you pick a colour set — an element's **Colours**, a look's
+**Colours**, the theme's **Colour set** and **Fallback set**, a set's
+**Without picture** — each set is drawn as a strip of its colours.
+**Inherited** (or **No say**, **Theme's fallback set**) shows the strip of
+the set it stands for right now, with *now …* and its name. The list ends
+with **+ New colour set…**: it makes a new set (Harmony, standard
+sliders), picks it right there and opens it in the look editor, all in
+one step that one undo takes back. From an element the new set goes into
+your own theme; from a look, a theme or a set into that one's theme.
+
+Under its name, a colour set says what uses it: how many elements (groups,
+scenes) and looks pick it, and which themes have it as their default or
+fallback set. Elements that only inherit it are not counted.
 
 A set picks its colours one of three ways (**Colours**):
 
