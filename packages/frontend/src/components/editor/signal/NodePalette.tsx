@@ -6,13 +6,22 @@ import { useEditorStore } from '../../../store/editorStore';
 import { BottomDockResizeHandle } from '../AssetManager';
 import { PALETTE_DRAG_KIND } from './SignalGraphCanvas';
 import { HelpButton } from '../../../help/HelpButton';
-import { humanizeId } from './portLabel';
+import { portLabel, type LabelT } from './portLabel';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Port: shape (moment square / value diamond) in its type colour + plain name
 // ──────────────────────────────────────────────────────────────────────────────
 
-function PortMark({ port }: { port: NodePortMeta }) {
+function PortMark({
+  port,
+  meta,
+  side,
+}: {
+  port: NodePortMeta;
+  meta: NodeKindMeta;
+  side: 'input' | 'output';
+}) {
+  const { t } = useTranslation('signalNodes');
   const color =
     SIGNAL_TYPE_COLORS[port.typeTag as keyof typeof SIGNAL_TYPE_COLORS] ??
     '#888';
@@ -43,7 +52,7 @@ function PortMark({ port }: { port: NodePortMeta }) {
           transform: isValue ? 'rotate(45deg)' : undefined,
         }}
       />
-      {humanizeId(port.name)}
+      {portLabel(t as unknown as LabelT, meta, port.name, side)}
     </span>
   );
 }
@@ -132,10 +141,10 @@ function PaletteCard({
         }}
       >
         {inputPorts.map((p) => (
-          <PortMark key={`in-${p.name}`} port={p} />
+          <PortMark key={`in-${p.name}`} port={p} meta={meta} side="input" />
         ))}
         {outputPorts.map((p) => (
-          <PortMark key={`out-${p.name}`} port={p} />
+          <PortMark key={`out-${p.name}`} port={p} meta={meta} side="output" />
         ))}
       </div>
     </div>

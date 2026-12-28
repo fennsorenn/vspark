@@ -11,6 +11,7 @@ import type {
 } from '../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
+import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
@@ -350,6 +351,10 @@ export interface SelectedGraphWire {
   };
   fromLabel: string;
   toLabel: string;
+  /** The two nodes' kinds, for the ports' plain names (the catalog entry,
+   *  or just the kind id for a kind the catalog does not know). */
+  fromKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
+  toKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
   writable: boolean;
 }
 

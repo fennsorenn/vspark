@@ -20,12 +20,21 @@ import { ShortcutRecorder } from '../actions/ShortcutRecorder';
 import type { HotkeyCombo } from '../actions/keymap';
 import { meshBatch } from '../../../mesh/peer';
 import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
-import { humanizeId } from './portLabel';
+import {
+  portLabel,
+  settingLabel,
+  USER_NAMED_INPUT_KINDS,
+  type LabelKind,
+  type LabelT,
+} from './portLabel';
 
-/** What feeds a wired input: the source's output port and node label. */
+/** What feeds a wired input: the source's output port, node label and kind
+ *  (for the port's plain name). */
 export interface InputSource {
   port: string;
   node: string;
+  /** The source node's kind; unknown when absent. */
+  kind?: LabelKind;
 }
 
 export interface SignalNodeData extends Record<string, unknown> {
@@ -33,6 +42,9 @@ export interface SignalNodeData extends Record<string, unknown> {
   graphId: string;
   kind: string;
   display: NodeDisplay | undefined;
+  /** The kind as port and setting names need it (see portLabel.ts); the
+   *  kind id alone when absent. */
+  labelKind?: LabelKind;
   /** The catalog does not know the kind (e.g. its plugin is not installed):
    *  shown as a placeholder; the backend runs it as an inert node. */
   missing?: boolean;
@@ -79,7 +91,15 @@ function RelativeTime({ ts }: { ts: number | null }) {
   );
 }
 
-function ConfigRow({ name, value }: { name: string; value: unknown }) {
+function ConfigRow({
+  name,
+  label,
+  value,
+}: {
+  name: string;
+  label: string;
+  value: unknown;
+}) {
   const display =
     value === null || value === undefined
       ? '—'
@@ -103,7 +123,7 @@ function ConfigRow({ name, value }: { name: string; value: unknown }) {
           flexShrink: 0,
         }}
       >
-        {humanizeId(name)}
+        {label}
       </span>
       <span
         style={{
@@ -166,12 +186,15 @@ interface NameCtx {
 
 function StaticInput({
   port,
+  label,
   configValue,
   onChange,
   onChangeMany,
   nameCtx,
 }: {
   port: NodePortMeta;
+  /** The port's plain name (the text field's placeholder). */
+  label: string;
   configValue: unknown;
   onChange: (value: unknown) => void;
   /** Set several inputs at once (one undo step). */
@@ -266,7 +289,7 @@ function StaticInput({
         list={suggestions ? listId : undefined}
         defaultValue={(configValue as string | number | undefined) ?? ''}
         key={JSON.stringify(configValue)}
-        placeholder={port.typeTag === 'Float' ? '0' : port.name}
+        placeholder={port.typeTag === 'Float' ? '0' : label}
         style={{
           ...staticInputStyle,
           width: port.typeTag === 'Float' ? 70 : 140,
@@ -572,6 +595,7 @@ function Inert({
 
 function PortRow({
   port,
+  labelKind,
   side,
   portValue,
   connected,
@@ -582,6 +606,7 @@ function PortRow({
   readonly,
 }: {
   port: NodePortMeta;
+  labelKind: LabelKind;
   side: 'input' | 'output';
   nameCtx: NameCtx;
   portValue: unknown;
@@ -593,6 +618,16 @@ function PortRow({
   readonly: boolean;
 }) {
   const { t } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const label = portLabel(tn as unknown as LabelT, labelKind, port.name, side);
+  const sourceLabel = source
+    ? portLabel(
+        tn as unknown as LabelT,
+        source.kind ?? { kind: '' },
+        source.port,
+        'output'
+      )
+    : '';
   const color = typeColor(port.typeTag);
   const id = side === 'input' ? `in-${port.name}` : `out-${port.name}`;
   const isValue = port.transport === 'value';
@@ -645,7 +680,7 @@ function PortRow({
           whiteSpace: 'nowrap',
         }}
       >
-        {humanizeId(port.name)}
+        {label}
       </span>
       {hasEvent && (
         <span
@@ -672,6 +707,7 @@ function PortRow({
           <Inert readonly={readonly}>
             <StaticInput
               port={port}
+              label={label}
               configValue={configValue}
               onChange={(v) => onStaticChange(port.name, v)}
               onChangeMany={(values) =>
@@ -690,7 +726,7 @@ function PortRow({
           className="vs-signal-port-source"
           title={t('nodeCard.fedBy', {
             node: source!.node,
-            port: humanizeId(source!.port),
+            port: sourceLabel,
           })}
           style={{
             marginLeft: 'auto',
@@ -703,7 +739,7 @@ function PortRow({
             maxWidth: 160,
           }}
         >
-          ← {humanizeId(source!.port)}
+          ← {sourceLabel}
         </span>
       )}
     </div>
@@ -789,14 +825,7 @@ function PackFieldsEditor({
 const SETTINGS_SHOWN = 3;
 
 /** Node kinds whose labeled input ports are the names in `config.fields`. */
-const FIELDS_EDITOR_KINDS = new Set([
-  'pack_event',
-  'set_data',
-  'overlive_send_chat',
-  'text_format',
-  'format_number',
-  'format_record',
-]);
+const FIELDS_EDITOR_KINDS = USER_NAMED_INPUT_KINDS;
 
 export function SignalNodeCard({
   data,
@@ -818,7 +847,11 @@ export function SignalNodeCard({
     inputSources,
     readonly,
   } = data;
+  const labelKind: LabelKind = data.labelKind ?? { kind };
   const { t, i18n } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const nameOfSetting = (key: string) =>
+    settingLabel(tn as unknown as LabelT, labelKind, key);
   const headerColor = missing ? '#6a2a2a' : (display?.color ?? '#2a2a3a');
   const label = missing
     ? t('missingKind.label', { kind })
@@ -993,6 +1026,7 @@ export function SignalNodeCard({
                 {inputPorts[i] && (
                   <PortRow
                     port={inputPorts[i]}
+                    labelKind={labelKind}
                     side="input"
                     portValue={portValues[`in:${inputPorts[i].name}`]}
                     connected={connectedSet.has(inputPorts[i].name)}
@@ -1008,6 +1042,7 @@ export function SignalNodeCard({
                 {outputPorts[i] && (
                   <PortRow
                     port={outputPorts[i]}
+                    labelKind={labelKind}
                     side="output"
                     portValue={portValues[`out:${outputPorts[i].name}`]}
                     connected={false}
@@ -1034,13 +1069,13 @@ export function SignalNodeCard({
       {configEntries.length > 0 && (
         <div style={{ borderTop: '1px solid #2a2a4a', padding: '4px 0' }}>
           {configEntries.slice(0, SETTINGS_SHOWN).map(([k, v]) => (
-            <ConfigRow key={k} name={k} value={v} />
+            <ConfigRow key={k} name={k} label={nameOfSetting(k)} value={v} />
           ))}
           {configEntries.length > SETTINGS_SHOWN && (
             <div
               title={configEntries
                 .slice(SETTINGS_SHOWN)
-                .map(([k]) => humanizeId(k))
+                .map(([k]) => nameOfSetting(k))
                 .join(', ')}
               style={{ fontSize: 9, color: '#555', padding: '1px 10px' }}
             >

@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { useEditorStore } from '../../../store/editorStore';
 import { commitGraphEdgeDelete } from '../../../mesh/logicWrites';
 import { HelpButton } from '../../../help/HelpButton';
-import { humanizeId } from './portLabel';
+import { portLabel, type LabelT } from './portLabel';
 
 /** The wire selected on the graph canvas, in the side panel: which output
  *  feeds which input, and Remove (Delete / Backspace on the canvas do the
@@ -11,13 +11,19 @@ import { humanizeId } from './portLabel';
 export function GraphWireProperties() {
   const { t } = useTranslation('signalGraph');
   const wire = useEditorStore((s) => s.selectedGraphWire);
+  const { t: tn } = useTranslation('signalNodes');
   const setWire = useEditorStore((s) => s.setSelectedGraphWire);
   if (!wire) return null;
-  const end = (label: string, port: string) => (
+  const end = (label: string, port: string, side: 'input' | 'output') => (
     <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
       <span style={{ color: '#ddd', fontWeight: 600 }}>{label}</span>
       <span title={port} style={{ color: '#999', fontSize: 11 }}>
-        {humanizeId(port)}
+        {portLabel(
+          tn as unknown as LabelT,
+          (side === 'output' ? wire.fromKind : wire.toKind) ?? { kind: '' },
+          port,
+          side
+        )}
       </span>
     </div>
   );
@@ -39,11 +45,11 @@ export function GraphWireProperties() {
       </div>
       <div style={{ fontSize: 12, display: 'grid', gap: 4 }}>
         <div style={{ color: '#666', fontSize: 10 }}>{t('wire.from')}</div>
-        {end(wire.fromLabel, wire.edge.fromPort)}
+        {end(wire.fromLabel, wire.edge.fromPort, 'output')}
         <div style={{ color: '#666', fontSize: 10, marginTop: 4 }}>
           {t('wire.to')}
         </div>
-        {end(wire.toLabel, wire.edge.toPort)}
+        {end(wire.toLabel, wire.edge.toPort, 'input')}
       </div>
       {wire.writable ? (
         <>

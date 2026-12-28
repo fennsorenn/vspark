@@ -207,6 +207,7 @@ function buildNodes(
         port: e.fromPort,
         node:
           (srcKind && kindMap.get(srcKind)?.display?.label) ?? srcKind ?? '',
+        kind: (srcKind && kindMap.get(srcKind)) || { kind: srcKind ?? '' },
       };
     inputSources.set(e.toNodeId, sources);
   }
@@ -239,6 +240,7 @@ function buildNodes(
         graphId,
         kind: n.kind,
         display: meta?.display,
+        labelKind: meta ?? { kind: n.kind },
         missing: !meta,
         inputPorts: resolved.inputPorts.map(resolvedToPortMeta),
         outputPorts: resolved.outputPorts.map(resolvedToPortMeta),
@@ -908,6 +910,12 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       const d = n?.data as Partial<SignalNodeData> | undefined;
       return d?.display?.label ?? d?.kind ?? id;
     };
+    const kindOf = (id: string) => {
+      const d = nodes.find((x) => x.id === id)?.data as
+        | Partial<SignalNodeData>
+        | undefined;
+      return d?.labelKind ?? { kind: d?.kind ?? '' };
+    };
     setSelectedGraphWire({
       graphId,
       edge: {
@@ -918,6 +926,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       },
       fromLabel: labelOf(e.fromNodeId),
       toLabel: labelOf(e.toNodeId),
+      fromKind: kindOf(e.fromNodeId),
+      toKind: kindOf(e.toNodeId),
       writable,
     });
     // Labels only matter when the selection changes.
