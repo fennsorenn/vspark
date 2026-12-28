@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import { rehypeHeadingIds } from './rehypeHeadingIds';
-import { getDocMarkdown, listDocTopics } from './docs';
+import { getDocMarkdown, listDocTopics, resolveAnchor } from './docs';
 
 interface Props {
   topic: string | null;
@@ -38,7 +38,9 @@ export function DocViewer({ topic, anchor, onNavigate, variant = 'window' }: Pro
     if (anchor) {
       // Defer one frame so react-markdown has committed the heading ids.
       const id = requestAnimationFrame(() => {
-        const el = container.querySelector(`#${CSS.escape(anchor)}`);
+        const el = container.querySelector(
+          `#${CSS.escape(resolveAnchor(topic, anchor))}`
+        );
         if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         else container.scrollTo({ top: 0 });
       });

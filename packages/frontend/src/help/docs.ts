@@ -139,3 +139,16 @@ export function registerDocTopic(topic: string, lng: string, markdown: string): 
 export function docExists(topic: string): boolean {
   return docs.has(topic);
 }
+
+/** Old section anchors that were merged into another section, per topic.
+ *  Links and HelpButtons that still use the old anchor land on its new
+ *  section. */
+const ANCHOR_ALIASES: Record<string, Record<string, string>> = {
+  // B4: "Connected members" merged into "Contacts".
+  multiplayer: { connected: 'contacts' },
+};
+
+/** The anchor to scroll to for `anchor` on `topic`, following aliases. */
+export function resolveAnchor(topic: string | null, anchor: string): string {
+  return (topic && ANCHOR_ALIASES[topic]?.[anchor]) || anchor;
+}

@@ -15,6 +15,24 @@ one, or turn multiplayer off entirely. The actual avatar/pose data flows
 **peer-to-peer** between the two servers; the rendezvous only helps them find
 each other.
 
+## The window at a glance {#window}
+
+From top to bottom:
+
+- The **status line** says whether you can connect: **Ready to connect** once
+  your server has reached the rendezvous, **Connecting…** while it tries, and
+  **Offline** when it can't reach it. **Share…** on the right shares what you
+  have selected (see [Sharing objects](#sharing)).
+- **Your name (this project)** is the name others see you as.
+- **Incoming requests** appear only while someone is waiting for you.
+- **Pair with someone**, **Contacts**, **Shared by you** and **Advanced** are
+  sections you can fold and unfold by clicking their headers; vspark remembers
+  which ones you left open. **Pair with someone** opens by itself while you have
+  no contacts yet.
+- **Advanced · direct connections** is for troubleshooting: how many servers
+  your server has a direct link with (**Direct mesh**), and the raw state of the
+  link to the rendezvous.
+
 ## Your server ID {#identity}
 
 Each server has a permanent **ID** (a cryptographic fingerprint). It's how
@@ -22,14 +40,21 @@ contacts recognise you even when your IP changes. You don't have to handle it
 yourself: pairing exchanges the IDs, and the Multiplayer window shows people by their
 name.
 
-## Pairing {#pairing}
+## Pair with someone {#pairing}
 
 You only pair **once** with each person; after that you reconnect with no code.
+One of you creates a code and sends it to the other, who enters it:
 
-- **Create code** → a short one-time code. Send it to the other person.
-- **Enter pairing code** → paste a code someone gave you and **Join**.
+- **Create code** → a short one-time code. **Copy** puts it on the clipboard
+  (it briefly shows ✓); send it to the other person, for example in a chat.
+- **Enter a code from someone…** → paste the code you were sent and click
+  **Join**. When it works, the window says **✓ Paired with *name***.
 
-Either way, both servers save each other as **contacts**.
+Either way, both servers save each other as **contacts**. A code works only
+once, and only for a short while. If joining fails, the reason shows right
+under the code field: **Pairing code not found or expired** means the code was
+mistyped, already used or too old (ask for a new one); if the person who made
+the code is offline, ask them to open vspark and try again.
 
 ## Opening vspark on another device {#device-code}
 
@@ -71,17 +96,20 @@ manually clears that trust, so they're prompted again next time.
 
 ## Contacts {#contacts}
 
-Your saved contacts. **Connect** opens a live link; the person then shows
-under **Connected** (above the contacts), with a green dot and **Disconnect** to close the
-link again. **✕** removes the contact entirely after you confirm **Unpair?**
-(you'll need to pair again to reconnect).
+Everyone you have paired with, in one list: the people you are connected with
+first (**· online**, with a green dot), then the others (**· offline**, with a
+hollow dot).
 
-## Connected members {#connected}
+- **Connect** opens a live link with an offline contact.
+- **Disconnect** closes the live link again; the contact stays in the list.
+- **✕** removes an offline contact entirely after you confirm **Unpair?**
+  (you'll need to pair again to reconnect).
 
-Everyone you currently have a live link with appears under **Connected**. Expand
-a member's **Shared with you** section to see the objects and scenes they share
-with you. The list comes from what they shared with your server, so it is
-there as soon as they are connected and shows what they share now.
+For someone online, expand their **Shared with you** section to see the
+objects and scenes they share with you. The list comes from what they shared
+with your server, so it is there as soon as you are connected and shows what
+they share now. If your vspark versions differ, a warning shows under their
+name (see [Versions](#versions)).
 
 ## Sharing objects {#sharing}
 
@@ -89,8 +117,13 @@ Sharing has two sides:
 
 - **Offer an object** — right-click any object in the scene tree and pick
   **Share with**, then choose a connected member (or **Everyone connected**). A
-  check mark shows who it's currently shared with; click again to revoke. You can
-  also right-click a **scene** row to share the whole scene the same way.
+  check mark shows who it's currently shared with. You can also right-click a
+  **scene** row to share the whole scene the same way. To stop sharing, use
+  **Unshare** under **Shared by you** in the Multiplayer window.
+- **Share… in the Multiplayer window** opens the same choice for what you have
+  selected in the scene tree: one object, or several at once. With nothing
+  selected, it shares the scene you have open. It is greyed out while nobody
+  is connected, and for objects someone else shared with you.
 - **Place a shared object** — open a connected member's **Shared with you** list
   and hit **Place**. A 📡 **container** appears in your active scene holding
   their object; it follows their live edits. **Remove** takes it back out.

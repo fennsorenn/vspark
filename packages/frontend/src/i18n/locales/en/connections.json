@@ -30,8 +30,6 @@
     "reject": "Reject"
   },
   "connected": {
-    "label": "Connected",
-    "empty": "No one connected.",
     "versionMismatch": "Different vspark version — nothing is shared until one of you updates.",
     "versionMismatchHelp": "Why versions have to match"
   },
@@ -66,24 +64,53 @@
     "confirm": "Connect"
   },
   "pairingPeer": {
-    "label": "Pairing",
+    "label": "Pair with someone",
     "create": "Create code",
     "copyCode": "Copy",
-    "codePlaceholder": "Enter pairing code",
-    "join": "Join"
+    "codePlaceholder": "Enter a code from someone…",
+    "join": "Join",
+    "intro": "One of you creates a code and sends it to the other, who enters it here.",
+    "copyCodeTip": "Copy the pairing code",
+    "paired": "✓ Paired with {{name}}. They now appear under Contacts.",
+    "errors": {
+      "pair_invalid": "Pairing code not found or expired.",
+      "pair_creator_offline": "The person who created this code is offline right now. Ask them to open vspark and try again.",
+      "disabled": "Multiplayer is turned off on this server."
+    }
   },
   "contacts": {
     "label": "Contacts",
-    "empty": "No contacts yet — pair with someone in Pairing.",
+    "empty": "No contacts yet — pair with someone above.",
     "connect": "Connect",
     "disconnect": "Disconnect",
     "remove": "Remove contact (unpair)",
     "confirmRemove": "Unpair?",
     "connected": "Connected",
-    "disconnected": "Offline"
+    "disconnected": "Offline",
+    "online": "online",
+    "offline": "offline"
   },
   "deviceCode": {
     "label": "Device code:",
-    "tip": "Open vspark in a browser on another device with this code"
+    "tip": "Open vspark in a browser on another device with this code",
+    "onlyHere": "Only shown on the computer running vspark"
+  },
+  "statusLine": {
+    "ready": "Ready to connect",
+    "connecting": "Connecting…",
+    "offline": "Offline"
+  },
+  "share": {
+    "button": "Share…",
+    "scene": "Share the scene “{{name}}”",
+    "one": "Share “{{name}}”",
+    "many": "Share {{count}} selected objects",
+    "nobody": "No one connected. Connect to a contact first.",
+    "nothing": "Select an object or open a scene to share it.",
+    "notShareable": "This selection can’t be shared: objects shared with you stay their owner’s."
+  },
+  "advanced": {
+    "label": "Advanced · direct connections",
+    "rendezvous": "Rendezvous: {{status}}"
   }
 }
