@@ -26,6 +26,7 @@ export const useRenameStore = create<RenameState>((set) => ({
 export const renameKey = {
   logic: (id: string) => `logic:${id}`,
   scene: (id: string) => `scene:${id}`,
+  layer: (id: string) => `layer:${id}`,
 };
 
 /** Start editing a name from outside its row (menu entry, F2). */

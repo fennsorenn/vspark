@@ -367,3 +367,19 @@ export function selectionMovableAt(
   if (layerShownNow(layer, byId)) return true;
   return clientPointInLayerFrame(viewportRect, savedLayers, layerId, cx, cy);
 }
+
+/** The layer a click at the client-space point (cx, cy) would select, for the
+ *  canvas hover outline: the topmost shown layer there that isn't 2D-locked
+ *  (click-picking skips locked layers too, composePickCycle). */
+export function hoverLayerAt(
+  viewportRect: DOMRect,
+  savedLayers: ComposeLayerRecord[],
+  cx: number,
+  cy: number
+): string | null {
+  const byId = new Map(savedLayers.map((l) => [l.id, l] as const));
+  for (const id of layersAtClientPoint(viewportRect, savedLayers, cx, cy)) {
+    if (byId.get(id)?.config.locked !== true) return id;
+  }
+  return null;
+}

@@ -20,7 +20,43 @@ Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
 Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
 und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
 
-Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen.
+Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen
+(oder öffne **Szeneneinstellungen** in der Vorschau-Werkzeugleiste).
+
+## Die Vorschau-Werkzeugleiste {#canvas-view}
+
+Die Leiste über der Vorschau ist immer da, egal was ausgewählt ist:
+
+- Der **Name** der Szene, ihre **Auflösung** (zum Beispiel **1920 × 1080**) und
+  wie viele Ebenen sie hat. Ein Klick auf die Auflösung öffnet die
+  Szeneneinstellungen.
+- **Szeneneinstellungen** — Name, Auflösung, OBS-Fensteraufnahme, Zu OBS
+  hinzufügen und Vorschauhintergrund der Szene, in einem Feld unter der
+  Schaltfläche. Deine Ebenenauswahl bleibt dabei erhalten.
+- **Zu OBS hinzufügen** — fügt diese Szene in OBS ein (siehe
+  [Zu OBS hinzufügen](#add-to-obs)).
+- **Einrasten** und **An Knochen anheften** — schalten das
+  [Einrasten](#positioning) und den [Anheften-Modus](#attach-bone) ein und
+  aus. Eine hervorgehobene Schaltfläche ist eingeschaltet.
+- **−**, die Zoomstufe, **+** und **Einpassen** — zoomen die Vorschau.
+  **Einpassen** zeigt die ganze Fläche und folgt der Größe des Bereichs; die
+  Zoomstufe ist die echte Größe, **100 %** heißt also ein Pixel der Fläche
+  pro Bildschirmpixel (ein Klick auf die Prozentzahl springt dorthin). Ein
+  selbst gewählter Zoom bleibt gleich, wenn sich die Größe des Bereichs
+  ändert. Beim Wechsel zu einer anderen Szene gilt wieder **Einpassen**.
+- **↗ Viewer** — öffnet in einem neuen Tab, was deine Zuschauer sehen (dieselbe
+  Seite, die OBS zeigt). Das **↗** an der Szenenzeile im Baum macht dasselbe.
+
+Mit der Maus über der Vorschau:
+
+- **Alt + Scrollen** zoomt um den Mauszeiger herum hinein oder heraus.
+- Halte die **Leertaste** und ziehe, oder ziehe mit der **mittleren
+  Maustaste**, um die Fläche zu verschieben.
+- Die Ebene, die ein Klick auswählen würde, bekommt einen dünnen Rahmen, und
+  über der ausgewählten Ebene wird der Mauszeiger zum Verschieben-Zeiger.
+
+Zoom und Position gelten nur für dich beim Bearbeiten; die Ausgabe ändern sie
+nicht.
 
 In einer Szenenzeile fügt **+** eine Ebene hinzu (es öffnet die Palette
 Erstellen), das Pfeilsymbol öffnet den Broadcast-Viewer der Szene, und **⋯**
@@ -52,7 +88,10 @@ Arten:
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
-Namen.
+Namen oder wähle **Umbenennen…** in ihrem Rechtsklick-Menü (oder drücke **F2**,
+während die Ebene ausgewählt ist): Der Name wird direkt in ihrer Zeile zu einem
+Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
+behält den alten.
 
 Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
 Kameraansicht mit ihrer Kamera, bei einer eingebundenen Szene mit deren Namen,
@@ -88,6 +127,39 @@ Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
 stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
 der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
 Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
+
+## Das Ebenenmenü {#layer-menu}
+
+Ein Rechtsklick auf eine Ebene — auf ihre Zeile im Baum **oder** auf die Ebene
+selbst in der Vorschau — öffnet ihr Menü. An beiden Stellen ist es dasselbe
+Menü. In der Vorschau gehört es zur vordersten Ebene unter dem Mauszeiger, die
+ein Klick auswählen könnte (gesperrte Ebenen werden wie beim Klick
+übersprungen), und diese Ebene wird ausgewählt. Über den 3D-Objekten einer
+Kameraansicht ist es das Menü der Kameraansicht-Ebene. Über einer leeren
+Stelle der Leinwand öffnet sich nichts.
+
+- **Umbenennen…** (**F2**) bearbeitet den Namen in der Zeile der Ebene.
+- **Ebene kopieren**, **Ebene duplizieren**, **Ebene als Kind einfügen** (wenn
+  eine Ebene kopiert ist), **Logik hier einfügen** (wenn Logik kopiert ist) und
+  **Widget auflösen** (bei einem Widget).
+- **In den Vordergrund** (**Strg++**) und **In den Hintergrund** (**Strg+Ü**)
+  setzen die Ebene an den Anfang bzw. das Ende ihrer Ebene (siehe
+  [Reihenfolge der Ebenen](#ordering)).
+- **Rahmen** wählt einen Rahmen-Look, **Rahmen entfernen** nimmt ihn ab (siehe
+  [Rahmen an Elementen](#element-frames)).
+- **Sperren** / **Entsperren**, **3D sperren** / **3D entsperren**
+  (Kameraansichten) und **Ausblenden** / **Einblenden** tun dasselbe wie die
+  Schaltflächen Schloss, 3D und Auge in der Zeile. Eine Ebene, die du in der
+  Vorschau sperrst, reagiert dort sofort nicht mehr auf Klicks; wähle sie im
+  Baum aus, um sie zu entsperren.
+- **In 3D senden** (siehe unten) und **Löschen**.
+
+Sind mehrere Ebenen ausgewählt, öffnet ein Rechtsklick auf eine von ihnen das
+Menü der ganzen Auswahl: **N Ebenen kopieren**, **N Ebenen duplizieren**,
+**Anordnen** (siehe [Ebenen anordnen](#arrange)), **Sperren**, **3D sperren**,
+**Ausblenden** und **N Ebenen löschen**. Sperren und Ausblenden wirken auf alle:
+Sind schon alle gesperrt (oder ausgeblendet), werden alle entsperrt
+(eingeblendet), sonst werden alle gesperrt (ausgeblendet).
 
 ## Mehrere Ebenen auswählen {#select-layers}
 
@@ -169,7 +241,11 @@ Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens ei
 Die Schaltflächen unter **Stapelreihenfolge** in den Eigenschaften einer Ebene
 tun dasselbe ohne Ziehen: **Ganz vorne** und **Ganz hinten** setzen sie an den
 Anfang bzw. das Ende ihrer Ebene, **Nach vorne** und **Nach hinten** um einen
-Schritt.
+Schritt. **In den Vordergrund** und **In den Hintergrund** im
+[Ebenenmenü](#layer-menu) tun dasselbe wie Ganz vorne und Ganz hinten, ebenso
+**Strg++** und **Strg+Ü** (**⌘** auf dem Mac), wenn eine Ebene ausgewählt ist.
+Diese Tasten richten sich nach der Lage der Taste, nicht nach dem Zeichen, das
+sie tippt: Auf einer US-Tastatur sind es **Strg+]** und **Strg+[**.
 
 Die 3D-Szene ist kein fester Hintergrund: Sie kommt über eine
 **Kameraansicht**-Ebene in die Ausgabe, die sich wie jede andere Ebene
@@ -208,12 +284,16 @@ Sie rastet auch an den anderen Ebenen auf derselben Stufe ein (in derselben
 Gruppe oder an den anderen Ebenen der obersten Stufe): Deren Kanten und Mitten
 richten sich mit deinen aus. Ausgeblendete Ebenen zählen nicht; eine gedrehte
 Ebene zählt mit dem Rahmen um sie herum. Halte beim Ziehen **Alt** gedrückt, um frei ohne Einrasten zu verschieben, oder
-schalte das Einrasten mit der Magnet-Schaltfläche in der Compose-Symbolleiste
-(oben rechts) ganz aus.
+schalte das Einrasten mit der Schaltfläche **Einrasten** in der
+Vorschau-Werkzeugleiste ganz aus.
 
 Du kannst eine Ebene in 2D sperren, damit sie in der Vorschau nicht versehentlich
 verschoben wird, oder die 3D-Interaktion sperren, falls sie den 3D-Viewport
-überlappt.
+überlappt. Eine gesperrte Ebene sieht in der Vorschau genau so aus, wie deine
+Zuschauer sie sehen: Klicks gehen durch sie hindurch, und selbst wenn du sie im
+Baum auswählst, bekommt sie keinen Rahmen und keine Griffe (das Schloss zeigt
+die Ebenenliste). So kannst du alles wegsperren, was du im Livebetrieb nicht
+anfassen musst.
 
 ### Tasten beim Platzieren von Ebenen {#layer-keys}
 
@@ -225,6 +305,10 @@ verschoben wird, oder die 3D-Interaktion sperren, falls sie den 3D-Viewport
   beim Drehen in 15°-Schritten zu drehen.
 - **Esc** während des Ziehens, Skalierens oder Drehens bricht ab: Die Ebene
   kehrt an ihren Platz zurück.
+- **Strg++** setzt die ausgewählte Ebene nach ganz vorne in ihrer Ebene,
+  **Strg+Ü** nach ganz hinten (auf einer US-Tastatur **Strg+]** und
+  **Strg+[**).
+- **F2** benennt die ausgewählte Ebene in ihrer Zeile um.
 
 Wenn eine Bild- oder Videoebene eine **Kameraansicht**-Ebene überlappt, bietet ein
 Rechtsklick darauf (in der Ebenenliste **oder** in der Vorschau) **In 3D senden**:
@@ -257,8 +341,8 @@ auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu verlasse
 ## An einen Knochen anheften {#attach-bone}
 
 Innerhalb einer **Kameraansicht**-Ebene kannst du die dort gezeigten 3D-Objekte
-ziehen. Aktiviere den **Anheften-Modus** über die Knochen-Schaltfläche neben dem
-Einrasten-Umschalter in der Compose-Werkzeugleiste (oder halte beim Ziehen die
+ziehen. Aktiviere den **Anheften-Modus** über die Schaltfläche **An Knochen anheften**
+neben **Einrasten** in der Vorschau-Werkzeugleiste (oder halte beim Ziehen die
 **Umschalttaste**), ziehe dann ein Objekt auf ein Modell und lasse es über dem
 gewünschten Körperteil los. Das Objekt bindet sich an den Knochen, der diesen Teil
 steuert — den mit dem stärksten Einfluss dort — lege es also auf eine Hand, folgt es
@@ -460,9 +544,10 @@ nicht in jeder Szene brauchst.
 
 ## Zu OBS hinzufügen {#add-to-obs}
 
-Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der Link **OBS-Verbindung einrichten** öffnet sie), können die
-Einstellungen der Compose-Szene die Szene für dich in OBS einfügen — ohne Links
-zu kopieren oder Fenster von Hand auszuwählen.
+Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der Link **OBS-Verbindung einrichten** öffnet sie), fügt die
+Schaltfläche **Zu OBS hinzufügen** in der Vorschau-Werkzeugleiste (oder derselbe
+Abschnitt in den Einstellungen der Compose-Szene) die Szene für dich in OBS
+ein — ohne Links zu kopieren oder Fenster von Hand auszuwählen.
 
 Schneller geht es über die [Ausgabe-Schaltfläche](topic:obs#output-button) in
 der oberen Leiste: Sie hat für jede Compose-Szene ein **Zu OBS hinzufügen**,

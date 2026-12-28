@@ -212,8 +212,8 @@ Click outside the picker or press Escape to close it.
   to type a value.
 - In the lists of the editor (objects, layers, files, presets, actions,
   looks, logic), **Delete** or **Backspace** removes the selected entries.
-- **F2** renames the selected scene (Stage tab) or the open logic graph
-  (Logic tab) right in its row.
+- **F2** renames the selected scene (Stage tab), the selected layer (Compose
+  tab) or the open logic graph (Logic tab) right in its row.
 
 With the mouse, in the lists of the editor:
 

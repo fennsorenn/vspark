@@ -18,7 +18,7 @@ import { LAYER_SECTION_CLASS } from './composeLayerSections';
 import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
+import { orderKeyAt, siblingsInPaintOrder } from './composeOrder';
 import { previewLayerPath } from '../../mesh/layerWrites';
 import {
   commitLayerPatch,
@@ -178,26 +178,12 @@ export function ComposeLayerProperties({
   // Stack order. Drag-and-drop in the compose tree is the primary way to
   // reorder; these buttons are the precision path. Paint order is ascending
   // orderKey, so index 0 is the BACK and the last index is the front.
-  const siblings = composeLayers
-    .filter(
-      (l) =>
-        l.rootComposeSceneId === layer.rootComposeSceneId &&
-        (l.parentId ?? null) === (layer.parentId ?? null)
-    )
-    .sort(compareByOrder);
+  const siblings = siblingsInPaintOrder(layer, composeLayers);
   const orderIdx = siblings.findIndex((l) => l.id === layer.id);
 
   /** Re-key this layer so it sits at `target` in the back→front sequence. */
-  const moveTo = (target: number) => {
-    const rest = siblings.filter((l) => l.id !== layer.id);
-    const clamped = Math.max(0, Math.min(target, rest.length));
-    commit({
-      orderKey: keyBetween(
-        rest[clamped - 1]?.orderKey ?? null,
-        rest[clamped]?.orderKey ?? null
-      ),
-    });
-  };
+  const moveTo = (target: number) =>
+    commit({ orderKey: orderKeyAt(siblings, layer.id, target) });
 
   // Mirror the 3D media nodes' "Pick…" affordance: jump to + flash the matching
   // bottom-dock asset tab, where the asset's "Apply to <layer>" button sets the

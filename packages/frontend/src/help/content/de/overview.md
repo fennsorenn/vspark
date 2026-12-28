@@ -241,8 +241,9 @@ Ein Klick neben die Farbauswahl oder Escape schließt sie.
 - In den Listen des Editors (Objekte, Ebenen, Dateien, Vorlagen, Aktionen,
   Designs, Logik) entfernen **Entf** oder die **Rücktaste** die ausgewählten
   Einträge.
-- **F2** benennt die ausgewählte Szene (Tab **Bühne**) oder den geöffneten
-  Logikgraphen (Tab **Logik**) direkt in seiner Zeile um.
+- **F2** benennt die ausgewählte Szene (Tab **Bühne**), die ausgewählte Ebene
+  (Tab **Komposition**) oder den geöffneten Logikgraphen (Tab **Logik**) direkt in
+  seiner Zeile um.
 
 Mit der Maus, in den Listen des Editors:
 

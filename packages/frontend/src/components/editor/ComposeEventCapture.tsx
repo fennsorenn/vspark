@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useTranslation } from 'react-i18next';
+import { createPortal } from 'react-dom';
 import {
   useEditorStore,
   type ComposeLayerRecord,
@@ -14,14 +14,16 @@ import {
 import {
   composeViewportRect,
   composeStageScale,
+  clientPointInLayerFrame,
+  hoverLayerAt,
   layersAtClientPoint,
   layerParentFrame,
+  layerShownNow,
   selectionMovableAt,
 } from './composeHitTest';
 import type { ComposeFrame } from './composeLayerInteractions';
-import { ContextMenu, type ContextMenuItem } from './ContextMenu';
-import { arrangeMenu } from './composeArrange';
-import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
+import { ContextMenu } from './ContextMenu';
+import { useComposeLayerMenu } from './composeLayerMenu';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
 import { useComposeKeys } from './composeKeys';
@@ -31,6 +33,9 @@ const DRAG_THRESHOLD_PX = 3;
 interface ComposeEventCaptureProps {
   /** The viewport container. The capture div fills its bounds. */
   viewportRef: RefObject<HTMLDivElement>;
+  /** The layer under the pointer while no button is pressed (null when none,
+   *  or while dragging), for the hover outline. */
+  onHover?: (layerId: string | null) => void;
 }
 
 /** A single full-viewport invisible div that captures every pointer and wheel
@@ -51,59 +56,89 @@ interface ComposeEventCaptureProps {
  *  below the selection chrome (which has its own precise handles for resize/
  *  rotate). The chrome's drag body is no longer needed for moves — drags from
  *  the capture overlay handle that. */
-export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
-  const { t } = useTranslation('compose');
+export function ComposeEventCapture({
+  viewportRef,
+  onHover,
+}: ComposeEventCaptureProps) {
   const captureRef = useRef<HTMLDivElement>(null);
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
+  // 'move' over the selected layer's body, where a drag moves it.
+  const [cursor, setCursor] = useState<'default' | 'move'>('default');
   // Arrow nudges the selected layers, Escape clears the selection.
   useComposeKeys(parentFrameFor);
-  // Or, with several layers selected and one of them under the cursor, the
-  // Arrange menu for the selection (`layerId` null, `ids` the selection).
+  // The layer menu (composeLayerMenu.ts), the same as the layer's tree row:
+  // for `layerId`, or for the selection when several layers are selected and
+  // `layerId` is one of them.
+  const menuFor = useComposeLayerMenu();
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    layerId: string | null;
-    ids: string[];
+    layerId: string;
   } | null>(null);
 
-  // Right-click a layer in the stage: offer "Send to 3D" for an image/video
-  // layer that overlaps a camera_view (same action as the compose tree row).
+  // Right-click on the stage never shows the browser's menu. Over a layer
+  // (the topmost a click could pick: locked layers are skipped, as by a left
+  // click) it opens that layer's menu, selecting it first unless it is
+  // already selected; over a camera view's 3D objects that is the camera
+  // view's menu (decision 37). Several layers selected and one of them under
+  // the pointer: the selection's menu. Over empty stage, nothing.
   const onContextMenu = (e: React.MouseEvent) => {
-    const store = useEditorStore.getState();
-    const rect = composeViewportRect.current?.();
-    if (!rect) return;
-    const layers = composeLayersNow().filter(
-      (l) => l.rootComposeSceneId === store.activeComposeSceneId
-    );
-    const ids = layersAtClientPoint(rect, layers, e.clientX, e.clientY);
-    // Several layers selected and one of them under the cursor: the menu
-    // acts on the selection (Arrange).
-    const selected = store.selections.compose_layer?.ids ?? [];
-    if (selected.length > 1 && ids.some((id) => selected.includes(id))) {
-      e.preventDefault();
-      setCtxMenu({ x: e.clientX, y: e.clientY, layerId: null, ids: selected });
-      return;
-    }
-    let target: ComposeLayerRecord | null = null;
-    for (const id of ids) {
-      const l = layers.find((x) => x.id === id);
-      if (l && (l.kind === 'image' || l.kind === 'video') && canSendTo3D(l)) {
-        target = l;
-        break;
-      }
-    }
-    if (!target) return;
     e.preventDefault();
-    store.selectComposeLayer(target.id);
-    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.id, ids: [] });
+    const target = contextMenuTarget(e.clientX, e.clientY);
+    if (!target) return;
+    const store = useEditorStore.getState();
+    if (!target.inSelection) {
+      store.select('compose_layer', target.layerId, 'replace');
+      store.selectNode(null);
+    }
+    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.layerId });
   };
 
   useEffect(() => {
     const el = captureRef.current;
     if (!el) return;
 
+    // Hover: the layer a click would pick gets an outline, and the cursor
+    // says 'move' over the selected layer. Hit-tested once per frame.
+    let hoverFrame = 0;
+    let lastHover: string | null = null;
+    let lastCursor: 'default' | 'move' = 'default';
+    const setHover = (id: string | null, cur: 'default' | 'move') => {
+      if (id !== lastHover) {
+        lastHover = id;
+        onHoverRef.current?.(id);
+      }
+      if (cur !== lastCursor) {
+        lastCursor = cur;
+        setCursor(cur);
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) {
+        cancelAnimationFrame(hoverFrame);
+        hoverFrame = 0;
+        setHover(null, lastCursor);
+        return;
+      }
+      const { clientX, clientY } = e;
+      if (hoverFrame) cancelAnimationFrame(hoverFrame);
+      hoverFrame = requestAnimationFrame(() => {
+        hoverFrame = 0;
+        const h = hoverAt(clientX, clientY);
+        setHover(h.layerId, h.cursor);
+      });
+    };
+    const onPointerLeave = () => {
+      cancelAnimationFrame(hoverFrame);
+      hoverFrame = 0;
+      setHover(null, 'default');
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      setHover(null, lastCursor);
       const start = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
       let dragging = false;
 
@@ -132,6 +167,8 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     };
 
     const onWheel = (ev: WheelEvent) => {
+      // Alt+wheel zooms the canvas (ComposeView).
+      if (ev.altKey) return;
       const store = useEditorStore.getState();
       if (!store.selectedNodeId) return;
       // Don't dolly through a camera_view whose 3D interaction is locked.
@@ -152,10 +189,16 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     };
 
     el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerleave', onPointerLeave);
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
+      cancelAnimationFrame(hoverFrame);
       el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerleave', onPointerLeave);
       el.removeEventListener('wheel', onWheel);
+      if (lastHover) onHoverRef.current?.(null);
     };
   }, [viewportRef]);
 
@@ -169,32 +212,22 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
           inset: 0,
           zIndex: 50,
           background: 'transparent',
-          cursor: 'default',
+          cursor,
         }}
       />
-      {ctxMenu && (
-        <ContextMenu
-          x={ctxMenu.x}
-          y={ctxMenu.y}
-          onClose={() => setCtxMenu(null)}
-          items={
-            ctxMenu.layerId === null
-              ? [arrangeMenu(t, ctxMenu.ids)]
-              : ([
-                  {
-                    kind: 'item',
-                    label: t('tree.ctx.sendTo3d'),
-                    onClick: () => {
-                      const layer = composeLayersNow().find(
-                        (l) => l.id === ctxMenu.layerId
-                      );
-                      if (layer) void sendComposeLayerTo3D(layer);
-                    },
-                  },
-                ] as ContextMenuItem[])
-          }
-        />
-      )}
+      {/* Rendered into <body>: the stage is CSS-scaled for the zoom, and a
+          fixed-position menu inside a transformed element would be placed
+          and scaled relative to it. */}
+      {ctxMenu &&
+        createPortal(
+          <ContextMenu
+            x={ctxMenu.x}
+            y={ctxMenu.y}
+            onClose={() => setCtxMenu(null)}
+            items={menuFor(ctxMenu.layerId)}
+          />,
+          document.body
+        )}
     </>
   );
 }
@@ -312,6 +345,32 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   }
 }
 
+/** What the pointer at (x, y) hovers: the layer a click would pick, and the
+ *  cursor — 'move' over the body of the selected layer (shown and not
+ *  locked), where a drag moves it. */
+function hoverAt(
+  x: number,
+  y: number
+): { layerId: string | null; cursor: 'default' | 'move' } {
+  const rect = composeViewportRect.current?.();
+  if (!rect) return { layerId: null, cursor: 'default' };
+  const store = useEditorStore.getState();
+  const all = composeLayersNow();
+  const layers = all.filter(
+    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+  );
+  const layerId = hoverLayerAt(rect, layers, x, y);
+  const selId = store.selectedComposeLayerId;
+  const sel = selId ? layers.find((l) => l.id === selId) : undefined;
+  const byId = new Map(all.map((l) => [l.id, l] as const));
+  const overSelected =
+    !!sel &&
+    sel.config.locked !== true &&
+    layerShownNow(sel, byId) &&
+    clientPointInLayerFrame(rect, layers, sel.id, x, y);
+  return { layerId, cursor: overSelected ? 'move' : 'default' };
+}
+
 /** {@link selectionMovableAt} for the live viewport. */
 function movableFrom(layerId: string, x: number, y: number): boolean {
   const rect = composeViewportRect.current?.();
@@ -328,4 +387,33 @@ function layerUnderCursor(x: number, y: number): string | null {
   );
   const ids = layersAtClientPoint(rect, visible, x, y);
   return ids[0] ?? null;
+}
+
+/** Which layer a right-click at (x, y) opens the menu for: the topmost layer
+ *  a click could pick there (not locked), or — with several layers selected
+ *  and one of them under the pointer — that selected one, so the menu acts
+ *  on the selection. Null over empty stage. */
+export function contextMenuTarget(
+  x: number,
+  y: number
+): { layerId: string; inSelection: boolean } | null {
+  const rect = composeViewportRect.current?.();
+  if (!rect) return null;
+  const store = useEditorStore.getState();
+  const layers = composeLayersNow().filter(
+    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+  );
+  const ids = layersAtClientPoint(rect, layers, x, y);
+  const selected = store.selections.compose_layer?.ids ?? [];
+  if (selected.length > 1) {
+    const hit = ids.find((id) => selected.includes(id));
+    if (hit) return { layerId: hit, inSelection: true };
+  }
+  const byId = new Map(layers.map((l) => [l.id, l] as const));
+  const top = ids.find((id) => byId.get(id)?.config.locked !== true);
+  if (!top) return null;
+  return {
+    layerId: top,
+    inSelection: selected.includes(top) || store.selectedComposeLayerId === top,
+  };
 }

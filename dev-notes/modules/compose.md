@@ -8,7 +8,7 @@ Status: implemented.
 
 Compose layout is **resolution-independent**. Each compose scene has a canonical pixel resolution (`composeScene.width` × `composeScene.height`, default 1920×1080 — new `compose_scene` rows default to 1920×1080 in `routes/compose-layers.ts`). Layer `x/y/width/height` are authored in that canonical pixel space, so the editor preview and the streamed viewer render identically regardless of window size.
 
-`ComposeView` renders all layers into a fixed-size **stage** (`ComposeStage`, exported from `ComposeView.tsx`) whose intrinsic size is the canonical resolution; a `ResizeObserver` measures the container and the stage is CSS `transform: scale()` letterbox-fit (centered, aspect-preserving) into it. `ViewerPage` compose mode renders through the same `ComposeStage`. Helpers exported from `ComposeView.tsx`: `ComposeStage`, `composeSceneResolution(scene)` (falls back to the defaults for missing/zero dims), `DEFAULT_COMPOSE_WIDTH` / `DEFAULT_COMPOSE_HEIGHT`. The compose header shows a **read-only** `W×H` display; the resolution is edited in the compose-scene settings panel (see "Compose-scene settings panel" below).
+`ComposeView` renders all layers into a fixed-size **stage** (`ComposeStage`, exported from `ComposeView.tsx`) whose intrinsic size is the canonical resolution; a `ResizeObserver` measures the container and the stage is CSS `transform: scale()` letterbox-fit (centered, aspect-preserving) into it. `ViewerPage` compose mode renders through the same `ComposeStage`. Helpers exported from `ComposeView.tsx`: `ComposeStage`, `composeSceneResolution(scene)` (falls back to the defaults for missing/zero dims), `DEFAULT_COMPOSE_WIDTH` / `DEFAULT_COMPOSE_HEIGHT`. The compose toolbar shows the `W × H` as a button that opens the scene settings popover; the resolution is edited there or in the compose-scene settings panel (see "Compose-scene settings panel" and "Compose toolbar, zoom and pan" below).
 
 The letterbox area around the stage (`ComposeView`'s viewport, editor only) is drawn as **diagonal two-tone grey stripes** (`const LETTERBOX_BG` in `ComposeView.tsx`) to signal "outside the canvas".
 
@@ -17,12 +17,23 @@ The interaction layer is **scale-aware** so gestures map screen pixels back to c
 - `composeHitTest.ts` exposes a module-level `composeStageScale` getter (client→canonical scale); `layersAtClientPoint` divides the client-space rect by it before hit-testing.
 - `composeLayerInteractions.ts` `ComposeFrame` gained a `scale` field; `startDrag` / `startResize` divide screen-space pointer deltas by it.
 - `ComposeSelectionOverlay` renders **inside** the scaled stage (in canonical coords) and takes a `scale` prop to counter-scale its chrome (handle/border sizes) so handles stay a constant on-screen size.
+- The editor's scale is the **effective** scale: the fit scale, or a manual zoom (see "Compose toolbar, zoom and pan"). `ComposeView` keeps it in `scaleRef`, which `composeStageScale` returns; the stage rect from `composeViewportRect` already includes the pan offset, so hit-tests and drag conversions need no pan term.
+
+## Compose toolbar, zoom and pan
+
+`ComposeToolbar.tsx` (B9 of [the UX layout plan](../plans/ux-layout-b-bundles.md)) is the bar above the stage: the scene name, the `W × H` button (`vs-compose-resolution-button`), the layer count, **Scene settings** (`vs-compose-scene-settings`) and **Add to OBS** (`vs-compose-toolbar-add-to-obs`), the **Snap** / **Attach to bone** toggles (`vs-compose-snap-toggle` / `vs-compose-attach-toggle`, `aria-pressed`), zoom **−** / **%** / **+** / **Fit** (`vs-compose-zoom-out` / `-reset` / `-in` / `-fit`) and **↗ Viewer** (`vs-compose-open-viewer`, same target as the tree row's ↗). Styles in `composeToolbar.css`.
+
+- **Popovers.** Scene settings and the resolution button open `ComposeToolbarPopover` (portal, `role="dialog"`, joins the Escape stack, closes on an outside mouse press but not on presses inside another dialog or menu, such as a colour picker) hosting `ComposeSceneProperties`; Add to OBS opens one hosting `AddToObsSection`. **Decided** (user, 2026-12-28, plan decision 33): popovers, so the layer selection is kept. The inspector still shows `ComposeSceneProperties` when no layer is selected.
+- **Zoom / pan state** lives in `ComposeView` as React state (`zoom: number | null` — null follows the fit scale — and `pan` in screen px from the canvas centre); the stage transform is `translate(calc(-50% + pan)) scale(zoom ?? fit)`. Maths (ladder, wheel, zoom-around-point, pan clamp) is pure in `composeZoom.ts`. **Decided** (user, plan decision 34): a fixed ladder 10…200 %, click the % for 100 %, reset to Fit on scene change, not stored. A manual zoom is absolute (100 % = one canonical px per screen px), so it stays fixed when the panel resizes; Fit follows the panel.
+- **Gestures.** **Decided** (user, plan decision 35): Alt+wheel zooms around the pointer; Space+drag or a middle-mouse drag pans. `ComposeView` catches them with capture-phase listeners on the container, before `ComposeEventCapture`; Space arms only while the pointer is over the canvas and not while typing or while an Escape-stack overlay is open, and a full-canvas grab-cursor div covers the stage while it is held.
+- **Hover outline.** `ComposeEventCapture` reports the layer a click would pick (`hoverLayerAt`: topmost shown, not 2D-locked) on rAF-throttled `pointermove` with no button pressed, and sets a `move` cursor over the selected layer's body. `ComposeView` draws a thin outline (`HoverOutline`, sharing `layerCorners` with `DropHighlight`) unless the layer is selected, a drop or pan is running, or Space is held. **Decided** (plan decision 36): outline only, no name.
+- **Locked layers** draw no selection chrome: `ComposeSelectionOverlay` skips the outline, handles, rotate handle and ancestor outlines of a `config.locked` primary, and leaves locked layers of a multi-selection out of the outlines and the group box (COMP-6, user's call recorded in the board: the canvas should look as a viewer sees it).
 
 `ComposeLayerStack` and the R3F `CameraCanvas` render at canonical layout size and are CSS-scaled by the stage. The `camera_view` layer's `CameraCanvas` is **keyed on the stage size** so it remounts when the resolution changes — see "Resolution-change remount" below.
 
 ## Compose-scene settings panel
 
-Selecting a compose scene (compose tab, no layer selected) shows its settings in the right inspector via **`ComposeSceneProperties`** (exported from `ComposeLayerProperties.tsx`, wired from `PropertiesPanel.tsx` after the layer-selected branch: no `selectedComposeLayerId` → look up `activeComposeSceneId` in `composeScenes` → render `ComposeSceneProperties`). It holds:
+The same settings open from the compose toolbar's **Scene settings** popover (see above). Selecting a compose scene (compose tab, no layer selected) shows its settings in the right inspector via **`ComposeSceneProperties`** (exported from `ComposeLayerProperties.tsx`, wired from `PropertiesPanel.tsx` after the layer-selected branch: no `selectedComposeLayerId` → look up `activeComposeSceneId` in `composeScenes` → render `ComposeSceneProperties`). It holds:
 
 - **Resolution** — a `VecInput` (`vs-compose-resolution`, W×H, floor 16) persisted to the `compose_scene` row's `width`/`height` (`updateComposeSceneLocal` + `PUT /compose-layers/:id`). This replaces the two `NumInput`s that used to live in the `ComposeView` header.
 - **Preview background** — a source picker (`vs-compose-bg-mode`: transparent / color / image) writing `config.previewBg` (see below), with a color swatch (`vs-compose-bg-color`) or image-asset select (`vs-compose-bg-image`) shown per mode.
@@ -226,6 +237,8 @@ This replaces an earlier model in which each interactive element had its own han
 - **Drag with a 2D layer selected** → `startDrag` from `composeLayerInteractions`.
 - **Drag with a 3D node selected** → `composeSceneDragStarter` (viewport-plane drag).
 - **Drag with nothing selected** → run the cycle to pick the topmost slot under the cursor, then immediately start the appropriate drag.
+- **Pointer move** (no button) → hover target + cursor, reported to `ComposeView` through `onHover` (see "Compose toolbar, zoom and pan").
+- **Alt+wheel** → ignored here; `ComposeView` zooms.
 - **Wheel** → `composeSceneWheel` (perspective camera: dolly the selected 3D node along the cursor ray; orthographic camera: scale the selected node — the per-frame integration runs inside the canvas via `useFrame`).
 
 ### Hit testing
@@ -519,7 +532,7 @@ state)`; in the editor a selected layer is floored at `SELECTED_MIN_OPACITY`
 
 - [store/editorStore.ts](../../packages/frontend/src/store/editorStore.ts) — adds `composeLayers`, `composeScenes`, `activeComposeSceneId`, `leftTab` (`'scene' | 'compose' | 'graphs'`), `selectedComposeLayerId` and matching actions.
 - [components/editor/ComposeTree.tsx](../../packages/frontend/src/components/editor/ComposeTree.tsx) — left-dock tree of the active compose scene's layers, listed front-first (the 3D output appears as a `camera_view` layer row, 📷). Per-row buttons: visibility, lock, `×` delete (`vs-layer-visibility` / `vs-layer-lock` / `vs-layer-delete`) — reordering is drag-and-drop, see [Ordering](#ordering). Add menu picks layer kind. Right-click context menu uses the generic `ContextMenu.tsx` (`13f0021`); supports Copy/Paste (compose-layer preset) — see [clipboard.md](clipboard.md). Supports drag-and-drop reparent/reorder and compose-scene selection (see below).
-- [components/editor/ComposeView.tsx](../../packages/frontend/src/components/editor/ComposeView.tsx) — central viewport; renders the active compose scene into the fixed-resolution `ComposeStage` (striped `LETTERBOX_BG` around it, `previewBgStyle` on it); header shows a read-only `W×H` display. Also exports `ComposeStage` / `composeSceneResolution` / `DEFAULT_COMPOSE_WIDTH` / `DEFAULT_COMPOSE_HEIGHT` / `previewBgStyle` / `PreviewBg`, shared with `ViewerPage` and `ComposeLayerProperties`.
+- [components/editor/ComposeView.tsx](../../packages/frontend/src/components/editor/ComposeView.tsx) — central viewport; renders the active compose scene into the fixed-resolution `ComposeStage` (striped `LETTERBOX_BG` around it, `previewBgStyle` on it), owns zoom / pan state and the view gestures, and renders `ComposeToolbar` above it. Also exports `ComposeStage` / `composeSceneResolution` / `DEFAULT_COMPOSE_WIDTH` / `DEFAULT_COMPOSE_HEIGHT` / `previewBgStyle` / `PreviewBg`, shared with `ViewerPage` and `ComposeLayerProperties`.
 - [components/editor/ComposeLayerStack.tsx](../../packages/frontend/src/components/editor/ComposeLayerStack.tsx) — shared editor/viewer renderer (presentation only; no pointer handlers).
 - [components/editor/ComposeEventCapture.tsx](../../packages/frontend/src/components/editor/ComposeEventCapture.tsx) — full-viewport input overlay; owns pointer + wheel routing.
 - [components/editor/composeHitTest.ts](../../packages/frontend/src/components/editor/composeHitTest.ts) — analytical layer hit-testing + `composeViewportRect` module-level getter.
@@ -674,8 +687,7 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
 
 ## Add to OBS
 
-Status: **implemented** on branch `feature/obs-add-compose-scene` (commit c35056ca), not
-yet merged into `dev`.
+Status: **implemented** (merged into `dev`).
 
 `AddToObsSection.tsx`, rendered by `ComposeSceneProperties` after the OBS window capture
 section, adds the selected compose scene to OBS — into the current program scene or a new
@@ -683,7 +695,9 @@ OBS scene (name defaults to the compose scene name). It is enabled only while th
 `obs_connection` `server_status` document reports `connected` (`useObsConnected`). Browser
 Source by default; a Window Capture source when `config.obsWindowCapture` is on. vs- handles:
 `vs-compose-add-to-obs`, `vs-compose-add-to-obs-target`, `vs-compose-add-to-obs-name`,
-`vs-compose-add-to-obs-result`. Transport and OBS-side logic are in
+`vs-compose-add-to-obs-result`. The state and action are the `useAddToObs(scene)` hook
+(exported from `AddToObsSection.tsx`), shared with the compose toolbar's Add to OBS
+popover (and meant for the Output popover, B5). Transport and OBS-side logic are in
 [obs.md](obs.md#3-tab--obs-commands--obs_command). Help: `compose.md#add-to-obs`.
 
 ## Known Limitations / Future Work

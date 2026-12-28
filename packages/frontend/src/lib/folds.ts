@@ -144,6 +144,27 @@ function foldSetNow(name: string): ReadonlySet<string> {
   return set;
 }
 
+/** Change the remembered set `name` from outside a component (e.g. unfold
+ *  a row's ancestors before renaming it in place). */
+export function updateFoldSet(
+  name: string,
+  f: (s: Set<string>) => Set<string>
+): void {
+  const next = f(new Set(foldSetNow(name)));
+  const cur = setsNow();
+  if (next.size === 0) {
+    if (!(name in cur)) return;
+    const copy = { ...cur };
+    delete copy[name];
+    sets = copy;
+  } else {
+    // Newest ids last; a long list keeps its newest MAX_KEYS.
+    sets = touch(cur, name, [...next].slice(-MAX_KEYS));
+  }
+  save(SETS_KEY, sets);
+  notify();
+}
+
 /** A remembered set of ids (e.g. collapsed tree nodes), named per list and
  *  project. The setter takes an updater like `useState`'s. */
 export function useFoldSet(
@@ -151,21 +172,7 @@ export function useFoldSet(
 ): [ReadonlySet<string>, (f: (s: Set<string>) => Set<string>) => void] {
   const value = useSyncExternalStore(subscribe, () => foldSetNow(name));
   const set = useCallback(
-    (f: (s: Set<string>) => Set<string>) => {
-      const next = f(new Set(foldSetNow(name)));
-      const cur = setsNow();
-      if (next.size === 0) {
-        if (!(name in cur)) return;
-        const copy = { ...cur };
-        delete copy[name];
-        sets = copy;
-      } else {
-        // Newest ids last; a long list keeps its newest MAX_KEYS.
-        sets = touch(cur, name, [...next].slice(-MAX_KEYS));
-      }
-      save(SETS_KEY, sets);
-      notify();
-    },
+    (f: (s: Set<string>) => Set<string>) => updateFoldSet(name, f),
     [name]
   );
   return [value, set];

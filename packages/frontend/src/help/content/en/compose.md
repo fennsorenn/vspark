@@ -19,7 +19,39 @@ To start a new layout from an existing one, right-click the scene and choose
 such as alerts with their logic and animations, and works on its own: changes
 to the copy don't affect the original.
 
-To rename a scene, select it and click its name at the top of its settings.
+To rename a scene, select it and click its name at the top of its settings
+(or open **Scene settings** in the preview toolbar).
+
+## The preview toolbar {#canvas-view}
+
+The bar above the preview always shows, whatever is selected:
+
+- The scene's **name**, its **resolution** (for example **1920 × 1080**) and how
+  many layers it has. Click the resolution to open the scene settings.
+- **Scene settings** — the scene's name, resolution, OBS window capture, Add to
+  OBS and preview background, in a panel under the button. Your layer
+  selection stays as it is.
+- **Add to OBS** — puts this scene into OBS (see [Add to OBS](#add-to-obs)).
+- **Snap** and **Attach to bone** — switch [snapping](#positioning) and
+  [attach mode](#attach-bone) on and off. A highlighted button is on.
+- **−**, the zoom level, **+** and **Fit** — zoom the preview. **Fit** shows
+  the whole stage and follows the panel's size; the zoom level is the real
+  size, so **100 %** is one stage pixel per screen pixel (click the
+  percentage to jump there). A zoom you chose stays the same when the panel
+  is resized. Switching to another scene goes back to **Fit**.
+- **↗ Viewer** — opens what your viewers see (the same page OBS shows) in a
+  new tab. The **↗** on the scene row in the tree does the same.
+
+With the mouse over the preview:
+
+- **Alt + scroll** zooms in or out around the mouse pointer.
+- Hold **Space** and drag, or drag with the **middle mouse button**, to move
+  the stage around.
+- The layer a click would select gets a thin outline, and over the selected
+  layer the cursor turns into a move cursor.
+
+Zoom and position are only for you while editing; they don't change the
+output.
 
 On a scene row, **+** adds a layer (it opens the Create palette), the arrow
 icon opens the scene's broadcast viewer, and **⋯** holds **Delete scene**.
@@ -46,7 +78,10 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right. To rename it, click its name at the top of the settings.
+the right. To rename it, click its name at the top of the settings, or choose
+**Rename…** in its right-click menu (or press **F2** with the layer selected):
+the name turns into a field right in its row. **Enter** or clicking elsewhere
+keeps the new name, **Esc** the old one.
 
 Each layer row shows its name and, below it, its kind — with the camera of a
 camera view, the scene a scene include shows, or how many layers a group holds.
@@ -76,6 +111,35 @@ layer of the same kind — an image onto an image layer — it **replaces** that
 layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
 group, it goes into the group. Tiles from the Create palette can be dropped onto
 the preview too, and the new layer appears where you drop it.
+
+## The layer menu {#layer-menu}
+
+Right-click a layer — its row in the tree **or** the layer itself in the
+preview — for its menu. Both places show the same menu. In the preview it
+belongs to the front-most layer under the pointer that a click could select
+(locked layers are skipped, as by a click), and that layer becomes selected.
+Over the 3D objects of a camera view it is the camera view layer's menu.
+Over an empty part of the canvas nothing opens.
+
+- **Rename…** (**F2**) edits the name in the layer's row.
+- **Copy layer**, **Duplicate layer**, **Paste layer as child** (when a layer
+  is copied), **Paste logic here** (when logic is copied) and **Dissolve
+  composite** (on a composite).
+- **Bring to front** (**Ctrl+]**) and **Send to back** (**Ctrl+[**) move the
+  layer to the top or the bottom of its level (see [Layer ordering](#ordering)).
+- **Frame** picks a frame look, **Remove frame** takes it off (see
+  [Frames on elements](#element-frames)).
+- **Lock** / **Unlock**, **Lock 3D** / **Unlock 3D** (camera views) and
+  **Hide** / **Show** do the same as the lock, 3D and eye buttons on the row.
+  A layer you lock from the preview stops reacting to clicks there at once;
+  select it in the tree to unlock it.
+- **Send to 3D** (see below) and **Delete**.
+
+With several layers selected, right-click one of them for the menu of the whole
+selection: **Copy N layers**, **Duplicate N layers**, **Arrange** (see
+[Arranging layers](#arrange)), **Lock**, **Lock 3D**, **Hide** and **Delete N
+layers**. Lock and Hide act on all of them: if every one is locked (or hidden)
+already they unlock (show) them all, otherwise they lock (hide) them all.
 
 ## Selecting several layers {#select-layers}
 
@@ -149,7 +213,11 @@ instead of moving.
 
 The **Stack order** buttons in a layer's Properties do the same without
 dragging: **Front** and **Back** move it to the top or bottom of its level,
-**Forward** and **Backward** one step.
+**Forward** and **Backward** one step. **Bring to front** and **Send to back**
+in the [layer menu](#layer-menu) do the same as Front and Back, and so do
+**Ctrl+]** and **Ctrl+[** (**⌘** on a Mac) with one layer selected. These keys
+go by where the key sits, not by the character it types: on a German keyboard
+they are **Ctrl++** and **Ctrl+Ü**.
 
 The 3D scene is not a fixed backdrop: it reaches the output through a
 **Camera View** layer, which sorts like any other layer. Put an overlay above
@@ -184,11 +252,15 @@ centre, and a pink guide line shows each active snap. It also snaps to the other
 layers at the same level (in the same group, or other top-level layers): their
 edges and centres line up with yours. Hidden layers don't count; a rotated layer
 counts by the box around it. Hold **Alt** while dragging
-to move freely without snapping, or toggle snapping off entirely with the magnet
-button in the compose toolbar (top-right).
+to move freely without snapping, or toggle snapping off entirely with the **Snap**
+button in the preview toolbar.
 
 You can lock a layer in 2D so it cannot be accidentally dragged in the preview,
-or lock its 3D interaction if it overlaps the 3D viewport.
+or lock its 3D interaction if it overlaps the 3D viewport. A locked layer looks
+in the preview exactly as your viewers see it: clicks pass through it, and even
+when you select it in the tree it gets no outline and no handles (the lock
+shows in the layer list). That way you can lock away whatever you don't need
+to touch while live.
 
 ### Keys while placing layers {#layer-keys}
 
@@ -199,6 +271,9 @@ or lock its 3D interaction if it overlaps the 3D viewport.
   15° steps.
 - **Esc** while dragging, resizing or rotating cancels it: the layer goes back
   to where it was.
+- **Ctrl+]** brings the selected layer to the front of its level, **Ctrl+[**
+  sends it to the back (on a German keyboard **Ctrl++** and **Ctrl+Ü**).
+- **F2** renames the selected layer in its row.
 
 When an image or video layer overlaps a **camera view** layer, right-clicking it
 (in the layer list **or** in the preview) offers **Send to 3D**: this creates a
@@ -228,8 +303,8 @@ manipulate it right there without leaving compose:
 ## Attach to a bone {#attach-bone}
 
 Inside a **camera view** layer you can drag the 3D objects it shows. Turn on
-**Attach mode** with the bone button next to the snap toggle in the compose
-toolbar (or hold **Shift** while dragging), then drag an object onto a model and
+**Attach mode** with the **Attach to bone** button next to **Snap** in the
+preview toolbar (or hold **Shift** while dragging), then drag an object onto a model and
 release it over the body part you want. The object binds to the bone that drives
 that part — the one with the strongest influence there — so drop it on a hand and
 it follows the hand, drop it on the head and it follows the head. While you
@@ -411,8 +486,9 @@ source when not visible** on Browser Sources you don't need in every scene.
 
 ## Add to OBS {#add-to-obs}
 
-Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the compose scene's
-settings can put the scene into OBS for you — no copying links or picking
+Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the **Add to OBS**
+button in the preview toolbar (or the same section in the compose scene's
+settings) puts the scene into OBS for you — no copying links or picking
 windows by hand.
 
 For a quick add, the top bar's [Output button](topic:obs#output-button) has an

@@ -16,6 +16,7 @@ import {
 } from '../../store/renameStore';
 import { commitLogicPatch } from '../../mesh/logicWrites';
 import { commitSceneRename } from '../../mesh/writes';
+import { commitLayerPatch } from '../../mesh/layerWrites';
 
 function startOnOpenRow(open: boolean, key: string) {
   return (e: MouseEvent) => {
@@ -86,6 +87,37 @@ export function SceneRowName({
       style={style}
       onTextClick={startOnOpenRow(open, key)}
       title={open ? t('scenes.renameHint') : undefined}
+    />
+  );
+}
+
+/** A compose layer's name in its tree row. It turns into a field from the
+ *  layer menu's "Rename…" or F2 (COMP-10); a click selects the row as before.
+ *  Only the name is edited, not the kind line under it. */
+export function ComposeLayerRowName({
+  id,
+  name,
+  className,
+  style,
+}: {
+  id: string;
+  name: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const { t } = useTranslation('compose');
+  const key = renameKey.layer(id);
+  const editing = useRenaming(key);
+  return (
+    <EditableName
+      value={name}
+      editing={editing}
+      onCommit={(next) => commitLayerPatch(id, { name: next })}
+      onDone={stop}
+      ariaLabel={t('tree.nameLabel')}
+      inputClassName="vs-layer-name-input"
+      className={className}
+      style={style}
     />
   );
 }
