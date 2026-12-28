@@ -81,12 +81,12 @@
   "components/looks/ThemeFromElementsDialog.tsx": "359fad24f003",
   "components/MediaInputWindow.tsx": "9bdad52e136c",
   "components/MenuButton.tsx": "e18bf55e5be6",
-  "components/ProjectArchive.tsx": "ca00d38912a2",
+  "components/ProjectArchive.tsx": "16ebd6e8b183",
   "components/Switch.tsx": "fc516ca0fa78",
   "components/Toasts.tsx": "9a6842c4515e",
   "help/DocViewer.tsx": "f02318b50cef",
   "help/HelpButton.tsx": "38c771dcd466",
   "mesh/staleTab.tsx": "0de579f81bad",
   "pages/DocsPage.tsx": "d5d297475105",
-  "pages/Home.tsx": "0b1ade3466ae"
+  "pages/Home.tsx": "c1b920234bb3"
 }

@@ -28,7 +28,8 @@ const KNOWN_ERRORS = new Set([
   'too_large',
 ]);
 
-function useErrorText() {
+/** The translated text of a failed `project_archive` reply. */
+export function useArchiveErrorText() {
   const { t } = useTranslation('home');
   return (reply: Pick<ProjectArchiveReply, 'error' | 'message'>) =>
     reply.error && KNOWN_ERRORS.has(reply.error)
@@ -98,7 +99,7 @@ export function ExportProjectPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation('home');
-  const errorText = useErrorText();
+  const errorText = useArchiveErrorText();
   const [data, setData] = useState(true);
   const [assets, setAssets] = useState(true);
   // Secrets are off by default (user decision 2026-12-13).
@@ -212,18 +213,24 @@ export function ExportProjectPanel({
 }
 
 /** The header's Import button, its progress and the asset-pack target
- *  question. `onImported` gets the project the file went into. */
+ *  question. `onImported` gets the project the file went into. `label` and
+ *  `className` replace the button's text and `vs-project-import` handle (the
+ *  empty Home offers a second one). */
 export function ImportProjectButton({
   projects,
   onImported,
   style,
+  label,
+  className = 'vs-project-import',
 }: {
   projects: ProjectRef[];
   onImported: (reply: ProjectArchiveReply, message: string) => void;
   style?: React.CSSProperties;
+  label?: string;
+  className?: string;
 }) {
   const { t } = useTranslation('home');
-  const errorText = useErrorText();
+  const errorText = useArchiveErrorText();
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -310,11 +317,11 @@ export function ImportProjectButton({
       />
       <button
         style={style ?? secondary}
-        className="vs-project-import"
+        className={className}
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {t('header.import')}
+        {label ?? t('header.import')}
       </button>
       {(status || error || pending) && (
         <div

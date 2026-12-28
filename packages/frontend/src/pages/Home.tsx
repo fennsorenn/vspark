@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { notifyError } from '../lib/notify';
 import { EditableName } from '../components/EditableName';
 import { useNavigate } from 'react-router-dom';
@@ -13,18 +13,25 @@ import {
   useProjects,
 } from '../mesh/projects';
 import { HelpButton } from '../help/HelpButton';
+import { HelpWindow } from '../help/HelpWindow';
+import { useHelpStore } from '../help/helpStore';
+import { Switch } from '../components/Switch';
+import { MenuButton } from '../components/MenuButton';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useConfirm } from '../components/DialogProvider';
 import {
   ExportProjectPanel,
   ImportProjectButton,
+  useArchiveErrorText,
 } from '../components/ProjectArchive';
+import { duplicateProject } from '../mesh/projectArchive';
 
 export function Home() {
   const navigate = useNavigate();
   const { t } = useTranslation('home');
   const confirm = useConfirm();
+  const openHelp = useHelpStore((s) => s.openHelp);
   const projects = useProjects();
   useDocumentTitle();
   // Until the tab reaches the backend the list is simply not known yet.
@@ -40,6 +47,12 @@ export function Home() {
     projectId?: string;
   } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  // Projects being copied (the server packs and unpacks the whole project,
+  // which takes a while for a big one).
+  const [duplicating, setDuplicating] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  const archiveErrorText = useArchiveErrorText();
   // The card's name or description being edited in place.
   const [editing, setEditing] = useState<{
     id: string;
@@ -110,6 +123,42 @@ export function Home() {
       await deleteProject(id);
     } catch (e: unknown) {
       notifyError(t('error.deleteFailed'), e);
+    }
+  };
+
+  // The copy stays on Home: a notice names it and offers to open it.
+  const handleDuplicate = async (id: string, name: string) => {
+    if (duplicating.has(id)) return;
+    setDuplicating((cur) => new Set(cur).add(id));
+    try {
+      const reply = await duplicateProject(
+        id,
+        t('duplicate.copyName', { name })
+      );
+      if (reply.ok && reply.projectId)
+        setNotice({
+          message: t('duplicate.done', { name: reply.projectName ?? '' }),
+          projectId: reply.projectId,
+        });
+      else
+        notifyError(
+          t('duplicate.failed', { reason: archiveErrorText(reply) }),
+          reply.message
+        );
+    } catch (e: unknown) {
+      notifyError(
+        t('duplicate.failed', {
+          reason: archiveErrorText({
+            message: e instanceof Error ? e.message : String(e),
+          }),
+        })
+      );
+    } finally {
+      setDuplicating((cur) => {
+        const next = new Set(cur);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -299,16 +348,58 @@ export function Home() {
         {loading ? (
           <div style={{ color: '#888', fontSize: 14 }}>{t('list.loading')}</div>
         ) : projects.length === 0 ? (
-          <div
-            style={{
-              color: '#666',
-              fontSize: 14,
-              textAlign: 'center',
-              marginTop: 64,
-            }}
-          >
-            {t('list.empty')}
-          </div>
+          // While the New-project form is open it is the next step; the
+          // empty-state block would only repeat it.
+          !showNewForm && (
+            <div
+              className="vs-empty-home"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 16,
+                marginTop: 64,
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>
+                {t('list.emptyTitle')}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  style={btnStyle}
+                  onClick={() => setShowNewForm(true)}
+                  className="vs-empty-new-project"
+                >
+                  {t('header.newProject')}
+                </button>
+                <ImportProjectButton
+                  projects={projects}
+                  label={t('list.emptyImport')}
+                  className="vs-empty-import"
+                  style={{ ...btnStyle, background: '#2a2a2a' }}
+                  onImported={(reply, message) =>
+                    setNotice({ message, projectId: reply.projectId })
+                  }
+                />
+              </div>
+              <button
+                className="vs-empty-guide"
+                onClick={() => openHelp('overview', 'first-session')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: '#6aa8ff',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  textDecoration: 'underline',
+                }}
+              >
+                {t('list.emptyGuide')}
+              </button>
+            </div>
+          )
         ) : (
           <div
             style={{
@@ -352,31 +443,40 @@ export function Home() {
                       }}
                     />
                   </div>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      color: p.active ? '#7c7' : '#888',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={t('card.activeHint')}
-                  >
-                    <input
-                      type="checkbox"
-                      className="vs-project-active"
-                      checked={p.active}
-                      onChange={(e) => setProjectActive(p.id, e.target.checked)}
-                    />
-                    {p.active ? t('card.active') : t('card.inactive')}
-                  </label>
-                  <HelpButton
-                    topic="overview"
-                    anchor="active"
-                    tip={t('help.active')}
-                    size={12}
+                  <MenuButton
+                    label={t('card.more', { name: p.name })}
+                    className="vs-project-menu"
+                    menuClassName="vs-project-menu-list"
+                    items={[
+                      {
+                        kind: 'item',
+                        label: t('card.rename'),
+                        className: 'vs-project-menu-rename',
+                        onClick: () => setEditing({ id: p.id, field: 'name' }),
+                      },
+                      {
+                        kind: 'item',
+                        label: t('card.editDescription'),
+                        className: 'vs-project-menu-description',
+                        onClick: () =>
+                          setEditing({ id: p.id, field: 'description' }),
+                      },
+                      {
+                        kind: 'item',
+                        label: t('card.duplicate'),
+                        className: 'vs-project-menu-duplicate',
+                        disabled: duplicating.has(p.id),
+                        onClick: () => void handleDuplicate(p.id, p.name),
+                      },
+                      { kind: 'divider' },
+                      {
+                        kind: 'item',
+                        label: t('card.deleteProject'),
+                        danger: true,
+                        className: 'vs-project-menu-delete',
+                        onClick: () => void handleDelete(p.id, p.name),
+                      },
+                    ]}
                   />
                 </div>
                 <EditableName
@@ -405,6 +505,35 @@ export function Home() {
                     whiteSpace: 'pre-wrap',
                   }}
                 />
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                  }}
+                >
+                  <Switch
+                    checked={p.active}
+                    onChange={(on) => setProjectActive(p.id, on)}
+                    label={t('card.active')}
+                    title={t('card.activeHint')}
+                    className="vs-project-active"
+                    style={{ color: p.active ? '#7c7' : '#aaa' }}
+                  />
+                  <span
+                    className="vs-project-active-note"
+                    style={{ color: '#777', flex: 1, minWidth: 0 }}
+                  >
+                    {p.active ? t('card.activeOn') : t('card.activeOff')}
+                  </span>
+                  <HelpButton
+                    topic="overview"
+                    anchor="active"
+                    tip={t('help.active')}
+                    size={12}
+                  />
+                </div>
                 <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
                   {p.createdAt &&
                     t('list.created', {
@@ -428,25 +557,28 @@ export function Home() {
                   >
                     {t('card.export')}
                   </button>
-                  <button
-                    style={{ ...btnStyle, background: '#2a2a2a' }}
-                    onClick={() => setEditing({ id: p.id, field: 'name' })}
-                    disabled={isEditing(p.id, 'name')}
-                    className="vs-project-rename"
-                  >
-                    {t('card.rename')}
-                  </button>
-                  <button
-                    style={{
-                      ...btnStyle,
-                      background: '#3a1a1a',
-                      color: '#f88',
-                    }}
-                    onClick={() => handleDelete(p.id, p.name)}
-                  >
-                    {t('card.delete')}
-                  </button>
                 </div>
+                {duplicating.has(p.id) && (
+                  <div
+                    className="vs-project-duplicating"
+                    role="status"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      color: '#aaa',
+                    }}
+                  >
+                    <DuplicatingText />
+                    <HelpButton
+                      topic="overview"
+                      anchor="duplicate"
+                      tip={t('help.duplicate')}
+                      size={12}
+                    />
+                  </div>
+                )}
                 {exporting === p.id && (
                   <ExportProjectPanel
                     project={p}
@@ -458,6 +590,27 @@ export function Home() {
           </div>
         )}
       </div>
+      <HelpWindow />
     </div>
+  );
+}
+
+/** "Duplicating…", then the seconds it has taken so far: the server gives no
+ *  percentage, but a big project should visibly still be working. */
+function DuplicatingText() {
+  const { t } = useTranslation('home');
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      1000
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span style={{ flex: 1, minWidth: 0 }}>
+      {seconds < 3 ? t('duplicate.busy') : t('duplicate.busyFor', { seconds })}
+    </span>
   );
 }

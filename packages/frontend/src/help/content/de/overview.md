@@ -102,17 +102,29 @@ Fenster wieder auf ihn.
 
 ## Ein Projekt umbenennen {#rename}
 
-Klicke auf der Startseite in der Karte eines Projekts auf seinen Namen (oder auf
-**Umbenennen…**) und tippe den neuen Namen; **Enter** übernimmt ihn, mit **Esc**
-bleibt alles, wie es war. Im Editor klickst du dafür auf den Namen des Projekts
-in der oberen Leiste (den mit dem Stift). Klicke auf die Beschreibung, oder auf
-**Beschreibung hinzufügen**, wenn es noch keine gibt, um sie zu ändern;
-**Strg+Enter** oder ein Klick daneben übernimmt sie.
+Klicke auf der Startseite in der Karte eines Projekts auf seinen Namen (oder
+öffne das Menü **⋯** der Karte und wähle **Umbenennen…**) und tippe den neuen
+Namen; **Enter** übernimmt ihn, mit **Esc** bleibt alles, wie es war. Im Editor klickst du dafür auf den Namen des
+Projekts in der oberen Leiste (den mit dem Stift). Klicke
+auf die Beschreibung, oder auf **Beschreibung hinzufügen**, wenn es noch keine
+gibt (oder wähle **Beschreibung bearbeiten…** im Menü **⋯**), um sie zu
+ändern; **Strg+Enter** oder ein Klick daneben übernimmt sie.
+
+Um ein Projekt zu löschen, wähle **Projekt löschen…** im Menü **⋯** seiner
+Karte. vspark fragt vorher nach, denn ein gelöschtes Projekt lässt sich nicht
+zurückholen. Exportiere es vorher, wenn du es vielleicht noch brauchst (siehe
+[Projekte exportieren und importieren](#export-import)).
+
+Solange es noch keine Projekte gibt, bietet die Startseite **+ Neues Projekt**,
+**Ein Projekt importieren…** und einen Link zu
+[Eine typische erste Sitzung](#first-session).
 
 ## Aktive und inaktive Projekte {#active}
 
-Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können
-beliebig viele Projekte gleichzeitig aktiv sein.
+Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Der kurze
+Hinweis daneben sagt, was der Schalter gerade bedeutet: **Tracking und Ausgabe
+laufen**, solange er an ist, **aus**, solange er aus ist. Es können beliebig
+viele Projekte gleichzeitig aktiv sein.
 
 Ein **inaktives** Projekt behält alles: Du kannst es öffnen, bearbeiten und
 exportieren. Aber nichts darin läuft: keine Verhalten (Tracking-Empfänger,
@@ -157,6 +169,26 @@ die Empfänger in einem der beiden aus oder lass eines der beiden inaktiv.
 
 Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
 Aktualisiere vspark zuerst.
+
+## Ein Projekt duplizieren {#duplicate}
+
+Um etwas auszuprobieren, ohne ein Projekt anzufassen, öffne auf der Startseite
+das Menü **⋯** seiner Karte und wähle **Duplizieren**. vspark legt daneben eine
+vollständige Kopie mit dem Namen „*Name* (Kopie)“ an: Szenen, Objekte,
+Verhalten, Logik, Einstellungen, die Asset-Dateien und auch die Logins und
+Passwörter, denn die Kopie bleibt auf diesem Computer. Du kannst die Kopie
+danach umbenennen.
+
+Ein großes Projekt zu kopieren dauert eine Weile; seine Karte zeigt
+**Wird dupliziert…** und wie lange es schon dauert. Du bleibst auf der
+Startseite, und sobald die Kopie fertig ist, erscheint ein Hinweis mit einer
+Schaltfläche **Öffnen**.
+
+Wie ein importiertes Projekt startet die Kopie **inaktiv** (siehe
+[Aktive und inaktive Projekte](#active)), damit sie dem Original nicht
+Tracking-Ports und Konten streitig macht. Schalte sie ein, wenn du sie nutzen
+willst, und lass das Original gleichzeitig aus, wenn beide Tracking auf
+demselben Port empfangen.
 
 ## Farben {#colours}
 

@@ -88,17 +88,27 @@ smaller, a window is moved back onto it.
 
 ## Renaming a project {#rename}
 
-On the start page, click a project's name on its card (or **Rename…**) and type
-the new name; **Enter** keeps it, **Esc** leaves it as it was. In the editor,
-click the project's name in the top bar (the one with the pencil) to rename it
-the same way. Click the
-description, or **Add a description** when there is none, to change it;
-**Ctrl+Enter** or clicking elsewhere keeps it.
+On the start page, click a project's name on its card (or open the card's
+**⋯** menu and choose **Rename…**) and type the new name; **Enter** keeps it,
+**Esc** leaves it as it was. In the editor, click the project's name in the top bar (the one with the
+pencil) to rename it the same way. Click the description, or **Add a description**
+when there is none (or choose **Edit description…** in the **⋯** menu), to
+change it; **Ctrl+Enter** or clicking elsewhere keeps it.
+
+To delete a project, choose **Delete project…** in its card's **⋯** menu.
+vspark asks first, because a deleted project can't be brought back. Export it
+first if you might want it again (see
+[Exporting and importing projects](#export-import)).
+
+With no projects yet, the start page offers **+ New project**, **Import a
+project…** and a link to [A typical first session](#first-session).
 
 ## Active and inactive projects {#active}
 
-Each project on the start page has an **Active** switch. Any number of projects
-can be active at once.
+Each project on the start page has an **Active** switch. The short note next
+to it says what the switch means right now: **tracking and output are live**
+while it is on, **off** while it is off. Any number of projects can be active
+at once.
 
 An **inactive** project keeps everything: you can open it, edit it and export
 it. But nothing in it runs: no behaviors (tracking receivers, breathing, lip
@@ -138,6 +148,24 @@ original, both may try to receive tracking on the same port: turn the receivers
 off in one of them, or keep one of the two inactive.
 
 A file from a newer vspark version can't be imported. Update vspark first.
+
+## Duplicating a project {#duplicate}
+
+To try something out without touching a project, open its card's **⋯** menu
+on the start page and choose **Duplicate**. vspark makes a full copy next to
+it, called "*name* (copy)": scenes, objects, behaviors, logic, settings, the
+asset files, and the logins and passwords too, because the copy stays on this
+computer. You can rename the copy afterwards.
+
+A big project takes a while to copy; its card shows **Duplicating…** and how
+long it has taken so far. You stay on the start page, and a notice with an
+**Open** button appears when the copy is ready.
+
+Like an imported project, the copy starts **inactive** (see
+[Active and inactive projects](#active)), so it doesn't fight the original
+over tracking ports and accounts. Switch it on when you want to use it, and
+keep the original off at the same time if both receive tracking on the same
+port.
 
 ## Colours {#colours}
 

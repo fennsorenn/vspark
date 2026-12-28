@@ -357,8 +357,9 @@ export const MODELS = {
   // The editor's Retry for the global keyboard hook, on the control channel;
   // the hook is the server's, so the request hangs off the server's home.
   hotkey_command: { channels: [CONTROL], parent: homeOf('home') },
-  // Project export / import requests (the file travels as a mesh blob). An
-  // export or an asset pack import hangs off its project; importing a project
+  // Project export / import / duplicate requests (the file travels as a mesh
+  // blob). An export, a duplicate or an asset pack import hangs off its
+  // project; importing a project
   // file names no project yet, so it hangs off the server's home (`home`).
   project_archive: {
     channels: [CONTROL],
