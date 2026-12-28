@@ -153,6 +153,32 @@ describe('a selected behavior replaces the panel', () => {
     expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
   });
 
+  it('goes back to scene settings with no node left selected', () => {
+    seed({
+      scenes: [{ id: 'scene-1', name: 'Stage' }],
+      selectedNodeId: 'node-2',
+      selectedBehaviorId: 'sc-1',
+      behaviors: [
+        {
+          id: 'sc-1',
+          nodeId: 'scene-1',
+          kind: 'breathing',
+          enabled: true,
+          config: {},
+        },
+      ],
+    });
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    const back = container.querySelector('.vs-behavior-back')!;
+    expect(back.textContent).toBe('← Stage');
+    fireEvent.click(back);
+    const st = useEditorStore.getState();
+    expect(st.selectedBehaviorId).toBeNull();
+    expect(st.selectedNodeId).toBeNull();
+    expect(st.sceneSelected).toBe(true);
+    expect(st.activeSceneId).toBe('scene-1');
+  });
+
   it('leaves the way back out when the owner is not in the scene', () => {
     seed({
       nodes: [],

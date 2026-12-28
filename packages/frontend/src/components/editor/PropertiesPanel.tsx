@@ -4920,7 +4920,9 @@ function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
           name: ownerScene.name,
           onBack: () => {
             const st = useEditorStore.getState();
-            st.selectBehavior(null);
+            // As the scene row's click: selectNode(null) also drops the
+            // behavior, so no node stays selected behind scene settings.
+            st.selectNode(null);
             st.setActiveScene(ownerScene.id);
             st.setSceneSelected(true);
           },

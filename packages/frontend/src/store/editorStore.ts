@@ -979,6 +979,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           s.setLeftTab('compose');
           s.selectComposeLayer(id);
         } else if (a.entityKind === 'scene') {
+          // Like a click on the scene row: no node or behavior stays
+          // selected behind the scene settings.
+          s.selectNode(null);
           if (id) s.setActiveScene(id);
           s.setSceneSelected(true);
         } else if (a.entityKind === 'compose_scene') {
