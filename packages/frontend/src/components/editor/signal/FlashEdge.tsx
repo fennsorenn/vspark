@@ -10,7 +10,6 @@ export interface FlashEdgeData extends Record<string, unknown> {
   color: string;
   flashing: boolean;
   lastValue: unknown;
-  label?: string;
   isValue: boolean;
 }
 
@@ -132,23 +131,6 @@ export function FlashEdge({
           }}
         />
       </g>
-
-      {d.label && (
-        <EdgeLabelRenderer>
-          <div
-            className="nodrag nopan"
-            style={{
-              position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              fontSize: 9,
-              color: '#555',
-              pointerEvents: 'none',
-            }}
-          >
-            {d.label}
-          </div>
-        </EdgeLabelRenderer>
-      )}
 
       {tooltip && d.lastValue !== undefined && (
         <EdgeLabelRenderer>

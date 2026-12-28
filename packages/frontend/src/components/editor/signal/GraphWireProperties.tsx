@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { useEditorStore } from '../../../store/editorStore';
 import { commitGraphEdgeDelete } from '../../../mesh/logicWrites';
 import { HelpButton } from '../../../help/HelpButton';
+import { humanizeId } from './portLabel';
 
 /** The wire selected on the graph canvas, in the side panel: which output
  *  feeds which input, and Remove (Delete / Backspace on the canvas do the
@@ -15,8 +16,8 @@ export function GraphWireProperties() {
   const end = (label: string, port: string) => (
     <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
       <span style={{ color: '#ddd', fontWeight: 600 }}>{label}</span>
-      <span style={{ color: '#888', fontFamily: 'monospace', fontSize: 11 }}>
-        {port}
+      <span title={port} style={{ color: '#999', fontSize: 11 }}>
+        {humanizeId(port)}
       </span>
     </div>
   );

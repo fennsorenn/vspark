@@ -6,34 +6,51 @@ import { useEditorStore } from '../../../store/editorStore';
 import { BottomDockResizeHandle } from '../AssetManager';
 import { PALETTE_DRAG_KIND } from './SignalGraphCanvas';
 import { HelpButton } from '../../../help/HelpButton';
+import { humanizeId } from './portLabel';
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Port chip
+// Port: shape (moment square / value diamond) in its type colour + plain name
 // ──────────────────────────────────────────────────────────────────────────────
 
-function PortChip({ port }: { port: NodePortMeta }) {
+function PortMark({ port }: { port: NodePortMeta }) {
   const color =
     SIGNAL_TYPE_COLORS[port.typeTag as keyof typeof SIGNAL_TYPE_COLORS] ??
     '#888';
+  const isValue = port.transport !== 'event';
   return (
     <span
+      title={`${port.name}: ${port.typeTag}`}
       style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
         fontSize: 9,
-        fontFamily: 'monospace',
-        color,
-        background: `${color}22`,
-        border: `1px solid ${color}55`,
-        borderRadius: 3,
-        padding: '1px 4px',
+        color: '#999',
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
       }}
     >
-      {port.name}: {port.typeTag}
+      <span
+        aria-hidden
+        style={{
+          width: 6,
+          height: 6,
+          flexShrink: 0,
+          boxSizing: 'border-box',
+          background: isValue ? 'transparent' : color,
+          border: isValue ? `1.5px solid ${color}` : 'none',
+          borderRadius: isValue ? 0 : 1,
+          transform: isValue ? 'rotate(45deg)' : undefined,
+        }}
+      />
+      {humanizeId(port.name)}
     </span>
   );
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Node card in palette
+// Node card in palette — fixed size; drag it onto the canvas, or click it (or
+// Enter) to place it in the middle of the canvas.
 // ──────────────────────────────────────────────────────────────────────────────
 
 function PaletteCard({
@@ -45,18 +62,33 @@ function PaletteCard({
 }) {
   const { display, kind, inputPorts, outputPorts } = meta;
   const headerColor = display?.color ?? '#2a2a3a';
+  const requestPlace = useEditorStore((s) => s.requestPlaceSignalNode);
 
   const handleDragStart = (e: React.DragEvent) => {
     if (readonly) return;
     e.dataTransfer.setData(PALETTE_DRAG_KIND, kind);
     e.dataTransfer.effectAllowed = 'move';
   };
+  const place = () => {
+    if (!readonly) requestPlace(kind);
+  };
 
   return (
     <div
+      className="vs-palette-card"
+      role="button"
+      tabIndex={readonly ? -1 : 0}
+      aria-disabled={readonly || undefined}
       draggable={!readonly}
       onDragStart={handleDragStart}
-      title={display?.description ?? kind}
+      onClick={place}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          place();
+        }
+      }}
+      title={display?.description ? `${display.description}\n\n${kind}` : kind}
       style={{
         background: '#1a1a2a',
         border: '1px solid #2a2a4a',
@@ -65,7 +97,11 @@ function PaletteCard({
         cursor: readonly ? 'default' : 'grab',
         userSelect: 'none',
         flexShrink: 0,
-        width: 180,
+        width: 150,
+        height: 58,
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <div
@@ -78,37 +114,29 @@ function PaletteCard({
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
+          flexShrink: 0,
         }}
       >
         {display?.label ?? kind}
       </div>
       <div
         style={{
-          padding: '5px 8px',
+          padding: '4px 8px',
           display: 'flex',
-          flexDirection: 'column',
-          gap: 3,
+          flexWrap: 'wrap',
+          alignContent: 'flex-start',
+          gap: '2px 7px',
+          overflow: 'hidden',
+          flex: 1,
+          minHeight: 0,
         }}
       >
-        {display?.description && (
-          <div style={{ fontSize: 10, color: '#666', marginBottom: 2 }}>
-            {display.description}
-          </div>
-        )}
-        {inputPorts.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-            {inputPorts.map((p) => (
-              <PortChip key={p.name} port={p} />
-            ))}
-          </div>
-        )}
-        {outputPorts.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-            {outputPorts.map((p) => (
-              <PortChip key={p.name} port={p} />
-            ))}
-          </div>
-        )}
+        {inputPorts.map((p) => (
+          <PortMark key={`in-${p.name}`} port={p} />
+        ))}
+        {outputPorts.map((p) => (
+          <PortMark key={`out-${p.name}`} port={p} />
+        ))}
       </div>
     </div>
   );
@@ -168,8 +196,6 @@ export function NodePalette({ kindMeta, graphReadonly }: Props) {
     padding: '4px 10px',
     fontSize: 11,
     fontWeight: 600,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.4,
     color: active ? '#e0e0e0' : '#555',
     background: 'none',
     border: 'none',
@@ -282,7 +308,7 @@ export function NodePalette({ kindMeta, graphReadonly }: Props) {
           overflowX: 'auto',
           overflowY: 'hidden',
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: 8,
           padding: '8px 12px',
         }}

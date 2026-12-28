@@ -399,6 +399,9 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** A palette card was clicked (or Enter pressed on it): the open canvas
+   *  places that node in its middle and clears the request. */
+  placeSignalNodeRequest: { kind: string; nonce: number } | null;
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
@@ -529,6 +532,7 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
@@ -697,6 +701,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  placeSignalNodeRequest: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
   boneListExpanded: foldsWithPrefix('boneList:'),
@@ -834,6 +839,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
+  requestPlaceSignalNode: (kind) =>
+    set((s) => ({
+      placeSignalNodeRequest: kind
+        ? { kind, nonce: (s.placeSignalNodeRequest?.nonce ?? 0) + 1 }
+        : null,
+    })),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
   setBoneListExpanded: (nodeId, expanded) => {
     setFoldOpen(`boneList:${nodeId}`, expanded, false);

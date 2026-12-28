@@ -35,7 +35,12 @@
     "selectNone": "— keine —",
     "selectGlobal": "— global (alle) —",
     "groupComposeLayers": "Compose-Ebenen",
-    "groupSceneNodes": "Szenenknoten"
+    "groupSceneNodes": "Szenenknoten",
+    "ageMs": "vor {{n}} ms",
+    "ageS": "vor {{n}} s",
+    "idle": "ruht",
+    "fedBy": "Gespeist von „{{port}}“ aus {{node}}",
+    "moreSettings": "+{{count}} weitere…"
   },
   "palette": {
     "header": "Knoten",
@@ -87,7 +92,9 @@
   "help": {
     "nodes": "Knoten im Logik-Canvas kennenlernen",
     "automations": "Automatisierungen erstellen und verwalten",
-    "events": "Ereignis- und Werteverbindungen zwischen Knoten verstehen"
+    "events": "Ereignis- und Werteverbindungen zwischen Knoten verstehen",
+    "graphHeader": "Mehr über die Leiste über der Arbeitsfläche: Name, Besitzer und An/Aus",
+    "legend": "Mehr dazu, wie du einen Knoten und seine Verbindungen liest"
   },
   "missingKind": {
     "label": "⚠ Fehlt: {{kind}}",
@@ -105,5 +112,51 @@
   "nodeWarnings": {
     "spawnLoopNoTimeout": "Der Clip läuft in Schleife und es ist kein Zeitlimit gesetzt. Jede Kopie bleibt deshalb, bis du den Clip stoppst oder das Projekt ausschaltest. Stell ein Zeitlimit ein, damit Kopien von selbst verschwinden.",
     "help": "Warum das wichtig ist"
+  },
+  "header": {
+    "nameLabel": "Name des Logik-Graphen",
+    "renameHint": "Zum Umbenennen klicken",
+    "ownerProject": "Projektweite Logik",
+    "ownerNode": "Logik an {{name}}",
+    "ownerNodeUnknown": "Logik an einem Szenenknoten",
+    "ownerLayer": "Logik an Ebene {{name}}",
+    "ownerLayerUnknown": "Logik an einer Ebene",
+    "ownerBehavior": "Verhaltens-Graph · {{name}}",
+    "ownerBehaviorUnknown": "Verhaltens-Graph",
+    "ownerAction": "Aktions-Graph",
+    "on": "An",
+    "off": "Aus",
+    "readOnly": "Schreibgeschützt",
+    "readOnlyTip": "Dieser Graph läuft, hat aber keine gespeicherte Kopie und lässt sich hier nicht ändern."
+  },
+  "start": {
+    "title": "Mit einem Auslöser beginnen",
+    "body": "Zieh einen Auslöser aus „Stream“ oder „Eingang“ unten hierher, oder klick ihn an, um ihn hier abzulegen. Verbinde ihn dann mit einer Aktion.",
+    "trigger": {
+      "overlive_chat_message": "Wenn eine Chatnachricht ankommt",
+      "overlive_raid": "Wenn jemand raidet",
+      "system_hotkey": "Wenn ein Tastenkürzel gedrückt wird"
+    }
+  },
+  "legend": {
+    "title": "Legende",
+    "moment": "Moment (etwas passiert)",
+    "value": "Wert (hat immer einen)",
+    "colour": "Die Form zeigt Moment oder Wert, die Farbe den Typ:",
+    "type": {
+      "Trigger": "Auslöser",
+      "String": "Text",
+      "Float": "Zahl",
+      "Bool": "An/Aus",
+      "Account": "Konto",
+      "ComposeLayer": "Ebene",
+      "SceneNode": "Szenenknoten",
+      "SpawnRef": "Erzeugte Kopie"
+    },
+    "more": "+{{count}} weitere",
+    "glow": "Leuchtet, wenn gerade etwas durchkam; darüberfahren zeigt den letzten Wert",
+    "field": "Ein Eingang mit Feld: Wert eintippen oder eine Verbindung anschließen",
+    "sourceExample": "Nachrichtentext",
+    "source": "Eine Verbindung speist ihn; das Feld macht Platz"
   }
 }
