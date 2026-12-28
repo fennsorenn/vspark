@@ -8,6 +8,7 @@ import {
 } from '../../mesh/behaviorWrites';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BehaviorStatusDots, behaviorLiveStatus } from './BehaviorStatus';
 import { commitEffectCreate, commitEffectPatch } from '../../mesh/effectWrites';
 import { commitClipCreate } from '../../mesh/clipWrites';
 import {
@@ -860,26 +861,7 @@ function BehaviorsSection({
       {components.map((comp) => {
         const ct = behaviorKinds.find((c) => c.kind === comp.kind);
         const isSelected = selectedBehaviorId === comp.id;
-        // The UDP receivers (VMC 3D, VMC 2D, iFacialMocap, Learned Tracking —
-        // its runtime sends VMC) have a connection dot; every tracking source
-        // also has a tracking dot (MediaPipe is browser-driven, so it has no
-        // connection concept).
-        // A lipsync behavior capturing server-side (PipeWire) has a connection
-        // dot too (audio arriving), but no tracking dot.
-        const lipsyncCapture =
-          comp.kind === 'lipsync_processor' &&
-          (comp.config as { inputMode?: string }).inputMode === 'pipewire';
-        const isReceiver =
-          comp.kind === 'vmc_receiver' ||
-          comp.kind === 'vmc_receiver_2d' ||
-          comp.kind === 'ifacialmocap_receiver' ||
-          comp.kind === 'learned_tracker';
-        const hasConnection = isReceiver || lipsyncCapture;
-        const hasTracking = isReceiver || comp.kind === 'mediapipe_tracker';
-        const isConnected =
-          hasConnection && receiverStatus[comp.id]?.connected === true;
-        const isTracking =
-          hasTracking && receiverStatus[comp.id]?.tracking === true;
+        const live = behaviorLiveStatus(comp, receiverStatus[comp.id]);
         return (
           <div
             key={comp.id}
@@ -925,51 +907,7 @@ function BehaviorsSection({
                 defaultValue: ct?.label ?? comp.kind,
               })}
             </span>
-            {hasConnection && (
-              <span
-                title={
-                  lipsyncCapture
-                    ? isConnected
-                      ? t('lipsync.audioArriving')
-                      : t('lipsync.noAudio')
-                    : isConnected
-                      ? t('vmc.clientConnected')
-                      : t('vmc.noClient')
-                }
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background: isConnected ? '#4ade80' : '#444',
-                  boxShadow: isConnected ? '0 0 4px #4ade80' : 'none',
-                }}
-              />
-            )}
-            {hasTracking && (
-              <span
-                title={
-                  hasConnection && !isConnected
-                    ? t('vmc.notConnected')
-                    : isTracking
-                      ? t('vmc.trackingActive')
-                      : t('vmc.trackingLost')
-                }
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background:
-                    hasConnection && !isConnected
-                      ? '#444'
-                      : isTracking
-                        ? '#facc15'
-                        : '#555',
-                  boxShadow: isTracking ? '0 0 4px #facc15' : 'none',
-                }}
-              />
-            )}
+            <BehaviorStatusDots live={live} />
             <button
               title={
                 comp.enabled ? t('behaviors.disable') : t('behaviors.enable')

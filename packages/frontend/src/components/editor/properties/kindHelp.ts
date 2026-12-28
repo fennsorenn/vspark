@@ -24,3 +24,30 @@ export const NODE_KIND_HELP: Record<
 export function nodeKindHelp(kind: string): { topic: string; anchor?: string } {
   return NODE_KIND_HELP[kind] ?? { topic: 'scene', anchor: 'nodes' };
 }
+
+/** The section of behaviors.md the `?` in a behavior's header opens, per
+ *  behavior kind. Kinds without a section of their own open the page's
+ *  introduction. */
+export const BEHAVIOR_KIND_HELP: Record<string, string> = {
+  vmc_receiver: 'vmc',
+  vmc_receiver_2d: 'vmc',
+  ifacialmocap_receiver: 'ifacialmocap',
+  mediapipe_tracker: 'tracking',
+  learned_tracker: 'learned',
+  lipsync_processor: 'lipsync',
+  breathing: 'breathing',
+  pose_stylizer: 'stylized',
+  blendshape_limiter: 'expression-limits',
+  emotion_detection: 'emotion-detection',
+  api_controller: 'api',
+};
+
+export function behaviorKindHelp(kind: string): {
+  topic: string;
+  anchor: string;
+} {
+  return {
+    topic: 'behaviors',
+    anchor: BEHAVIOR_KIND_HELP[kind] ?? 'behaviors',
+  };
+}

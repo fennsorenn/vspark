@@ -985,7 +985,9 @@
     "live2dSettings": "Mehr zu den Live2D-Modelleinstellungen und der Parameter-Zuordnung",
     "kind": "Hilfe zu dieser Art von Objekt ({{kind}})",
     "tracking": "Wie getrackte Bewegung gefiltert und gemischt wird",
-    "blendTransition": "Wie schnell der Avatar zwischen Animation und Tracking überblendet"
+    "blendTransition": "Wie schnell der Avatar zwischen Animation und Tracking überblendet",
+    "behaviorKind": "Hilfe zu diesem Verhalten ({{kind}})",
+    "behaviorsList": "Was Verhalten sind und wie du die Einstellungen eines Verhaltens öffnest"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -1031,5 +1033,28 @@
     "paramRemoveTip": "Überschreibung entfernen",
     "paramAdd": "+ Parameter überschreiben…",
     "paramFooter": "Die Parameter werden von den Tracking-Verhalten dieses Objekts gesteuert (Gesichtstracking, Lippensynchronisation)."
+  },
+  "behaviorPanel": {
+    "breadcrumb": "Zurück zum Objekt",
+    "backTip": "Zurück zu {{name}}",
+    "on": "An",
+    "off": "Aus",
+    "enableTip": "Dieses Verhalten einschalten",
+    "disableTip": "Dieses Verhalten ausschalten",
+    "status": {
+      "off": "Ausgeschaltet",
+      "waiting": "Wartet auf eine Verbindung",
+      "noAudio": "Es kommt kein Audio an",
+      "audio": "Audio kommt an",
+      "receivingTracking": "Empfängt · Tracking aktiv",
+      "receivingNoTracking": "Empfängt · nichts erkannt",
+      "tracking": "Tracking aktiv",
+      "notTracking": "Kein Tracking"
+    }
+  },
+  "behaviorsList": {
+    "header": "Verhalten",
+    "open": "Einstellungen ›",
+    "openTip": "Einstellungen von {{name}} öffnen"
   }
 }

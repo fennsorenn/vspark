@@ -985,7 +985,9 @@
     "live2dSettings": "Learn about the Live2D model settings and parameter mapping",
     "kind": "Help for this kind of object ({{kind}})",
     "tracking": "How tracked movement is filtered and mixed",
-    "blendTransition": "How fast the avatar blends between animation and tracking"
+    "blendTransition": "How fast the avatar blends between animation and tracking",
+    "behaviorKind": "Help for this behavior ({{kind}})",
+    "behaviorsList": "What behaviors are, and how to open a behavior's settings"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -1031,5 +1033,28 @@
     "paramRemoveTip": "Remove override",
     "paramAdd": "+ add parameter override…",
     "paramFooter": "Parameters are driven by this object's tracking behaviors (face tracking, lip sync)."
+  },
+  "behaviorPanel": {
+    "breadcrumb": "Back to the object",
+    "backTip": "Back to {{name}}",
+    "on": "On",
+    "off": "Off",
+    "enableTip": "Switch this behavior on",
+    "disableTip": "Switch this behavior off",
+    "status": {
+      "off": "Switched off",
+      "waiting": "Waiting for a connection",
+      "noAudio": "No audio arriving",
+      "audio": "Audio arriving",
+      "receivingTracking": "Receiving · tracking",
+      "receivingNoTracking": "Receiving · nothing tracked",
+      "tracking": "Tracking",
+      "notTracking": "Not tracking"
+    }
+  },
+  "behaviorsList": {
+    "header": "Behaviors",
+    "open": "Settings ›",
+    "openTip": "Open the settings of {{name}}"
   }
 }

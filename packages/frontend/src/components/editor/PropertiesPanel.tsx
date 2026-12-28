@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
 import { BehaviorGraphBar } from './BehaviorGraphBar';
+import { BehaviorHeader } from './properties/BehaviorHeader';
 import { PARTICLE_DEFAULTS } from '../../particleUtils';
 import {
   getBuiltinParticleTextures,
@@ -100,13 +101,8 @@ import {
   storedByDevice,
   type LearnedCamera,
 } from './learnedCamera';
-import { EyeRangeSettings } from './EyeRangeSettings';
-import {
-  BEHAVIOR_ICON,
-  BEHAVIOR_FALLBACK,
-  CAMERA_EFFECT_ICON,
-  CAMERA_EFFECT_FALLBACK,
-} from '../icons';
+import { GazeSection } from './EyeRangeSettings';
+import { CAMERA_EFFECT_ICON, CAMERA_EFFECT_FALLBACK } from '../icons';
 import { Check, Clapperboard } from 'lucide-react';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import {
@@ -136,9 +132,9 @@ import { AnimationSection } from './properties/avatar/AnimationSection';
 import { TrackingSection } from './properties/avatar/TrackingSection';
 import { AdvancedSection } from './properties/avatar/AdvancedSection';
 import { NameRow } from './properties/NameRow';
-import { SubHeading } from './properties/SubHeading';
-import { LABEL_COL } from './properties/LabelRow';
+import { LabelRow, UnderControl } from './properties/LabelRow';
 import { FaceSection } from './properties/avatar/FaceSection';
+import { BehaviorsSection } from './properties/avatar/BehaviorsSection';
 
 interface LightProps {
   lightType: string;
@@ -346,22 +342,19 @@ function CalibrationSection({
   });
 
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}
+    <PropSection
+      fold="behavior.calibration"
+      title={t('calibration.header')}
+      help={
+        <HelpButton
+          topic="avatar"
+          anchor="calibration"
+          tip={t('help.calibration')}
+          size={12}
+        />
+      }
+      bodyStyle={{ gap: 8 }}
     >
-      <SubHeading
-        help={
-          <HelpButton
-            topic="avatar"
-            anchor="calibration"
-            tip={t('help.calibration')}
-            size={12}
-          />
-        }
-      >
-        {t('calibration.header')}
-      </SubHeading>
-
       {flash && (
         <div
           style={{
@@ -443,7 +436,7 @@ function CalibrationSection({
           {t('calibration.resetAll')}
         </button>
       )}
-    </div>
+    </PropSection>
   );
 }
 
@@ -1183,142 +1176,18 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span
-          style={{
-            fontSize: 12,
-            color: '#888',
-            width: LABEL_COL,
-            flexShrink: 0,
-          }}
-        >
-          {t('vmc.host')}
-        </span>
+      <LabelRow label={t('vmc.host')}>
         <input style={inputStyle} {...hostField.bind()} placeholder="0.0.0.0" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span
-          style={{
-            fontSize: 12,
-            color: '#888',
-            width: LABEL_COL,
-            flexShrink: 0,
-          }}
-        >
-          {t('vmc.port')}
-        </span>
-        <NumInput
-          value={port}
-          step={1}
-          min={1}
-          max={65535}
-          precision={0}
-          style={{ flex: 1 }}
-          onChange={(v) =>
-            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
-          }
-          onCommit={(v) => save({ port: Math.round(v) })}
-        />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span
-          style={{
-            fontSize: 12,
-            color: '#888',
-            width: LABEL_COL,
-            flexShrink: 0,
-          }}
-        >
-          {t('vmc.blend')}
-        </span>
-        <select
-          style={{ ...inputStyle, cursor: 'pointer' }}
-          value={blendMode}
-          onChange={(e) => save({ blendMode: e.target.value })}
-        >
-          <option value="override">{t('vmc.blendOverride')}</option>
-          <option value="additive">{t('vmc.blendAdditive')}</option>
-        </select>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span
-          style={{
-            fontSize: 12,
-            color: '#888',
-            width: LABEL_COL,
-            flexShrink: 0,
-          }}
-        >
-          {t('vmc.mirror')}
-        </span>
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            cursor: 'pointer',
-            fontSize: 12,
-            color: '#ccc',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={mirror}
-            onChange={(e) => save({ mirror: e.target.checked })}
-            style={{ cursor: 'pointer' }}
-          />
-          {t('vmc.flipLR')}
-        </label>
-      </div>
-
-      {/* "Idle after" moved to the avatar node's properties (Idle fallback) —
-          it describes the avatar's transition, not this receiver, and every
-          tracking source on the node now shares the one setting. */}
-
-      {comp.kind !== 'vmc_receiver_2d' && (
-        <EyeRangeSettings comp={comp} defaultEnabled={false} />
-      )}
-
-      {/* Face mappers */}
-      <SubHeading>{t('vmc.faceMappersHeader')}</SubHeading>
-      <EmotionOverrideNote nodeId={comp.nodeId} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
-          <MapperSection
-            key={id}
-            fold={`mapper:${comp.id}:${id}`}
-            nodeId={id}
-            label={label}
-            builtinMapping={builtinMapping}
-            config={mapperConfigs[id]}
-            onSave={saveMapperNode}
-            targetSuggestions={
-              idx === 0
-                ? fclSuggestions
-                : idx === 1
-                  ? exprSuggestions
-                  : passSuggestions
-            }
-          />
-        ))}
-      </div>
-
-      {/* Local IPs */}
+      </LabelRow>
+      {/* This machine's addresses, right under Host: click one to bind to it. */}
       {localIps.length > 0 && (
-        <div style={{ marginTop: 4 }}>
+        <UnderControl>
           <div
-            style={{
-              fontSize: 10,
-              color: '#666',
-              marginBottom: 5,
-              textTransform: 'uppercase',
-              letterSpacing: 0.4,
-            }}
+            role="group"
+            aria-label={t('vmc.localIpsHeader')}
+            title={t('vmc.localIpsHeader')}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}
           >
-            {t('vmc.localIpsHeader')}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {localIps.map((ip) => (
               <button
                 key={ip}
@@ -1339,16 +1208,86 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
               </button>
             ))}
           </div>
-        </div>
+        </UnderControl>
       )}
+      <LabelRow label={t('vmc.port')}>
+        <NumInput
+          value={port}
+          step={1}
+          min={1}
+          max={65535}
+          precision={0}
+          style={{ flex: 1 }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
+          }
+          onCommit={(v) => save({ port: Math.round(v) })}
+        />
+      </LabelRow>
+      <LabelRow label={t('vmc.blend')}>
+        <select
+          style={{ ...inputStyle, cursor: 'pointer', minWidth: 0 }}
+          value={blendMode}
+          onChange={(e) => save({ blendMode: e.target.value })}
+        >
+          <option value="override">{t('vmc.blendOverride')}</option>
+          <option value="additive">{t('vmc.blendAdditive')}</option>
+        </select>
+      </LabelRow>
+      <LabelRow label={t('vmc.mirror')}>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            cursor: 'pointer',
+            fontSize: 12,
+            color: '#ccc',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={mirror}
+            onChange={(e) => save({ mirror: e.target.checked })}
+            style={{ cursor: 'pointer' }}
+          />
+          {t('vmc.flipLR')}
+        </label>
+      </LabelRow>
 
-      <div
-        style={{ fontSize: 10, color: '#555', lineHeight: 1.4, marginTop: 2 }}
-      >
+      {/* "Idle after" moved to the avatar node's properties (Idle fallback) —
+          it describes the avatar's transition, not this receiver, and every
+          tracking source on the node now shares the one setting. */}
+
+      <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
         {t('vmc.compatHint', { port })}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
+      {comp.kind !== 'vmc_receiver_2d' && (
+        <GazeSection comp={comp} defaultEnabled={false} />
+      )}
+
+      <FaceMappersSection nodeId={comp.nodeId}>
+        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
+          <MapperSection
+            key={id}
+            fold={`mapper:${comp.id}:${id}`}
+            nodeId={id}
+            label={label}
+            builtinMapping={builtinMapping}
+            config={mapperConfigs[id]}
+            onSave={saveMapperNode}
+            targetSuggestions={
+              idx === 0
+                ? fclSuggestions
+                : idx === 1
+                  ? exprSuggestions
+                  : passSuggestions
+            }
+          />
+        ))}
+      </FaceMappersSection>
+
       {/*
         This panel serves both vmc_receiver and vmc_receiver_2d. The 2D pipeline
         has no skeleton, so it has no arm IK stage and its graph id carries the
@@ -1363,6 +1302,26 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         arms={comp.kind !== 'vmc_receiver_2d'}
       />
     </div>
+  );
+}
+
+/** The Face mappers section of a tracking receiver: the note on what
+ *  Emotion Detection replaces, then the mapper cards. */
+function FaceMappersSection({
+  nodeId,
+  children,
+}: {
+  nodeId: string;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation('properties');
+  return (
+    <PropSection fold="behavior.faceMappers" title={t('vmc.faceMappersHeader')}>
+      <EmotionOverrideNote nodeId={nodeId} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {children}
+      </div>
+    </PropSection>
   );
 }
 
@@ -1965,7 +1924,6 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
         {t('learned.cameraHint')}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
       <CalibrationSection comp={comp} graphPrefix="learned-tracker:" arms />
     </div>
   );
@@ -2222,32 +2180,6 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {t('ifm.axesHint')}
       </div>
 
-      <EyeRangeSettings comp={comp} defaultEnabled={true} />
-
-      {/* Face mappers */}
-      <SubHeading>{t('vmc.faceMappersHeader')}</SubHeading>
-      <EmotionOverrideNote nodeId={comp.nodeId} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
-          <MapperSection
-            key={id}
-            fold={`mapper:${comp.id}:${id}`}
-            nodeId={id}
-            label={label}
-            builtinMapping={builtinMapping}
-            config={mapperConfigs[id]}
-            onSave={saveMapperNode}
-            targetSuggestions={
-              idx === 0
-                ? fclSuggestions
-                : idx === 1
-                  ? exprSuggestions
-                  : passSuggestions
-            }
-          />
-        ))}
-      </div>
-
       {/* Local IPs — the address to type into the app when not using Device IP */}
       {localIps.length > 0 && (
         <div style={{ marginTop: 4 }}>
@@ -2289,7 +2221,29 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {t('ifm.compatHint', { port })}
       </div>
 
-      <div style={{ height: 1, background: '#222', margin: '4px 0' }} />
+      <GazeSection comp={comp} defaultEnabled={true} />
+
+      <FaceMappersSection nodeId={comp.nodeId}>
+        {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
+          <MapperSection
+            key={id}
+            fold={`mapper:${comp.id}:${id}`}
+            nodeId={id}
+            label={label}
+            builtinMapping={builtinMapping}
+            config={mapperConfigs[id]}
+            onSave={saveMapperNode}
+            targetSuggestions={
+              idx === 0
+                ? fclSuggestions
+                : idx === 1
+                  ? exprSuggestions
+                  : passSuggestions
+            }
+          />
+        ))}
+      </FaceMappersSection>
+
       <CalibrationSection
         comp={comp}
         graphPrefix="ifacialmocap-pipeline:"
@@ -4936,6 +4890,58 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
   }
 }
 
+/** A selected behavior's panel (PROP-11): replaces the node's panel while the
+ *  behavior is selected. "← <owner>" goes back to the node (or scene) the
+ *  behavior belongs to — `behavior.nodeId`, not the selected node, which can
+ *  be a different one. */
+function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
+  const { t } = useTranslation('properties');
+  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const nodes = useSceneNodes();
+  const scenes = useScenes();
+  const ct = behaviorKinds.find((k) => k.kind === behavior.kind);
+  const label = t(`kinds:behavior.${behavior.kind}.label`, {
+    defaultValue: ct?.label ?? behavior.kind,
+  });
+  const description = t(`kinds:behavior.${behavior.kind}.description`, {
+    defaultValue: ct?.description ?? '',
+  });
+  const ownerNode = nodes.find((n) => n.id === behavior.nodeId);
+  const ownerScene = ownerNode
+    ? undefined
+    : scenes.find((s) => s.id === behavior.nodeId);
+  const owner = ownerNode
+    ? {
+        name: ownerNode.name,
+        onBack: () => useEditorStore.getState().selectNode(ownerNode.id),
+      }
+    : ownerScene
+      ? {
+          name: ownerScene.name,
+          onBack: () => {
+            const st = useEditorStore.getState();
+            st.selectBehavior(null);
+            st.setActiveScene(ownerScene.id);
+            st.setSceneSelected(true);
+          },
+        }
+      : null;
+  return (
+    <>
+      <BehaviorHeader
+        behavior={behavior}
+        label={label}
+        description={description}
+        owner={owner}
+      />
+      <div style={{ marginTop: 12 }}>
+        {ct?.hasGraph && <BehaviorGraphBar behavior={behavior} label={label} />}
+        <BehaviorProps comp={behavior} />
+      </div>
+    </>
+  );
+}
+
 // ---------- Camera effect property panel ----------
 
 /** Maps effect kind → the matching doc anchor in camera-effects.md */
@@ -6229,7 +6235,6 @@ export function PropertiesPanel({
   const {
     selectedNodeId,
     selectedBehaviorId,
-    behaviorKinds,
     selectedEffect,
     activeSceneId,
     sceneSelected,
@@ -6265,9 +6270,6 @@ export function PropertiesPanel({
     );
   });
   const selectedBehavior = selectedBehaviorDoc ?? null;
-  const selectedCompType = selectedBehavior
-    ? behaviorKinds.find((ct) => ct.kind === selectedBehavior.kind)
-    : null;
   const selectedNodeEffects = useCameraEffects(selectedEffect?.nodeId);
   const selectedEffectRecord = selectedEffect
     ? selectedNodeEffects.find((e) => e.kind === selectedEffect.kind)
@@ -6298,7 +6300,10 @@ export function PropertiesPanel({
     });
   }, [focusNameNonce]);
 
-  const panelShell = (children: React.ReactNode) => (
+  const panelShell = (
+    children: React.ReactNode,
+    padding: string = '14px 16px'
+  ) => (
     <div
       style={{
         width: 280,
@@ -6310,7 +6315,7 @@ export function PropertiesPanel({
         color: '#e0e0e0',
       }}
     >
-      <div style={{ padding: '14px 16px' }}>{children}</div>
+      <div style={{ padding }}>{children}</div>
     </div>
   );
 
@@ -6440,6 +6445,17 @@ export function PropertiesPanel({
       );
     }
 
+    // A behavior selected: its own panel replaces the node's, with a way
+    // back to the node it belongs to (PROP-11). Several nodes selected keep
+    // the multi-selection panel.
+    if (selectedBehavior && !multiNodes) {
+      // The node panel's padding: its sections run edge to edge the same way.
+      return panelShell(
+        <SelectedBehaviorPanel behavior={selectedBehavior} />,
+        '12px 14px'
+      );
+    }
+
     if (sceneSelected && activeScene) {
       return panelShell(
         <SceneSettings
@@ -6456,7 +6472,7 @@ export function PropertiesPanel({
       );
     }
 
-    if (!node && !selectedBehavior) {
+    if (!node) {
       return (
         <div
           style={{
@@ -6476,91 +6492,8 @@ export function PropertiesPanel({
         </div>
       );
     }
-
-    // Component selected without a parent node selected — show a focused component panel.
-    if (!node && selectedBehavior && selectedCompType) {
-      return panelShell(
-        <>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 14,
-            }}
-          >
-            <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-              {(() => {
-                const I =
-                  BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
-                return <I size={18} />;
-              })()}
-            </span>
-            <div style={{ flex: 1 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: '#e0e0e0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                  defaultValue: selectedCompType.label,
-                })}
-                {selectedBehavior.kind === 'breathing' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="breathing"
-                    tip={t('help.breathing')}
-                  />
-                )}
-                {selectedBehavior.kind === 'pose_stylizer' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="stylized"
-                    tip={t('help.stylizedTracking')}
-                  />
-                )}
-                {selectedBehavior.kind === 'learned_tracker' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="learned"
-                    tip={t('help.learnedTracking')}
-                  />
-                )}
-                {selectedBehavior.kind === 'ifacialmocap_receiver' && (
-                  <HelpButton
-                    topic="behaviors"
-                    anchor="ifacialmocap"
-                    tip={t('help.ifacialmocap')}
-                  />
-                )}
-              </div>
-              <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                {t(`kinds:behavior.${selectedCompType.kind}.description`, {
-                  defaultValue: selectedCompType.description,
-                })}
-              </div>
-            </div>
-          </div>
-          {selectedCompType.hasGraph && (
-            <BehaviorGraphBar
-              behavior={selectedBehavior}
-              label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                defaultValue: selectedCompType.label,
-              })}
-            />
-          )}
-          <BehaviorProps comp={selectedBehavior} />
-        </>
-      );
-    }
   }
 
-  // At this point node is guaranteed to be non-null (component-only path handled above).
   if (!node) return null;
   if (!embedded && multiNodes && leftTab !== 'compose')
     return panelShell(<MultiSelectionProperties rtype="scene_node" />);
@@ -6621,6 +6554,8 @@ export function PropertiesPanel({
             <FaceSection node={node} />
             <MaterialSection node={node} />
             <AdvancedSection node={node} />
+            {/* One item's own behaviors; not when several are edited. */}
+            {!embedded && <BehaviorsSection node={node} />}
           </>
         )}
 
@@ -9233,73 +9168,6 @@ export function PropertiesPanel({
               </PropSection>
             </>
           )}
-
-        {/* Selected component properties */}
-        {selectedBehavior && selectedCompType && (
-          <>
-            <div
-              style={{
-                marginTop: 20,
-                borderTop: '1px solid #2a2a2a',
-                paddingTop: 14,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  marginBottom: 14,
-                }}
-              >
-                <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-                  {(() => {
-                    const I =
-                      BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
-                    return <I size={18} />;
-                  })()}
-                </span>
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: '#e0e0e0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    {t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                      defaultValue: selectedCompType.label,
-                    })}
-                    {selectedBehavior.kind === 'breathing' && (
-                      <HelpButton
-                        topic="behaviors"
-                        anchor="breathing"
-                        tip={t('help.breathing')}
-                      />
-                    )}
-                  </div>
-                  <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                    {t(`kinds:behavior.${selectedCompType.kind}.description`, {
-                      defaultValue: selectedCompType.description,
-                    })}
-                  </div>
-                </div>
-              </div>
-              {selectedCompType.hasGraph && (
-                <BehaviorGraphBar
-                  behavior={selectedBehavior}
-                  label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
-                    defaultValue: selectedCompType.label,
-                  })}
-                />
-              )}
-              <BehaviorProps comp={selectedBehavior} />
-            </div>
-          </>
-        )}
       </div>
     </div>
   );

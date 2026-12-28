@@ -32,8 +32,10 @@ panel remembers which ones you keep open:
 - **Materials** — the look of each [material](#materials).
 - **Advanced** — [forearm twist](#twist) and a debug view of the FBX
   animation model, shown only in your own editor.
+- **Behaviors** — the [behaviors](topic:behaviors#settings) on the avatar,
+  each with **Settings ›** to open its settings. Shown once the avatar has one.
 
-Model, Transform and Materials start open, the others closed.
+Model, Transform, Materials and Behaviors start open, the others closed.
 
 ## Animation {#animation}
 

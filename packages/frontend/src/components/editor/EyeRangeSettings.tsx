@@ -14,7 +14,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import type { Behavior } from '../../store/editorStore';
 import { NumInput } from './numericInputs';
-import { SubHeading } from './properties/SubHeading';
+import { PropSection } from './properties/PropSection';
 import { LABEL_COL } from './properties/LabelRow';
 
 /** Matches the backend's DEFAULT_EYE_INPUT_MAX_DEG. */
@@ -52,18 +52,6 @@ export function EyeRangeSettings({
 
   return (
     <>
-      <SubHeading
-        help={
-          <HelpButton
-            topic="behaviors"
-            anchor="eye-range"
-            tip={t('help.eyeRange')}
-            size={12}
-          />
-        }
-      >
-        {t('eyeRange.header')}
-      </SubHeading>
       <label
         style={{
           display: 'flex',
@@ -115,5 +103,34 @@ export function EyeRangeSettings({
         {t('eyeRange.hint')}
       </div>
     </>
+  );
+}
+
+/** The receivers' folding Gaze section (closed until opened) holding
+ *  EyeRangeSettings, with its ? beside the title. */
+export function GazeSection({
+  comp,
+  defaultEnabled,
+}: {
+  comp: Behavior;
+  defaultEnabled: boolean;
+}) {
+  const { t } = useTranslation('properties');
+  return (
+    <PropSection
+      fold="behavior.gaze"
+      title={t('eyeRange.header')}
+      defaultOpen={false}
+      help={
+        <HelpButton
+          topic="behaviors"
+          anchor="eye-range"
+          tip={t('help.eyeRange')}
+          size={12}
+        />
+      }
+    >
+      <EyeRangeSettings comp={comp} defaultEnabled={defaultEnabled} />
+    </PropSection>
   );
 }

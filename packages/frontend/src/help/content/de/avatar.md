@@ -33,9 +33,12 @@ ihn zu oder wieder auf, und das Panel merkt sich, welche du offen lässt:
 - **Materialien** — das Aussehen jedes [Materials](#materials).
 - **Erweitert** — [Unterarm-Drehung](#twist) und eine Debug-Ansicht des
   FBX-Animationsmodells, die nur in deinem eigenen Editor erscheint.
+- **Verhalten** — die [Verhalten](topic:behaviors#settings) des Avatars, jedes
+  mit **Einstellungen ›**, um seine Einstellungen zu öffnen. Erscheint, sobald
+  der Avatar eines hat.
 
-Modell, Transformation und Materialien sind zu Beginn offen, die anderen
-zugeklappt.
+Modell, Transformation, Materialien und Verhalten sind zu Beginn offen, die
+anderen zugeklappt.
 
 ## Animation {#animation}
 
