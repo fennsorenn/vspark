@@ -106,13 +106,23 @@ get `-2`, `-3`…, Live2D bundles are renamed as a whole; then `discoverAssets`.
 - **Import:** the tab hashes the chosen `File` and keeps it in its
   `BlobObjectStore` without copying (`offerFile`), sends the ref; the backend
   `ensure`s it into its disk store and reads it in ranges.
+- **Duplicate:** the request names a project and the copy's name (the tab sends
+  the localized "<name> (copy)"; without one the backend uses English). The
+  backend exports data + assets + secrets to a temp file and `importArchive`s it
+  with `projectName`, so no blob goes to the tab. The copy arrives inactive like
+  any import. **Decided** (user, 2026-12-28, UX plan decision 82): logins are
+  copied, the copy is named "<name> (copy)", starts inactive, and Home stays put
+  with a notice. The command reports no percentage, so the card shows elapsed
+  seconds while it runs.
 
 ## UI
 
 Home page: export panel with data / assets / secrets switches (secrets off by
 default, only available with data); import button that asks for a target project
-when the file is an asset pack. i18n in the `home` namespace (en/de); help section
-`overview.md#export-import`.
+when the file is an asset pack; **Duplicate** in each card's ⋯ menu (busy line
+`vs-project-duplicating`, success notice with Open, failure as a toast). i18n in
+the `home` namespace (en/de); help sections `overview.md#export-import` and
+`overview.md#duplicate`.
 
 ## Extending
 
@@ -128,6 +138,7 @@ when the file is an asset pack. i18n in the `home` namespace (en/de); help secti
 
 `packages/backend/test/projectArchive.test.ts`,
 `packages/frontend/test/components.projectArchive.test.tsx`,
-`e2e/tests/cov-project-archive.spec.ts`. A real-data check on a copy of the dev DB
+`packages/frontend/test/home.duplicate.test.tsx`,
+`e2e/tests/cov-project-archive.spec.ts`, `e2e/tests/cov-project-duplicate.spec.ts`. A real-data check on a copy of the dev DB
 (reported, not automated): all 23 tables matched row counts, 317 MB archive, export
 ~1 s, import ~4.4 s.
