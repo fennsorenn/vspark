@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   Bot,
-  ExternalLink,
-  Mic,
   Pencil,
   Redo2,
   Settings,
@@ -19,6 +17,7 @@ import { api } from '../../api/client';
 import { useConnectionsSeed } from '../../hooks/useConnectionsSeed';
 import { useTranslation } from 'react-i18next';
 import { MediaInputWindow } from '../MediaInputWindow';
+import { MediaButton } from './MediaButton';
 import { LearnedPreviewWindow } from '../LearnedPreviewWindow';
 import { ConnectionsWindow } from '../ConnectionsWindow';
 import { SettingsWindow, usePluginBadge } from './SettingsWindow';
@@ -76,7 +75,6 @@ export function TopBar() {
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).
   const mediaOpen = useEditorStore((s) => s.mediaModalOpen);
   const learnedPreview = useEditorStore((s) => s.learnedPreviewBehavior);
-  const setMediaOpen = useEditorStore((s) => s.setMediaModalOpen);
   const [mediaMounted, setMediaMounted] = useState(false);
   const connectionsOpen = useEditorStore((s) => s.connectionsModalOpen);
   const setConnectionsOpen = useEditorStore((s) => s.setConnectionsModalOpen);
@@ -187,42 +185,7 @@ export function TopBar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <AudioPreviewToggle />
           {/* Media: a split button, the right half opens it in a new tab. */}
-          <div style={{ display: 'flex' }}>
-            <button
-              className="vs-topbar-media"
-              style={{
-                ...barBtn,
-                background: mediaOpen ? '#1a3a2a' : '#2a2a2a',
-                border: `1px solid ${mediaOpen ? '#4ade80' : '#3a3a3a'}`,
-                color: mediaOpen ? '#4ade80' : '#ccc',
-                borderRadius: '5px 0 0 5px',
-              }}
-              onClick={() => {
-                setMediaOpen(!mediaOpen);
-                setMediaMounted(true);
-              }}
-              title={t('media.title')}
-            >
-              <Mic size={14} aria-hidden />
-              {t('media.label')}
-            </button>
-            <button
-              className="vs-topbar-media-newtab"
-              style={{
-                ...barBtn,
-                borderLeft: 'none',
-                borderRadius: '0 5px 5px 0',
-                padding: '3px 7px',
-              }}
-              onClick={() =>
-                projectId && window.open(`/media-input/${projectId}`, '_blank')
-              }
-              title={t('media.openNewTab')}
-              aria-label={t('media.openNewTab')}
-            >
-              <ExternalLink size={13} aria-hidden />
-            </button>
-          </div>
+          <MediaButton projectId={projectId} barBtn={barBtn} />
           <button
             className="vs-topbar-connections"
             aria-pressed={connectionsOpen}

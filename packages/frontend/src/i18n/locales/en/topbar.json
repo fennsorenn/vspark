@@ -8,7 +8,17 @@
   "media": {
     "label": "Media · mic, camera",
     "title": "Media Inputs (mic / camera)",
-    "openNewTab": "Open Media Input in new tab"
+    "openNewTab": "Open Media Input in new tab",
+    "runningTip": "Microphone or camera is running: click to show or hide the window, or stop it",
+    "dot": "Microphone or camera is running",
+    "running": {
+      "title": "Media is running",
+      "text": "Microphone and camera keep running while this window is hidden. The red dot shows it.",
+      "show": "Show window",
+      "hide": "Hide window",
+      "stopAll": "Stop all",
+      "help": "About the Media button"
+    }
   },
   "connections": {
     "label": "Multiplayer",

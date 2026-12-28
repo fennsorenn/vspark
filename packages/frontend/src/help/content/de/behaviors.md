@@ -590,6 +590,30 @@ sodass der Avatar passt. Bei der
 Lippensynchronisation hilft es, einige Vokale zu sprechen, während der
 Pegelanzeiger sichtbar ist, damit das System deine Stimmstärke erlernt.
 
+### Die Medien-Schaltfläche {#media-button}
+
+Die Schaltfläche **Medien** in der oberen Leiste erscheint nur, solange das
+Projekt ein eingeschaltetes Behavior **Lippensynchronisation** oder
+**MediaPipe-Tracking** hat: Nur diese bedient das Medienfenster. Fügst du eines
+hinzu, kommt die Schaltfläche zurück.
+
+Solange Mikrofon oder Kamera laufen, zeigt die Schaltfläche einen **roten
+Punkt**, auch wenn das Fenster ausgeblendet ist. Der grüne Rahmen bedeutet
+weiterhin nur, dass das Fenster offen ist. Ein Klick auf die Schaltfläche
+öffnet dann statt des Fensters ein kleines Menü:
+
+- **Fenster zeigen** / **Fenster ausblenden** zeigt das Medienfenster oder
+  blendet es aus.
+- **Alle stoppen** hält Mikrofon und Kamera an.
+
+Läuft nichts, öffnet oder schließt ein Klick das Fenster direkt. Löschst du
+das letzte Behavior für Lippensynchronisation oder Tracking, während noch
+aufgenommen wird, bleibt die Schaltfläche, bis du die Aufnahme anhältst.
+
+Der rote Punkt gilt nur für das Medienfenster dieses Browser-Tabs. Eine
+Aufnahme auf der separaten Medienseite (der Pfeil neben der Schaltfläche)
+wird hier nicht angezeigt.
+
 ## API-Steuerung {#api}
 
 > **Fortgeschritten.** Dieses Verhalten richtet sich an Nutzer, die Skripte

@@ -8,7 +8,17 @@
   "media": {
     "label": "Medien · Mikrofon, Kamera",
     "title": "Medieneingänge (Mikrofon / Kamera)",
-    "openNewTab": "Medieneingang in neuem Tab öffnen"
+    "openNewTab": "Medieneingang in neuem Tab öffnen",
+    "runningTip": "Mikrofon oder Kamera läuft: Klicke, um das Fenster zu zeigen oder auszublenden oder alles zu stoppen",
+    "dot": "Mikrofon oder Kamera läuft",
+    "running": {
+      "title": "Medien laufen",
+      "text": "Mikrofon und Kamera laufen weiter, während dieses Fenster ausgeblendet ist. Der rote Punkt zeigt es an.",
+      "show": "Fenster zeigen",
+      "hide": "Fenster ausblenden",
+      "stopAll": "Alle stoppen",
+      "help": "Über die Medien-Schaltfläche"
+    }
   },
   "connections": {
     "label": "Mehrspieler",

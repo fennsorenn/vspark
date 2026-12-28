@@ -1407,7 +1407,7 @@ export function buildToolSpecs(): ToolSpec[] {
         'are not on air), "audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
         '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
         'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
-        'window), "connections" (the Multiplayer window: pair and connect with other servers), ' +
+        'window; opens even while its top-bar button is hidden), "connections" (the Multiplayer window: pair and connect with other servers), ' +
         '"update" (Settings window, Updates ' +
         'tab), or "plugins" (Settings window, Plugins tab: install / manage plugins — installing is ' +
         'the user’s decision). `open` true/false (default true).',
@@ -1441,7 +1441,9 @@ export function buildToolSpecs(): ToolSpec[] {
         'Scroll to and pulse-highlight a UI control in the user’s editor by its "vs-" handle. Only REAL ' +
         'handles work — a made-up one silently highlights nothing, so call list_ui_controls to get the ' +
         'exact handle instead of guessing. If none fits, use ui_open_panel to take the user to the right ' +
-        'area instead. Handle may be given with or without the leading "vs-".',
+        'area instead. Handle may be given with or without the leading "vs-". vs-topbar-media only shows ' +
+        'while the project has an enabled lipsync_processor or mediapipe_tracker behavior (or capture runs); ' +
+        'when it is hidden, highlighting it opens the Media window instead.',
       inputShape: { sessionId: z.string(), handle: z.string() },
       handler: (c, a) =>
         c.post('/api/ui-actions', {

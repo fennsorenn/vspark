@@ -26,6 +26,12 @@ vi.mock('../src/api/client', async (importOriginal) => {
   };
 });
 
+// The real Media window would report its own (idle) capture state; these
+// tests set the state in the store directly.
+vi.mock('../src/components/MediaInputWindow', () => ({
+  MediaInputWindow: () => null,
+}));
+
 const { TopBar } = await import('../src/components/editor/TopBar');
 
 const projects = () => testPeer().collection<ProjectDoc>('project');
@@ -142,5 +148,155 @@ describe('TopBar help menu', () => {
     await userEvent.click(screen.getByText('All help pages'));
     expect(open).toHaveBeenCalledWith('/docs', '_blank');
     open.mockRestore();
+  });
+});
+
+describe('TopBar Media button', () => {
+  type Doc = { id: string } & Record<string, unknown>;
+  const seedMediaBehavior = (kind = 'lipsync_processor', enabled = true) => {
+    act(() => {
+      testPeer().collection<Doc>('scene_node').create({
+        id: 'n1',
+        kind: 'avatar',
+        name: 'Avatar',
+        projectId: 'p1',
+        parentId: 's1',
+        rootSceneNodeId: 's1',
+        components: {},
+        properties: {},
+      });
+      testPeer()
+        .collection<Doc>('behavior')
+        .create({ id: 'b1', nodeId: 'n1', kind, enabled, config: {} });
+    });
+  };
+  const mediaBtn = () =>
+    document.querySelector('.vs-topbar-media') as HTMLElement | null;
+
+  beforeEach(() => {
+    act(() =>
+      useEditorStore.setState({
+        mediaCapture: { mic: false, camera: false },
+        mediaModalOpen: false,
+        mediaStopNonce: 0,
+      })
+    );
+  });
+
+  it('is hidden while the project has no lip sync or tracking behavior', () => {
+    renderWithProviders(<TopBar />);
+    expect(mediaBtn()).toBeNull();
+    expect(document.querySelector('.vs-topbar-media-newtab')).toBeNull();
+  });
+
+  it.each(['lipsync_processor', 'mediapipe_tracker'])(
+    'shows for an enabled %s behavior',
+    (kind) => {
+      seedMediaBehavior(kind);
+      renderWithProviders(<TopBar />);
+      expect(mediaBtn()).toBeTruthy();
+    }
+  );
+
+  it('does not count a disabled behavior', () => {
+    seedMediaBehavior('lipsync_processor', false);
+    renderWithProviders(<TopBar />);
+    expect(mediaBtn()).toBeNull();
+  });
+
+  it('comes back when a behavior is added', () => {
+    renderWithProviders(<TopBar />);
+    expect(mediaBtn()).toBeNull();
+    seedMediaBehavior();
+    expect(mediaBtn()).toBeTruthy();
+  });
+
+  it('stays while capture runs after the last behavior is gone', () => {
+    act(() =>
+      useEditorStore.setState({ mediaCapture: { mic: true, camera: false } })
+    );
+    renderWithProviders(<TopBar />);
+    expect(mediaBtn()).toBeTruthy();
+    expect(
+      screen.getByLabelText('Microphone or camera is running')
+    ).toBeTruthy();
+  });
+
+  it('toggles the window straight away while nothing runs', async () => {
+    seedMediaBehavior();
+    renderWithProviders(<TopBar />);
+    expect(
+      screen.queryByLabelText('Microphone or camera is running')
+    ).toBeNull();
+    await userEvent.click(mediaBtn()!);
+    expect(useEditorStore.getState().mediaModalOpen).toBe(true);
+    expect(
+      screen.queryByRole('dialog', { name: 'Media is running' })
+    ).toBeNull();
+  });
+
+  it('opens the popover while capture runs: Show window, Stop all', async () => {
+    seedMediaBehavior();
+    act(() =>
+      useEditorStore.setState({ mediaCapture: { mic: false, camera: true } })
+    );
+    renderWithProviders(<TopBar />);
+    await userEvent.click(mediaBtn()!);
+    expect(useEditorStore.getState().mediaModalOpen).toBe(false);
+    expect(
+      screen.getByRole('dialog', { name: 'Media is running' })
+    ).toBeTruthy();
+
+    await userEvent.click(
+      document.querySelector('.vs-topbar-media-popover-window') as HTMLElement
+    );
+    expect(useEditorStore.getState().mediaModalOpen).toBe(true);
+    expect(
+      screen.queryByRole('dialog', { name: 'Media is running' })
+    ).toBeNull();
+
+    await userEvent.click(mediaBtn()!);
+    expect(
+      document.querySelector('.vs-topbar-media-popover-window')?.textContent
+    ).toBe('Hide window');
+    await userEvent.click(
+      document.querySelector('.vs-topbar-media-stop-all') as HTMLElement
+    );
+    expect(useEditorStore.getState().mediaStopNonce).toBe(1);
+    expect(
+      screen.queryByRole('dialog', { name: 'Media is running' })
+    ).toBeNull();
+  });
+
+  it('closes the popover on Escape, a click outside, or when capture stops', async () => {
+    seedMediaBehavior();
+    act(() =>
+      useEditorStore.setState({ mediaCapture: { mic: true, camera: false } })
+    );
+    renderWithProviders(<TopBar />);
+    const dialog = () =>
+      screen.queryByRole('dialog', { name: 'Media is running' });
+
+    await userEvent.click(mediaBtn()!);
+    expect(dialog()).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(dialog()).toBeNull();
+
+    await userEvent.click(mediaBtn()!);
+    expect(dialog()).toBeTruthy();
+    await userEvent.click(document.body);
+    expect(dialog()).toBeNull();
+
+    await userEvent.click(mediaBtn()!);
+    expect(dialog()).toBeTruthy();
+    // A second click on the button closes it too.
+    await userEvent.click(mediaBtn()!);
+    expect(dialog()).toBeNull();
+
+    await userEvent.click(mediaBtn()!);
+    act(() =>
+      useEditorStore.setState({ mediaCapture: { mic: false, camera: false } })
+    );
+    expect(dialog()).toBeNull();
   });
 });

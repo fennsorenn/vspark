@@ -546,6 +546,27 @@ neutral posture and, for the arms, your reach, so the avatar lines up. For lip s
 speaking a few vowels while the meter is visible lets the system learn your
 voice levels.
 
+### The Media button {#media-button}
+
+The **Media** button in the top bar only shows while the project has a
+**Lipsync** or **MediaPipe Tracking** behavior that is switched on: those are
+the only things the Media window serves. Add one and the button comes back.
+
+While the microphone or the camera runs, the button shows a **red dot**, even
+when the window is hidden. The green outline still only means that the window
+is open. Clicking the button then opens a small menu instead of the window:
+
+- **Show window** / **Hide window** shows or hides the Media window.
+- **Stop all** stops the microphone and the camera.
+
+When nothing runs, clicking the button opens or hides the window straight
+away. If you delete the last lip sync or tracking behavior while capture still
+runs, the button stays until you stop it.
+
+The red dot only covers the Media window of this browser tab. Capture that
+runs on the separate Media page (the arrow next to the button) is not shown
+here.
+
 ## API control {#api}
 
 > **Advanced.** This behavior is intended for users who write scripts or use
