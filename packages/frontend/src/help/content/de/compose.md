@@ -58,6 +58,11 @@ Mit der Maus über der Vorschau:
 Zoom und Position gelten nur für dich beim Bearbeiten; die Ausgabe ändern sie
 nicht.
 
+In einer Szenenzeile fügt **+** eine Ebene hinzu (es öffnet die Palette
+Erstellen), das Pfeilsymbol öffnet den Broadcast-Viewer der Szene, und **⋯**
+enthält **Szene löschen**. Alles andere findest du per Rechtsklick auf die
+Zeile.
+
 ## Ebenen {#layers}
 
 Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Unter den
@@ -84,6 +89,26 @@ Arten:
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
 Namen.
+
+Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
+Kameraansicht mit ihrer Kamera, bei einer eingebundenen Szene mit deren Namen,
+bei einer Gruppe mit der Zahl der Ebenen darin. Die Schaltflächen Schloss,
+Auge und **Papierkorb** erscheinen, wenn du auf die Zeile zeigst, sie mit
+**Tab** erreichst oder sie auswählst (auch bei mehreren ausgewählten): Das
+Schloss verhindert, dass die Ebene in der Vorschau verschoben wird, das Auge
+blendet sie aus oder ein, der Papierkorb löscht sie. Eine gesperrte Ebene
+behält ein graues Schloss, eine ausgeblendete ihr rotes durchgestrichenes Auge
+und einen abgedunkelten Namen. Bei einer Kameraansicht bleibt das
+**3D**-Schloss sichtbar: golden, solange sich 3D-Objekte darin nicht anklicken
+lassen. Eine Ebene mit Ebenen darin hat einen Pfeil, um sie einzuklappen; der
+Baum merkt sich das. Umschalt-Klick und **Strg+A** überspringen die Ebenen
+einer eingeklappten Gruppe, und eine Ebene, die du in eine eingeklappte Gruppe
+ziehst, klappt sie auf.
+
+Die ausgewählte Zeile zeigt außerdem zum Beispiel **1 Clip · keine Logik**:
+Ein Klick darauf springt zum Abschnitt **Clips** oder **Logik** unten in den
+Eigenschaften der Ebene, wo du ihre Clips und Logikgraphen hinzufügst,
+einfügst und öffnest.
 
 Eine ausgeblendete Ebene lässt sich in der Vorschau nicht anklicken, ebenso wenig
 eine Ebene in einer ausgeblendeten Gruppe oder einer ausgeblendeten eingebetteten

@@ -6,15 +6,15 @@ Kameraeffekte sind Post-Processing-Filter, die auf das gerenderte Bild einer Kam
 
 Jeder Effekt läuft als Schritt in der Post-Processing-Pipeline. Da sie nacheinander ausgeführt werden, hängt das Gesamtergebnis davon ab, welche Effekte gemeinsam aktiv sind – Bloom, der nach der Farbkorrektur läuft, leuchtet zum Beispiel mit den korrigierten Farben, nicht mit den Originalfarben. Die Reihenfolge der Pipeline ist fest (Farbanpassungen laufen zuerst, Tone Mapping zuletzt). Du steuerst den Look, indem du wählst, welche Effekte aktiviert sind und wie du sie einstellst.
 
-Effekte sind nur für die Kamera aktiv, bei der das **✦**-Symbol im Szenenbaum leuchtet. Durch Deaktivieren dieses Symbols werden alle Effekte auf einmal ausgeschaltet, was nützlich ist, wenn du die volle Rendering-Leistung benötigst.
+Effekte sind nur für die Kamera aktiv, bei der das **✦**-Symbol im Szenenbaum leuchtet. Solange es leuchtet, bleibt das Symbol in der Zeile der Kamera sichtbar; bei anderen Kameras erscheint es, wenn du auf die Zeile zeigst oder sie auswählst. Durch Deaktivieren dieses Symbols werden alle Effekte auf einmal ausgeschaltet, was nützlich ist, wenn du die volle Rendering-Leistung benötigst.
 
 ## Effekte hinzufügen und anordnen {#adding}
 
-Effekte werden im **Szenenbaum** links verwaltet, nicht im Eigenschaften-Panel. Wähle einen Kameraknoten aus und nutze den Effekte-Bereich, der darunter erscheint:
+Effekte werden im **Szenenbaum** links verwaltet, nicht im Eigenschaften-Panel. Klicke in der Zeile einer Kamera auf die **⚙**-Plakette (ihre Zahl zählt die Verhalten und Effekte der Kamera), um den Bereich darunter zu öffnen:
 
-- Klicke auf **+**, um einen neuen Effekt hinzuzufügen, und wähle den Typ aus der Liste.
-- Nutze den **Umschalter** neben einem Effekt, um ihn zu aktivieren oder zu deaktivieren, ohne ihn zu entfernen.
-- Klicke auf das **Papierkorb**-Symbol, um einen Effekt dauerhaft zu entfernen.
+- Klicke auf **+ Hinzufügen…** und wähle **Effekte**, um einen neuen Effekt hinzuzufügen, und wähle den Typ aus der Liste.
+- Nutze den **Schalter** neben einem Effekt, um ihn zu aktivieren oder zu deaktivieren, ohne ihn zu entfernen.
+- Klicke einen Effekt mit der rechten Maustaste an und wähle **Effekt entfernen** (oder drücke **Entf** darauf), um ihn dauerhaft zu entfernen.
 - Klicke auf den Namen eines Effekts, um seine Parametersteuerungen im Eigenschaften-Panel rechts zu öffnen.
 
 Die Rendering-Reihenfolge ist durch die Pipeline festgelegt (Farbkorrektur → Bloom → Tiefe/Atmosphäre → Kanten → Verzerrung → Tone Mapping). Du kannst Effekte nicht manuell neu anordnen, aber die Reihenfolge, in der sie ausgeführt werden, ist konsistent und vorhersehbar.

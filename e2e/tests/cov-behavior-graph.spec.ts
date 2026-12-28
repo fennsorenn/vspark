@@ -59,7 +59,12 @@ async function openBehavior(page: Page, request: APIRequestContext) {
   await expect(page.getByText('GraphAvatar', { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await page.locator('button[title="Show components"]').first().click();
+  // The ⚙ pill only shows on hover while the section is empty.
+  {
+    const compRow = page.locator('.vs-node-row').first();
+    await compRow.hover();
+    await compRow.locator('.vs-node-components-toggle').click();
+  }
   const row = page.getByText('Breathing', { exact: true }).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.click();

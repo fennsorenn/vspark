@@ -1,0 +1,134 @@
+/* Stage tree rows (SceneGraph.tsx); the compose tree (ComposeTree.tsx) uses
+ * the same row classes, plus the cl- rules at the end.
+ *
+ * Row buttons marked .sg-reveal stay out of sight until the row is hovered,
+ * holds keyboard focus, or is selected (also as part of a multi-selection).
+ * Done in CSS rather than React hover state so a mouse move doesn't
+ * re-render the recursive tree. Hidden buttons keep their place (no jump
+ * when they appear) and take no pointer events, so a tap on a touch screen
+ * selects the row instead of hitting a button nobody can see; they stay
+ * focusable, so Tab reaches them and :focus-within shows them. */
+.sg-row .sg-reveal {
+  opacity: 0;
+  pointer-events: none;
+}
+.sg-row:hover .sg-reveal,
+.sg-row:focus-within .sg-reveal,
+.sg-row[aria-selected='true'] .sg-reveal,
+.sg-row .sg-reveal.sg-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Small square icon button on a tree row. */
+.sg-ib {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #b0b0b0;
+  cursor: pointer;
+  line-height: 1;
+  text-decoration: none;
+}
+.sg-ib:hover {
+  background: #2a2a2a;
+  color: #fff;
+}
+.sg-ib:focus-visible,
+.sg-pill:focus-visible {
+  outline: 2px solid #4a8eff;
+  outline-offset: 1px;
+}
+/* A hidden node keeps its crossed eye in view, in a quieter grey. */
+.sg-ib.sg-eye-off {
+  color: #7a7a7a;
+}
+.sg-ib.sg-eye-off:hover {
+  color: #fff;
+}
+/* Camera effect preview while it is on. */
+.sg-ib.sg-lit {
+  color: #7ab8d8;
+}
+/* Bones list toggle: always visible and outlined so it stands out as the
+ * way to attach objects to bones (kept as on dev until B23). */
+.sg-ib.sg-bones {
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  color: #9aa3b0;
+}
+/* Bones list toggle while the list is open. */
+.sg-ib.sg-pressed {
+  border-color: #2a4060;
+  background: #16202e;
+  color: #8af;
+}
+
+/* "⚙ N": opens and closes the section under the object. */
+.sg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid #2a3a4a;
+  border-radius: 8px;
+  background: #1c2530;
+  color: #b8cdea;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sg-pill:hover {
+  border-color: #3a5068;
+  color: #dbe7f7;
+}
+.sg-pill[aria-pressed='true'] {
+  border-color: #2f6a4f;
+  background: #16281e;
+  color: #8fd8a8;
+}
+
+/* Compose layer rows (ComposeTree.tsx). When idle, a locked layer keeps a
+ * grey lock; on hover, focus or selection it brightens with the other
+ * buttons. A hidden layer keeps its crossed eye in red. */
+.sg-ib.cl-locked {
+  color: #6a6a6a;
+}
+.sg-row:hover .sg-ib.cl-locked,
+.sg-row:focus-within .sg-ib.cl-locked,
+.sg-row[aria-selected='true'] .sg-ib.cl-locked {
+  color: #e0e0e0;
+}
+.sg-ib.cl-hidden,
+.sg-ib.cl-hidden:hover {
+  color: #e0483b;
+}
+/* "1 clip" / "no logic" on the selected row: links into Properties. */
+.cl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b8cdea;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #4a6080;
+  text-underline-offset: 2px;
+}
+.cl-link:hover {
+  color: #fff;
+}
+.cl-link:focus-visible {
+  outline: 2px solid #4a8eff;
+  outline-offset: 1px;
+}

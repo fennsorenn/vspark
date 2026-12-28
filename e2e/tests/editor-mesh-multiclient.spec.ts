@@ -124,6 +124,8 @@ test('the hide toggle syncs to the other tab and undoes', async ({
   const eyeB = nodeRowIn(tabB, 'Hideable').locator('.vs-node-visibility');
   await expect(eyeB).toHaveAttribute('title', /hide/i);
 
+  // Row buttons show on hover, focus or selection.
+  await nodeRowIn(tabA, 'Hideable').hover();
   await eyeA.click();
   await expect
     .poll(async () => (await nodeRow(request, sceneId, nodeId))?.hidden, {
@@ -203,8 +205,9 @@ test('a scene created in one tab appears in the other; deleting it undoes as one
   };
   await expect.poll(persisted, { timeout: 15_000 }).toBe(true);
 
-  await rowIn(tabA).hover();
-  await rowIn(tabA).locator('.vs-scene-delete').click();
+  // Delete scene sits in the scene row's ⋯ menu.
+  await rowIn(tabA).locator('.vs-scene-more').click();
+  await tabA.locator('.vs-scene-delete').click();
   await tabA.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(rowIn(tabB)).toHaveCount(0, { timeout: 15_000 });
   await expect.poll(persisted, { timeout: 15_000 }).toBe(false);

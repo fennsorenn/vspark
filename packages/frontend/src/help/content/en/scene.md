@@ -21,6 +21,19 @@ Every item in a scene is a **node**. Common kinds include:
 
 Select a node to edit it in the **Properties** panel on the right.
 
+Each node is one line in the tree. Its buttons show when you point at the
+row, move to it with **Tab**, or select it (also when several are selected):
+the **eye** hides or shows the node, and the **trash** icon deletes it. A
+hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
+number opens the section under the node: its behaviors, camera effects, clips
+and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
+node with none shows the pill only when you point at it or select it. On a
+camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
+
+On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
+holds **Delete scene** (**Remove** for a scene shared with you by someone
+else). Right-click a row for everything else.
+
 ## Hierarchy {#hierarchy}
 
 ![Parent and children](/help/diagrams/scene-hierarchy.svg)

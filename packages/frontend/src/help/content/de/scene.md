@@ -23,6 +23,22 @@ Jedes Element einer Szene ist ein **Knoten**. Gängige Arten sind:
 
 Wähle einen Knoten aus, um ihn im **Eigenschaften**-Bereich rechts zu bearbeiten.
 
+Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
+auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
+mehreren ausgewählten): Das **Auge** blendet den Knoten aus oder ein, das
+**Papierkorb**-Symbol löscht ihn. Ein ausgeblendeter Knoten behält sein
+durchgestrichenes Auge und einen abgedunkelten Namen. Die **⚙**-Plakette mit
+einer Zahl öffnet den Bereich unter dem Knoten: seine Verhalten,
+Kameraeffekte, Clips und Logikgraphen sowie **+ Hinzufügen…**. Die Zahl zählt
+Verhalten und Effekte; bei einem Knoten ohne beides erscheint die Plakette nur,
+wenn du auf ihn zeigst oder ihn auswählst. Bei einer Kamera leuchtet **✦**,
+solange die Effektvorschau an ist, und **↗** öffnet ihren Viewer.
+
+In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
+Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,
+die jemand anderes mit dir teilt). Alles andere findest du per Rechtsklick auf
+die Zeile.
+
 ## Hierarchie {#hierarchy}
 
 ![Übergeordneter Knoten und Unterknoten](/help/diagrams/scene-hierarchy.svg)
