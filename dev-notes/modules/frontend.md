@@ -420,6 +420,7 @@ Wires MediaPipe camera result callback. On each frame, sends `{ kind: 'tracking_
 - **`components/CopyButton.tsx`** — copies `text` and shows ✓ (copied) or ✕ (the browser refused) for a moment, with a matching tooltip. Props: `text`, `className` (the `vs-` handle), `label` (default ⎘), `title` (default "Copy"; give a specific one, e.g. "Copy the redirect URL", when other Copy buttons are near), `style`.
 - **`hooks/useDocumentTitle(...parts)`** — sets the browser tab title to the parts, most specific first, then the app name ("My Project — Editor — vspark"), so several vspark tabs tell apart. Home, Editor, viewer, media input, audio and docs pages call it; a new page can too.
 - **Toast action** — `pushToast(kind, message, action?)` (`store/toastStore.ts`) takes an optional `{ label, run }`; the toast shows a button that runs it and dismisses the toast. Send to 3D (`composeSendTo3D.ts`) uses it: the toast says which scene the new node went to, and "Show in 3D" switches to that scene on the Stage tab and selects the node.
+- **Planned (B1 of [the UX layout plan](../plans/ux-layout-b-bundles.md), WIP):** shared `components/Switch.tsx`, `components/FoldHeader.tsx`, `components/MenuButton.tsx`, and `ContextMenu` moved here from `components/editor/` (re-exported at the old path).
 
 ## 3D Viewport — `components/editor/Viewport.tsx`
 
