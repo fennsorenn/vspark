@@ -122,6 +122,7 @@ carried the original copy; this table is the durable source of truth.)
 | Idle (animation) | Leerlauf |
 | Expression | Mimik |
 | Material | Material |
+| Materials window | Materialien-Fenster |
 | Track clip | Track-Clip |
 | Keyframe | Keyframe |
 | Preset | Vorlage |
@@ -266,6 +267,7 @@ Available anchors per topic:
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `media-button`, `api` |
 | `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `live-values` (the Properties panels' Live marker) |
 | `lighting` | `lighting`, `type`, `color`, `intensity`, `shadows`, `work-light` (default light + work-light toggle) |
+| `materials` | `materials`, `window` (the Materials window), `mode`, `basecolor`, `metalrough`, `emissive`, `advanced`, `env` |
 | `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `behavior`, `value-shape`, `modified`, `reset`, `graph` |
 | `audio` | `audio`, `modes`, `device`, `on-air` |
 

@@ -1,3 +1,4 @@
+import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
 import { useEditorStore } from '../../../../store/editorStore';
@@ -5,7 +6,11 @@ import type { StageObject } from '../../../../store/editorStore';
 import type { AssetFile } from '../../../../api/client';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
 import { commitNodePath } from '../../../../mesh/multiEdit';
-import { useAssets } from '../../../../mesh/assets';
+import { assetNow, useAssets } from '../../../../mesh/assets';
+import { sceneNodeNow } from '../../../../mesh/nodes';
+import { api } from '../../../../api/client';
+import { notifyError } from '../../../../lib/notify';
+import { DND_ASSET, assetDrag, isFileDrag } from '../../dndPayloads';
 import { AssetUrlInput } from '../../AssetOptions';
 import { PickButton } from '../PickButton';
 import { textInput } from '../styles';
@@ -37,6 +42,129 @@ function NodeLoadErrors({ nodeId }: { nodeId: string }) {
         );
       })}
     </>
+  );
+}
+
+/** File names the backend reads as models (assets.ts: model metadata). */
+const MODEL_FILE = /\.(vrm|glb|gltf)$/i;
+
+/** With no model set: a drop area for a model card dragged from the Models
+ *  tab or a model file from the computer (uploaded like a drop on the dock,
+ *  then assigned), and a button that opens the Models tab (UX bundle B15,
+ *  PROP-5; plan D59 option b). */
+function ModelDropArea({ node }: { node: StageObject }) {
+  const { t } = useTranslation('properties');
+  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const projectId = useEditorStore((s) => s.projectId);
+  const [over, setOver] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  /** Set synchronously while an upload runs, so a second drop that lands
+   *  before the re-render is refused too. */
+  const busy = useRef(false);
+
+  /** A model card, or OS files. Other dock cards (images, animations…) are
+   *  not taken; during the hover only the card's kind is known. Nothing is
+   *  taken while an upload runs. */
+  const accepts = (e: DragEvent) =>
+    !busy.current &&
+    (isFileDrag(e) ||
+      (e.dataTransfer.types.includes(DND_ASSET) &&
+        (assetDrag.current?.kind ?? 'model') === 'model'));
+
+  const assign = (url: string) => commitNodePath(node.id, 'filePath', url);
+
+  const onDrop = async (e: DragEvent) => {
+    if (!accepts(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOver(false);
+    const assetId = e.dataTransfer.getData(DND_ASSET);
+    if (assetId) {
+      const asset = assetNow(assetId);
+      if (asset?.kind === 'model') assign(asset.url);
+      else notifyError(t('avatar.modelDropNotModel'));
+      return;
+    }
+    const file = Array.from(e.dataTransfer.files).find((f) =>
+      MODEL_FILE.test(f.name)
+    );
+    if (!file) {
+      notifyError(t('avatar.modelDropNotModel'));
+      return;
+    }
+    if (!projectId) return;
+    busy.current = true;
+    setUploading(file.name);
+    try {
+      const asset = await api.uploadAsset(projectId, file);
+      if (asset.kind !== 'model') notifyError(t('avatar.modelDropNotModel'));
+      // A model picked (chip, field) while the upload ran stays: the
+      // upload is assigned only to a node that still has none.
+      else if (!sceneNodeNow(node.id)?.filePath) assign(asset.url);
+    } catch (err) {
+      notifyError(t('avatar.modelDropFailed', { file: file.name }), err);
+    } finally {
+      busy.current = false;
+      setUploading(null);
+    }
+  };
+
+  return (
+    <div
+      className="vs-model-drop"
+      onDragEnter={(e) => {
+        if (accepts(e)) setOver(true);
+      }}
+      onDragOver={(e) => {
+        if (!accepts(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        if (!over) setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          setOver(false);
+      }}
+      onDrop={(e) => void onDrop(e)}
+      style={{
+        border: `1px dashed ${over ? '#4a9eff' : '#3a3a3a'}`,
+        background: over ? '#14243a' : 'transparent',
+        borderRadius: 6,
+        padding: '10px 8px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 6,
+        textAlign: 'center',
+        fontSize: 11,
+        color: over ? '#9cc4ee' : '#777',
+      }}
+    >
+      <span role="status">
+        {uploading
+          ? t('avatar.modelDropUploading', { file: uploading })
+          : over
+            ? t('avatar.modelDropHover')
+            : t('avatar.modelDrop')}
+      </span>
+      <button
+        type="button"
+        className="vs-model-drop-open-tab"
+        onClick={() => flashBottomTab('models')}
+        style={{
+          background: '#1a3a5a',
+          border: 'none',
+          color: '#7ab',
+          borderRadius: 4,
+          padding: '3px 10px',
+          cursor: 'pointer',
+          fontSize: 11,
+        }}
+      >
+        {t('avatar.modelDropOpenTab')}
+      </button>
+    </div>
   );
 }
 
@@ -89,6 +217,7 @@ export function ModelSection({ node }: { node: StageObject }) {
       <UnderControl>
         <NodeLoadErrors nodeId={node.id} />
       </UnderControl>
+      {!node.filePath && <ModelDropArea node={node} />}
       {modelAssets.length > 0 && (
         <UnderControl style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {modelAssets.map((a) => (

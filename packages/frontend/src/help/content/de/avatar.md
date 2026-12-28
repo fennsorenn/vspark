@@ -11,6 +11,12 @@ Füge der Szene einen Avatar-Knoten hinzu und wähle dann eine `.vrm`-Datei zum
 Laden aus. Die Datei wird mit deinem Projekt gespeichert und beim nächsten Mal
 automatisch wieder geladen.
 
+Solange der Avatar kein Modell hat, zeigt sein Abschnitt **Modell** eine
+Ablagefläche: Zieh eine Modellkarte aus dem Tab **Modelle** darauf oder lege
+eine `.vrm`-Datei von deinem Computer ab, die zuerst ins Projekt hochgeladen
+wird. **Tab „Modelle“ öffnen** daneben bringt dich zu deinen hochgeladenen
+Modellen.
+
 Ein frisch geladener Avatar steht in einer neutralen Ruhepose. Er beginnt sich
 erst zu bewegen, wenn ihn ein [Verhalten](topic:behaviors) mit Bewegung
 versorgt — zum Beispiel Webcam-Tracking oder eine VMC-Verbindung.
@@ -30,7 +36,8 @@ ihn zu oder wieder auf, und das Panel merkt sich, welche du offen lässt:
   [Tracking-Mix](#tracking-mix).
 - **Gesicht** — die [Standard-Mimik](#expressions) und die Morph-Targets des
   Modells.
-- **Materialien** — das Aussehen jedes [Materials](#materials).
+- **Materialien** — die Liste der [Materialien](#materials) des Modells;
+  **Materialien bearbeiten…** öffnet das Materialien-Fenster.
 - **Erweitert** — [Unterarm-Drehung](#twist) und eine Debug-Ansicht des
   FBX-Animationsmodells, die nur in deinem eigenen Editor erscheint.
 - **Verhalten** — die [Verhalten](topic:behaviors#settings) des Avatars, jedes
@@ -234,7 +241,10 @@ Material des Modells kann einen von mehreren Stilen verwenden:
   einen physikalischeren Look.
 
 Du kannst den Stil pro Material wechseln und jederzeit auf den ursprünglich
-erstellten Zustand zurücksetzen.
+erstellten Zustand zurücksetzen. Das Eigenschaften-Panel listet die Materialien
+mit ihrem Stil auf; die Einstellungen selbst stehen im
+[Materialien-Fenster](topic:materials#window), das **Materialien bearbeiten…**
+öffnet.
 
 ## Kalibrierung {#calibration}
 

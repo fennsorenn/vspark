@@ -30,13 +30,17 @@ import { openSection } from '../fixtures/sections';
  *   vs-camera-shadows-enable  — camera shadows-enable checkbox (persists)
  *   vs-avatar-tracking-grace  — avatar tracking-loss grace period NumInput
  *                               (persists to `properties`, not `components`)
+ *   vs-model-drop             — empty Model section drop area (OS file →
+ *                               upload → `filePath`)
+ *   vs-model-drop-open-tab    — its "Open the Models tab" button
  *
  * The shadow checkboxes are PATCH-controlled (state reflects the persisted
  * value), so we use .click() + a REST poll, never .check() (whose synchronous
  * state assertion would race the round-trip).
  *
- * Skipped: material editor / MToon-PBR rows (require a loaded VRM — no model
- * upload in headless), VMC / lipsync / mediapipe behavior sub-panels (live
+ * Skipped: the Materials list and window (vs-materials-*, vs-material-*;
+ * they require a loaded VRM — no real model in headless; Vitest covers them
+ * in test/materialsWindow.test.tsx), VMC / lipsync / mediapipe behavior sub-panels (live
  * behind a behavior add + their own large surfaces — out of scope for this
  * unit), ARKit mapper editor, calibration wizard, camera env/shadow-quality
  * sub-controls (only render after enabling shadows; the enable toggle is the
@@ -53,6 +57,8 @@ type RawNode = {
   kind: string;
   components?: string | Record<string, unknown>;
   properties?: string | Record<string, unknown>;
+  /** The list route returns `scene_nodes` row shape (snake_case). */
+  file_path?: string | null;
 };
 
 async function getNode(
@@ -583,4 +589,45 @@ test('cov-properties: avatar Switching and Advanced controls persist via REST', 
   // Clicking the header again folds the section away.
   await page.locator('.vs-section-avatar-advanced').click();
   await expect(page.locator('.vs-avatar-twist-force')).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+// 11. The empty Model section (B15, PROP-5): with no model, a drop area and
+// "Open the Models tab". A model file dropped from the computer is uploaded
+// through the existing asset upload and becomes the avatar's model
+// (persists `filePath`). The file is not a real VRM, so the viewport reports
+// a load error — the assignment is what this checks.
+// ---------------------------------------------------------------------------
+test('cov-properties: avatar model drop area uploads a dropped file and assigns it', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'PropAvatarDrop', 'avatar');
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.getByText('PropAvatarDrop', { exact: true });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+
+  const area = page.locator('.vs-model-drop');
+  await expect(area).toBeVisible();
+  await page.locator('.vs-model-drop-open-tab').click();
+
+  const dataTransfer = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['not a real model'], 'e2e-drop.vrm'));
+    return dt;
+  });
+  await area.dispatchEvent('dragover', { dataTransfer });
+  await area.dispatchEvent('drop', { dataTransfer });
+
+  await expect
+    .poll(
+      async () => (await getNode(request, sceneId, nodeId))?.file_path ?? '',
+      { timeout: 15_000 }
+    )
+    .toMatch(/e2e-drop.*\.vrm$/);
+  // With a model set, the drop area gives way to the model's path.
+  await expect(area).toHaveCount(0);
 });
