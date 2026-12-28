@@ -1,6 +1,6 @@
 {
   "name": "@vspark/plugin-sdk",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Typings of the vspark plugin API (apiVersion 2). Types only — vspark injects the SDK at runtime.",
   "license": "UNLICENSED",
   "repository": {
@@ -10,8 +10,13 @@
   },
   "type": "module",
   "types": "index.d.ts",
-  "files": ["index.d.ts", "README.md"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "index.d.ts",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "lint": "tsc --noEmit -p ."
   },

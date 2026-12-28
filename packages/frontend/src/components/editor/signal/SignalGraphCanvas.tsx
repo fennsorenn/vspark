@@ -51,7 +51,7 @@ import {
   previewGraphNodePosition,
 } from '../../../mesh/logicWrites';
 import { SignalNodeCard } from './SignalNodeCard';
-import type { SignalNodeData } from './SignalNodeCard';
+import type { InputSource, SignalNodeData } from './SignalNodeCard';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
 import { useEditorStore } from '../../../store/editorStore';
@@ -63,6 +63,9 @@ import {
 } from '../../../clipboard';
 import { HelpButton } from '../../../help/HelpButton';
 import { useLogicRecord } from '../../../mesh/hooks';
+import { LogicGraphHeader } from './LogicGraphHeader';
+import { GraphLegend } from './GraphLegend';
+import { StartPrompt } from './StartPrompt';
 
 import { randomUUID } from '@fennsorenn/mesh';
 /** Mint a short, unique-enough node id for pasted nodes. Graph descriptor
@@ -187,16 +190,29 @@ function buildNodes(
   nodeStates: Record<string, NodeStateSnapshot>,
   graphId: string
 ): Node<SignalNodeData>[] {
-  // Pre-compute which input ports have an incoming edge per node.
+  // Pre-compute which input ports have an incoming edge per node, and what
+  // feeds each (the card shows "← source" where the field would be).
+  const kindOf = new Map(descriptor.nodes.map((n) => [n.id, n.kind]));
   const connectedInputs = new Map<string, Set<string>>();
+  const inputSources = new Map<string, Record<string, InputSource>>();
   for (const e of descriptor.edges) {
     if (!connectedInputs.has(e.toNodeId))
       connectedInputs.set(e.toNodeId, new Set());
     connectedInputs.get(e.toNodeId)!.add(e.toPort);
+    const srcKind = kindOf.get(e.fromNodeId);
+    const sources = inputSources.get(e.toNodeId) ?? {};
+    // A list input fed by several wires keeps the first.
+    if (!sources[e.toPort])
+      sources[e.toPort] = {
+        port: e.fromPort,
+        node:
+          (srcKind && kindMap.get(srcKind)?.display?.label) ?? srcKind ?? '',
+        kind: (srcKind && kindMap.get(srcKind)) || { kind: srcKind ?? '' },
+      };
+    inputSources.set(e.toNodeId, sources);
   }
   // Where each node's `scope` input comes from: This Logic (the graph's own
   // id) or something only known at run time — for name suggestions.
-  const kindOf = new Map(descriptor.nodes.map((n) => [n.id, n.kind]));
   const scopeSource = new Map<string, 'graph' | 'other'>();
   for (const e of descriptor.edges)
     if (e.toPort === 'scope')
@@ -224,10 +240,12 @@ function buildNodes(
         graphId,
         kind: n.kind,
         display: meta?.display,
+        labelKind: meta ?? { kind: n.kind },
         missing: !meta,
         inputPorts: resolved.inputPorts.map(resolvedToPortMeta),
         outputPorts: resolved.outputPorts.map(resolvedToPortMeta),
         connectedInputPorts: [...(connectedInputs.get(n.id) ?? [])],
+        inputSources: inputSources.get(n.id) ?? {},
         scopeSource: scopeSource.get(n.id),
         readonly: descriptor.readonly,
         lastExecutedAt: state?.lastExecutedAt ?? null,
@@ -369,8 +387,6 @@ function buildEdges(
         isValue,
         flashing: flashingEdges.has(edgeKey),
         lastValue: edgeValues[edgeKey],
-        label:
-          e.fromPort !== e.toPort ? `${e.fromPort} → ${e.toPort}` : undefined,
       } satisfies FlashEdgeData,
     };
   });
@@ -827,6 +843,43 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     [kindMap, graphId, screenToFlowPosition]
   );
 
+  // ── click to place (palette card, start prompt) ────────────────────────
+  //
+  // The node lands in the middle of the visible canvas; repeated clicks step
+  // it down-right a little so they don't stack on one spot.
+  const flowAreaRef = useRef<HTMLDivElement>(null);
+  const placeCount = useRef(0);
+  const placeNode = useCallback(
+    (kind: string) => {
+      if (!writableRef.current || !kindMap.has(kind)) return;
+      const box = flowAreaRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const step = (placeCount.current++ % 6) * 24;
+      const centre = screenToFlowPosition({
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+      });
+      commitGraphNode(graphId, {
+        id: `${kind}_${cryptoRandom()}`,
+        kind,
+        // Roughly centre the card (about 200×60) on that point.
+        position: { x: centre.x - 100 + step, y: centre.y - 30 + step },
+        defaultConfig: {},
+      });
+    },
+    [kindMap, graphId, screenToFlowPosition]
+  );
+  const placeRequest = useEditorStore((s) => s.placeSignalNodeRequest);
+  const requestPlace = useEditorStore((s) => s.requestPlaceSignalNode);
+  useEffect(() => {
+    if (!placeRequest) return;
+    placeNode(placeRequest.kind);
+    requestPlace(null);
+  }, [placeRequest, placeNode, requestPlace]);
+  useEffect(() => {
+    placeCount.current = 0;
+  }, [graphId]);
+
   // ── selection ──────────────────────────────────────────────────────────
 
   const onNodeClick = useCallback(
@@ -857,6 +910,12 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       const d = n?.data as Partial<SignalNodeData> | undefined;
       return d?.display?.label ?? d?.kind ?? id;
     };
+    const kindOf = (id: string) => {
+      const d = nodes.find((x) => x.id === id)?.data as
+        | Partial<SignalNodeData>
+        | undefined;
+      return d?.labelKind ?? { kind: d?.kind ?? '' };
+    };
     setSelectedGraphWire({
       graphId,
       edge: {
@@ -867,6 +926,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       },
       fromLabel: labelOf(e.fromNodeId),
       toLabel: labelOf(e.toNodeId),
+      fromKind: kindOf(e.fromNodeId),
+      toKind: kindOf(e.toNodeId),
       writable,
     });
     // Labels only matter when the selection changes.
@@ -992,6 +1053,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
         background: '#0d0d0d',
         outline: 'none',
         position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
       }}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
@@ -1000,102 +1063,120 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       // has been seen by then.
       onPointerDownCapture={() => setRejectMsg(null)}
     >
+      <LogicGraphHeader
+        graphId={graphId}
+        record={storeRecord}
+        descriptorLabel={descriptor?.label}
+        writable={writable}
+        loaded={!!descriptor}
+      />
       <div
-        style={{
-          position: 'absolute',
-          top: 8,
-          right: 8,
-          zIndex: 10,
-        }}
+        ref={flowAreaRef}
+        style={{ flex: 1, minHeight: 0, position: 'relative' }}
       >
-        <HelpButton topic="logic" anchor="nodes" tip={t('help.nodes')} />
-      </div>
-      {rejectMsg && (
         <div
-          className="vs-graph-connect-refused"
-          role="alert"
-          title={rejectMsg.raw}
           style={{
             position: 'absolute',
-            top: 10,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            top: 8,
+            right: 8,
             zIndex: 10,
-            background: '#3a1a1a',
-            border: '1px solid #c87070',
-            color: '#f0b0b0',
-            borderRadius: 6,
-            padding: '6px 12px',
-            fontSize: 12,
-            maxWidth: '80%',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 6,
           }}
         >
-          <TriangleAlert size={14} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>
-            {t('canvas.connectionRefused', { reason: rejectMsg.text })}
-          </span>
-          <button
-            className="vs-graph-connect-refused-dismiss"
-            aria-label={t('canvas.dismiss')}
-            title={t('canvas.dismiss')}
-            onClick={() => setRejectMsg(null)}
+          <HelpButton topic="logic" anchor="nodes" tip={t('help.nodes')} />
+        </div>
+        {rejectMsg && (
+          <div
+            className="vs-graph-connect-refused"
+            role="alert"
+            title={rejectMsg.raw}
             style={{
-              background: 'none',
-              border: 'none',
+              position: 'absolute',
+              top: 10,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 10,
+              background: '#3a1a1a',
+              border: '1px solid #c87070',
               color: '#f0b0b0',
-              cursor: 'pointer',
-              padding: 0,
-              lineHeight: 1,
-              fontSize: 14,
+              borderRadius: 6,
+              padding: '6px 12px',
+              fontSize: 12,
+              maxWidth: '80%',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 6,
             }}
           >
-            ×
-          </button>
-        </div>
-      )}
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={writable ? handleNodesChange : handleReadonlyNodesChange}
-        onEdgesChange={writable ? handleEdgesChange : undefined}
-        onConnect={writable ? handleConnect : undefined}
-        onNodeClick={onNodeClick}
-        onPaneClick={onPaneClick}
-        nodesDraggable={writable}
-        nodesConnectable={writable}
-        edgesReconnectable={writable}
-        elementsSelectable
-        deleteKeyCode={writable ? ['Backspace', 'Delete'] : null}
-        fitView
-        fitViewOptions={{ padding: 0.3 }}
-        proOptions={{ hideAttribution: true }}
-        colorMode="dark"
-      >
-        <Background color="#1e1e2e" gap={20} size={1} />
-        <Controls
-          style={{
-            background: '#1a1a2a',
-            border: '1px solid #2a2a4a',
-            borderRadius: 6,
-          }}
-        />
-        <MiniMap
-          nodeColor={(n) =>
-            (n.data as SignalNodeData).display?.color ?? '#2a2a4a'
+            <TriangleAlert size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>
+              {t('canvas.connectionRefused', { reason: rejectMsg.text })}
+            </span>
+            <button
+              className="vs-graph-connect-refused-dismiss"
+              aria-label={t('canvas.dismiss')}
+              title={t('canvas.dismiss')}
+              onClick={() => setRejectMsg(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#f0b0b0',
+                cursor: 'pointer',
+                padding: 0,
+                lineHeight: 1,
+                fontSize: 14,
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={
+            writable ? handleNodesChange : handleReadonlyNodesChange
           }
-          maskColor="#0d0d0d99"
-          style={{
-            background: '#111',
-            border: '1px solid #2a2a4a',
-            borderRadius: 6,
-          }}
-        />
-      </ReactFlow>
+          onEdgesChange={writable ? handleEdgesChange : undefined}
+          onConnect={writable ? handleConnect : undefined}
+          onNodeClick={onNodeClick}
+          onPaneClick={onPaneClick}
+          nodesDraggable={writable}
+          nodesConnectable={writable}
+          edgesReconnectable={writable}
+          elementsSelectable
+          deleteKeyCode={writable ? ['Backspace', 'Delete'] : null}
+          fitView
+          fitViewOptions={{ padding: 0.3 }}
+          proOptions={{ hideAttribution: true }}
+          colorMode="dark"
+        >
+          <Background color="#1e1e2e" gap={20} size={1} />
+          <Controls
+            style={{
+              background: '#1a1a2a',
+              border: '1px solid #2a2a4a',
+              borderRadius: 6,
+            }}
+          />
+          <MiniMap
+            nodeColor={(n) =>
+              (n.data as SignalNodeData).display?.color ?? '#2a2a4a'
+            }
+            maskColor="#0d0d0d99"
+            style={{
+              background: '#111',
+              border: '1px solid #2a2a4a',
+              borderRadius: 6,
+            }}
+          />
+          <GraphLegend />
+        </ReactFlow>
+        {writable && descriptor && descriptor.nodes.length === 0 && (
+          <StartPrompt kindMap={kindMap} onPlace={placeNode} />
+        )}
+      </div>
     </div>
   );
 }

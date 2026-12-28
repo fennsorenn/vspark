@@ -20,18 +20,39 @@ import { ShortcutRecorder } from '../actions/ShortcutRecorder';
 import type { HotkeyCombo } from '../actions/keymap';
 import { meshBatch } from '../../../mesh/peer';
 import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
+import {
+  portLabel,
+  settingLabel,
+  USER_NAMED_INPUT_KINDS,
+  type LabelKind,
+  type LabelT,
+} from './portLabel';
+
+/** What feeds a wired input: the source's output port, node label and kind
+ *  (for the port's plain name). */
+export interface InputSource {
+  port: string;
+  node: string;
+  /** The source node's kind; unknown when absent. */
+  kind?: LabelKind;
+}
 
 export interface SignalNodeData extends Record<string, unknown> {
   nodeId: string;
   graphId: string;
   kind: string;
   display: NodeDisplay | undefined;
+  /** The kind as port and setting names need it (see portLabel.ts); the
+   *  kind id alone when absent. */
+  labelKind?: LabelKind;
   /** The catalog does not know the kind (e.g. its plugin is not installed):
    *  shown as a placeholder; the backend runs it as an inert node. */
   missing?: boolean;
   inputPorts: NodePortMeta[];
   outputPorts: NodePortMeta[];
   connectedInputPorts: string[];
+  /** Per wired input port, what feeds it (shown as "← source"). */
+  inputSources?: Record<string, InputSource>;
   /** Where the `scope` input is wired from, if it is (name suggestions). */
   scopeSource?: 'graph' | 'other';
   readonly: boolean;
@@ -57,10 +78,10 @@ function RelativeTime({ ts }: { ts: number | null }) {
   const age = Date.now() - ts;
   const text =
     age < 1000
-      ? `${age}ms ago`
+      ? t('nodeCard.ageMs', { n: age })
       : age < 60000
-        ? `${(age / 1000).toFixed(1)}s ago`
-        : 'idle';
+        ? t('nodeCard.ageS', { n: (age / 1000).toFixed(1) })
+        : t('nodeCard.idle');
   const fresh = age < 500;
   return (
     <span style={{ fontSize: 9, color: fresh ? '#4ade80' : '#666' }}>
@@ -70,7 +91,15 @@ function RelativeTime({ ts }: { ts: number | null }) {
   );
 }
 
-function ConfigRow({ label, value }: { label: string; value: unknown }) {
+function ConfigRow({
+  name,
+  label,
+  value,
+}: {
+  name: string;
+  label: string;
+  value: unknown;
+}) {
   const display =
     value === null || value === undefined
       ? '—'
@@ -87,10 +116,10 @@ function ConfigRow({ label, value }: { label: string; value: unknown }) {
       }}
     >
       <span
+        title={name}
         style={{
           fontSize: 9,
-          color: '#555',
-          fontFamily: 'monospace',
+          color: '#666',
           flexShrink: 0,
         }}
       >
@@ -101,6 +130,7 @@ function ConfigRow({ label, value }: { label: string; value: unknown }) {
           fontSize: 9,
           color: '#888',
           fontFamily: 'monospace',
+          marginLeft: 'auto',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -156,12 +186,15 @@ interface NameCtx {
 
 function StaticInput({
   port,
+  label,
   configValue,
   onChange,
   onChangeMany,
   nameCtx,
 }: {
   port: NodePortMeta;
+  /** The port's plain name (the text field's placeholder). */
+  label: string;
   configValue: unknown;
   onChange: (value: unknown) => void;
   /** Set several inputs at once (one undo step). */
@@ -256,7 +289,7 @@ function StaticInput({
         list={suggestions ? listId : undefined}
         defaultValue={(configValue as string | number | undefined) ?? ''}
         key={JSON.stringify(configValue)}
-        placeholder={port.typeTag === 'Float' ? '0' : port.name}
+        placeholder={port.typeTag === 'Float' ? '0' : label}
         style={{
           ...staticInputStyle,
           width: port.typeTag === 'Float' ? 70 : 140,
@@ -535,23 +568,66 @@ function SceneEntitySelect({
 // Port handle row
 // ──────────────────────────────────────────────────────────────────────────────
 
+/** A disabled fieldset around a field on a read-only graph: every input,
+ *  select and button inside goes inert, whichever editor it is. */
+function Inert({
+  readonly,
+  children,
+}: {
+  readonly: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset
+      disabled={readonly}
+      style={{
+        border: 'none',
+        margin: 0,
+        padding: 0,
+        minWidth: 0,
+        display: 'contents',
+      }}
+    >
+      {children}
+    </fieldset>
+  );
+}
+
 function PortRow({
   port,
+  labelKind,
   side,
   portValue,
   connected,
+  source,
   configValue,
   onStaticChange,
   nameCtx,
+  readonly,
 }: {
   port: NodePortMeta;
+  labelKind: LabelKind;
   side: 'input' | 'output';
   nameCtx: NameCtx;
   portValue: unknown;
   connected: boolean;
+  /** What feeds this input, when wired. */
+  source?: InputSource;
   configValue: unknown;
   onStaticChange: (portName: string, value: unknown) => void;
+  readonly: boolean;
 }) {
+  const { t } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const label = portLabel(tn as unknown as LabelT, labelKind, port.name, side);
+  const sourceLabel = source
+    ? portLabel(
+        tn as unknown as LabelT,
+        source.kind ?? { kind: '' },
+        source.port,
+        'output'
+      )
+    : '';
   const color = typeColor(port.typeTag);
   const id = side === 'input' ? `in-${port.name}` : `out-${port.name}`;
   const isValue = port.transport === 'value';
@@ -561,76 +637,110 @@ function PortRow({
     '_event' in (portValue as object)
   );
   const isRight = side === 'output';
-  const showStatic =
-    side === 'input' &&
-    isValue &&
-    !connected &&
-    STATIC_INPUT_TYPES.has(port.typeTag);
+  const takesField =
+    side === 'input' && isValue && STATIC_INPUT_TYPES.has(port.typeTag);
+  const showStatic = takesField && !connected;
+  const showSource = side === 'input' && connected && isValue && !!source;
 
   return (
-    <div style={{ position: 'relative' }}>
-      <div
+    <div
+      className="vs-signal-port"
+      style={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: isRight ? 'flex-end' : 'flex-start',
+        padding: '2px 10px',
+        gap: 6,
+        minHeight: 20,
+      }}
+    >
+      {/* Shape shows moment (filled square) or value (hollow diamond);
+       *  colour shows the type (help logic#events, the canvas legend). */}
+      <Handle
+        type={side === 'input' ? 'target' : 'source'}
+        position={side === 'input' ? Position.Left : Position.Right}
+        id={id}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: isRight ? 'flex-end' : 'flex-start',
-          padding: '2px 10px',
-          gap: 4,
+          background: color,
+          border: isValue ? `2px solid ${color}` : 'none',
+          backgroundColor: isValue ? 'transparent' : color,
+          width: 9,
+          height: 9,
+          borderRadius: isValue ? 0 : 2,
+          transform: isValue ? 'rotate(45deg)' : undefined,
+        }}
+      />
+      <span
+        title={port.name}
+        style={{
+          fontSize: 10,
+          color: '#bbb',
+          order: isRight ? -1 : 0,
+          whiteSpace: 'nowrap',
         }}
       >
-        <Handle
-          type={side === 'input' ? 'target' : 'source'}
-          position={side === 'input' ? Position.Left : Position.Right}
-          id={id}
-          style={{
-            background: color,
-            border: isValue ? `2px solid ${color}` : 'none',
-            backgroundColor: isValue ? 'transparent' : color,
-            width: 9,
-            height: 9,
-            borderRadius: isValue ? 0 : 2,
-            transform: isValue ? 'rotate(45deg)' : undefined,
-          }}
-        />
+        {label}
+      </span>
+      {hasEvent && (
         <span
           style={{
-            fontSize: 10,
-            color: '#aaa',
-            fontFamily: 'monospace',
-            order: isRight ? -1 : 0,
+            fontSize: 8,
+            color: '#4ade80',
+            order: isRight ? -2 : 0,
           }}
+          aria-hidden
         >
-          {port.name}
+          ●
         </span>
-        <span
-          style={{ fontSize: 8, color, opacity: 0.7, fontFamily: 'monospace' }}
-        >
-          {isValue ? '◆' : '▶'} {port.typeTag}
-        </span>
-        {hasEvent && (
-          <span
-            style={{ fontSize: 8, color: '#4ade80', marginLeft: 2 }}
-            aria-hidden
-          >
-            ●
-          </span>
-        )}
-      </div>
+      )}
       {showStatic && (
-        <div style={{ paddingLeft: 22, paddingRight: 10, paddingBottom: 4 }}>
-          <StaticInput
-            port={port}
-            configValue={configValue}
-            onChange={(v) => onStaticChange(port.name, v)}
-            onChangeMany={(values) =>
-              meshBatch(() => {
-                for (const [k, v] of Object.entries(values))
-                  onStaticChange(k, v);
-              })
-            }
-            nameCtx={nameCtx}
-          />
-        </div>
+        <span
+          className="nodrag"
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            minWidth: 0,
+          }}
+        >
+          <Inert readonly={readonly}>
+            <StaticInput
+              port={port}
+              label={label}
+              configValue={configValue}
+              onChange={(v) => onStaticChange(port.name, v)}
+              onChangeMany={(values) =>
+                meshBatch(() => {
+                  for (const [k, v] of Object.entries(values))
+                    onStaticChange(k, v);
+                })
+              }
+              nameCtx={nameCtx}
+            />
+          </Inert>
+        </span>
+      )}
+      {showSource && (
+        <span
+          className="vs-signal-port-source"
+          title={t('nodeCard.fedBy', {
+            node: source!.node,
+            port: sourceLabel,
+          })}
+          style={{
+            marginLeft: 'auto',
+            fontSize: 10,
+            fontStyle: 'italic',
+            color: '#777',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: 160,
+          }}
+        >
+          ← {sourceLabel}
+        </span>
       )}
     </div>
   );
@@ -711,15 +821,11 @@ function PackFieldsEditor({
 // Node card
 // ──────────────────────────────────────────────────────────────────────────────
 
+/** Settings shown on a card before "+N more…" (decision 46). */
+const SETTINGS_SHOWN = 3;
+
 /** Node kinds whose labeled input ports are the names in `config.fields`. */
-const FIELDS_EDITOR_KINDS = new Set([
-  'pack_event',
-  'set_data',
-  'overlive_send_chat',
-  'text_format',
-  'format_number',
-  'format_record',
-]);
+const FIELDS_EDITOR_KINDS = USER_NAMED_INPUT_KINDS;
 
 export function SignalNodeCard({
   data,
@@ -738,8 +844,14 @@ export function SignalNodeCard({
     config,
     scopeSource,
     missing,
+    inputSources,
+    readonly,
   } = data;
+  const labelKind: LabelKind = data.labelKind ?? { kind };
   const { t, i18n } = useTranslation('signalGraph');
+  const { t: tn } = useTranslation('signalNodes');
+  const nameOfSetting = (key: string) =>
+    settingLabel(tn as unknown as LabelT, labelKind, key);
   const headerColor = missing ? '#6a2a2a' : (display?.color ?? '#2a2a3a');
   const label = missing
     ? t('missingKind.label', { kind })
@@ -841,16 +953,22 @@ export function SignalNodeCard({
       : [];
   const setPackFields = (next: string[]) => handleStaticChange('fields', next);
 
-  // Config display: skip null/undefined and internal _ keys. Hide `fields` (it
-  // has its own editor below) and set_data's `scope` (edited on the port).
+  // Settings that are not an input port (those show as fields on their row):
+  // skip null/undefined and internal _ keys, and `fields` (its own editor
+  // below).
+  const inputNames = new Set(inputPorts.map((p) => p.name));
   const configEntries = Object.entries(configRecord).filter(
     ([k, v]) =>
       !k.startsWith('_') &&
       v !== null &&
       v !== undefined &&
+      !inputNames.has(k) &&
       !(hasFieldsEditor && k === 'fields') &&
       !(kind === 'set_data' && k === 'scope')
   );
+  // The kind id and categories leave the card face; until the node inspector
+  // shows them (B18) they stay reachable as the title's tooltip.
+  const kindTip = [kind, ...(display?.tags ?? [])].join(' · ');
 
   return (
     <div
@@ -883,29 +1001,13 @@ export function SignalNodeCard({
               ? neededPlugin
                 ? t('missingKind.tipPlugin', { kind, plugin: neededPlugin })
                 : t('missingKind.tip', { kind })
-              : undefined
+              : kindTip
           }
           style={{ fontSize: 11, fontWeight: 600, color: '#fff', flex: 1 }}
         >
           {label}
         </span>
         <RelativeTime ts={lastExecutedAt} />
-        {display?.tags.map((tag) => (
-          <span
-            key={tag}
-            style={{
-              fontSize: 9,
-              color: '#ffffff99',
-              background: '#ffffff22',
-              borderRadius: 3,
-              padding: '1px 4px',
-              textTransform: 'uppercase',
-              letterSpacing: 0.3,
-            }}
-          >
-            {tag}
-          </span>
-        ))}
       </div>
 
       {kindHasWarnings(kind) && (
@@ -924,12 +1026,15 @@ export function SignalNodeCard({
                 {inputPorts[i] && (
                   <PortRow
                     port={inputPorts[i]}
+                    labelKind={labelKind}
                     side="input"
                     portValue={portValues[`in:${inputPorts[i].name}`]}
                     connected={connectedSet.has(inputPorts[i].name)}
+                    source={inputSources?.[inputPorts[i].name]}
                     configValue={configRecord[inputPorts[i].name]}
                     onStaticChange={handleStaticChange}
                     nameCtx={nameCtx}
+                    readonly={readonly}
                   />
                 )}
               </div>
@@ -937,12 +1042,14 @@ export function SignalNodeCard({
                 {outputPorts[i] && (
                   <PortRow
                     port={outputPorts[i]}
+                    labelKind={labelKind}
                     side="output"
                     portValue={portValues[`out:${outputPorts[i].name}`]}
                     connected={false}
                     configValue={undefined}
                     onStaticChange={handleStaticChange}
                     nameCtx={nameCtx}
+                    readonly={readonly}
                   />
                 )}
               </div>
@@ -953,36 +1060,32 @@ export function SignalNodeCard({
 
       {/* named-field editor (FIELDS_EDITOR_KINDS) */}
       {hasFieldsEditor && (
-        <PackFieldsEditor fields={packFields} onChange={setPackFields} />
+        <Inert readonly={readonly}>
+          <PackFieldsEditor fields={packFields} onChange={setPackFields} />
+        </Inert>
       )}
 
       {/* Config / parameter values */}
       {configEntries.length > 0 && (
         <div style={{ borderTop: '1px solid #2a2a4a', padding: '4px 0' }}>
-          {configEntries.slice(0, 6).map(([k, v]) => (
-            <ConfigRow key={k} label={k} value={v} />
+          {configEntries.slice(0, SETTINGS_SHOWN).map(([k, v]) => (
+            <ConfigRow key={k} name={k} label={nameOfSetting(k)} value={v} />
           ))}
-          {configEntries.length > 6 && (
-            <div style={{ fontSize: 9, color: '#444', padding: '1px 10px' }}>
-              +{configEntries.length - 6} more…
+          {configEntries.length > SETTINGS_SHOWN && (
+            <div
+              title={configEntries
+                .slice(SETTINGS_SHOWN)
+                .map(([k]) => nameOfSetting(k))
+                .join(', ')}
+              style={{ fontSize: 9, color: '#555', padding: '1px 10px' }}
+            >
+              {t('nodeCard.moreSettings', {
+                count: configEntries.length - SETTINGS_SHOWN,
+              })}
             </div>
           )}
         </div>
       )}
-
-      {/* Kind chip */}
-      <div
-        style={{
-          borderTop: '1px solid #1e1e3a',
-          padding: '2px 10px',
-          fontSize: 9,
-          color: '#333',
-          fontFamily: 'monospace',
-          letterSpacing: 0.3,
-        }}
-      >
-        {kind}
-      </div>
     </div>
   );
 }

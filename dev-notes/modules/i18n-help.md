@@ -25,7 +25,9 @@ Dependencies added: `i18next`, `react-i18next`, `i18next-browser-languagedetecto
 
 One namespace per component area. Namespace names match the component area they cover:
 
-`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`, `connections`, `kinds`.
+`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`, `connections`, `kinds`, `signalNodes`.
+
+The `signalNodes` namespace holds the plain names of built-in logic node ports and settings (UX bundle B17): `names.<id>` shared by every kind, `outputs.<id>` for an output that reads differently than the input of that name, and per-kind `kinds.<kind>.<id>` / `kindOutputs.<kind>.<id>` where a kind means something else by the id. Resolution is in `components/editor/signal/portLabel.ts` (see [signal-graph.md](signal-graph.md)). `packages/backend/test/signal.portLabels.test.ts` fails when a built-in port or setting has no name in EN or DE, when the two files differ in keys, or when an entry names a kind or id that no longer exists — so a new node's ports need names here before the backend suite passes.
 
 Plugin strings are **not** in these files: each plugin ships its own `locales/<lng>/*.json`, registered at runtime as namespace `plugin-<id>` (and its help pages as topics `plugin-<id>` / `plugin-<id>-<page>`) — see [plugins.md](plugins.md).
 

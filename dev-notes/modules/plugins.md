@@ -383,6 +383,11 @@ with `provider: '<pluginId>:<provider>'` (`CompositeSetting.provider`; absent /
 `overlive` = Overlive accounts) and `SignalNodeCard` for nodes whose display sets
 `NodeDisplay.accountProvider`.
 
+A plugin node names its ports and settings on the logic canvas with the optional
+`NodeDisplay.portLabels` / `settingLabels` maps (SDK 0.2.7; shown as given, not
+translated); without them the editor humanizes the ids (see
+[signal-graph.md](signal-graph.md), B17).
+
 ## Secrets {#secrets}
 
 **Decided (user, 2026-12-03):** a stop-gap until the mesh has a secret type; the

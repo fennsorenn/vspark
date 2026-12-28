@@ -48,6 +48,13 @@ export interface NodeDisplay {
   /** Which account provider an `Account` input lists (`'<pluginId>:<provider>'`):
    *  one for all of them, or per input port name (the map: since SDK 0.2.2). */
   accountProvider?: string | Record<string, string>;
+  /** Plain names for the node's ports on the logic canvas, by port name
+   *  (since SDK 0.2.7): `{ minRank: 'Lowest rank' }`. A port not listed
+   *  shows its name humanized (`minRank` → "Min rank"). */
+  portLabels?: Record<string, string>;
+  /** Plain names for the node's settings (config keys that are not ports),
+   *  like `portLabels` (since SDK 0.2.7). */
+  settingLabels?: Record<string, string>;
 }
 
 /** Base class of every signal node (the host's `Node`). */

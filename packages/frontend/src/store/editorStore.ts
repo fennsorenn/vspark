@@ -11,6 +11,7 @@ import type {
 } from '../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
+import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
@@ -384,6 +385,10 @@ export interface SelectedGraphWire {
   };
   fromLabel: string;
   toLabel: string;
+  /** The two nodes' kinds, for the ports' plain names (the catalog entry,
+   *  or just the kind id for a kind the catalog does not know). */
+  fromKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
+  toKind?: Pick<NodeKindMeta, 'kind'> & Partial<NodeKindMeta>;
   writable: boolean;
 }
 
@@ -436,6 +441,9 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** A palette card was clicked (or Enter pressed on it): the open canvas
+   *  places that node in its middle and clears the request. */
+  placeSignalNodeRequest: { kind: string; nonce: number } | null;
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
@@ -580,6 +588,7 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBodyMapNode: (nodeId: string | null) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
@@ -777,6 +786,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  placeSignalNodeRequest: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
   bodyMapNodeId: null,
@@ -948,6 +958,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
+  requestPlaceSignalNode: (kind) =>
+    set((s) => ({
+      placeSignalNodeRequest: kind
+        ? { kind, nonce: (s.placeSignalNodeRequest?.nonce ?? 0) + 1 }
+        : null,
+    })),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
   setBodyMapNode: (nodeId) => set({ bodyMapNodeId: nodeId }),
   setFbxDebugVisible: (nodeId, visible) =>

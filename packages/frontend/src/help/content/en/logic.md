@@ -34,17 +34,17 @@ an [OBS connection](topic:obs#obs-websocket).)
    graph.
 2. From the palette, drag **OBS Scene Changed**, **Regex Match**, **If / Else**
    and **Set Expression** onto the canvas.
-3. Wire **OBS Scene Changed**'s **name** into **Regex Match**'s **text**, and
-   type `^BRB$` into its **pattern**.
-4. Wire **Regex Match**'s **matched** into **If / Else**'s **condition**.
-5. Wire **OBS Scene Changed**'s **event** into **If / Else**'s **in**, and
-   **then** into **Set Expression**'s **fire**.
-6. On **Set Expression**, pick your avatar in **nodeId**, type `relaxed` into
-   **expression** and `1` into **weight**.
+3. Wire **OBS Scene Changed**'s **Name** into **Regex Match**'s **Text**, and
+   type `^BRB$` into its **Pattern**.
+4. Wire **Regex Match**'s **Matched** into **If / Else**'s **Condition**.
+5. Wire **OBS Scene Changed**'s **Event** into **If / Else**'s **Input**, and
+   **Then** into **Set Expression**'s **Run**.
+6. On **Set Expression**, pick your avatar under **Avatar**, type `relaxed` into
+   **Expression** and `1` into **Weight**.
 
 Switch OBS to *BRB*: the event runs along the solid wires, and **If / Else**
 reads the dashed value wires to decide. To clear the face when you come back,
-wire **else** into a second **Set Expression** with weight `0`.
+wire **Else** into a second **Set Expression** with weight `0`.
 
 ## Automations {#automations}
 
@@ -54,6 +54,21 @@ Automations can belong to the whole project, to one scene node, or to a layer.
 To rename one, open it and click its name in the list, or press **F2**, or
 right-click it and choose **Rename…**. Type the new name and press **Enter**;
 **Esc** keeps the old one.
+
+### The bar above the canvas {#graph-header}
+
+While a graph is open, a slim bar above the canvas shows its name and who it
+belongs to — the project, a scene node or a layer. Click the name to rename
+it right there, and use the **On** switch to turn the automation on or off
+(the same as the dot in the list).
+
+- An **action's** graph shows the action's name; its switch turns the action
+  on or off, as the Actions list does.
+- A **behavior's** graph shows the same **Modified**, **Template update** and
+  **No graph** badges as the behavior's properties, and **Reset graph** (see
+  [the behavior's graph](topic:behaviors#graph)).
+- **Read-only** means the graph is running but has no stored copy, so it
+  can't be changed here.
 
 ### Several graphs at once {#select-several}
 
@@ -76,10 +91,27 @@ lines between them). Each node does a small thing — wait for an event, pick a
 random number, play an animation — and the wires carry information from one node
 to the next, left to right.
 
-To build something, drag nodes from the palette onto the canvas and connect an
-output of one node to an input of another. To remove a wire, click it: it
-lights up and the panel on the right shows where it runs, with **Remove wire**.
-**Delete** or **Backspace** removes it too.
+To build something, drag nodes from the palette onto the canvas — or click a
+palette card (or press **Enter** on it) to place it in the middle of the
+canvas — and connect an output of one node to an input of another. An empty
+graph suggests a few common triggers to start with: click one to place it.
+To remove a wire, click it: it lights up and the panel on the right shows
+where it runs, with **Remove wire**. **Delete** or **Backspace** removes it
+too.
+
+### Reading a node {#node-cards}
+
+A node's header shows its name and when it last ran ("120ms ago" in green
+while fresh, "never" if it hasn't yet). Each row is one connection point, in
+plain words (hover a name to see the id behind it). An input that takes a value you can
+type — text, a number, a tick box, a picker — shows its field on the same row:
+type a value, or connect a wire instead. Once a wire feeds it, the field
+steps aside for **← name of what feeds it**; hover it to see which node that
+is. A few more settings may show under a line, then **+N more…**. Hover the
+node's name for its kind and categories.
+
+The **Legend** at the bottom left of the canvas sums up shapes and colours;
+click its title to fold it away.
 
 ## Events and values {#events}
 
@@ -122,8 +154,8 @@ another app is focused. It's perfect for hands-free moments while you stream:
 hit a key to play an animation, swap an expression, or show an overlay.
 
 Click **Set shortcut…** on the node and press the keys you want, for example
-`Ctrl + F8` (**Escape** cancels). The modifier boxes — **ctrl**, **shift**,
-**alt**, **meta** (the Windows/Command key) — follow what you pressed; you can
+`Ctrl + F8` (**Escape** cancels). The modifier boxes — **Ctrl**, **Shift**,
+**Alt**, **Win / Cmd** (the Windows/Command key) — follow what you pressed; you can
 also tick or untick them by hand. The match is exact: a `Ctrl + S` hotkey won't fire on
 `Ctrl + Shift + S`. Wire the node's event output into an action to react.
 
@@ -137,8 +169,8 @@ nothing else is affected.
 A few small nodes help you decide *whether* something should happen and *what* to
 say:
 
-- **If / Else** passes an event on to its **then** output when its condition is
-  true, and to **else** otherwise. Wire any yes/no value into the condition.
+- **If / Else** passes an event on to its **Then** output when its condition is
+  true, and to **Else** otherwise. Wire any yes/no value into the condition.
 - **Equals** tells you whether two values are the same (text is case-sensitive).
 - **Chat Rank** checks whether a chatter is at least a subscriber, VIP,
   moderator or the broadcaster — wire in the matching outputs of a chat trigger
@@ -160,34 +192,35 @@ reads it back.
 
 Every automation in the project shares the same variables, so one automation can
 count and another can show the count. To keep a variable to one automation, wire
-the **This Logic** node into its **scope**. Tick **persistent** to keep the value
-when vspark restarts; otherwise it starts over.
+the **This Logic** node into its **Scope**. Tick **Keep after restart** to keep
+the value when vspark restarts; otherwise it starts over.
 
-As you type a variable's **name** or **scope**, the box suggests the names already
+As you type a variable's **Name** or **Scope**, the box suggests the names already
 used in that scope (and the project's automations, for a scope) — pick one to use
-the same variable, or type a new name. The same goes for cooldown **group** names
+the same variable, or type a new name. The same goes for cooldown **Group** names
 and, below, trigger names.
 
 ## Cooldowns and combos {#combos}
 
 - **Cooldown** lets an event through at most once per number of seconds; events
-  that arrive too soon come out of **blocked** instead. Give several cooldowns the
-  same **group** name and they share one cooldown — handy when a few chat
+  that arrive too soon come out of **Blocked** instead. Give several cooldowns the
+  same **Group** name and they share one cooldown — handy when a few chat
   commands should not be spammed together.
 - **Combo Threshold** counts events that arrive close together (within the
-  **window**) and fires once when the count reaches the threshold — say, five
+  **Window (s)**) and fires once when the count reaches the threshold — say, five
   chatters posting the same emote.
-- **Combo Timeout** fires when a run of events stops, with the final **count**.
-- Wire the chatter's name into a combo's **key** to count each person only once.
+- **Combo Timeout** fires when a run of events stops, with the final **Count**.
+- Wire the chatter's name into a combo's **Count once per** to count each
+  person only once.
 
 ## Triggers between automations {#custom-triggers}
 
 **Send Trigger** fires a named trigger, and every **On Trigger** node with the
 same name — in any automation of this project — reacts to it. You can send some
-data along as the **payload**. This lets one automation start another, for
+data along in **Data**. This lets one automation start another, for
 example a chat command that sets off an alert built elsewhere. A trigger can't
 set itself off again while it is still being handled, so loops stop on their
-own. The **name** box suggests the trigger names already used in the project.
+own. The **Name** box suggests the trigger names already used in the project.
 
 ## Spawning copies {#spawn-clip}
 
@@ -200,7 +233,7 @@ and disappears.
 A copy disappears when:
 
 - the clip reaches its end;
-- the **timeout** runs out, if you set one (in seconds; empty or 0 means no
+- the **Timeout (s)** runs out, if you set one (in seconds; empty or 0 means no
   timeout). With a timeout the copy goes at whichever comes first, the clip's
   end or the timeout;
 - you stop the clip (the stop button on the timeline, or a stop from outside,
@@ -219,18 +252,18 @@ another node counts as set.
 ## Lights in theme colours {#colour-lights}
 
 **Colour Set Colour** gives one colour of your project's default colour set
-(the one your topmost theme names): type its name into **name**, such as
+(the one your topmost theme names): type its name into **Name**, such as
 `accent`, `accent-2`, `accent-3`, `text`, `surface`, `backdrop` or `frame`. It
-fires **changed** when that colour changes — you edit the set, or another
+fires **Changed** when that colour changes — you edit the set, or another
 song starts for a set that follows the song's cover — and once when the
 automation starts. A set that follows an element's picture has no element
 here, so it uses its fallback set.
 
-To colour a light: wire **changed** into **Set Object Property**'s **fire**,
-the colour into its **value**, the light into **target**, and set the
-property to `light.color` (`light.intensity` sets the brightness). The light
+To colour a light: wire **Changed** into **Set Object Property**'s **Run**,
+the colour into its **Value**, the light into **Target**, and set its
+**Property** to `light.color` (`light.intensity` sets the brightness). The light
 keeps its own saved colour; the automation's colour applies while it runs.
-Tick **persist** to save the colour into the light instead: its settings then
+Tick **Save change** to save the colour into the light instead: its settings then
 show it, and it stays after the automation stops. Every change is then a
 saved edit, so leave it off for values that change many times a second.
 
@@ -242,6 +275,6 @@ showing and editing the saved value, and a **Live** line under it shows the
 value in use right now. When the automation stops, the saved value applies
 again.
 
-**Smooth** eases a number or a colour toward its input over **time** seconds
+**Smooth** eases a number or a colour toward its input over **Time (s)** seconds
 instead of jumping. For a soft fade, fire Set Object Property from a
 **Clock** and take its value through Smooth.

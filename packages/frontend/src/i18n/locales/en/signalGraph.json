@@ -35,7 +35,12 @@
     "selectNone": "— none —",
     "selectGlobal": "— global (all) —",
     "groupComposeLayers": "Compose layers",
-    "groupSceneNodes": "Scene nodes"
+    "groupSceneNodes": "Scene nodes",
+    "ageMs": "{{n}}ms ago",
+    "ageS": "{{n}}s ago",
+    "idle": "idle",
+    "fedBy": "Fed by “{{port}}” of {{node}}",
+    "moreSettings": "+{{count}} more…"
   },
   "palette": {
     "header": "Nodes",
@@ -87,7 +92,9 @@
   "help": {
     "nodes": "Learn how to use nodes in the logic canvas",
     "automations": "Learn how to create and manage automations",
-    "events": "Learn about event and value wiring between nodes"
+    "events": "Learn about event and value wiring between nodes",
+    "graphHeader": "Learn about the bar above the canvas: name, owner and on/off",
+    "legend": "Learn how to read a node and its connections"
   },
   "missingKind": {
     "label": "⚠ Missing: {{kind}}",
@@ -105,5 +112,51 @@
   "nodeWarnings": {
     "spawnLoopNoTimeout": "The clip loops and no timeout is set, so each copy stays until you stop the clip or switch the project off. Set a timeout to remove copies on their own.",
     "help": "Why this matters"
+  },
+  "header": {
+    "nameLabel": "Logic graph name",
+    "renameHint": "Click to rename",
+    "ownerProject": "Project-wide logic",
+    "ownerNode": "Logic on {{name}}",
+    "ownerNodeUnknown": "Logic on a scene node",
+    "ownerLayer": "Logic on layer {{name}}",
+    "ownerLayerUnknown": "Logic on a layer",
+    "ownerBehavior": "Behavior graph · {{name}}",
+    "ownerBehaviorUnknown": "Behavior graph",
+    "ownerAction": "Action graph",
+    "on": "On",
+    "off": "Off",
+    "readOnly": "Read-only",
+    "readOnlyTip": "This graph is running but has no stored copy, so it can’t be changed here."
+  },
+  "start": {
+    "title": "Start with a trigger",
+    "body": "Drag a trigger from “Stream” or “Input” below, or click one to place it here. Then connect it to an action.",
+    "trigger": {
+      "overlive_chat_message": "When a chat message arrives",
+      "overlive_raid": "When someone raids",
+      "system_hotkey": "When a hotkey is pressed"
+    }
+  },
+  "legend": {
+    "title": "Legend",
+    "moment": "Moment (something happens)",
+    "value": "Value (always has one)",
+    "colour": "Shape shows moment or value; colour shows the type:",
+    "type": {
+      "Trigger": "Trigger",
+      "String": "Text",
+      "Float": "Number",
+      "Bool": "On/off",
+      "Account": "Account",
+      "ComposeLayer": "Layer",
+      "SceneNode": "Scene node",
+      "SpawnRef": "Spawned copy"
+    },
+    "more": "+{{count}} more",
+    "glow": "Glows when something just passed; hover for the last value",
+    "field": "An input with a field: type a value, or connect a wire",
+    "sourceExample": "Message text",
+    "source": "A wire feeds it; the field steps aside"
   }
 }

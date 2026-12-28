@@ -12,11 +12,12 @@ import { useEditorStore, type Behavior } from '../../store/editorStore';
 import {
   behaviorGraphStatus,
   commitBehaviorGraphReset,
+  type BehaviorGraphStatus,
   useBehaviorGraph,
   useBehaviorTemplate,
 } from '../../mesh/behaviorGraphs';
 
-function Badge({
+export function Badge({
   className,
   label,
   tip,
@@ -45,7 +46,7 @@ function Badge({
   );
 }
 
-const buttonStyle: React.CSSProperties = {
+export const buttonStyle: React.CSSProperties = {
   background: '#1e1e2a',
   border: '1px solid #333',
   borderRadius: 4,
@@ -55,20 +56,16 @@ const buttonStyle: React.CSSProperties = {
   padding: '3px 8px',
 };
 
-export function BehaviorGraphBar({
-  behavior,
-  label,
-}: {
-  behavior: Behavior;
-  /** The behavior kind's display name, for the confirmation. */
-  label: string;
-}) {
+/** The graph state of a behavior and its Reset (asks first). Shared by the
+ *  behavior's Properties row and the logic canvas header. */
+export function useBehaviorGraphControls(behavior: Behavior, label: string) {
   const { t } = useTranslation('properties');
   const confirm = useConfirm();
-  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
   const graph = useBehaviorGraph(behavior.id);
   const template = useBehaviorTemplate(behavior);
   const status = behaviorGraphStatus(behavior, graph, template);
+  // For "No graph", Reset is the only way to an editable graph: enabled
+  // exactly when there is something to reset to.
   const canReset =
     !!template &&
     (status.modified || status.templateUpdateAvailable || status.missingGraph);
@@ -82,6 +79,63 @@ export function BehaviorGraphBar({
     });
     if (ok) commitBehaviorGraphReset(behavior, template);
   };
+  return { graph, status, canReset, onReset };
+}
+
+/** Modified / Template update / No graph. `classPrefix` keeps the handles
+ *  unique per surface (`vs-behavior-badge` in Properties). */
+export function BehaviorGraphBadges({
+  status,
+  classPrefix,
+}: {
+  status: BehaviorGraphStatus;
+  classPrefix: string;
+}) {
+  const { t } = useTranslation('properties');
+  return (
+    <>
+      {status.modified && (
+        <Badge
+          className={`${classPrefix}-modified`}
+          label={t('behaviorGraph.modified')}
+          tip={t('behaviorGraph.modifiedTip')}
+          color="#d9a441"
+        />
+      )}
+      {status.templateUpdateAvailable && !status.missingGraph && (
+        <Badge
+          className={`${classPrefix}-template`}
+          label={t('behaviorGraph.templateUpdate')}
+          tip={t('behaviorGraph.templateUpdateTip')}
+          color="#5aa0d9"
+        />
+      )}
+      {status.missingGraph && (
+        <Badge
+          className={`${classPrefix}-missing`}
+          label={t('behaviorGraph.missing')}
+          tip={t('behaviorGraph.missingTip')}
+          color="#c66"
+        />
+      )}
+    </>
+  );
+}
+
+export function BehaviorGraphBar({
+  behavior,
+  label,
+}: {
+  behavior: Behavior;
+  /** The behavior kind's display name, for the confirmation. */
+  label: string;
+}) {
+  const { t } = useTranslation('properties');
+  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
+  const { graph, status, canReset, onReset } = useBehaviorGraphControls(
+    behavior,
+    label
+  );
 
   return (
     <div
@@ -106,30 +160,7 @@ export function BehaviorGraphBar({
         anchor="graph"
         tip={t('help.behaviorGraph')}
       />
-      {status.modified && (
-        <Badge
-          className="vs-behavior-badge-modified"
-          label={t('behaviorGraph.modified')}
-          tip={t('behaviorGraph.modifiedTip')}
-          color="#d9a441"
-        />
-      )}
-      {status.templateUpdateAvailable && !status.missingGraph && (
-        <Badge
-          className="vs-behavior-badge-template"
-          label={t('behaviorGraph.templateUpdate')}
-          tip={t('behaviorGraph.templateUpdateTip')}
-          color="#5aa0d9"
-        />
-      )}
-      {status.missingGraph && (
-        <Badge
-          className="vs-behavior-badge-missing"
-          label={t('behaviorGraph.missing')}
-          tip={t('behaviorGraph.missingTip')}
-          color="#c66"
-        />
-      )}
+      <BehaviorGraphBadges status={status} classPrefix="vs-behavior-badge" />
       <div style={{ flex: 1 }} />
       <button
         className="vs-behavior-open-graph"

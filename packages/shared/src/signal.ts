@@ -629,6 +629,14 @@ export interface NodeDisplay {
    *  inputs list — one for all of them, or per input port name; absent (or
    *  a port not in the map) = Overlive accounts. */
   accountProvider?: string | Record<string, string>;
+  /** Plain names for the kind's ports, by port name, as the editor shows
+   *  them (plugin kinds; English). Built-in kinds leave this out: their
+   *  names are translated in the editor (`signalNodes` namespace). A port
+   *  not in the map shows its name humanized. */
+  portLabels?: Record<string, string>;
+  /** Plain names for the kind's settings (config keys that are not ports),
+   *  like {@link portLabels}. */
+  settingLabels?: Record<string, string>;
 }
 
 /** Per-SignalTypeName edge/handle colour used in the React Flow canvas. */
