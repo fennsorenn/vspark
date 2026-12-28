@@ -57,6 +57,8 @@ type RawNode = {
   kind: string;
   components?: string | Record<string, unknown>;
   properties?: string | Record<string, unknown>;
+  /** The list route returns `scene_nodes` row shape (snake_case). */
+  file_path?: string | null;
 };
 
 async function getNode(
@@ -622,9 +624,7 @@ test('cov-properties: avatar model drop area uploads a dropped file and assigns 
 
   await expect
     .poll(
-      async () =>
-        ((await getNode(request, sceneId, nodeId)) as { filePath?: string })
-          ?.filePath ?? '',
+      async () => (await getNode(request, sceneId, nodeId))?.file_path ?? '',
       { timeout: 15_000 }
     )
     .toMatch(/e2e-drop.*\.vrm$/);
