@@ -248,10 +248,10 @@ describe('compose tree rows (B8)', () => {
   it('puts the ? straight after the header title', () => {
     seed([]);
     const { getByText } = renderWithProviders(<ComposeTree />);
-    const title = getByText('Compose Scenes');
+    const title = getByText('Compose Scenes', { exact: true });
     expect(
-      title.querySelector('[data-testid="mock-help-button"]')
-    ).toBeTruthy();
+      title.nextElementSibling?.matches('[data-testid="mock-help-button"]')
+    ).toBe(true);
   });
 });
 
