@@ -39,7 +39,16 @@
       "duplicateScene": "Szene duplizieren",
       "frame": "Rahmen",
       "removeFrame": "Rahmen entfernen",
-      "duplicateLayer": "Ebene duplizieren"
+      "duplicateLayer": "Ebene duplizieren",
+      "rename": "Umbenennen…",
+      "bringToFront": "In den Vordergrund",
+      "sendToBack": "In den Hintergrund",
+      "lock": "Sperren",
+      "unlock": "Entsperren",
+      "lock3d": "3D sperren",
+      "unlock3d": "3D entsperren",
+      "hide": "Ausblenden",
+      "show": "Einblenden"
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -89,7 +98,8 @@
     "logicCount_one": "{{count}} Logikgraph",
     "logicCount_other": "{{count}} Logikgraphen",
     "openInProperties": "In den Eigenschaften zeigen",
-    "more": "Mehr"
+    "more": "Mehr",
+    "nameLabel": "Name der Ebene"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",

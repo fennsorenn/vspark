@@ -54,7 +54,9 @@
     "duplicate": "Ctrl+D",
     "paste": "Ctrl+V",
     "delete": "Del",
-    "rename": "F2"
+    "rename": "F2",
+    "bringToFront": "Ctrl+]",
+    "sendToBack": "Ctrl+["
   },
   "titles": {
     "editor": "Editor",

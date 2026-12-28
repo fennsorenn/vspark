@@ -9,13 +9,10 @@ import {
   type ComposeLayerRecord,
 } from '../../store/editorStore';
 import { api } from '../../api/client';
-import { duplicateElements } from '../../mesh/duplicateElements';
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import {
   commitLayerDelete,
-  commitLayerDeleteKeepChildren,
   commitLayerPatch,
-  commitLayerPath,
   commitComposeSceneCreate,
   commitLayersMove,
   commitLayersDelete,
@@ -27,12 +24,7 @@ import { MenuButton } from '../MenuButton';
 import { useLogicRecords, useTrackClips } from '../../mesh/hooks';
 import './sceneGraph.css';
 import { scrollToLayerSection } from './composeLayerSections';
-import { arrangeMenu } from './composeArrange';
-import {
-  copyToClipboard,
-  pasteFromClipboard,
-  clipboardItems,
-} from '../../clipboard';
+import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
   DND_ASSET,
@@ -43,40 +35,29 @@ import {
 } from './dnd';
 import {
   applyLookToLayer,
-  contentLookOf,
-  elementFrameOf,
   drawnElementFrame,
-  pickElementFrame,
-  setElementFrame,
   takesFrameLook,
 } from './elementFrame';
-import { looksNow, themesNow, useLooks } from '../../mesh/looks';
-import {
-  canHaveFrame,
-  findLook,
-  fromLookFrame,
-  lookFrameOf,
-  looksForPicker,
-} from '@vspark/shared/looks';
+import { looksNow, useLooks } from '../../mesh/looks';
 import { ExternalLink, Frame as FrameIcon, Trash2 } from 'lucide-react';
-import { useFromLookLabel, useLookName } from '../looks/LookPicker';
+import { useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
-import { usePrompt, useChoose, useConfirm } from '../DialogProvider';
+import { usePrompt, useConfirm } from '../DialogProvider';
 import { LAYER_KIND_ICON } from '../icons';
-import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
+import {
+  composeLayerFoldSet,
+  composeSceneFoldKey,
+  toggleLayerFlag,
+  useComposeLayerMenu,
+} from './composeLayerMenu';
+import { ComposeLayerRowName } from './RowNames';
 import {
   composeLayersNow,
   useComposeLayers,
   useComposeScenes,
 } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
-import {
-  dissolveComposite,
-  isCompositeRoot,
-  owningCompositeId,
-  partDeleteBlocked,
-  refusePartMove,
-} from '../../mesh/composites';
+import { owningCompositeId, refusePartMove } from '../../mesh/composites';
 import { assetNow } from '../../mesh/assets';
 import { useFold, useFoldSet } from '../../lib/folds';
 
@@ -401,7 +382,6 @@ function LayerRow({
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
   const lookName = useLookName();
-  const fromLookLabel = useFromLookLabel();
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
   const drawn = drawnElementFrame(layer, looks);
@@ -419,7 +399,7 @@ function LayerRow({
   const selected = primary || sel.isSelected(layer.id);
   /** Several layers selected, this one among them: actions cover them all. */
   const many = selected && sel.ids.length > 1;
-  const { deleteComposeLayers } = useDeleteElement();
+  const { deleteComposeLayer } = useDeleteElement();
   const children = layersByParent.get(layer.id) ?? [];
   // Every layer in this compose scene (flattened from the parent buckets) —
   // used for the cycle guard when re-parenting via drag.
@@ -448,249 +428,21 @@ function LayerRow({
     .filter(Boolean)
     .join(' · ');
 
-  const choose = useChoose();
-  const confirm = useConfirm();
-  const handleDelete = async () => {
-    if (partDeleteBlocked('compose_layer', layer.id)) return;
-    const directChildren = layersByParent.get(layer.id) ?? [];
-
-    // Leaf layer: a simple confirm.
-    if (directChildren.length === 0) {
-      if (
-        !(await confirm({
-          message: t('tree.deleteLayerConfirm', { name: layer.name }),
-          danger: true,
-        }))
-      )
-        return;
-      await commitLayerDelete(layer.id);
-      return;
-    }
-
-    // Has children: offer delete-with / delete-without / cancel so nested
-    // content isn't left abandoned.
-    const choice = await choose({
-      title: t('tree.deleteBranchTitle', { name: layer.name }),
-      message: t('tree.deleteBranchMsg', { count: directChildren.length }),
-      choices: [
-        { value: 'with', label: t('tree.deleteWithChildren'), danger: true },
-        { value: 'without', label: t('tree.deleteKeepChildren') },
-      ],
-    });
-    if (!choice) return; // cancel / dismiss
-
-    if (choice === 'with') {
-      // Removes the subtree explicitly, children before parents, as ONE undo
-      // action — see mesh/writes.ts on why the FK cascade alone isn't enough.
-      await commitLayerDelete(layer.id);
-    } else {
-      // Keep children: detach them onto this layer's parent, then delete —
-      // also one action, so the reparents don't unwind separately.
-      await commitLayerDeleteKeepChildren(layer.id, layer.parentId ?? null);
-    }
-  };
-
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
   const projectId = useEditorStore((s) => s.projectId);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
 
-  const handleCopyLayer = async () => {
-    try {
-      const preset = await api.serializePreset('compose_layer', layer.id, true);
-      await copyToClipboard(
-        { kind: 'compose-layer', preset: preset as never },
-        setClipboard
-      );
-    } catch (e) {
-      notifyError(t('tree.errors.copyFailed'), e);
-    }
-  };
-
-  /** Several layers to the clipboard as one preset (multi-select step 5). */
-  const handleCopyLayers = async (ids: readonly string[]) => {
-    try {
-      const preset = await api.serializePreset('compose_layer', ids, true);
-      await copyToClipboard(
-        { kind: 'compose-layer', preset: preset as never },
-        setClipboard
-      );
-    } catch (e) {
-      notifyError(t('tree.errors.copyFailed'), e);
-    }
-  };
-
-  const handlePasteLayer = async () => {
-    if (!projectId || !activeSceneId) return;
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'compose-layer') return;
-    // Layer paste: the destination root_compose_scene_id is the same
-    // compose scene that owns the row we right-clicked (the layer's
-    // rootComposeSceneId); the new parent is the right-clicked layer.
-    const targetSceneId =
-      layer.rootComposeSceneId ??
-      layer.id; /* layer is itself a compose_scene */
-    try {
-      await api.instantiatePreset(
-        payload.preset,
-        projectId,
-        activeSceneId, // rootSceneNodeId required by the route but unused for layer roots
-        targetSceneId,
-        layer.id // parent the new layer under the right-clicked one
-      );
-      // The pasted layers arrive through the mesh (deserialize writes through it).
-    } catch (e) {
-      notifyError(t('tree.errors.pasteFailed'), e);
-    }
-  };
-
-  const handlePasteLogicAtLayer = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    const items = clipboardItems(payload, 'graph');
-    if (items.length === 0) return;
-    try {
-      await commitLogicPaste({ kind: 'compose_layer', id: layer.id }, items);
-    } catch (e) {
-      notifyError(t('tree.errors.pasteGraphFailed'), e);
-    }
-  };
-
+  // The right-click menu: the same builder as the preview canvas's
+  // (composeLayerMenu.ts), so the two menus can't drift.
+  const menuFor = useComposeLayerMenu();
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     sel.ensureSelected(layer.id);
     setCtxMenu({ x: e.clientX, y: e.clientY });
   };
-  const buildContextMenuItems = (): ContextMenuItem[] => {
-    // Several selected: only what acts on all of them (user decision
-    // 2026-12-17); single-layer entries are hidden.
-    const current = useEditorStore.getState().selections.compose_layer?.ids;
-    if (current && current.length > 1 && current.includes(layer.id))
-      return [
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxCopy', { count: current.length }),
-          shortcut: t('common:shortcuts.copy'),
-          onClick: () => void handleCopyLayers(current),
-        },
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxDuplicate', { count: current.length }),
-          shortcut: t('common:shortcuts.duplicate'),
-          onClick: () => void duplicateElements('compose_layer', current),
-        },
-        arrangeMenu(t, current),
-        { kind: 'divider' },
-        {
-          kind: 'item',
-          label: t('tree.multi.ctxDelete', { count: current.length }),
-          shortcut: t('common:shortcuts.delete'),
-          onClick: () => void deleteComposeLayers(current),
-          danger: true,
-        },
-      ];
-    const canPasteLayer = clipboardPayload?.kind === 'compose-layer';
-    const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
-    const items: ContextMenuItem[] = [
-      {
-        kind: 'item',
-        label: t('tree.ctx.copyLayer'),
-        shortcut: t('common:shortcuts.copy'),
-        onClick: () => void handleCopyLayer(),
-      },
-      {
-        kind: 'item',
-        label: t('tree.ctx.duplicateLayer'),
-        shortcut: t('common:shortcuts.duplicate'),
-        onClick: () => void duplicateElements('compose_layer', [layer.id]),
-      },
-    ];
-    if (canPasteLayer) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.pasteLayerAsChild'),
-        onClick: () => void handlePasteLayer(),
-      });
-    }
-    if (canPasteLogic) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.pasteLogicHere'),
-        onClick: () => void handlePasteLogicAtLayer(),
-      });
-    }
-    if (isCompositeRoot('compose_layer', layer.id)) {
-      items.push({
-        kind: 'item',
-        label: t('composites:dissolve'),
-        onClick: () => dissolveComposite('compose_layer', layer.id),
-      });
-    }
-    if (canHaveFrame(layer.kind)) {
-      const current = elementFrameOf(layer);
-      const looks = looksNow();
-      const frameItems: ContextMenuItem[] = looksForPicker(
-        'frame',
-        looks,
-        themesNow()
-      ).flatMap((g) =>
-        g.looks.map((l) => ({
-          kind: 'item' as const,
-          label: (current?.id === l.id ? '✓ ' : '') + lookName(l),
-          onClick: () => pickElementFrame(layer, l.id, looks),
-        }))
-      );
-      frameItems.unshift({
-        kind: 'item',
-        label:
-          (current?.fromLook ? '✓ ' : '') +
-          fromLookLabel(
-            lookFrameOf(findLook(contentLookOf(layer)?.id, looks), looks)
-          ),
-        onClick: () => setElementFrame(layer.id, fromLookFrame()),
-      });
-      items.push({
-        kind: 'submenu',
-        label: t('tree.ctx.frame'),
-        items: frameItems,
-      });
-      if (current)
-        items.push({
-          kind: 'item',
-          label: t('tree.ctx.removeFrame'),
-          onClick: () => setElementFrame(layer.id, null),
-        });
-    }
-    if (canSendTo3D(layer) && !owningCompositeId('compose_layer', layer.id)) {
-      items.push({
-        kind: 'item',
-        label: t('tree.ctx.sendTo3d'),
-        onClick: () => void sendComposeLayerTo3D(layer),
-      });
-    }
-    items.push(
-      { kind: 'divider' },
-      {
-        kind: 'item',
-        label: t('tree.ctx.delete'),
-        shortcut: t('common:shortcuts.delete'),
-        onClick: () => void handleDelete(),
-        danger: true,
-      }
-    );
-    return items;
-  };
-
-  const handleToggleVisible = () => {
-    commitLayerPath(layer.id, 'visible', !layer.visible);
-  };
 
   const locked = layer.config.locked === true;
   const locked3d = layer.config.locked3d === true;
-
-  const toggleLock = (key: 'locked' | 'locked3d') => {
-    commitLayerPath(layer.id, `config.${key}`, !layer.config[key]);
-  };
 
   return (
     <div>
@@ -936,7 +688,9 @@ function LayerRow({
             lineHeight: 1.3,
           }}
         >
-          <span
+          <ComposeLayerRowName
+            id={layer.id}
+            name={layer.name}
             className="vs-layer-name-label"
             style={{
               overflow: 'hidden',
@@ -944,9 +698,7 @@ function LayerRow({
               whiteSpace: 'nowrap',
               opacity: layer.visible ? 1 : 0.5,
             }}
-          >
-            {layer.name}
-          </span>
+          />
           <span
             className="cl-kind-line"
             style={{
@@ -999,7 +751,7 @@ function LayerRow({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              toggleLock('locked3d');
+              toggleLayerFlag([layer.id], 'locked3d');
             }}
           >
             <LockIcon locked={locked3d} size={11} />
@@ -1022,7 +774,7 @@ function LayerRow({
           aria-pressed={locked}
           onClick={(e) => {
             e.stopPropagation();
-            toggleLock('locked');
+            toggleLayerFlag([layer.id], 'locked');
           }}
         >
           <LockIcon locked={locked} size={13} />
@@ -1035,7 +787,7 @@ function LayerRow({
           aria-label={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
           onClick={(e) => {
             e.stopPropagation();
-            handleToggleVisible();
+            toggleLayerFlag([layer.id], 'hidden');
           }}
         >
           <EyeIcon hidden={!layer.visible} size={14} />
@@ -1046,7 +798,7 @@ function LayerRow({
           aria-label={t('tree.deleteLayerTitle')}
           onClick={(e) => {
             e.stopPropagation();
-            handleDelete();
+            void deleteComposeLayer(layer.id);
           }}
         >
           <Trash2 size={14} />
@@ -1072,7 +824,7 @@ function LayerRow({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={buildContextMenuItems()}
+          items={menuFor(layer.id)}
         />
       )}
     </div>
@@ -1097,14 +849,12 @@ function ComposeSceneRoot({
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   // Remembered per compose scene (lib/folds.ts).
-  const [open, setOpen] = useFold(`compose.scene:${scene.id}`, true);
+  const [open, setOpen] = useFold(composeSceneFoldKey(scene.id), true);
   const collapsed = !open;
   const setCollapsed = (next: boolean | ((c: boolean) => boolean)) =>
     setOpen((o) => !(typeof next === 'function' ? next(!o) : next));
   // Folded layers, remembered per project (lib/folds.ts); groups start open.
-  const [folded, setFoldedSet] = useFoldSet(
-    `compose.layers:${projectId ?? ''}`
-  );
+  const [folded, setFoldedSet] = useFoldSet(composeLayerFoldSet(projectId));
   const setFolded = (id: string, fold: boolean) =>
     setFoldedSet((s) => {
       const n = new Set(s);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useTranslation } from 'react-i18next';
+import { createPortal } from 'react-dom';
 import {
   useEditorStore,
   type ComposeLayerRecord,
@@ -22,9 +22,8 @@ import {
   selectionMovableAt,
 } from './composeHitTest';
 import type { ComposeFrame } from './composeLayerInteractions';
-import { ContextMenu, type ContextMenuItem } from './ContextMenu';
-import { arrangeMenu } from './composeArrange';
-import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
+import { ContextMenu } from './ContextMenu';
+import { useComposeLayerMenu } from './composeLayerMenu';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
 import { useComposeKeys } from './composeKeys';
@@ -61,7 +60,6 @@ export function ComposeEventCapture({
   viewportRef,
   onHover,
 }: ComposeEventCaptureProps) {
-  const { t } = useTranslation('compose');
   const captureRef = useRef<HTMLDivElement>(null);
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
@@ -69,45 +67,32 @@ export function ComposeEventCapture({
   const [cursor, setCursor] = useState<'default' | 'move'>('default');
   // Arrow nudges the selected layers, Escape clears the selection.
   useComposeKeys(parentFrameFor);
-  // Or, with several layers selected and one of them under the cursor, the
-  // Arrange menu for the selection (`layerId` null, `ids` the selection).
+  // The layer menu (composeLayerMenu.ts), the same as the layer's tree row:
+  // for `layerId`, or for the selection when several layers are selected and
+  // `layerId` is one of them.
+  const menuFor = useComposeLayerMenu();
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    layerId: string | null;
-    ids: string[];
+    layerId: string;
   } | null>(null);
 
-  // Right-click a layer in the stage: offer "Send to 3D" for an image/video
-  // layer that overlaps a camera_view (same action as the compose tree row).
+  // Right-click on the stage never shows the browser's menu. Over a layer
+  // (the topmost a click could pick: locked layers are skipped, as by a left
+  // click) it opens that layer's menu, selecting it first unless it is
+  // already selected; over a camera view's 3D objects that is the camera
+  // view's menu (decision 37). Several layers selected and one of them under
+  // the pointer: the selection's menu. Over empty stage, nothing.
   const onContextMenu = (e: React.MouseEvent) => {
-    const store = useEditorStore.getState();
-    const rect = composeViewportRect.current?.();
-    if (!rect) return;
-    const layers = composeLayersNow().filter(
-      (l) => l.rootComposeSceneId === store.activeComposeSceneId
-    );
-    const ids = layersAtClientPoint(rect, layers, e.clientX, e.clientY);
-    // Several layers selected and one of them under the cursor: the menu
-    // acts on the selection (Arrange).
-    const selected = store.selections.compose_layer?.ids ?? [];
-    if (selected.length > 1 && ids.some((id) => selected.includes(id))) {
-      e.preventDefault();
-      setCtxMenu({ x: e.clientX, y: e.clientY, layerId: null, ids: selected });
-      return;
-    }
-    let target: ComposeLayerRecord | null = null;
-    for (const id of ids) {
-      const l = layers.find((x) => x.id === id);
-      if (l && (l.kind === 'image' || l.kind === 'video') && canSendTo3D(l)) {
-        target = l;
-        break;
-      }
-    }
-    if (!target) return;
     e.preventDefault();
-    store.selectComposeLayer(target.id);
-    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.id, ids: [] });
+    const target = contextMenuTarget(e.clientX, e.clientY);
+    if (!target) return;
+    const store = useEditorStore.getState();
+    if (!target.inSelection) {
+      store.select('compose_layer', target.layerId, 'replace');
+      store.selectNode(null);
+    }
+    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.layerId });
   };
 
   useEffect(() => {
@@ -230,29 +215,19 @@ export function ComposeEventCapture({
           cursor,
         }}
       />
-      {ctxMenu && (
-        <ContextMenu
-          x={ctxMenu.x}
-          y={ctxMenu.y}
-          onClose={() => setCtxMenu(null)}
-          items={
-            ctxMenu.layerId === null
-              ? [arrangeMenu(t, ctxMenu.ids)]
-              : ([
-                  {
-                    kind: 'item',
-                    label: t('tree.ctx.sendTo3d'),
-                    onClick: () => {
-                      const layer = composeLayersNow().find(
-                        (l) => l.id === ctxMenu.layerId
-                      );
-                      if (layer) void sendComposeLayerTo3D(layer);
-                    },
-                  },
-                ] as ContextMenuItem[])
-          }
-        />
-      )}
+      {/* Rendered into <body>: the stage is CSS-scaled for the zoom, and a
+          fixed-position menu inside a transformed element would be placed
+          and scaled relative to it. */}
+      {ctxMenu &&
+        createPortal(
+          <ContextMenu
+            x={ctxMenu.x}
+            y={ctxMenu.y}
+            onClose={() => setCtxMenu(null)}
+            items={menuFor(ctxMenu.layerId)}
+          />,
+          document.body
+        )}
     </>
   );
 }
@@ -412,4 +387,33 @@ function layerUnderCursor(x: number, y: number): string | null {
   );
   const ids = layersAtClientPoint(rect, visible, x, y);
   return ids[0] ?? null;
+}
+
+/** Which layer a right-click at (x, y) opens the menu for: the topmost layer
+ *  a click could pick there (not locked), or — with several layers selected
+ *  and one of them under the pointer — that selected one, so the menu acts
+ *  on the selection. Null over empty stage. */
+export function contextMenuTarget(
+  x: number,
+  y: number
+): { layerId: string; inSelection: boolean } | null {
+  const rect = composeViewportRect.current?.();
+  if (!rect) return null;
+  const store = useEditorStore.getState();
+  const layers = composeLayersNow().filter(
+    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+  );
+  const ids = layersAtClientPoint(rect, layers, x, y);
+  const selected = store.selections.compose_layer?.ids ?? [];
+  if (selected.length > 1) {
+    const hit = ids.find((id) => selected.includes(id));
+    if (hit) return { layerId: hit, inSelection: true };
+  }
+  const byId = new Map(layers.map((l) => [l.id, l] as const));
+  const top = ids.find((id) => byId.get(id)?.config.locked !== true);
+  if (!top) return null;
+  return {
+    layerId: top,
+    inSelection: selected.includes(top) || store.selectedComposeLayerId === top,
+  };
 }

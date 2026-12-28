@@ -39,7 +39,16 @@
       "duplicateScene": "Duplicate scene",
       "frame": "Frame",
       "removeFrame": "Remove frame",
-      "duplicateLayer": "Duplicate layer"
+      "duplicateLayer": "Duplicate layer",
+      "rename": "Rename…",
+      "bringToFront": "Bring to front",
+      "sendToBack": "Send to back",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "lock3d": "Lock 3D",
+      "unlock3d": "Unlock 3D",
+      "hide": "Hide",
+      "show": "Show"
     },
     "duplicateName": "{{name}} (copy)",
     "errors": {
@@ -89,7 +98,8 @@
     "logicCount_one": "{{count}} logic graph",
     "logicCount_other": "{{count}} logic graphs",
     "openInProperties": "Show in Properties",
-    "more": "More"
+    "more": "More",
+    "nameLabel": "Layer name"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",

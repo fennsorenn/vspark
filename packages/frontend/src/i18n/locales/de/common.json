@@ -54,7 +54,9 @@
     "duplicate": "Strg+D",
     "paste": "Strg+V",
     "delete": "Entf",
-    "rename": "F2"
+    "rename": "F2",
+    "bringToFront": "Strg++",
+    "sendToBack": "Strg+Ü"
   },
   "titles": {
     "editor": "Editor",
