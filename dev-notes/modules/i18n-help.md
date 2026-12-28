@@ -222,7 +222,7 @@ On hover, renders a portaled tooltip. On click, calls `helpStore.openHelp(topic,
 
 ### HelpWindow — `help/HelpWindow.tsx`
 
-Floating, draggable window mounted once in `pages/Editor.tsx`. Driven by `helpStore`. Has a pop-out button that navigates to `/docs/:topic#anchor` in a new tab/window, and a close button.
+Floating, draggable window mounted once in `pages/Editor.tsx`, on the shared `components/FloatingWindow.tsx` shell (see [frontend.md § Shared UI helpers](frontend.md#shared-ui-helpers)). Driven by `helpStore`. Has a pop-out button that navigates to `/docs/:topic#anchor` in a new tab/window, a resize grip and a close button; its place and size are remembered across closing (`lib/windowPlaces.ts`). Escape closes it as the topmost overlay (`escape="global"`). It has no `?` of its own (plan D68).
 
 ### helpStore — `help/helpStore.ts`
 
