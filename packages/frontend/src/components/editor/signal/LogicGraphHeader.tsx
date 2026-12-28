@@ -10,6 +10,8 @@
  * - A behavior's graph: plain title, the badges and Reset graph of the
  *   behavior's Properties (which keep theirs), and the behaviors help.
  * - Any read-only graph: a grey "Read-only" badge.
+ * - Every graph: the Detailed / Compact switch of the cards (B18, LOGIC-8), a
+ *   view preference of this browser — not part of the graph.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,6 +68,61 @@ const titleStyle: React.CSSProperties = {
   textOverflow: 'ellipsis',
   minWidth: 0,
 };
+
+const viewButtonStyle = (on: boolean): React.CSSProperties => ({
+  border: 0,
+  borderRadius: 0,
+  height: 22,
+  padding: '0 8px',
+  fontSize: 11,
+  cursor: 'pointer',
+  background: on ? '#2a3a5a' : '#1a1a24',
+  color: on ? '#e0e0e0' : '#888',
+});
+
+/** Detailed | Compact: how the canvas draws the nodes that are not selected. */
+function ViewSwitch() {
+  const { t } = useTranslation('signalGraph');
+  const compact = useEditorStore((s) => s.logicCompact);
+  const setCompact = useEditorStore((s) => s.setLogicCompact);
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <span
+        role="group"
+        aria-label={t('header.view')}
+        style={{
+          display: 'inline-flex',
+          border: '1px solid #3a3a4a',
+          borderRadius: 5,
+          overflow: 'hidden',
+          flexShrink: 0,
+        }}
+      >
+        <button
+          type="button"
+          className="vs-logic-view-detailed"
+          aria-pressed={!compact}
+          title={t('header.detailedTip')}
+          onClick={() => setCompact(false)}
+          style={viewButtonStyle(!compact)}
+        >
+          {t('header.detailed')}
+        </button>
+        <button
+          type="button"
+          className="vs-logic-view-compact"
+          aria-pressed={compact}
+          title={t('header.compactTip')}
+          onClick={() => setCompact(true)}
+          style={viewButtonStyle(compact)}
+        >
+          {t('header.compact')}
+        </button>
+      </span>
+      <HelpButton topic="logic" anchor="compact" tip={t('help.compact')} />
+    </span>
+  );
+}
 
 const captionStyle: React.CSSProperties = {
   color: '#777',
@@ -179,6 +236,8 @@ export function LogicGraphHeader({
             {record?.name ?? descriptorLabel ?? graphId}
           </span>
           {extra}
+          <div style={{ flex: 1 }} />
+          <ViewSwitch />
         </>
       )}
     </div>
@@ -222,6 +281,7 @@ function OwnTitle({
         tip={t('help.graphHeader')}
       />
       <div style={{ flex: 1 }} />
+      <ViewSwitch />
       <Switch
         className="vs-logic-header-enable"
         checked={record.enabled}
@@ -259,6 +319,7 @@ function ActionTitle({
         tip={t('help.graphHeader')}
       />
       <div style={{ flex: 1 }} />
+      <ViewSwitch />
       {action && record && (
         <Switch
           className="vs-logic-header-enable"
@@ -302,7 +363,11 @@ function BehaviorTitle({
       {behavior ? (
         <BehaviorControls behavior={behavior} extra={extra} />
       ) : (
-        extra
+        <>
+          {extra}
+          <div style={{ flex: 1 }} />
+          <ViewSwitch />
+        </>
       )}
     </>
   );
@@ -347,6 +412,7 @@ function BehaviorControls({
         anchor="graph"
         tip={t('help.behaviorGraph')}
       />
+      <ViewSwitch />
     </>
   );
 }

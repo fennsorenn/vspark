@@ -337,11 +337,10 @@ describe('node card rows', () => {
     expect(src?.textContent).toBe('← Message text');
     // Only the unwired value input has a field.
     expect(container.querySelectorAll('input[type=text]')).toHaveLength(1);
-    // No kind footer or category chips on the face; the kind is the tooltip.
+    // No kind footer or category chips on the face: the kind id and
+    // categories are in the node inspector (B18).
     expect(screen.queryByText('text_contains')).toBeNull();
-    expect(screen.getByText('Text contains').getAttribute('title')).toBe(
-      'text_contains · utility'
-    );
+    expect(screen.getByText('Text contains').getAttribute('title')).toBeNull();
   });
 
   it('fields are inert on a read-only graph', () => {

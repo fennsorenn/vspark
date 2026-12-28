@@ -60,7 +60,8 @@ Actions: `setUpdateAvailable(info)`, `setPendingReload(value)`.
 Default per-avatar expression weights are stored on the scene node itself, not in a dedicated slice: `node.properties.defaultExpressions` (`Record<expressionName, number>`, only non-zero weights kept). Mirrored on the store `NodeProperties` and the api-client `NodeProperties`; the shared field is `SceneNodeProperties.defaultExpressions`.
 
 **Logic / signal graph**
-- `activeLogicId` (the active Logic; substrate canvas still `SignalGraphCanvas`), `selectedSignalNodeId`
+- `activeLogicId` (the active Logic; substrate canvas still `SignalGraphCanvas`), `selectedSignalNodeId` (the one node selected on the canvas, null for none or several; read by the node inspector in Properties)
+- `logicCompact` (Detailed / Compact cards, persisted in `localStorage` `vspark.logicView`) and `signalKindMeta` (the node catalog, loaded by `Editor.tsx`)
 - `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable} | null`) — the wire selected on the Logic canvas, written by `SignalGraphCanvas` (cleared on graph switch / unmount), read by `GraphWireProperties` in the properties panel; see [signal-graph.md](signal-graph.md)
 - `behaviorKinds`
 

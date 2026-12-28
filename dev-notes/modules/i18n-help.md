@@ -151,6 +151,7 @@ carried the original copy; this table is the durable source of truth.)
 | Cooldown | Abklingzeit |
 | Trigger (event source; also an Action's trigger) | Auslöser |
 | Modified (a graph that differs from its template) | Geändert |
+| Detailed / Compact (how the logic canvas draws its nodes) | Ausführlich / Kompakt |
 | Reset (rebuild a graph from its template) | Zurücksetzen |
 | Audio output | Tonausgabe |
 | Audio page | Tonseite |
@@ -267,7 +268,7 @@ Available anchors per topic:
 | `avatar` | `avatar`, `loading`, `settings` (the avatar's Properties sections), `animation`, `tracking` (the Tracking section intro), `motion-filter`, `tracking-mix`, `tracking-mix-order`, `base-animation`, `expressions`, `materials`, `calibration`, `twist` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `media-button`, `api` |
-| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `live-values` (the Properties panels' Live marker) |
+| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `spawn-clip`, `colour-lights`, `graph-header`, `node-cards`, `node-inspector` (the node inspector in Properties), `compact` (the Detailed / Compact switch), `live-values` (the Properties panels' Live marker) |
 | `lighting` | `lighting`, `type`, `color`, `intensity`, `shadows`, `work-light` (default light + work-light toggle) |
 | `materials` | `materials`, `window` (the Materials window), `mode`, `basecolor`, `metalrough`, `emissive`, `advanced`, `env` |
 | `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `behavior`, `value-shape`, `modified`, `reset`, `graph` |

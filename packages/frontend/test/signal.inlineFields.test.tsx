@@ -2,7 +2,7 @@
  * Inline literal fields on a node card commit on Enter / blur, revert on
  * Escape, and never turn an empty or invalid number into 0 (U74).
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { renderWithProviders } from './helpers/render';
@@ -10,6 +10,27 @@ import {
   SignalNodeCard,
   type SignalNodeData,
 } from '../src/components/editor/signal/SignalNodeCard';
+
+// The card writes through the shared node-setting write (mesh/logicWrites);
+// record what it is asked to write.
+const recorded = vi.hoisted(
+  () =>
+    [] as {
+      graphId: string;
+      nodeId: string;
+      portName: string;
+      value: unknown;
+    }[]
+);
+vi.mock('../src/mesh/logicWrites', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/mesh/logicWrites')>()),
+  commitNodeSetting: (
+    graphId: string,
+    nodeId: string,
+    portName: string,
+    value: unknown
+  ) => recorded.push({ graphId, nodeId, portName, value }),
+}));
 
 afterEach(() => cleanup());
 
@@ -22,7 +43,7 @@ function renderCard(gain: number, label: string) {
   });
   const data = {
     nodeId: 'n',
-    graphId: 'g', // project graph: writes go out as a window event
+    graphId: 'g',
     kind: 'demo',
     missing: false,
     display: { label: 'Demo', tags: [], color: '#333' },
@@ -34,9 +55,8 @@ function renderCard(gain: number, label: string) {
     portValues: {},
     config: { gain, label },
   } as unknown as SignalNodeData;
-  const writes: { portName: string; value: unknown }[] = [];
-  const on = (e: Event) => writes.push((e as CustomEvent).detail);
-  window.addEventListener('vspark:project-graph-literal', on);
+  recorded.length = 0;
+  const writes = recorded;
   const { container } = renderWithProviders(
     <ReactFlowProvider>
       <SignalNodeCard {...({ id: 'n', data, selected: false } as never)} />
@@ -48,7 +68,7 @@ function renderCard(gain: number, label: string) {
     num,
     text,
     writes,
-    done: () => window.removeEventListener('vspark:project-graph-literal', on),
+    done: () => {},
   };
 }
 

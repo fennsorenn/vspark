@@ -77,6 +77,8 @@ der Liste).
   [der Graph eines Verhaltens](topic:behaviors#graph)).
 - **Schreibgeschützt** heißt: Der Graph läuft, hat aber keine gespeicherte
   Kopie und lässt sich hier nicht ändern.
+- **Ausführlich** und **Kompakt** legen fest, wie die Knoten gezeichnet werden
+  (siehe [Ausführlich und Kompakt](#compact)).
 
 ### Mehrere Graphen auf einmal {#select-several}
 
@@ -121,8 +123,30 @@ Häkchen, eine Auswahl —, zeigt sein Feld in derselben Zeile: Tippe einen Wert
 ein oder schließ stattdessen eine Verbindung an. Sobald eine Verbindung ihn
 speist, macht das Feld Platz für **← Name dessen, was ihn speist**; fahr
 darüber, um zu sehen, welcher Knoten das ist. Darunter können nach einer Linie
-ein paar weitere Einstellungen stehen, dann **+N weitere…**. Fahr über den
-Namen des Knotens, um seine Art und Kategorien zu sehen.
+ein paar weitere Einstellungen stehen, dann **+N weitere…**.
+
+### Der Knoten in den Eigenschaften {#node-inspector}
+
+Klick einen Knoten an, um ihn rechts im Feld **Eigenschaften** zu sehen: seinen
+Namen, was er tut, seine Art und Kategorien (klein und grau, zum Beispiel
+`text_contains · Werkzeuge`) und ein großes Feld für jeden Eingang, in den du
+einen Wert eintippen kannst — dieselben Werte wie die Felder auf der Karte;
+änderst du das eine, ändert sich das andere. Eingänge, die eine Verbindung
+speist, stehen unter **Verbunden**, mit dem, was sie speist. Das **?** neben
+dem Namen öffnet die Hilfe zu dieser Art von Knoten. Sind mehrere Knoten
+ausgewählt, bitten die Eigenschaften nur darum, einen zu wählen.
+
+### Ausführlich und Kompakt {#compact}
+
+Die beiden Knöpfe **Ausführlich** und **Kompakt** in der Leiste über der
+Arbeitsfläche legen fest, wie die Knoten gezeichnet werden. **Ausführlich**
+zeigt jeden Verbindungspunkt und jede Einstellung an jedem Knoten. **Kompakt**
+hält große Graphen lesbar: Ein Knoten zeigt nur seinen Namen, die
+Verbindungspunkte mit Verbindung, wie viele ausgeblendet sind (**+2 Eingänge**)
+und eine einzeilige Zusammenfassung seiner Werte (zum Beispiel `Fröhlich · 3 s`).
+Der ausgewählte Knoten zeigt alles, und solange du eine neue Verbindung ziehst,
+klappen alle Knoten auf, damit du sie auf jedem Eingang ablegen kannst. Die
+Wahl merkt sich dieser Browser; am Graphen selbst ändert sie nichts.
 
 Die **Legende** unten links auf der Arbeitsfläche fasst Formen und Farben
 zusammen; ein Klick auf ihren Titel klappt sie ein.

@@ -15,6 +15,7 @@
  */
 import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
 import { meshBatch } from './peer';
+import { commitBehaviorPath } from './behaviorWrites';
 import { logicRecordOf } from './hooks';
 import {
   edgeKey,
@@ -103,6 +104,43 @@ export const commitGraphNodeConfig = (
     `descriptor.nodes.${nodeId}.defaultConfig.${port}`,
     value
   );
+
+/** The behavior whose graph `logicId` is, or null. A stored graph names its
+ *  owner; a behavior's running graph with no stored copy has the id shape
+ *  `kind:behaviorId`. */
+function behaviorOwnerOf(logicId: string): string | null {
+  const doc = collectionOf<RawLogic>(RTYPE).get(logicId);
+  if (doc) return doc.ownerKind === 'behavior' ? doc.ownerId : null;
+  const sep = logicId.indexOf(':');
+  return sep > 0 && sep < logicId.length - 1 ? logicId.slice(sep + 1) : null;
+}
+
+/**
+ * One setting of one node — an inline field on the card, a field in the node
+ * inspector — written as that one field. The card and the inspector both
+ * write through here.
+ *
+ * - A behavior's graph: the behavior's `config.nodeConfig.<node>.<port>`
+ *   (the managers lay it over the node's `defaultConfig`). Only that path —
+ *   the rest of the behavior's config is not re-sent, so an edit made
+ *   elsewhere at the same time is not overwritten.
+ * - Any other graph: the node's `defaultConfig.<port>` in the descriptor.
+ */
+export function commitNodeSetting(
+  logicId: string,
+  nodeId: string,
+  port: string,
+  value: unknown
+): void {
+  const behaviorId = behaviorOwnerOf(logicId);
+  if (behaviorId)
+    commitBehaviorPath(
+      behaviorId,
+      `config.nodeConfig.${nodeId}.${port}`,
+      value
+    );
+  else commitGraphNodeConfig(logicId, nodeId, port, value);
+}
 
 /** Delete a node AND the edges touching it, as one undo action — an edge to a
  *  node that no longer exists is a dangling program, and the engine would

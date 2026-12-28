@@ -94,7 +94,8 @@
     "automations": "Learn how to create and manage automations",
     "events": "Learn about event and value wiring between nodes",
     "graphHeader": "Learn about the bar above the canvas: name, owner and on/off",
-    "legend": "Learn how to read a node and its connections"
+    "legend": "Learn how to read a node and its connections",
+    "compact": "Learn about the Detailed and Compact views"
   },
   "missingKind": {
     "label": "⚠ Missing: {{kind}}",
@@ -127,7 +128,12 @@
     "on": "On",
     "off": "Off",
     "readOnly": "Read-only",
-    "readOnlyTip": "This graph is running but has no stored copy, so it can’t be changed here."
+    "readOnlyTip": "This graph is running but has no stored copy, so it can’t be changed here.",
+    "view": "How nodes are drawn",
+    "detailed": "Detailed",
+    "compact": "Compact",
+    "detailedTip": "Show every port and setting on every node",
+    "compactTip": "Show only the wired ports and a short summary; the selected node shows everything"
   },
   "start": {
     "title": "Start with a trigger",
@@ -158,5 +164,19 @@
     "field": "An input with a field: type a value, or connect a wire",
     "sourceExample": "Message text",
     "source": "A wire feeds it; the field steps aside"
+  },
+  "compact": {
+    "hiddenInputs_one": "+{{count}} input",
+    "hiddenInputs_other": "+{{count}} inputs",
+    "hiddenOutputs_one": "+{{count}} output",
+    "hiddenOutputs_other": "+{{count}} outputs",
+    "fields": "Fields: {{names}}"
+  },
+  "inspector": {
+    "help": "Learn about this node",
+    "fields": "Fields",
+    "noSettings": "This node has no settings.",
+    "connected": "Connected: {{list}}.",
+    "connectedItem": "{{input}} ← “{{source}}”"
   }
 }
