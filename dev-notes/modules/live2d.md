@@ -108,9 +108,9 @@ the per-node blendshape/pose broadcast bus already routes to a node's id.
   model's discovered params (`live2dParamsByNode`).
 - `components/editor/AssetManager.tsx` — the **Models tab** lists `live2d`
   alongside `model` assets, with an **Upload Live2D** folder picker
-  (`webkitdirectory` → `/assets/bundle`), an **Add to Scene** action
-  (`createNodeFromLive2dAsset`), and **Apply to &lt;node&gt;** for a selected
-  `live2d` node. Dragging a `live2d` asset onto the scene tree/viewport also
+  (`webkitdirectory` → `/assets/bundle`, in the dock's Upload ▾ menu), an
+  **Add to 3D scene** action (`createNodeFromLive2dAsset`), and **Apply to
+  &lt;node&gt;** in the card's ⋯ menu for a selected `live2d` node. Dragging a `live2d` asset onto the scene tree/viewport also
   creates a node (`dnd.ts`).
 
 ### Build integration (the non-obvious bit)
