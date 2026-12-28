@@ -186,6 +186,35 @@ describe('Multiplayer window — Pair with someone', () => {
     expect(pairJoin).toHaveBeenCalledWith('K7Q4M2');
   });
 
+  it('keeps the confirmation visible when the new contact arrives', async () => {
+    pairJoin.mockImplementation(async () => {
+      // The backend adds the contact and broadcasts mp_peer, which bumps the
+      // revision and refetches the peer list before the join resolves.
+      peers = [{ peerId: 'mika', connected: false, displayName: 'Mika' }];
+      act(() =>
+        useConnectionsStore.setState((s) => ({ revision: s.revision + 1 }))
+      );
+      return { peerId: 'mika', displayName: 'Mika' };
+    });
+    open();
+    const input = await waitFor(() => {
+      const el = q<HTMLInputElement>('.vs-connections-pair-input');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.change(input, { target: { value: 'k7q4m2' } });
+    act(() => q('.vs-connections-pair-join')!.click());
+    await screen.findByText('Mika');
+    expect(
+      await screen.findByText(
+        '✓ Paired with Mika. They now appear under Contacts.'
+      )
+    ).toBeTruthy();
+    expect(
+      q('.vs-connections-section-pairing')!.getAttribute('aria-expanded')
+    ).toBe('true');
+  });
+
   it('translates a known rendezvous error and shows it by the code field', async () => {
     pairJoin.mockRejectedValue(new Error('pair_join failed: pair_invalid'));
     open();

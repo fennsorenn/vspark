@@ -707,7 +707,13 @@ function PairingSection({ noContacts }: { noContacts: boolean }) {
   const { t } = useTranslation('connections');
   const [stored, setStored] = useFold('connections.pairing', false);
   const [dismissed, setDismissed] = useState(false);
-  const open = stored || (noContacts && !dismissed);
+  // Once the person has started pairing here (created or entered a code), the
+  // section stays open even though the pairing itself adds a contact and so
+  // ends `noContacts`: otherwise the code or the "Paired with" confirmation
+  // would vanish the moment the peer list refetches. Latched on interaction,
+  // not on `noContacts`, because the list starts empty before its first fetch.
+  const [engaged, setEngaged] = useState(false);
+  const open = stored || ((noContacts || engaged) && !dismissed);
   const bodyId = useId();
 
   const [code, setCode] = useState<string | null>(null);
@@ -717,6 +723,7 @@ function PairingSection({ noContacts }: { noContacts: boolean }) {
   const [paired, setPaired] = useState<string | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
+    setEngaged(true);
     setBusy(true);
     setErr(null);
     setPaired(null);
