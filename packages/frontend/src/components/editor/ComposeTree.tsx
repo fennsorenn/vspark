@@ -318,8 +318,11 @@ function visualOrder(
 
 // ---- Clips and logic links on the selected row ------------------------------
 
-/** "· 1 clip · no logic" on the selected row's second line: each a link that
- *  scrolls Properties to the layer's Clips or Logic section (TREE-15). */
+/** "1 clip · no logic" on its own line under the selected row's kind line:
+ *  each a link that scrolls Properties to the layer's Clips or Logic section
+ *  (TREE-15). The line wraps instead of clipping, so both links stay visible
+ *  and clickable in the narrow (240px) dock — the kind line above it
+ *  ellipsizes and would hide them. */
 function LayerLinks({ layerId }: { layerId: string }) {
   const { t } = useTranslation('compose');
   const clips = useTrackClips().filter((c) => c.ownerLayerId === layerId);
@@ -331,34 +334,42 @@ function LayerLinks({ layerId }: { layerId: string }) {
     label: string,
     section: 'clips' | 'logic'
   ) => (
-    <>
-      {' · '}
-      <button
-        type="button"
-        className={`${className} cl-link`}
-        title={t('tree.openInProperties')}
-        onClick={(e) => {
-          e.stopPropagation();
-          scrollToLayerSection(section);
-        }}
-      >
-        {label}
-      </button>
-    </>
+    <button
+      type="button"
+      className={`${className} cl-link`}
+      title={t('tree.openInProperties')}
+      onClick={(e) => {
+        e.stopPropagation();
+        scrollToLayerSection(section);
+      }}
+    >
+      {label}
+    </button>
   );
   return (
-    <>
+    <span
+      className="cl-links-line"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'baseline',
+        columnGap: 4,
+        fontSize: 11,
+        color: '#b8cdea',
+      }}
+    >
       {link(
         'vs-layer-clips-link',
         t('tree.clipCount', { count: clips.length }),
         'clips'
       )}
+      <span aria-hidden="true">·</span>
       {link(
         'vs-layer-logic-link',
         t('tree.logicCount', { count: logic.length }),
         'logic'
       )}
-    </>
+    </span>
   );
 }
 
@@ -914,8 +925,8 @@ function LayerRow({
           })()}
         </span>
         {/* Two lines: the name, then the kind (with its camera, included
-            scene or child count) — and, on the selected row, links to its
-            clips and logic in Properties. */}
+            scene or child count) — and, on the selected row, a third line
+            linking to its clips and logic in Properties. */}
         <span
           style={{
             flex: 1,
@@ -947,8 +958,8 @@ function LayerRow({
             }}
           >
             {kindLine}
-            {primary && !many && <LayerLinks layerId={layer.id} />}
           </span>
+          {primary && !many && <LayerLinks layerId={layer.id} />}
         </span>
         {frame && (
           <span

@@ -211,6 +211,12 @@ describe('compose tree rows (B8)', () => {
     expect(row.querySelector('.vs-layer-logic-link')!.textContent).toBe(
       'no logic'
     );
+    // The links sit on their own wrapping line, not in the kind line that
+    // ellipsizes (it would clip them in the 240px dock).
+    expect(row.querySelector('.cl-kind-line .cl-link')).toBeNull();
+    expect(row.querySelector('.cl-links-line .vs-layer-clips-link')).toBe(
+      clips
+    );
     // The full sections no longer open under the row.
     expect(container.querySelector('.vs-clip-add')).toBeNull();
 
