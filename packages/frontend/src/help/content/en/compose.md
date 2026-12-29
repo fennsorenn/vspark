@@ -125,8 +125,10 @@ Over an empty part of the canvas nothing opens.
 - **Copy layer**, **Duplicate layer**, **Paste layer as child** (when a layer
   is copied), **Paste logic here** (when logic is copied) and **Dissolve
   composite** (on a composite).
-- **Bring to front** (**Ctrl+]**) and **Send to back** (**Ctrl+[**) move the
-  layer to the top or the bottom of its level (see [Layer ordering](#ordering)).
+- **Bring to front** (**Ctrl+Shift+↑**) and **Send to back**
+  (**Ctrl+Shift+↓**) move the layer to the top or the bottom of its level,
+  **Bring forward** (**Ctrl+↑**) and **Send backward** (**Ctrl+↓**) one step
+  (see [Layer ordering](#ordering)).
 - **Group selection** (**Ctrl+G**) puts the layer into a new group, and on a
   group **Ungroup** (**Ctrl+Shift+G**) takes its layers out again (see
   [Grouping layers](#group)).
@@ -239,11 +241,10 @@ instead of moving.
 
 The **Stack order** buttons in a layer's Properties do the same without
 dragging: **Front** and **Back** move it to the top or bottom of its level,
-**Forward** and **Backward** one step. **Bring to front** and **Send to back**
-in the [layer menu](#layer-menu) do the same as Front and Back, and so do
-**Ctrl+]** and **Ctrl+[** (**⌘** on a Mac) with one layer selected. These keys
-go by where the key sits, not by the character it types: on a German keyboard
-they are **Ctrl++** and **Ctrl+Ü**.
+**Forward** and **Backward** one step. The [layer menu](#layer-menu) has the
+same four moves, and so do the keys with one layer selected (**⌘** instead of
+**Ctrl** on a Mac): **Ctrl+Shift+↑** and **Ctrl+Shift+↓** for Front and Back,
+**Ctrl+↑** and **Ctrl+↓** for Forward and Backward.
 
 The 3D scene is not a fixed backdrop: it reaches the output through a
 **Camera View** layer, which sorts like any other layer. Put an overlay above
@@ -297,8 +298,9 @@ to touch while live.
   15° steps.
 - **Esc** while dragging, resizing or rotating cancels it: the layer goes back
   to where it was.
-- **Ctrl+]** brings the selected layer to the front of its level, **Ctrl+[**
-  sends it to the back (on a German keyboard **Ctrl++** and **Ctrl+Ü**).
+- **Ctrl+Shift+↑** brings the selected layer to the front of its level,
+  **Ctrl+Shift+↓** sends it to the back; **Ctrl+↑** and **Ctrl+↓** move it one
+  step forward or backward.
 - **Ctrl+G** groups the selected layers, **Ctrl+Shift+G** ungroups the
   selected groups (see [Grouping layers](#group)).
 - **F2** renames the selected layer in its row.

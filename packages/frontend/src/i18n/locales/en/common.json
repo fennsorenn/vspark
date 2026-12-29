@@ -62,8 +62,10 @@
     "paste": "Ctrl+V",
     "delete": "Del",
     "rename": "F2",
-    "bringToFront": "Ctrl+]",
-    "sendToBack": "Ctrl+[",
+    "bringToFront": "Ctrl+Shift+↑",
+    "sendToBack": "Ctrl+Shift+↓",
+    "bringForward": "Ctrl+↑",
+    "sendBackward": "Ctrl+↓",
     "group": "Ctrl+G",
     "ungroup": "Ctrl+Shift+G"
   },

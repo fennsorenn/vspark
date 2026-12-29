@@ -43,6 +43,8 @@
       "rename": "Rename…",
       "bringToFront": "Bring to front",
       "sendToBack": "Send to back",
+      "bringForward": "Bring forward",
+      "sendBackward": "Send backward",
       "lock": "Lock",
       "unlock": "Unlock",
       "lock3d": "Lock 3D",

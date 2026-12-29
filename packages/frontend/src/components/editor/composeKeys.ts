@@ -1,7 +1,8 @@
 /**
  * Compose view keys: Arrow nudges the selected layers 1 px (Shift: 10 px),
- * Escape clears the layer selection, Ctrl+] / Ctrl+[ bring the selected
- * layer to the front / send it to the back of its level, Ctrl+G groups the
+ * Escape clears the layer selection, Ctrl+Shift+↑ / Ctrl+Shift+↓ bring the
+ * selected layer to the front / send it to the back of its level, Ctrl+↑ /
+ * Ctrl+↓ move it one step forward / backward, Ctrl+G groups the
  * selected layers and Ctrl+Shift+G ungroups the selected groups. A gesture in progress takes Escape
  * itself (composeLayerInteractions cancels it), so this only sees Escape when
  * nothing is being dragged.
@@ -17,7 +18,7 @@ import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { isTypingTarget } from '../../lib/keys';
 import { inEscapeScope, overlayOpen } from '../../hooks/useEscapeKey';
-import { restackLayer } from './composeOrder';
+import { restackLayer, type RestackTarget } from './composeOrder';
 import { groupLayers, selectedLayerIds, ungroupLayers } from './composeGroup';
 import {
   movedLayerPosition,
@@ -35,9 +36,11 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 
-/** Whether a view-wide key should be left to whatever has focus. */
-function keyBelongsElsewhere(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return true;
+/** Whether a view-wide key should be left to whatever has focus.
+ *  `modified` = the key is a Ctrl/⌘ shortcut of ours (the restack arrows). */
+function keyBelongsElsewhere(e: KeyboardEvent, modified = false): boolean {
+  if (e.defaultPrevented || e.altKey) return true;
+  if (!modified && (e.ctrlKey || e.metaKey)) return true;
   if (isTypingTarget(e.target) || overlayOpen()) return true;
   // Focus inside a floating window: Escape closes it, arrows stay with it.
   if (inEscapeScope(e.target)) return true;
@@ -46,26 +49,26 @@ function keyBelongsElsewhere(e: KeyboardEvent): boolean {
   return !!el?.closest?.('[role="menu"], [role="listbox"], .react-flow');
 }
 
-/** Ctrl+] / Ctrl+[ (⌘ on a Mac), matched by the physical key (`e.code`) so
- *  they work on layouts where the brackets need AltGr: on German QWERTZ the
- *  keys are + and Ü. Returns where to move, or null for any other key. */
-export function restackKey(e: KeyboardEvent): 'front' | 'back' | null {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return null;
-  if (e.code === 'BracketRight') return 'front';
-  if (e.code === 'BracketLeft') return 'back';
+/** Ctrl+↑ / Ctrl+↓ (⌘ on a Mac) move the layer one step forward / backward,
+ *  with Shift all the way to the front / back. Arrow keys exist on every
+ *  layout (the earlier Ctrl+] / Ctrl+[ were Ctrl++ and Ctrl+Ü on German
+ *  QWERTZ). Returns where to move, or null for any other key. */
+export function restackKey(e: KeyboardEvent): RestackTarget | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  if (e.key === 'ArrowUp') return e.shiftKey ? 'front' : 'forward';
+  if (e.key === 'ArrowDown') return e.shiftKey ? 'back' : 'backward';
   return null;
 }
 
-/** Ctrl+G / Ctrl+Shift+G (⌘ on a Mac), matched by the physical key like
- *  the restack keys. Returns which, or null for any other key. */
+/** Ctrl+G / Ctrl+Shift+G (⌘ on a Mac), matched by the physical key. Returns which, or null for any other key. */
 export function groupKey(e: KeyboardEvent): 'group' | 'ungroup' | null {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyG') return null;
   return e.shiftKey ? 'ungroup' : 'group';
 }
 
-/** Bring to front / send to back for one selected layer (with several
- *  selected, the keys do nothing). True when the key was used. */
-function restackSelected(to: 'front' | 'back'): boolean {
+/** Restack one selected layer (with several selected, the keys do
+ *  nothing). True when the key was used. */
+function restackSelected(to: RestackTarget): boolean {
   const st = useEditorStore.getState();
   const many = st.selections.compose_layer?.ids ?? [];
   const id = st.selectedComposeLayerId;
@@ -164,8 +167,9 @@ export function useComposeKeys(
       }
       const restack = restackKey(e);
       if (restack) {
-        if (e.defaultPrevented || isTypingTarget(e.target) || overlayOpen())
-          return;
+        // Arrow keys: left to menus, lists, the logic canvas and floating
+        // windows like the plain arrows.
+        if (keyBelongsElsewhere(e, true)) return;
         if (restackSelected(restack)) e.preventDefault();
         return;
       }

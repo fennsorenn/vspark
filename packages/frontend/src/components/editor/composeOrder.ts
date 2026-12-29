@@ -1,7 +1,8 @@
 /**
  * Stack order of a compose layer among its siblings: the Properties Stack
- * order buttons, the layer menu's Bring to front / Send to back and their
- * keys (Ctrl+] / Ctrl+[) all re-key through here.
+ * order buttons, the layer menu's Arrange entries and their keys
+ * (Ctrl+Shift+↑ / ↓ to the front / back, Ctrl+↑ / ↓ one step) all re-key
+ * through here.
  *
  * Paint order is ascending `orderKey`, so index 0 is the back and the last
  * index the front. A move writes one key, not a renumbering of the group.
@@ -51,17 +52,28 @@ export function stackPlace(
   return { atBack: idx <= 0, atFront: idx < 0 || idx >= sibs.length - 1 };
 }
 
-/** Move the layer to the front or the back of its level. False when it is
- *  there already (or gone). */
-export function restackLayer(layerId: string, to: 'front' | 'back'): boolean {
+/** Where a restack moves a layer: to the front / back of its level, or one
+ *  step forward / backward. */
+export type RestackTarget = 'front' | 'back' | 'forward' | 'backward';
+
+/** Move the layer to the front or the back of its level, or one step towards
+ *  either. False when it is there already (or gone). */
+export function restackLayer(layerId: string, to: RestackTarget): boolean {
   const all = composeLayersNow();
   const layer = all.find((l) => l.id === layerId);
   if (!layer) return false;
   const sibs = siblingsInPaintOrder(layer, all);
   const idx = sibs.findIndex((l) => l.id === layerId);
-  if (to === 'front' ? idx >= sibs.length - 1 : idx <= 0) return false;
-  commitLayerPatch(layerId, {
-    orderKey: orderKeyAt(sibs, layerId, to === 'front' ? sibs.length - 1 : 0),
-  });
+  const towardsFront = to === 'front' || to === 'forward';
+  if (towardsFront ? idx >= sibs.length - 1 : idx <= 0) return false;
+  const target =
+    to === 'front'
+      ? sibs.length - 1
+      : to === 'back'
+        ? 0
+        : to === 'forward'
+          ? idx + 1
+          : idx - 1;
+  commitLayerPatch(layerId, { orderKey: orderKeyAt(sibs, layerId, target) });
   return true;
 }

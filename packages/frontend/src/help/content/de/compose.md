@@ -142,9 +142,10 @@ Stelle der Leinwand öffnet sich nichts.
 - **Ebene kopieren**, **Ebene duplizieren**, **Ebene als Kind einfügen** (wenn
   eine Ebene kopiert ist), **Logik hier einfügen** (wenn Logik kopiert ist) und
   **Widget auflösen** (bei einem Widget).
-- **In den Vordergrund** (**Strg++**) und **In den Hintergrund** (**Strg+Ü**)
-  setzen die Ebene an den Anfang bzw. das Ende ihrer Ebene (siehe
-  [Reihenfolge der Ebenen](#ordering)).
+- **In den Vordergrund** (**Strg+Umschalt+↑**) und **In den Hintergrund**
+  (**Strg+Umschalt+↓**) setzen die Ebene an den Anfang bzw. das Ende ihrer
+  Ebene, **Eine Ebene nach vorne** (**Strg+↑**) und **Eine Ebene nach hinten**
+  (**Strg+↓**) um einen Schritt (siehe [Reihenfolge der Ebenen](#ordering)).
 - **Auswahl gruppieren** (**Strg+G**) legt die Ebene in eine neue Gruppe, und
   bei einer Gruppe holt **Gruppierung aufheben** (**Strg+Umschalt+G**) ihre
   Ebenen wieder heraus (siehe [Ebenen gruppieren](#group)).
@@ -272,11 +273,10 @@ Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens ei
 Die Schaltflächen unter **Stapelreihenfolge** in den Eigenschaften einer Ebene
 tun dasselbe ohne Ziehen: **Ganz vorne** und **Ganz hinten** setzen sie an den
 Anfang bzw. das Ende ihrer Ebene, **Nach vorne** und **Nach hinten** um einen
-Schritt. **In den Vordergrund** und **In den Hintergrund** im
-[Ebenenmenü](#layer-menu) tun dasselbe wie Ganz vorne und Ganz hinten, ebenso
-**Strg++** und **Strg+Ü** (**⌘** auf dem Mac), wenn eine Ebene ausgewählt ist.
-Diese Tasten richten sich nach der Lage der Taste, nicht nach dem Zeichen, das
-sie tippt: Auf einer US-Tastatur sind es **Strg+]** und **Strg+[**.
+Schritt. Das [Ebenenmenü](#layer-menu) hat dieselben vier Schritte, ebenso die
+Tasten, wenn eine Ebene ausgewählt ist (**⌘** statt **Strg** auf dem Mac):
+**Strg+Umschalt+↑** und **Strg+Umschalt+↓** für Ganz vorne und Ganz hinten,
+**Strg+↑** und **Strg+↓** für Nach vorne und Nach hinten.
 
 Die 3D-Szene ist kein fester Hintergrund: Sie kommt über eine
 **Kameraansicht**-Ebene in die Ausgabe, die sich wie jede andere Ebene
@@ -336,9 +336,9 @@ anfassen musst.
   beim Drehen in 15°-Schritten zu drehen.
 - **Esc** während des Ziehens, Skalierens oder Drehens bricht ab: Die Ebene
   kehrt an ihren Platz zurück.
-- **Strg++** setzt die ausgewählte Ebene nach ganz vorne in ihrer Ebene,
-  **Strg+Ü** nach ganz hinten (auf einer US-Tastatur **Strg+]** und
-  **Strg+[**).
+- **Strg+Umschalt+↑** setzt die ausgewählte Ebene nach ganz vorne in ihrer
+  Ebene, **Strg+Umschalt+↓** nach ganz hinten; **Strg+↑** und **Strg+↓**
+  setzen sie einen Schritt nach vorne oder hinten.
 - **Strg+G** gruppiert die ausgewählten Ebenen, **Strg+Umschalt+G** hebt die
   Gruppierung der ausgewählten Gruppen auf (siehe [Ebenen gruppieren](#group)).
 - **F2** benennt die ausgewählte Ebene in ihrer Zeile um.
