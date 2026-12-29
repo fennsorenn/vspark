@@ -52,6 +52,11 @@ export default defineConfig({
   // ES-module workers: the Live2D worker imports the Cubism framework
   // dynamically, after the Core is loaded (the IIFE default can't split code).
   worker: { format: 'es' },
+  // The dev server compiles for `esnext`, which passes the shared models'
+  // standard decorators (`@model`, `@field`) through untouched, and browsers
+  // can't parse them yet. es2022 makes esbuild lower them (the build already
+  // targets es2020).
+  esbuild: { target: 'es2022' },
   // Istanbul instrumentation for e2e code coverage. Gated on COVERAGE so it
   // NEVER touches the production build — only the e2e coverage run sets it
   // (see e2e/playwright.config.ts). Coverage shows up on window.__coverage__.
