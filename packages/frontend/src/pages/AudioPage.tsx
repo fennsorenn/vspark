@@ -28,6 +28,7 @@ import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import type { ComposeLayerRecord } from '../api/client';
 import { useEditorStore } from '../store/editorStore';
+import { useMediaStore } from '../store/mediaStore';
 import { type StageObject } from '../store/editorTypes';
 import { type AssetFile } from '../api/client';
 import {
@@ -165,7 +166,7 @@ export function AudioPage() {
   useTrackClipEvaluator();
   const { projectId } = useParams<{ projectId: string }>();
   useAudioOutput(projectId, 'audio', null);
-  const { media, cues } = useEditorStore((s) => s.outputAudio);
+  const { media, cues } = useMediaStore((s) => s.outputAudio);
   useSoundCues(projectId, cues);
   const { t } = useTranslation('common');
   const projectName = useProjectDoc(projectId)?.name;

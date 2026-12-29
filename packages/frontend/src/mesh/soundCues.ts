@@ -17,7 +17,7 @@
 import { useEffect, useRef } from 'react';
 import { useMesh } from '@fennsorenn/mesh-react';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
-import { useEditorStore } from '../store/editorStore';
+import { useMediaStore } from '../store/mediaStore';
 import { applySink } from '../audio/output';
 import { assetNow } from './assets';
 
@@ -53,7 +53,7 @@ export function playSoundCue(
   if (!assetSrc && !(ref && fetchBlob)) return null;
   const el = new Audio();
   // An output window plays to the device the audio settings chose.
-  const sinkId = useEditorStore.getState().outputAudio.sinkId;
+  const sinkId = useMediaStore.getState().outputAudio.sinkId;
   if (sinkId !== null) applySink(el, sinkId);
   el.volume =
     typeof cue.volume === 'number' ? Math.max(0, Math.min(1, cue.volume)) : 1;

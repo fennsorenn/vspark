@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderWithProviders, screen, userEvent } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
+import { useMediaStore } from '../src/store/mediaStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
 
@@ -187,7 +188,7 @@ describe('TopBar Media button', () => {
 
   beforeEach(() => {
     act(() =>
-      useEditorStore.setState({
+      useMediaStore.setState({
         mediaCapture: { mic: false, camera: false },
         mediaModalOpen: false,
         mediaStopNonce: 0,
@@ -225,7 +226,7 @@ describe('TopBar Media button', () => {
 
   it('stays while capture runs after the last behavior is gone', () => {
     act(() =>
-      useEditorStore.setState({ mediaCapture: { mic: true, camera: false } })
+      useMediaStore.setState({ mediaCapture: { mic: true, camera: false } })
     );
     renderWithProviders(<TopBar />);
     expect(mediaBtn()).toBeTruthy();
@@ -241,7 +242,7 @@ describe('TopBar Media button', () => {
       screen.queryByLabelText('Microphone or camera is running')
     ).toBeNull();
     await userEvent.click(mediaBtn()!);
-    expect(useEditorStore.getState().mediaModalOpen).toBe(true);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(true);
     expect(
       screen.queryByRole('dialog', { name: 'Media is running' })
     ).toBeNull();
@@ -250,11 +251,11 @@ describe('TopBar Media button', () => {
   it('opens the popover while capture runs: Show window, Stop all', async () => {
     seedMediaBehavior();
     act(() =>
-      useEditorStore.setState({ mediaCapture: { mic: false, camera: true } })
+      useMediaStore.setState({ mediaCapture: { mic: false, camera: true } })
     );
     renderWithProviders(<TopBar />);
     await userEvent.click(mediaBtn()!);
-    expect(useEditorStore.getState().mediaModalOpen).toBe(false);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(false);
     expect(
       screen.getByRole('dialog', { name: 'Media is running' })
     ).toBeTruthy();
@@ -262,7 +263,7 @@ describe('TopBar Media button', () => {
     await userEvent.click(
       document.querySelector('.vs-topbar-media-popover-window') as HTMLElement
     );
-    expect(useEditorStore.getState().mediaModalOpen).toBe(true);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(true);
     expect(
       screen.queryByRole('dialog', { name: 'Media is running' })
     ).toBeNull();
@@ -274,7 +275,7 @@ describe('TopBar Media button', () => {
     await userEvent.click(
       document.querySelector('.vs-topbar-media-stop-all') as HTMLElement
     );
-    expect(useEditorStore.getState().mediaStopNonce).toBe(1);
+    expect(useMediaStore.getState().mediaStopNonce).toBe(1);
     expect(
       screen.queryByRole('dialog', { name: 'Media is running' })
     ).toBeNull();
@@ -283,7 +284,7 @@ describe('TopBar Media button', () => {
   it('closes the popover on Escape, a click outside, or when capture stops', async () => {
     seedMediaBehavior();
     act(() =>
-      useEditorStore.setState({ mediaCapture: { mic: true, camera: false } })
+      useMediaStore.setState({ mediaCapture: { mic: true, camera: false } })
     );
     renderWithProviders(<TopBar />);
     const dialog = () =>
@@ -307,7 +308,7 @@ describe('TopBar Media button', () => {
 
     await userEvent.click(mediaBtn()!);
     act(() =>
-      useEditorStore.setState({ mediaCapture: { mic: false, camera: false } })
+      useMediaStore.setState({ mediaCapture: { mic: false, camera: false } })
     );
     expect(dialog()).toBeNull();
   });

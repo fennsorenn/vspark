@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useMediaStore } from '../store/mediaStore';
 import { useComposeViewStore } from '../store/composeViewStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useClipboardStore } from '../store/clipboardStore';
@@ -97,7 +98,7 @@ export function Editor() {
   const { projectId } = useParams<{ projectId: string }>();
   // One-shot sounds (Play sound): audible in the editor only with audio preview
   // on, like video and audio entities.
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const audioPreview = useMediaStore((s) => s.editorAudioPreviewEnabled);
   useSoundCues(projectId, audioPreview);
   const {
     setProject,

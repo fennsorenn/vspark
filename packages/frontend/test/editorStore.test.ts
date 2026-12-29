@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useMediaStore } from '../src/store/mediaStore';
 import { useRigStore } from '../src/store/rigStore';
 import { useOverridesStore } from '../src/store/overridesStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
@@ -449,9 +450,9 @@ describe('setBodyMapNode / setFbxDebugVisible', () => {
 
 describe('setEditorAudioPreviewEnabled', () => {
   test('sets the audio preview flag', () => {
-    expect(useEditorStore.getState().editorAudioPreviewEnabled).toBe(false);
-    useEditorStore.getState().setEditorAudioPreviewEnabled(true);
-    expect(useEditorStore.getState().editorAudioPreviewEnabled).toBe(true);
+    expect(useMediaStore.getState().editorAudioPreviewEnabled).toBe(false);
+    useMediaStore.getState().setEditorAudioPreviewEnabled(true);
+    expect(useMediaStore.getState().editorAudioPreviewEnabled).toBe(true);
   });
 });
 

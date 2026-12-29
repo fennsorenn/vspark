@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore, type LeftDockTab } from '../../store/editorStore';
+import { useMediaStore } from '../../store/mediaStore';
 import { useUpdateStore } from '../../store/updateStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
 import { api } from '../../api/client';
@@ -76,7 +77,7 @@ export function TopBar() {
   const { updateAvailable, setUpdateAvailable } = useUpdateStore();
   // Store-driven open flags so the assistant can open these via a ui_action;
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).
-  const mediaOpen = useEditorStore((s) => s.mediaModalOpen);
+  const mediaOpen = useMediaStore((s) => s.mediaModalOpen);
   const learnedPreview = useEditorStore((s) => s.learnedPreviewBehavior);
   const [mediaMounted, setMediaMounted] = useState(false);
   const connectionsOpen = useEditorStore((s) => s.connectionsModalOpen);
@@ -351,8 +352,8 @@ function AssistantToggle() {
  *  play audio. In the top bar so it is visible from every tab. */
 function AudioPreviewToggle() {
   const { t } = useTranslation('topbar');
-  const on = useEditorStore((s) => s.editorAudioPreviewEnabled);
-  const setOn = useEditorStore((s) => s.setEditorAudioPreviewEnabled);
+  const on = useMediaStore((s) => s.editorAudioPreviewEnabled);
+  const setOn = useMediaStore((s) => s.setEditorAudioPreviewEnabled);
   return (
     <button
       className="vs-topbar-audio-preview"

@@ -6,6 +6,7 @@ import { highlightControl } from '../lib/uiHighlight';
 import { COMPOSE_HIDDEN_TABS } from './dockTabs';
 import { LS, lsGet, lsSet } from './prefs';
 import { useComposeViewStore } from './composeViewStore';
+import { useMediaStore } from './mediaStore';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -16,7 +17,6 @@ import {
   type SelectionKind,
 } from './listSelection';
 
-/** What a viewer or audio page may play (see EditorState.outputAudio). */
 /** A theme or look (a colour set is a look) open in the look editor. */
 export interface LookEntry {
   kind: 'theme' | 'look';
@@ -42,19 +42,6 @@ export function currentLookEntry(e: LookEditing | null): LookEntry | null {
 
 const sameEntry = (a: LookEntry, b: LookEntry) =>
   a.kind === b.kind && a.id === b.id;
-
-export interface OutputAudio {
-  media: boolean;
-  cues: boolean;
-  sinkId: string | null;
-}
-
-/** The captures the Media window runs: microphone (lip sync), camera
- *  (tracking). */
-export interface MediaCapture {
-  mic: boolean;
-  camera: boolean;
-}
 
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** Tabs of the Settings window (top bar → settings). */
@@ -202,15 +189,6 @@ export interface EditorState {
   /** Height of the bottom dock (AssetManager / NodePalette) in pixels.
    *  Persisted in-session only; clamped at the call site. */
   bottomDockHeight: number;
-  /** Whether audio (audio nodes + unmuted video) is audible in the EDITOR
-   *  viewport. Off by default so authoring isn't noisy; the viewer/output page
-   *  always plays audio regardless. Session-only, not persisted. */
-  editorAudioPreviewEnabled: boolean;
-  /** What a viewer or audio page may play, from the project's audio route
-   *  (audio/output.ts): media audio, project sounds, and the output device
-   *  (an id of this page's, output windows only). Audible until a route says
-   *  otherwise, so a server without one plays as before. */
-  outputAudio: OutputAudio;
   /** Collapsed sections of the theme-sectioned lists (Assets dock, preset
    *  library): theme ids, `__project` for the project's own. Persisted. */
   collapsedSections: string[];
@@ -290,19 +268,6 @@ export interface EditorState {
   /** Open the Settings window's Accounts tab, optionally at one plugin
    *  provider's section. */
   openAccounts: (provider?: string) => void;
-  mediaModalOpen: boolean;
-  setMediaModalOpen: (open: boolean) => void;
-  /** Which captures this tab's Media window is running (lip sync from the
-   *  microphone, tracking from the camera), so the top bar can show them
-   *  while the window is hidden. Written by MediaInputWindow; the standalone
-   *  `/media-input` tab runs in another tab and is not seen here. */
-  mediaCapture: MediaCapture;
-  setMediaCapture: (c: Partial<MediaCapture>) => void;
-  /** Bumped by {@link stopMediaCapture}; MediaInputWindow stops the
-   *  microphone and the camera whenever it changes. */
-  mediaStopNonce: number;
-  /** Ask the Media window to stop every capture it runs ("Stop all"). */
-  stopMediaCapture: () => void;
   /** Learned Tracking behavior whose camera preview window is open, if any. */
   learnedPreviewBehavior: string | null;
   setLearnedPreviewBehavior: (behaviorId: string | null) => void;
@@ -311,8 +276,6 @@ export interface EditorState {
   /** Ask the Properties name field to focus + select-all. */
   requestFocusName: () => void;
   setBottomDockHeight: (h: number) => void;
-  setEditorAudioPreviewEnabled: (on: boolean) => void;
-  setOutputAudio: (o: OutputAudio) => void;
   toggleSectionCollapsed: (key: string) => void;
   selectComposeLayer: (id: string | null) => void;
 
@@ -407,8 +370,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   bottomTabFlash: 0,
   focusNameNonce: 0,
   bottomDockHeight: initialBottomDockHeight(),
-  editorAudioPreviewEnabled: false,
-  outputAudio: { media: true, cues: true, sinkId: null },
   collapsedSections: initialCollapsedSections(),
   selectedComposeLayerId: null,
   lookEditing: null,
@@ -525,20 +486,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       settingsTab: 'accounts',
       accountsFocus: provider ?? null,
     }),
-  mediaModalOpen: false,
-  setMediaModalOpen: (open) => set({ mediaModalOpen: open }),
-  mediaCapture: { mic: false, camera: false },
-  setMediaCapture: (c) =>
-    set((s) => {
-      const next = { ...s.mediaCapture, ...c };
-      return next.mic === s.mediaCapture.mic &&
-        next.camera === s.mediaCapture.camera
-        ? s
-        : { mediaCapture: next };
-    }),
-  mediaStopNonce: 0,
-  stopMediaCapture: () =>
-    set((s) => ({ mediaStopNonce: s.mediaStopNonce + 1 })),
   learnedPreviewBehavior: null,
   setLearnedPreviewBehavior: (behaviorId) =>
     set({ learnedPreviewBehavior: behaviorId }),
@@ -550,12 +497,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const clamped = Math.max(120, Math.min(800, Math.round(h)));
     lsSet(LS.bottomDockHeight, String(clamped));
     set({ bottomDockHeight: clamped });
-  },
-  setEditorAudioPreviewEnabled: (on) => set({ editorAudioPreviewEnabled: on }),
-  setOutputAudio: (o) => {
-    const cur = get().outputAudio;
-    if (cur.media !== o.media || cur.cues !== o.cues || cur.sinkId !== o.sinkId)
-      set({ outputAudio: o });
   },
   toggleSectionCollapsed: (key) => {
     const cur = get().collapsedSections;
@@ -680,7 +621,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           if (a.open !== false) s.openSettings(tab);
           else if (s.settingsOpen && s.settingsTab === tab) s.closeSettings();
         } else if (a.window === 'media') {
-          s.setMediaModalOpen(a.open !== false);
+          useMediaStore.getState().setMediaModalOpen(a.open !== false);
         } else if (a.window === 'connections') {
           s.setConnectionsModalOpen(a.open !== false);
         }
@@ -694,7 +635,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             !highlightControl(a.handle) &&
             a.handle.trim().replace(/^\.?(vs-)?/, '') === 'topbar-media'
           )
-            s.setMediaModalOpen(true);
+            useMediaStore.getState().setMediaModalOpen(true);
         }
         break;
       }

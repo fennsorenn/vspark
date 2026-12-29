@@ -9,7 +9,7 @@ import { HelpButton } from '../help/HelpButton';
 import { useAllBehaviors } from '../mesh/behaviorReads';
 import { useSceneNodes } from '../mesh/nodes';
 import { useFold } from '../lib/folds';
-import { useEditorStore } from '../store/editorStore';
+import { useMediaStore } from '../store/mediaStore';
 import { FloatingWindow } from './FloatingWindow';
 
 // ── Styles ───────────────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ export function MediaInputWindow({
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [expanded, setExpanded] = useFold('mediaInput.window', true);
-  const setMediaModalOpen = useEditorStore((s) => s.setMediaModalOpen);
+  const setMediaModalOpen = useMediaStore((s) => s.setMediaModalOpen);
 
   // Lipsync
   const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([]);
@@ -450,7 +450,7 @@ export function MediaInputWindow({
   );
 
   // ── Capture state for the top bar (red dot, "Stop all") ──────────────────
-  const setMediaCapture = useEditorStore((s) => s.setMediaCapture);
+  const setMediaCapture = useMediaStore((s) => s.setMediaCapture);
   useEffect(() => {
     setMediaCapture({ mic: lipsyncActive, camera: trackingActive });
   }, [lipsyncActive, trackingActive, setMediaCapture]);
@@ -459,7 +459,7 @@ export function MediaInputWindow({
     [setMediaCapture]
   );
   // "Stop all" from the top bar: stop the microphone and the camera.
-  const stopNonce = useEditorStore((s) => s.mediaStopNonce);
+  const stopNonce = useMediaStore((s) => s.mediaStopNonce);
   const stopNonceSeen = useRef(stopNonce);
   useEffect(() => {
     if (stopNonce === stopNonceSeen.current) return;

@@ -3,6 +3,7 @@ import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../store/editorStore';
+import { useMediaStore } from '../store/mediaStore';
 import { useComposeViewStore } from '../store/composeViewStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { useWsSync } from '../hooks/useWsSync';
@@ -78,7 +79,7 @@ function ViewerContent() {
     composeSceneId ?? nodeId ?? null
   );
   // One-shot sounds (Play sound): only on the page the route plays them on.
-  const cuesAudible = useEditorStore((s) => s.outputAudio.cues);
+  const cuesAudible = useMediaStore((s) => s.outputAudio.cues);
   useSoundCues(projectId, cuesAudible);
   const nodes = useSceneNodes();
   // The camera with its live transform, so the output follows a camera drag.

@@ -6,12 +6,13 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useMediaStore } from '../src/store/mediaStore';
 
 // jsdom has no CSS.escape; the handles used here need no escaping.
 globalThis.CSS ??= { escape: (s: string) => s } as typeof CSS;
 
 beforeEach(() => {
-  useEditorStore.setState({
+  useMediaStore.setState({
     mediaCapture: { mic: false, camera: false },
     mediaStopNonce: 0,
     mediaModalOpen: false,
@@ -20,28 +21,28 @@ beforeEach(() => {
 
 describe('mediaCapture', () => {
   it('merges partial updates', () => {
-    useEditorStore.getState().setMediaCapture({ mic: true });
-    expect(useEditorStore.getState().mediaCapture).toEqual({
+    useMediaStore.getState().setMediaCapture({ mic: true });
+    expect(useMediaStore.getState().mediaCapture).toEqual({
       mic: true,
       camera: false,
     });
-    useEditorStore.getState().setMediaCapture({ camera: true });
-    expect(useEditorStore.getState().mediaCapture).toEqual({
+    useMediaStore.getState().setMediaCapture({ camera: true });
+    expect(useMediaStore.getState().mediaCapture).toEqual({
       mic: true,
       camera: true,
     });
   });
 
   it('keeps the same object when nothing changes', () => {
-    const before = useEditorStore.getState().mediaCapture;
-    useEditorStore.getState().setMediaCapture({ mic: false, camera: false });
-    expect(useEditorStore.getState().mediaCapture).toBe(before);
+    const before = useMediaStore.getState().mediaCapture;
+    useMediaStore.getState().setMediaCapture({ mic: false, camera: false });
+    expect(useMediaStore.getState().mediaCapture).toBe(before);
   });
 
   it('stopMediaCapture bumps the stop request', () => {
-    useEditorStore.getState().stopMediaCapture();
-    useEditorStore.getState().stopMediaCapture();
-    expect(useEditorStore.getState().mediaStopNonce).toBe(2);
+    useMediaStore.getState().stopMediaCapture();
+    useMediaStore.getState().stopMediaCapture();
+    expect(useMediaStore.getState().mediaStopNonce).toBe(2);
   });
 });
 
@@ -51,7 +52,7 @@ describe('highlight_control on the Media button', () => {
       type: 'highlight_control',
       handle: 'topbar-media',
     });
-    expect(useEditorStore.getState().mediaModalOpen).toBe(true);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(true);
   });
 
   it('only pulses the button when it is there', () => {
@@ -63,7 +64,7 @@ describe('highlight_control on the Media button', () => {
       type: 'highlight_control',
       handle: 'vs-topbar-media',
     });
-    expect(useEditorStore.getState().mediaModalOpen).toBe(false);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(false);
     btn.remove();
   });
 
@@ -72,6 +73,6 @@ describe('highlight_control on the Media button', () => {
       type: 'highlight_control',
       handle: 'vs-topbar-media-newtab',
     });
-    expect(useEditorStore.getState().mediaModalOpen).toBe(false);
+    expect(useMediaStore.getState().mediaModalOpen).toBe(false);
   });
 });
