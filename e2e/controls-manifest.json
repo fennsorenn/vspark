@@ -26,7 +26,7 @@
   "components/editor/AttachOverlay.tsx": "ddc57671901f",
   "components/editor/AudioPanel.tsx": "4fcdbf3bb0d9",
   "components/editor/BehaviorGraphBar.tsx": "ef981ef2b5d7",
-  "components/editor/BoneBodyMap.tsx": "111433c07430",
+  "components/editor/BoneBodyMap.tsx": "5d0de1860905",
   "components/editor/ClipsSection.tsx": "098bbd7a3e62",
   "components/editor/ComposeLayerProperties.tsx": "ef828165798a",
   "components/editor/ComposeSelectionOverlay.tsx": "51cafe40e419",
