@@ -9,6 +9,7 @@ import {
   useContext,
   useCallback,
   createContext,
+  Fragment,
 } from 'react';
 import { NodeActive, useNodeActive } from './nodeActive';
 import { FrameBudget, frameResumes } from '../frameBudget';
@@ -128,6 +129,13 @@ import {
 } from '../../vmcPoseStore';
 import { getIkTargets, getIkTargetsTime } from '../../ikTargetStore';
 import { registerVrm, releaseVrmCopy } from '../../vrmRegistry';
+import {
+  boneOnGroup,
+  buildRig,
+  highlightEnd,
+  rigBoneIndex,
+} from '../../rig/rigSkeleton';
+import type { LoadedRig } from '../../rig/rigSkeleton';
 import { Live2DRuntime } from '../../lib/puppet2d/live2d/Live2DRuntime';
 import {
   mapToLive2dParams,
@@ -233,6 +241,25 @@ function registerNodeGroup(nodeId: string, group: THREE.Group): () => void {
     if (idx >= 0) list.splice(idx, 1);
     if (list.length === 0) nodeGroupRegistry.delete(nodeId);
   };
+}
+
+/** Keep a loaded model's skeleton on its group (this canvas' copy, for
+ *  BoneAttacher and the bone highlight) and its bone list in the store (for
+ *  the bone picker). A rig with no bones is left out. */
+function registerRig(nodeId: string, group: THREE.Group, rig: LoadedRig) {
+  if (rig.bones.length === 0) return;
+  group.userData.__rig = rig;
+  useEditorStore.getState().setSkeletonForNode(nodeId, rig.bones);
+}
+
+/** Drop this canvas' rig of a node; the store's bone list goes only when no
+ *  canvas has the model loaded any more. */
+function releaseRig(nodeId: string, group: THREE.Group | null) {
+  if (group) delete group.userData.__rig;
+  const others = nodeGroupRegistry.get(nodeId) ?? [];
+  if (others.some((g) => g !== group && g.userData.__rig)) return;
+  if (useEditorStore.getState().skeletonByNode?.[nodeId])
+    useEditorStore.getState().setSkeletonForNode(nodeId, null);
 }
 
 /** Walk up an Object3D's parent chain and return the nodeId of the first ancestor
@@ -460,7 +487,8 @@ function _solveTwoBoneIk(
   midBone.updateWorldMatrix(true, false);
 }
 
-/** Imperatively parents a node's group into a VRM bone so it follows the bone's
+/** Imperatively parents a node's group into a bone of an avatar or model
+ *  (VRM or not, see rig/rigSkeleton.ts) so it follows the bone's
  *  transform. The group sits in a holder that carries the node's visibility,
  *  and goes back where it came from on detach — see ./boneAttach.ts. */
 function BoneAttacher({
@@ -487,9 +515,10 @@ function BoneAttacher({
     // here would reparent one canvas's group into another canvas's bone and
     // leave a stray flat-mounted copy behind (the "duplicate" bug).
     const group = getNodeGroupForScene(nodeId, scene);
-    const vrm = getVrmForScene(avatarNodeId, scene);
-    const bone =
-      vrm?.humanoid.getRawBoneNode(boneName as VRMHumanBoneName) ?? null;
+    const bone = boneOnGroup(
+      getNodeGroupForScene(avatarNodeId, scene),
+      boneName
+    );
     const a = attached.current;
     if (a && a.group === group && a.bone === bone) return;
     detach();
@@ -502,6 +531,74 @@ function BoneAttacher({
     if (attached.current) syncBoneAttachmentVisibility(attached.current);
   });
   return null;
+}
+
+const _hlStart = new THREE.Vector3();
+const _hlEnd = new THREE.Vector3();
+const _hlDir = new THREE.Vector3();
+const _hlUp = new THREE.Vector3(0, 1, 0);
+
+/** The yellow line along the bone hovered in the bone picker (or by a compose
+ *  attach drag), on the avatar or model `nodeId` only. Reads the rig the
+ *  model's group (`rigGroup`, this canvas' copy) got at load; draws from the
+ *  bone to its child, or past a leaf bone along its parent's direction. Must
+ *  sit inside `rigGroup`'s transform. */
+function BoneHighlight({
+  nodeId,
+  rigGroup,
+}: {
+  nodeId: string;
+  rigGroup: React.RefObject<THREE.Group | null>;
+}) {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const cyl = ref.current;
+    if (!cyl) return;
+    const { hoveredBoneName, hoveredBoneNodeId } = useEditorStore.getState();
+    const rig = rigGroup.current?.userData.__rig as LoadedRig | undefined;
+    const i =
+      hoveredBoneName &&
+      rig &&
+      !(hoveredBoneNodeId && hoveredBoneNodeId !== nodeId)
+        ? rigBoneIndex(rig, hoveredBoneName)
+        : -1;
+    const space = cyl.parent;
+    if (!rig || i < 0 || !space) {
+      cyl.visible = false;
+      return;
+    }
+    const start = rig.objects[i]!;
+    start.getWorldPosition(_hlStart);
+    const end = highlightEnd(rig, i);
+    if (end) end.getWorldPosition(_hlEnd);
+    else {
+      const p = rig.bones[i]!.parent;
+      if (p < 0) {
+        cyl.visible = false;
+        return;
+      }
+      rig.objects[p]!.getWorldPosition(_hlDir);
+      _hlEnd.subVectors(_hlStart, _hlDir).multiplyScalar(0.5).add(_hlStart);
+    }
+    space.worldToLocal(_hlStart);
+    space.worldToLocal(_hlEnd);
+    _hlDir.subVectors(_hlEnd, _hlStart);
+    const length = _hlDir.length();
+    if (length < 1e-6) {
+      cyl.visible = false;
+      return;
+    }
+    cyl.position.addVectors(_hlStart, _hlEnd).multiplyScalar(0.5);
+    cyl.scale.set(1, length, 1);
+    cyl.quaternion.setFromUnitVectors(_hlUp, _hlDir.normalize());
+    cyl.visible = true;
+  });
+  return (
+    <mesh ref={ref} visible={false} renderOrder={999}>
+      <cylinderGeometry args={[0.004, 0.004, 1, 6]} />
+      <meshBasicMaterial color={0xffff00} depthTest={false} />
+    </mesh>
+  );
 }
 
 // Maps nodeId → sun meshes, one per canvas that draws the caster (like
@@ -1944,7 +2041,6 @@ function AvatarNode({
   const fbxGroupRef = useRef<THREE.Group>(null);
   const vrmHelperRef = useRef<THREE.Group>(null);
   const fbxHelperRef = useRef<THREE.Group>(null);
-  const boneCylRef = useRef<THREE.Mesh>(null);
   const fbxMixerRef = useRef<THREE.AnimationMixer | null>(null);
   const vrmMixerRef = useRef<THREE.AnimationMixer | null>(null);
   // One independently-loaded, independently-played clip per rotation source, each
@@ -2286,6 +2382,10 @@ function AvatarNode({
           vrmHelperRef.current.visible =
             useEditorStore.getState().bodyMapNodeId === node.id;
         }
+        // The skeleton for bone attachments and the bone picker: the VRM's
+        // humanoid map, or for a plain glTF avatar a guess from bone names.
+        if (outerRef.current)
+          registerRig(node.id, outerRef.current, buildRig(vrmScene, vrm));
         // addBoneAxes(vrmScene, 0.05)
 
         if (vrm) {
@@ -2361,6 +2461,7 @@ function AvatarNode({
       morphMapRef.current.clear();
       teardownForearmTwist(node.id);
       if (outerRef.current) delete outerRef.current.userData.__vrm;
+      releaseRig(node.id, outerRef.current);
       // The per-node lists and the expressions report are shared by every
       // canvas drawing this avatar: cleared only when the last copy goes.
       releaseVrmCopy(node.id, unregisterVrm, _sendExpressionsReport);
@@ -2830,10 +2931,6 @@ function AvatarNode({
   // effect's cleanup no longer does — it only cancels in-flight loads).
   useEffect(() => teardownActiveAnim, [teardownActiveAnim]);
 
-  const _boneStartWP = useRef(new THREE.Vector3());
-  const _boneEndWP = useRef(new THREE.Vector3());
-  const _boneDir = useRef(new THREE.Vector3());
-  const _Y = new THREE.Vector3(0, 1, 0);
   const _shoulderWorld = useRef(new THREE.Vector3());
   const _wristWorld = useRef(new THREE.Vector3());
   const _correctedWrist = useRef(new THREE.Vector3());
@@ -2842,47 +2939,6 @@ function AvatarNode({
   useFrame((_, delta) => {
     if (!active) return;
     const vrm = vrmRef.current;
-    const cyl = boneCylRef.current;
-    if (cyl) {
-      // A bone hovered on one avatar (body map, compose attach drag) lights
-      // up on that avatar only.
-      const { hoveredBoneName, hoveredBoneNodeId } = useEditorStore.getState();
-      const hoveredBone =
-        hoveredBoneNodeId && hoveredBoneNodeId !== node.id
-          ? null
-          : (hoveredBoneName as VRMHumanBoneName | null);
-      const retarget = vmcRetargetRef.current;
-      const startObj =
-        hoveredBone && retarget ? retarget.vrmBoneObj[hoveredBone] : null;
-      const childBone =
-        hoveredBone && retarget
-          ? (
-              Object.entries(retarget.vrmBoneParent) as [
-                VRMHumanBoneName,
-                VRMHumanBoneName,
-              ][]
-            ).find(([, parent]) => parent === hoveredBone)?.[0]
-          : null;
-      const endObj =
-        childBone && retarget ? retarget.vrmBoneObj[childBone] : null;
-
-      if (startObj && endObj && groupRef.current) {
-        startObj.getWorldPosition(_boneStartWP.current);
-        endObj.getWorldPosition(_boneEndWP.current);
-        groupRef.current.worldToLocal(_boneStartWP.current);
-        groupRef.current.worldToLocal(_boneEndWP.current);
-        _boneDir.current.subVectors(_boneEndWP.current, _boneStartWP.current);
-        const length = _boneDir.current.length();
-        cyl.position
-          .addVectors(_boneStartWP.current, _boneEndWP.current)
-          .multiplyScalar(0.5);
-        cyl.scale.set(1, length, 1);
-        cyl.quaternion.setFromUnitVectors(_Y, _boneDir.current.normalize());
-        cyl.visible = true;
-      } else {
-        cyl.visible = false;
-      }
-    }
 
     // Pose gating is now driven by the bus, not by component presence.
     // The bus emits a merged frame whenever any producer publishes; when all
@@ -3657,10 +3713,7 @@ function AvatarNode({
         <group ref={groupRef} />
         <group ref={fbxGroupRef} />
         <group ref={fbxHelperRef} />
-        <mesh ref={boneCylRef} visible={false} renderOrder={999}>
-          <cylinderGeometry args={[0.004, 0.004, 1, 6]} />
-          <meshBasicMaterial color={0xffff00} depthTest={false} />
-        </mesh>
+        <BoneHighlight nodeId={node.id} rigGroup={outerRef} />
         {children}
       </group>
       <group ref={vrmHelperRef} />
@@ -5646,11 +5699,20 @@ function ModelNode({
     return registerNodeGroup(node.id, outerRef.current);
   }, [node.id]);
 
+  // The skeleton shows while this model's bone picker is open, like an
+  // avatar's (see AvatarNode).
+  const helperRef = useRef<THREE.Group>(null);
+  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
+  useEffect(() => {
+    if (helperRef.current) helperRef.current.visible = showBoneHelper;
+  }, [showBoneHelper]);
+
   useEffect(() => {
     if (!isGlb) return;
     let cancelled = false;
     const loader = new GLTFLoader();
     const modelUrl = node.filePath!;
+    const outer = outerRef.current;
     reportLoadError(node.id, 'model', null, null);
     loader.load(
       modelUrl,
@@ -5658,6 +5720,20 @@ function ModelNode({
         if (cancelled || !innerRef.current) return;
         innerRef.current.clear();
         innerRef.current.add(gltf.scene);
+        // A rigged model's bones can carry attached nodes too
+        // (rig/rigSkeleton.ts guesses humanoid names from the bone names).
+        const rig = buildRig(gltf.scene);
+        if (outer) registerRig(node.id, outer, rig);
+        if (helperRef.current && rig.bones.length > 0) {
+          helperRef.current.clear();
+          const helper = new THREE.SkeletonHelper(gltf.scene);
+          const mat = helper.material as THREE.LineBasicMaterial;
+          mat.color.set(0x00ffff);
+          mat.depthTest = false;
+          helperRef.current.add(helper);
+          helperRef.current.visible =
+            useEditorStore.getState().bodyMapNodeId === node.id;
+        }
       },
       undefined,
       (err) => {
@@ -5667,26 +5743,35 @@ function ModelNode({
     return () => {
       cancelled = true;
       reportLoadError(node.id, 'model', null, null);
+      helperRef.current?.clear();
+      releaseRig(node.id, outer);
     };
   }, [node.filePath, isGlb]);
 
+  // The skeleton helper sits outside the node's group: SkeletonHelper draws
+  // in its parent's frame, so inside it the transform would apply twice (as
+  // for the avatar's).
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
-      {isGlb ? (
-        <group ref={innerRef} />
-      ) : isContainer ? null : (
-        <mesh>
-          <boxGeometry args={[0.5, 0.5, 0.5]} />
-          <meshStandardMaterial color="#5588cc" />
-        </mesh>
-      )}
-      {children}
-    </group>
+    <>
+      <group
+        ref={outerRef}
+        position={[t.x, t.y, t.z]}
+        rotation={[t.rx, t.ry, t.rz]}
+        scale={[t.sx, t.sy, t.sz]}
+      >
+        {isGlb ? (
+          <group ref={innerRef} />
+        ) : isContainer ? null : (
+          <mesh>
+            <boxGeometry args={[0.5, 0.5, 0.5]} />
+            <meshStandardMaterial color="#5588cc" />
+          </mesh>
+        )}
+        {isGlb && <BoneHighlight nodeId={node.id} rigGroup={outerRef} />}
+        {children}
+      </group>
+      {isGlb && <group ref={helperRef} />}
+    </>
   );
 }
 
@@ -5743,7 +5828,8 @@ function renderNodeElement(
   const childElements = freeChildren.map((c) =>
     renderNodeElement(c, allNodes, viewerMode, visibleOverride)
   );
-  // Bone-attached children render as normal top-level nodes; BoneAttacher
+  // Bone-attached children (of avatars and models) render as normal
+  // top-level nodes; BoneAttacher
   // re-parents each one's group under the target bone, so its transform is
   // preserved as bone-local (translation/rotation relative to bone space).
   const boneFollowers = boneChildren.flatMap((c) => [
@@ -5841,11 +5927,15 @@ function renderNodeElement(
   // textures, troika SDF caches, and html2canvas-backed textures).
   if (FLAT_MOUNTED_KINDS.has(node.kind)) return null;
   return (
-    <NodeActive key={node.id} visible={visible}>
-      <group visible={visible}>
-        <ModelNode node={node}>{childElements}</ModelNode>
-      </group>
-    </NodeActive>
+    <Fragment key={node.id}>
+      <NodeActive visible={visible}>
+        <group visible={visible}>
+          <ModelNode node={node}>{childElements}</ModelNode>
+        </group>
+      </NodeActive>
+      {/* A rigged model's bone followers, as for an avatar. */}
+      {node.kind === 'model' && boneFollowers}
+    </Fragment>
   );
 }
 

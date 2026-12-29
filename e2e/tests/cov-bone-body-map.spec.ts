@@ -18,9 +18,15 @@ import { seedProjectScene, listNodes } from '../fixtures/seed';
  *   vs-bone-search-result   — a search hit
  *   vs-bone-map-close       — the map's ×
  *   vs-node-ctx-paste-bone  — avatar right-click "Paste onto bone…"
+ *   vs-bone-zoom            — the magnifier by the head / a hand (detail view)
+ *   vs-bone-map-back        — a detail view's back arrow
+ *   vs-bone-all-toggle      — "All bones (n)"
+ *   vs-bone-all-row         — a bone in the All bones list
  *
  * The avatar uses a bundled sample VRM uploaded through REST, so its bones
  * come from the asset's metadata (no model has to load in the viewport).
+ * The All bones list and the non-VRM models (tiny GLBs built below) need the
+ * model loaded in the 3D view: their skeleton comes from the live load.
  */
 
 const SAMPLE_VRM = fileURLToPath(
@@ -236,4 +242,233 @@ test('dragging a node onto the avatar row opens the body map to drop on', async 
     })
     .toEqual([avatarId, 'rightHand']);
   await expect(map).toHaveCount(0);
+});
+
+test('Attached to: finger close-up, back arrow and All bones', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId, hatId } = await seedAvatarWithHat(request);
+  await page.goto(`/editor/${projectId}`);
+  const hatRow = page.locator(`.vs-node-row[data-attach-id="${hatId}"]`);
+  await expect(hatRow).toBeVisible({ timeout: 30_000 });
+  await hatRow.click();
+  const attached = page.locator('.vs-attached-to');
+  const map = page.locator('.vs-bone-map');
+
+  // The magnifier by the left hand opens its fingers.
+  await attached.click();
+  const leftZoom = map
+    .locator('.vs-bone-dot[aria-label="Left hand"] + .vs-bone-zoom')
+    .first();
+  await leftZoom.click();
+  await map
+    .locator('.vs-bone-dot[aria-label="Left index finger (tip)"]')
+    .click();
+  await expect
+    .poll(async () => (await nodeOf(request, sceneId, hatId))?.bone_attachment)
+    .toBe('leftIndexDistal');
+
+  // Reopened, it shows the finger's hand; the arrow goes back to the body.
+  await attached.click();
+  await expect(map.locator('.vs-bone-map-back')).toBeVisible();
+  await map.locator('.vs-bone-map-back').click();
+  await expect(map.locator('.vs-bone-dot[aria-label="Hips"]')).toBeVisible();
+
+  // All bones (once the VRM has loaded in the 3D view): a bone with no body
+  // part is stored by its own name.
+  const toggle = map.locator('.vs-bone-all-toggle');
+  await expect(toggle).toBeVisible({ timeout: 30_000 });
+  await toggle.click();
+  const rawRow = map
+    .locator('button.vs-bone-all-row')
+    .filter({ hasNot: page.locator('.bbm-tree-human') })
+    .first();
+  const rawName = (await rawRow.locator('.bbm-tree-name').textContent())!;
+  await rawRow.click();
+  await expect
+    .poll(async () => (await nodeOf(request, sceneId, hatId))?.bone_attachment)
+    .toBe(`raw:${rawName}`);
+  await expect(hatRow.locator('.sg-bone-note')).toHaveText(`on ${rawName}`);
+});
+
+test('holding a drag on a hand opens its fingers to drop on', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId, avatarId } = await seedAvatarWithHat(request);
+  const prop = await request.post(`/api/scenes/${sceneId}/nodes`, {
+    data: { name: 'Ring', kind: 'group' },
+  });
+  const ringId = (await prop.json()).data.id as string;
+  await page.goto(`/editor/${projectId}`);
+  const ringRow = page.locator(`.vs-node-row[data-attach-id="${ringId}"]`);
+  const avatarRow = page.locator(`.vs-node-row[data-attach-id="${avatarId}"]`);
+  await expect(ringRow).toBeVisible({ timeout: 30_000 });
+
+  const from = await centerOf(ringRow);
+  await dragEventAt(page, 'dragstart', from.x, from.y);
+  await page.waitForTimeout(100);
+  const map = page.locator('.vs-bone-map');
+  const over = await centerOf(avatarRow);
+  await dragEventAt(page, 'dragenter', over.x, over.y);
+  const hold = async (x: number, y: number, ms: number) => {
+    for (let t = 0; t < ms; t += 100) {
+      await dragEventAt(page, 'dragover', x, y);
+      await page.waitForTimeout(100);
+    }
+  };
+  await hold(over.x, over.y, 600);
+  await expect(map).toBeVisible();
+
+  // Held over the left hand for over a second: the hand close-up.
+  const hand = await centerOf(map.locator('.vs-bone-dot[title="Left hand"]'));
+  await dragEventAt(page, 'dragenter', hand.x, hand.y);
+  await hold(hand.x, hand.y, 1400);
+  const back = map.locator('.vs-bone-map-back');
+  await expect(back).toBeVisible();
+
+  // Held on the back arrow: the body again; then into the hand once more.
+  const arrow = await centerOf(back);
+  await hold(arrow.x, arrow.y, 900);
+  await expect(back).toHaveCount(0);
+  await hold(hand.x, hand.y, 1400);
+  await expect(back).toBeVisible();
+
+  const tip = await centerOf(
+    map.locator('.vs-bone-dot[title="Left ring finger (tip)"]')
+  );
+  await dragEventAt(page, 'dragover', tip.x, tip.y);
+  await page.waitForTimeout(50);
+  await dragEventAt(page, 'drop', tip.x, tip.y);
+  await dragEventAt(page, 'dragend', from.x, from.y);
+  await expect
+    .poll(async () => {
+      const n = await nodeOf(request, sceneId, ringId);
+      return [n?.parent_id, n?.bone_attachment];
+    })
+    .toEqual([avatarId, 'leftRingDistal']);
+});
+
+/** A GLB with only a skeleton: nodes named `names` (each the child of the
+ *  one `parents` gives, -1 for a root) and one skin over all of them, so the
+ *  glTF loader makes them bones. No mesh, no binary chunk. */
+function skeletonGlb(names: string[], parents: number[]): string {
+  const nodes = names.map((name, i) => ({
+    name,
+    translation: [0, 0.1 * (i + 1), 0],
+    children: parents.flatMap((p, j) => (p === i ? [j] : [])),
+  }));
+  const roots = parents.flatMap((p, i) => (p < 0 ? [i] : []));
+  const json = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: roots }],
+    nodes: nodes.map((n) =>
+      n.children.length ? n : { ...n, children: undefined }
+    ),
+    skins: [{ joints: names.map((_, i) => i) }],
+  });
+  const pad = (4 - (Buffer.byteLength(json) % 4)) % 4;
+  const chunk = Buffer.from(json + ' '.repeat(pad));
+  const header = Buffer.alloc(20);
+  header.writeUInt32LE(0x46546c67, 0); // "glTF"
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(20 + chunk.length, 8);
+  header.writeUInt32LE(chunk.length, 12);
+  header.writeUInt32LE(0x4e4f534a, 16); // "JSON"
+  return Buffer.concat([header, chunk]).toString('base64');
+}
+
+async function seedModel(
+  request: APIRequestContext,
+  projectId: string,
+  sceneId: string,
+  file: string,
+  glb: string
+) {
+  const up = await request.post(`/api/projects/${projectId}/assets`, {
+    data: { name: file, mimeType: 'model/gltf-binary', data: glb },
+  });
+  expect(up.status()).toBe(201);
+  const filePath = (await up.json()).data.stored_path as string;
+  const m = await request.post(`/api/scenes/${sceneId}/nodes`, {
+    data: { name: file, kind: 'model', filePath },
+  });
+  return (await m.json()).data.id as string;
+}
+
+test('a non-VRM model: Mixamo bones map to the body, a tail rig lists', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const mixamo = [
+    'mixamorig:Hips',
+    'mixamorig:Spine',
+    'mixamorig:Neck',
+    'mixamorig:Head',
+    'Ponytail',
+    'mixamorig:LeftArm',
+    'mixamorig:RightArm',
+    'mixamorig:LeftUpLeg',
+    'mixamorig:RightUpLeg',
+  ];
+  const humanId = await seedModel(
+    request,
+    projectId,
+    sceneId,
+    'Rigged.glb',
+    skeletonGlb(mixamo, [-1, 0, 1, 2, 3, 1, 1, 0, 0])
+  );
+  const tailId = await seedModel(
+    request,
+    projectId,
+    sceneId,
+    'Tail.glb',
+    skeletonGlb(['Root', 'Tail_01', 'Tail_02'], [-1, 0, 1])
+  );
+  const seedChild = async (name: string, parentId: string, bone: string) =>
+    (
+      await (
+        await request.post(`/api/scenes/${sceneId}/nodes`, {
+          data: { name, kind: 'group', parentId, boneAttachment: bone },
+        })
+      ).json()
+    ).data.id as string;
+  const capId = await seedChild('Cap', humanId, 'head');
+  const bowId = await seedChild('Bow', tailId, 'raw:Tail_01');
+  await page.goto(`/editor/${projectId}`);
+
+  const capRow = page.locator(`.vs-node-row[data-attach-id="${capId}"]`);
+  await expect(capRow).toBeVisible({ timeout: 30_000 });
+  await capRow.click();
+  const attached = page.locator('.vs-attached-to');
+  await expect(attached).toHaveText('Head');
+  // Enabled once the model's skeleton has loaded.
+  await expect(attached).toBeEnabled({ timeout: 30_000 });
+  await attached.click();
+  const map = page.locator('.vs-bone-map');
+  await map.locator('.vs-bone-dot[aria-label="Hips"]').click();
+  await expect
+    .poll(async () => (await nodeOf(request, sceneId, capId))?.bone_attachment)
+    .toBe('hips');
+  await attached.click();
+  await map.locator('.vs-bone-all-toggle').click();
+  await map.locator('.vs-bone-all-row', { hasText: 'Ponytail' }).click();
+  await expect
+    .poll(async () => (await nodeOf(request, sceneId, capId))?.bone_attachment)
+    .toBe('raw:Ponytail');
+
+  // The tail rig: no body map, the list only.
+  const bowRow = page.locator(`.vs-node-row[data-attach-id="${bowId}"]`);
+  await bowRow.click();
+  await expect(attached).toHaveText('Tail_01');
+  await expect(attached).toBeEnabled({ timeout: 30_000 });
+  await attached.click();
+  await expect(map.locator('.bbm-map')).toHaveCount(0);
+  await map.locator('.vs-bone-all-row', { hasText: 'Tail_02' }).click();
+  await expect
+    .poll(async () => (await nodeOf(request, sceneId, bowId))?.bone_attachment)
+    .toBe('raw:Tail_02');
 });

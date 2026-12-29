@@ -9,6 +9,7 @@ import {
   fireEvent,
   createEvent,
   waitFor,
+  act,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
 import type { StageObject } from '../src/store/editorStore';
@@ -30,9 +31,17 @@ vi.mock('../src/help/HelpButton', () => ({
 }));
 
 import {
+  BACK_DWELL_MS,
   BoneBodyMap,
+  DETAIL_DWELL_MS,
+  boneLabel,
+  boneSetOf,
+  detailViewOf,
+  dwellAt,
   nearestBodyMapBone,
   searchBones,
+  useBoneLookup,
+  viewOfBone,
 } from '../src/components/editor/BoneBodyMap';
 import { AttachedToRow } from '../src/components/editor/properties/AttachedToRow';
 import {
@@ -101,7 +110,7 @@ describe('BoneBodyMap', () => {
     const { container } = renderWithProviders(
       <BoneBodyMap
         avatarId="av"
-        bones={['head', 'leftHand', 'leftIndexProximal']}
+        bones={boneSetOf(null, ['head', 'leftHand', 'leftIndexProximal'])!}
         mode="pick"
         current="head"
         onPick={onPick}
@@ -137,7 +146,7 @@ describe('BoneBodyMap', () => {
     const { container, unmount } = renderWithProviders(
       <BoneBodyMap
         avatarId="av"
-        bones={['head', 'hips']}
+        bones={boneSetOf(null, ['head', 'hips'])!}
         mode="drop"
         onDropBone={onDropBone}
       />
@@ -251,5 +260,317 @@ describe('boneReattach', () => {
       parentId: 'av',
       boneAttachment: 'head',
     });
+  });
+});
+
+describe('body map views', () => {
+  const fingers = [
+    'leftHand',
+    'leftThumbMetacarpal',
+    'leftIndexProximal',
+    'leftIndexDistal',
+  ];
+
+  it('opens a detail view only where the rig has more bones', () => {
+    const all = new Set(['head', 'neck', 'leftEye', ...fingers, 'rightHand']);
+    expect(detailViewOf('head', all)).toBe('head');
+    expect(detailViewOf('leftHand', all)).toBe('leftHand');
+    // No right-hand fingers; the neck alone doesn't make a head view.
+    expect(detailViewOf('rightHand', all)).toBeNull();
+    expect(detailViewOf('head', new Set(['head', 'neck']))).toBeNull();
+    expect(detailViewOf('spine', all)).toBeNull();
+  });
+
+  it('dwell: head/hand dots switch views, the back arrow returns', () => {
+    const all = new Set(['head', 'jaw', ...fingers]);
+    expect(dwellAt('body', 75, 24, all)).toEqual({
+      key: 'bone:head',
+      to: 'head',
+      delay: DETAIL_DWELL_MS,
+    });
+    expect(dwellAt('body', 126, 134, all)?.to).toBe('leftHand');
+    // Off the dot's reach, or a dot with no detail view: nothing.
+    expect(dwellAt('body', 75, 60, all)).toBeNull();
+    expect(dwellAt('head', 10, 10, all)).toEqual({
+      key: 'back:head',
+      to: 'body',
+      delay: BACK_DWELL_MS,
+    });
+    // In a detail view, only the arrow leads anywhere.
+    expect(dwellAt('leftHand', 88, 204, all)).toBeNull();
+    // The body view has no back arrow.
+    expect(dwellAt('body', 10, 10, all)).toBeNull();
+  });
+
+  it('finds detail dots and the view a bone is on', () => {
+    const all = new Set(fingers);
+    expect(nearestBodyMapBone(62, 118, all, 'leftHand')).toBe(
+      'leftIndexProximal'
+    );
+    // The right hand is the left hand's mirror image.
+    expect(
+      nearestBodyMapBone(
+        150 - 62,
+        118,
+        new Set(['rightIndexProximal']),
+        'rightHand'
+      )
+    ).toBe('rightIndexProximal');
+    expect(viewOfBone('leftIndexDistal')).toBe('leftHand');
+    expect(viewOfBone('rightEye')).toBe('head');
+    expect(viewOfBone('head')).toBe('body');
+    expect(viewOfBone('leftToes')).toBe('body');
+  });
+
+  it('pick mode: the magnifier opens the hand, the arrow goes back', () => {
+    const onPick = vi.fn();
+    const { container } = renderWithProviders(
+      <BoneBodyMap
+        avatarId="av"
+        bones={boneSetOf(null, ['head', 'neck', ...fingers])!}
+        mode="pick"
+        onPick={onPick}
+        onClose={() => {}}
+      />
+    );
+    // Only the hand has fingers here: one magnifier.
+    const zooms = container.querySelectorAll('.vs-bone-zoom');
+    expect(zooms).toHaveLength(1);
+    fireEvent.click(zooms[0]!);
+    const labels = () =>
+      Array.from(container.querySelectorAll('.vs-bone-dot')).map((d) =>
+        d.getAttribute('aria-label')
+      );
+    expect(labels()).toEqual([
+      'Left hand',
+      'Left thumb (palm)',
+      'Left index finger (base)',
+      'Left index finger (tip)',
+    ]);
+    const tip = container.querySelector(
+      'button[aria-label="Left index finger (tip)"]'
+    )!;
+    fireEvent.mouseEnter(tip);
+    expect(useEditorStore.getState().hoveredBoneName).toBe('leftIndexDistal');
+    fireEvent.click(tip);
+    expect(onPick).toHaveBeenLastCalledWith('leftIndexDistal');
+    fireEvent.click(container.querySelector('.vs-bone-map-back')!);
+    expect(labels()).toContain('Head');
+  });
+
+  it('pick mode opens on the view of the current bone', () => {
+    const { container } = renderWithProviders(
+      <BoneBodyMap
+        avatarId="av"
+        bones={boneSetOf(null, ['head', ...fingers])!}
+        mode="pick"
+        current="leftIndexDistal"
+        onClose={() => {}}
+      />
+    );
+    expect(container.querySelector('.vs-bone-map-back')).not.toBeNull();
+    expect(
+      container.querySelector('.bbm-current')?.getAttribute('aria-label')
+    ).toBe('Left index finger (tip)');
+  });
+
+  it('drop mode: holding on a hand opens it; drop on a finger; back', () => {
+    vi.useFakeTimers();
+    try {
+      const onDropBone = vi.fn();
+      const { container } = renderWithProviders(
+        <BoneBodyMap
+          avatarId="av"
+          bones={boneSetOf(null, ['head', 'hips', ...fingers])!}
+          mode="drop"
+          onDropBone={onDropBone}
+        />
+      );
+      const map = container.querySelector('.bbm-map') as HTMLElement;
+      map.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 150, height: 250 }) as DOMRect;
+      const at = (ev: Event, x: number, y: number) => {
+        Object.defineProperty(ev, 'clientX', { value: x });
+        Object.defineProperty(ev, 'clientY', { value: y });
+        return ev;
+      };
+      const dataTransfer = { dropEffect: 'move' };
+      const over = (x: number, y: number) =>
+        fireEvent(map, at(createEvent.dragOver(map, { dataTransfer }), x, y));
+      // On the hand, but moving off it before the second is up: no switch.
+      over(126, 134);
+      act(() => vi.advanceTimersByTime(DETAIL_DWELL_MS - 100));
+      over(75, 120);
+      act(() => vi.advanceTimersByTime(500));
+      expect(container.querySelector('.vs-bone-map-back')).toBeNull();
+      // Held: the hand view opens.
+      over(126, 134);
+      over(127, 135); // still within reach: the wait goes on
+      act(() => vi.advanceTimersByTime(DETAIL_DWELL_MS));
+      expect(container.querySelector('.vs-bone-map-back')).not.toBeNull();
+      // Drop on the index tip.
+      over(58, 60);
+      expect(useEditorStore.getState().hoveredBoneName).toBe('leftIndexDistal');
+      fireEvent(map, at(createEvent.drop(map, { dataTransfer }), 58, 60));
+      expect(onDropBone).toHaveBeenCalledWith(
+        'leftIndexDistal',
+        expect.anything()
+      );
+      // Held on the back arrow: back to the body.
+      over(10, 10);
+      act(() => vi.advanceTimersByTime(BACK_DWELL_MS));
+      expect(container.querySelector('.vs-bone-map-back')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('All bones', () => {
+  const skeleton = [
+    { name: 'mixamorig:Hips', parent: -1, humanoid: 'hips' },
+    { name: 'mixamorig:Head', parent: 0, humanoid: 'head' },
+    { name: 'Ponytail', parent: 1, humanoid: null },
+    { name: 'Joint', parent: 1, humanoid: null },
+    { name: 'Joint', parent: 1, humanoid: null },
+  ];
+
+  it('boneSetOf: humanoid names, then raw refs of uniquely named bones', () => {
+    expect(boneSetOf(skeleton, null)).toEqual({
+      humanoid: ['hips', 'head'],
+      skeleton,
+      refs: ['hips', 'head', 'raw:Ponytail'],
+    });
+    // Before load: the asset's (VRM 0.x) names, as VRM 1.0.
+    expect(boneSetOf(null, ['leftThumbIntermediate'])?.humanoid).toEqual([
+      'leftThumbProximal',
+    ]);
+    expect(boneSetOf([], [])).toBeNull();
+  });
+
+  it('pick mode: a collapsed tree of every bone; click picks', () => {
+    const onPick = vi.fn();
+    const { container } = renderWithProviders(
+      <BoneBodyMap
+        avatarId="av"
+        bones={boneSetOf(skeleton, null)!}
+        mode="pick"
+        onPick={onPick}
+        onClose={() => {}}
+      />
+    );
+    const toggle = container.querySelector(
+      '.vs-bone-all-toggle'
+    ) as HTMLElement;
+    expect(toggle.textContent).toBe('All bones (5)');
+    expect(container.querySelector('.vs-bone-all-row')).toBeNull();
+    fireEvent.click(toggle);
+    const rows = Array.from(container.querySelectorAll('.vs-bone-all-row'));
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'mixamorig:HipsHips',
+      'mixamorig:HeadHead',
+      'Ponytail',
+      'Joint',
+      'Joint',
+    ]);
+    // Indented by depth.
+    expect((rows[2] as HTMLElement).style.paddingLeft).toBe('26px');
+    fireEvent.mouseEnter(rows[2]!);
+    expect(useEditorStore.getState().hoveredBoneName).toBe('raw:Ponytail');
+    fireEvent.click(rows[2]!);
+    expect(onPick).toHaveBeenLastCalledWith('raw:Ponytail');
+    // A humanoid bone is stored by its humanoid name.
+    fireEvent.click(rows[1]!);
+    expect(onPick).toHaveBeenLastCalledWith('head');
+    // Same-named bones can't be chosen.
+    expect(rows[3]!.tagName).toBe('DIV');
+    fireEvent.click(rows[3]!);
+    expect(onPick).toHaveBeenCalledTimes(2);
+
+    // The search finds rig names too.
+    const search = container.querySelector(
+      '.vs-bone-search'
+    ) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: 'pony' } });
+    expect(
+      Array.from(container.querySelectorAll('.vs-bone-search-result')).map(
+        (r) => r.textContent
+      )
+    ).toEqual(['Ponytail']);
+    fireEvent.change(search, { target: { value: 'mixamorig:head' } });
+    expect(
+      Array.from(container.querySelectorAll('.vs-bone-search-result')).map(
+        (r) => r.textContent
+      )
+    ).toEqual(['Head']);
+  });
+
+  it('a rig with no humanoid bones gets the list only, in drop mode too', () => {
+    const tail = [
+      { name: 'Root', parent: -1, humanoid: null },
+      { name: 'Tail_01', parent: 0, humanoid: null },
+    ];
+    const onDropBone = vi.fn();
+    const { container } = renderWithProviders(
+      <BoneBodyMap
+        avatarId="m"
+        bones={boneSetOf(tail, null)!}
+        mode="drop"
+        onDropBone={onDropBone}
+      />
+    );
+    expect(container.querySelector('.bbm-map')).toBeNull();
+    expect(container.querySelector('.vs-bone-all-toggle')).toBeNull();
+    const row = container.querySelectorAll('.vs-bone-all-row')[1]!;
+    const dataTransfer = { dropEffect: 'move' };
+    fireEvent(row, createEvent.dragOver(row, { dataTransfer }));
+    expect(useEditorStore.getState().hoveredBoneName).toBe('raw:Tail_01');
+    fireEvent(row, createEvent.drop(row, { dataTransfer }));
+    expect(onDropBone).toHaveBeenCalledWith('raw:Tail_01', expect.anything());
+  });
+
+  it('a humanoid rig in drop mode shows no list', () => {
+    const { container } = renderWithProviders(
+      <BoneBodyMap
+        avatarId="av"
+        bones={boneSetOf(skeleton, null)!}
+        mode="drop"
+      />
+    );
+    expect(container.querySelector('.bbm-tree')).toBeNull();
+  });
+});
+
+describe('useBoneLookup', () => {
+  it('prefers the loaded skeleton, for models too', () => {
+    const skeleton = [
+      { name: 'Root', parent: -1, humanoid: null },
+      { name: 'Tail', parent: 0, humanoid: null },
+    ];
+    const model = node({ id: 'm', kind: 'model' });
+    seedEditor({ projectId: 'proj-1', nodes: [model] });
+    useEditorStore.setState({ skeletonByNode: { m: skeleton } });
+    let got: ReturnType<ReturnType<typeof useBoneLookup>> = null;
+    let again: typeof got = null;
+    const Probe = () => {
+      const lookup = useBoneLookup();
+      got = lookup(model);
+      again = lookup(model);
+      return null;
+    };
+    renderWithProviders(<Probe />);
+    expect(got).toEqual({
+      humanoid: [],
+      skeleton,
+      refs: ['raw:Root', 'raw:Tail'],
+    });
+    // The same object while the bones don't change.
+    expect(again).toBe(got);
+    useEditorStore.setState({ skeletonByNode: {} });
+  });
+
+  it('labels a raw bone by its own name', () => {
+    const t = ((k: string) => k) as unknown as Parameters<typeof boneLabel>[0];
+    expect(boneLabel(t, 'raw:Tail_03')).toBe('Tail_03');
   });
 });

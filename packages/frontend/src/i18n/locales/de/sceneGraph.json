@@ -229,9 +229,17 @@
     "clickBone": "Klicke einen Knochen an.",
     "search": "Knochen eingeben…",
     "noMatch": "Kein Knochen mit diesem Namen.",
-    "dropHint": "Finger, Augen und Kiefer: auf Hand oder Kopf ablegen, dann unter „Befestigt an“ in den Eigenschaften den genauen Knochen wählen.",
-    "pickHint": "Finger, Augen, Kiefer und Zehen: Namen eingeben.",
-    "close": "Schließen"
+    "dropHint": "Augen, Kiefer und Finger: einen Moment über dem Kopf oder einer Hand halten, um sie zu sehen.",
+    "pickHint": "Augen, Kiefer und Finger: auf die Lupe am Kopf oder an einer Hand klicken. Zehen und andere Knochen: Namen eingeben oder „Alle Knochen“ öffnen.",
+    "close": "Schließen",
+    "back": "Zurück zum Körper",
+    "backDropHint": "Über dem Pfeil oben halten, um zum Körper zurückzukehren.",
+    "backPickHint": "Der Pfeil oben führt zurück zum Körper.",
+    "zoomHead": "Augen und Kiefer zeigen",
+    "zoomHand": "Finger zeigen",
+    "allBones": "Alle Knochen ({{n}})",
+    "sameName": "ein anderer Knochen hat denselben Namen, daher kann dieser nicht per Name gewählt werden",
+    "listOnlyHint": "Die Knochen dieses Modells folgen keinem menschlichen Körper, daher gibt es keine Körperkarte: Wähle einen Knochen aus der Liste."
   },
   "boneNames": {
     "hips": "Hüfte",

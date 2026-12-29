@@ -209,6 +209,19 @@ describe('scene tree mount of the view camera', () => {
     expect(viewCameraMount('c', [g, a, c], [g, a, c])?.mount).toBe('tree');
   });
 
+  it('nests a bone-attached camera under a model, not under a group', () => {
+    const m = node({ id: 'm', kind: 'model' });
+    const b = node({
+      id: 'b',
+      kind: 'camera',
+      parentId: 'm',
+      boneAttachment: 'raw:Tail_03',
+    });
+    expect(isMountedInTree('b', [m, b])).toBe(true);
+    const gb = node({ ...b, parentId: 'g' });
+    expect(isMountedInTree('b', [g, gb])).toBe(false);
+  });
+
   it('nests a hidden camera under its hidden group (follows its transform)', () => {
     const hg = node({ id: 'g', hidden: true });
     const hc = node({ id: 'cam', kind: 'camera', parentId: 'g', hidden: true });

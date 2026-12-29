@@ -101,8 +101,8 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
 ## An einem Knochen befestigen {#attach-bone}
 
 Ein Hut auf dem Kopf, ein Schwert in der Hand: Befestige einen Knoten an einem
-**Knochen** eines Avatars, und er folgt diesem Knochen, wenn sich der Avatar
-bewegt.
+**Knochen** eines Avatars (oder eines Modells mit Skelett), und er folgt diesem
+Knochen, wenn sich der Avatar bewegt.
 
 **Ziehe** den Knoten in der Szenenliste auf die Zeile des Avatars und halte ihn
 dort einen Moment. Unter der Zeile öffnet sich eine **Körperkarte**: eine Figur
@@ -129,12 +129,32 @@ nimmt ihn vom Knochen und legt ihn auf die oberste Ebene der Szene, ebenfalls
 an seiner Stelle im Bild. Auch wenn du den Knoten auf einen anderen Knoten oder
 auf die Szene ziehst, löst er sich.
 
-Finger, Augen, Kiefer und Zehen haben keinen Punkt auf der Karte. Gib ihren
-Namen in die Suche ein (zum Beispiel *Zeigefinger* oder *linkes Auge*) — beim
-Ziehen legst du den Knoten zuerst auf Hand oder Kopf ab und wählst dann unter
-**Befestigt an** den genauen Knochen.
+**Augen, Kiefer und Finger** haben eine eigene Nahansicht des Kopfes und jeder
+Hand. Halte den Knoten beim Ziehen etwa eine Sekunde über dem Punkt des Kopfes
+oder einer Hand: Die Karte wechselt zur Nahansicht, und du legst ihn dort auf
+dem genauen Knochen ab. Beim Auswählen per Klick nimmst du die kleine **Lupe**
+neben dem Kopf oder einer Hand. Der **Pfeil** oben in einer Nahansicht führt
+zurück zum ganzen Körper — klicke ihn an oder halte einen gezogenen Knoten kurz
+darüber. Zehen haben keinen Punkt: Gib ihren Namen in die Suche ein (zum
+Beispiel *Zehen* oder *linkes Auge*).
 
-Solange die Körperkarte offen ist, zeigt die 3D-Ansicht das Skelett des Avatars.
+**Alle Knochen** unter der Karte listet das ganze Skelett des Modells so auf,
+wie es aufgebaut ist: mit dem eigenen Namen jedes Knochens aus der Modelldatei
+und, wo es einer ist, dem Körperteil, für den er steht. Klicke einen Knochen an,
+um ihn zu wählen. So erreichst du auch Knochen ohne Körperteil, etwa Haare,
+einen Schwanz oder einen Schwertgurt. Ein Knochen, dessen Namen auch ein anderer
+Knochen trägt, ist ausgegraut und kann nicht gewählt werden. Die Liste erscheint,
+sobald das Modell in der 3D-Ansicht geladen ist.
+
+Knochen funktionieren auch bei **Modellen** (glTF/GLB), nicht nur bei
+VRM-Avataren. Bei einem Modell mit einem gängigen Rig (Mixamo, Unreal, Blender
+Rigify, VRoid und ähnliche) erkennt vspark die Körperteile an den Knochennamen
+und zeigt die Körperkarte. Liegt die Zuordnung daneben, wähle den richtigen
+Knochen unter **Alle Knochen**. Ein Modell, dessen Knochen keinem menschlichen
+Körper folgen (ein Tier, ein Requisit mit wenigen Knochen), bekommt nur die
+Knochenliste — beim Ziehen wie beim Auswählen per Klick.
+
+Solange die Körperkarte offen ist, zeigt die 3D-Ansicht das Skelett des Modells.
 
 Du kannst auch in einer **Kameraansicht** in der Komposition befestigen, indem
 du ein Objekt auf den gewünschten Körperteil fallen lässt — siehe
