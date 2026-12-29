@@ -18,6 +18,8 @@ pnpm build:frontend   # TypeScript + Vite
 # Quality
 pnpm lint             # TypeScript type-check all packages
 pnpm format           # Prettier format all packages
+pnpm autoload         # Regenerate the @model / @stored class lists (generated files)
+pnpm autoload:check   # Fail if those generated lists are stale (run by lint/test/build)
 ```
 
 ```bash
