@@ -15,7 +15,9 @@
  * target's output file, ordered by file path, then position in the file.
  * The decorator is matched by its import, not by its name alone. With `key`,
  * the decorator's argument at that position must be a string literal; keys
- * must be unique, and the output also exports their union type.
+ * must be unique, and the output also exports their union type. With
+ * `reexport`, it re-exports the classes too, so they can be imported by name
+ * from the module that re-exports the generated file.
  *
  * Plan: dev-notes/plans/mesh-0.3-class-models.md.
  */
@@ -36,6 +38,7 @@ export const TARGETS = [
     out: 'packages/shared/src/models.autoload.generated.ts',
     exportName: 'AUTOLOADED_MODELS',
     key: { arg: 0, typeName: 'AutoloadedModelName' },
+    reexport: true,
     what: 'mesh document types',
   },
   {
@@ -211,6 +214,10 @@ export function render(target, root = ROOT) {
   lines.push(
     `export const ${target.exportName} = [${found.map((e) => e.local).join(', ')}] as const;`
   );
+  if (target.reexport) {
+    lines.push('');
+    lines.push(`export { ${found.map((e) => e.local).join(', ')} };`);
+  }
   if (target.key) {
     lines.push('');
     lines.push(

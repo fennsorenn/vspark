@@ -12,7 +12,7 @@ import {
 } from '../src/signal/nodes/deadline.js';
 import { tallyAdd, tallyTop } from '../src/signal/nodes/tally.js';
 import { readVariable, writeVariable } from '../src/variables/store.js';
-import { guardVariable } from '../src/mesh/index.js';
+import { guardVariable } from '../src/variables/stored.js';
 import { persistentVariableId } from '@vspark/shared/variables';
 
 /**

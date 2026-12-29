@@ -10,10 +10,10 @@ import { makeTestApp } from './helpers/testApp.js';
 import { getDb } from '../src/db/index.js';
 import {
   getMeshCollection,
-  guardEmotionProfile,
   initBackendMesh,
   resetBackendMesh,
 } from '../src/mesh/index.js';
+import { guardEmotionProfile } from '../src/behaviors/emotion_detection/stored.js';
 
 let logSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {

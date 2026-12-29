@@ -15,7 +15,8 @@
  * scene root and 'object' otherwise): the grant is what the receiving
  * server's mesh lists as a share document.
  *
- * Receiver side: nothing here. The mesh keeps a share document per offer,
+ * Receiver side: the mesh keeps a share document per offer (persisted in
+ * mesh_shares: `StoredShare` below),
  * and the placed container (a `remote_object` scene node with
  * components.remoteRef) is a mount document: while it exists the mesh keeps
  * the share subscribed (mesh/mounts.ts). The docs are a cache of the owner's
@@ -25,12 +26,23 @@
  * Streams (pose/preview), asset transfer, Phase-6 writes, and the
  * legacy unshared message stay on the `_share_*` protocol.
  */
-import type { MeshPeer, Rights } from '@fennsorenn/mesh';
+import { type MeshPeer, type Rights, SHARE_RTYPE } from '@fennsorenn/mesh';
 import { getDb } from '../db/index.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 import { listAllGrants, storedGrant } from '../sync/grants.js';
 import { getMeshPeer } from './index.js';
+import { stored } from './stored.js';
+
+/** What other homes share with this server (the built-in mesh `share`
+ *  document, @fennsorenn/mesh share.ts). The mesh writes them from grant
+ *  delivery; tabs read them ("Shared with you"). Every one is kept. */
+@stored({ rtype: SHARE_RTYPE, table: 'mesh_shares', clients: { read: true } })
+export class StoredShare {
+  static persists(): boolean {
+    return true;
+  }
+}
 
 const gids = new Map<string, string>(); // `${grantee}\0${objectId}` → mesh gid
 

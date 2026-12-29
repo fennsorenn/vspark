@@ -23,6 +23,8 @@ import {
 } from './models.autoload.generated.js';
 
 export { remoteRefOf } from './models/scene.js';
+/** The model classes, by name (for backend subclasses and tests). */
+export * from './models.autoload.generated.js';
 
 /** Version of the declarations below, stated by every peer on link setup
  *  (`MeshPeerConfig.modelsVersion`): two peers with different versions don't
