@@ -531,8 +531,9 @@ such actions stay as former plugin kinds.
   `_projectId` injection work in action graphs.
 - `settings` nodes in an action graph get `_settings` = the action's current
   settings (replaced in place by `setActionSettings`).
-- `validateDescriptor`: `settings` is allowed only when `ownerKind` is
-  `action`; `behavior_id` stays forbidden in all Logic; `scene_entity` is not
+- `validateDescriptor` (the kinds' `owners` metadata, `checkNodeOwners`; see
+  [project-graphs.md](project-graphs.md)): `settings` is allowed only when `ownerKind` is
+  `action` (or `behavior`); `behavior_id` stays forbidden in all Logic; `scene_entity` is not
   allowed in action graphs.
 
 ## REST (`routes/actions.ts`)

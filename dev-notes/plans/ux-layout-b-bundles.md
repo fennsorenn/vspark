@@ -409,6 +409,7 @@ Suggested value order if only 2–3 lanes run at once: B1 → (B13 ∥ B7 ∥ B1
 **Bone workflow (open thread, gating B23)**
 6. **Approach.** (a) Body-map drop target and the "· on Head" list, removing bone rows; (b) keep bone rows. Recommend: (a), shipped in the same bundle as the body map and "Attached to".
 7. **Fingers.** (a) A zoomed finger view when hovering a hand; (b) only "Type a bone…" search. Recommend: (b) first, (a) later.
+    - **Shipped** (2026-12-29, branch `feature/bone-picker-skeletons`, merged into `dev`): (a) was built after (b), as detail views of each hand (and the head) in the body map, opened by holding a drag on the dot or by its magnifier button, with a back arrow. See [scene-graph.md § Body map](../modules/scene-graph.md#body-map-bonebodymaptsx-b23).
 8. **Search during a drag.** HTML drag blocks typing. (a) The map stays open after a drop on the row so you can search or click; (b) search only in the Properties "Attached to" picker. Recommend: (b).
 9. **Paste onto a bone.** Once bone rows are gone, put it in the avatar right-click menu as "Paste onto bone…", which opens the map? Recommend: yes.
 10. **3D-view drop.** (a) Skip; (b) only add hover highlighting to the existing Compose attach-on-drop; (c) a full drop from tree rows onto the viewport. Recommend: (b).

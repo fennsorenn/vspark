@@ -388,6 +388,13 @@ A plugin node names its ports and settings on the logic canvas with the optional
 translated); without them the editor humanizes the ids (see
 [signal-graph.md](signal-graph.md), B17).
 
+A node kind can also limit which logic owners may hold it with `NodeDisplay.owners`
+(e.g. `['behavior']`; absent = every owner), honoured by the palette and by the
+backend's write check (see [project-graphs.md](project-graphs.md)). The host reads it
+from any kind, plugin kinds included, but the SDK's `NodeDisplay` type
+(`packages/plugin-sdk/index.d.ts`, 0.2.7) does not declare `owners` yet, so a plugin
+written against the typings can't set it without a cast.
+
 ## Secrets {#secrets}
 
 **Decided (user, 2026-12-03):** a stop-gap until the mesh has a secret type; the

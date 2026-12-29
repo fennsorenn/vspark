@@ -124,29 +124,32 @@ Tree panel on the left side of the editor. Renders the active scene's node hiera
 
 ### Body map (`BoneBodyMap.tsx`, B23)
 
-> **WIP** (branch `feature/bone-picker-skeletons`, not merged): head / hand detail views, an All-bones overview and non-VRM skeleton support — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
-
-A figure with a dot per main VRM humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's missing bones get no dot). Used in two modes:
+A figure with a dot per main humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's missing bones get no dot), detail views of the head and each hand, and the whole skeleton as a list. Bones are VRM 1.0 humanoid names, or `raw:<name>` for a bone by the rig's own name (see [Bone attachment](#bone-attachment)). Used in two modes:
 
 - **drop** — opens under an avatar/model row once a node drag has stayed over the row for `BODY_MAP_OPEN_DELAY_MS` (300 ms); hovering another row closes it, so does drop/dragend. One `dragover` handler on the map works out the nearest dot from the pointer position (`nearestBodyMapBone`, 14 px reach), so crossing the dots doesn't flicker. Releasing on a dot runs `dropNode(dragged, scene, avatarId, bone, ctrl)` — Ctrl/⌘ copies, a dragged selection moves together. Releasing on the row itself still nests the node as a plain child. No search (an HTML drag blocks typing).
 - **pick** — dots are buttons, plus a "Type a bone…" search over every bone the avatar has (fingers, eyes, jaw, toes). Opened from the avatar's right-click **Paste onto bone…** (under the row; picks call `handlePasteNodeAsChild(avatarId, bone)`) and from **Attached to** in Properties.
+
+**Detail views** (`BodyMapView` = `'body' | 'head' | 'leftHand' | 'rightHand'`, dots in `BODY_MAP_VIEWS`; `feature/bone-picker-skeletons`, 2026-12-29). The head view has head, eyes, jaw and neck; a hand view has the hand and its finger bones. A detail view exists for a dot only when the rig has a bone to show there besides that bone itself (`detailViewOf`). Such a dot carries a small magnifier badge. In pick mode the badge is a button (`vs-bone-zoom`) that opens the view; in drop mode a drag held on the dot for `DETAIL_DWELL_MS` (1000 ms) opens it (`dwellAt`; the wait restarts whenever the pointer moves to another spot). A detail view has a back arrow (`vs-bone-map-back`) in its top-left corner and the view's name; clicking it, or holding a drag on it for `BACK_DWELL_MS` (500 ms), returns to the body.
+
+**All bones** (`BoneTree`). The whole skeleton as an indented list in rig order, each row with the rig's own name and, for a humanoid bone, its humanoid name (`vs-bone-all-row`). In pick mode it sits behind a collapsed "All bones (N)" toggle (`vs-bone-all-toggle`) under the map; a rig with no humanoid mapping gets the list only, already open. In drop mode it is shown only for a rig with no humanoid mapping (a drag can't open the toggle), and rows are drop targets. A non-humanoid bone whose name another bone of the rig shares can't be picked (greyed, with a tooltip), because `raw:<name>` could not tell them apart. The list needs the loaded rig (`skeletonByNode`, see [Bone list source](#bone-list-source-live-bones-then-asset-metadata)); from asset metadata alone there is no list.
 
 While a map is open, `editorStore.bodyMapNodeId` names its avatar and the viewport shows that avatar's skeleton helper (this replaced `boneListExpanded`, which the bones toggle set). Hovering a dot sets `setHoveredBone(bone, avatarId)`; the viewport's bone highlight now only lights that avatar (`hoveredBoneNodeId`; null still means every avatar). The map's ? is the `scene#attach-bone` HelpButton that used to sit next to the bones toggle.
 
 **Attached to** (`properties/AttachedToRow.tsx`, at the top of the Transform section for a node with `boneAttachment`): opens the parent's map in pick mode; picking re-attaches through `reattachToBone`, **Detach** through `detachFromBoneKeepPlace` (`boneReattach.ts`). Both keep the node's world placement (**Decided** by the user 2026-12-28, bone-workflow decision 11), re-expressing the drawn group's world transform under the bone's raw node, or at the scene's top level, the way Compose attach-on-drop does; when the node or the avatar isn't drawn only `parentId`/`boneAttachment` change. `boneReattach.ts` loads `Viewport.tsx` lazily so the Properties tree doesn't import the renderer.
 
-The Compose attach-on-drop (ComposeSceneInteractions) also lights up the bone under the pointer during an attach drag (throttled to one skinned-mesh pick per 50 ms), and clears it on release. Not built (decisions 7 and 10): a zoomed finger view and dropping tree rows onto the 3D view.
+The Compose attach-on-drop (ComposeSceneInteractions) also lights up the bone under the pointer during an attach drag (throttled to one skinned-mesh pick per 50 ms), and clears it on release. Not built (decision 10): dropping tree rows onto the 3D view. The zoomed finger view of decision 7 is the hand detail views above (`feature/bone-picker-skeletons`, 2026-12-29). Compose attach-on-drop only targets VRM avatars (`getVrmForScene` in its bone pick), not non-VRM rigs.
 
 ### Drag and drop (reparenting)
-
-> **WIP** (branch `feature/tree-fixes`, not merged): no "after" drop zone on an expanded group with children — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 Drop classification is shared with the compose tree via `dropZoneFromEvent` /
 `DropZone` in [components/editor/dnd.ts](../../packages/frontend/src/components/editor/dnd.ts):
 hovering a row's top ~28% band = `before`, the middle ~44% = `inside`
 (nest-as-child), the bottom ~28% = `after`. Passing `allowInside = false`
 collapses to a `before`/`after` split at the row midpoint for rows that can't
-hold children.
+hold children. With `openWithChildren = true` (an expanded row with visible
+children; `feature/tree-fixes`, 2026-12-29) there is no `after` band: the bottom
+band falls through to `inside`, because a drop under an open group reads as "first
+child", not "after the whole group". The compose tree passes the same flag.
 
 - Drag a node row → sets drag state
 - Drop **inside** a node → `PUT /scene-nodes/:draggedId` with `parentId: targetId` (reparent as child)
@@ -251,26 +254,36 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 
 ### Node row controls
 
-> **WIP** (branch `feature/tree-fixes`, not merged): clip / logic icons on rows, per-node lock for 3D nodes, Stage/Compose rename alignment — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+**Row layout** (`bugfix/ux-b-layout-fixes`, 2026-12-29; `SceneGraph.tsx`, `ComposeTree.tsx`, `sceneGraph.css`). A row's buttons sit in `.sg-actions`. `.sg-reveal` buttons that are not `.sg-on` are visually hidden while the row is idle (1 px, `clip-path`, still focusable) and take no room. On hover, focus-within or selection the `.sg-actions` group is `position: absolute` at the row's right end, on the row's background (`#141414`, or `#1a3a6a` when selected) with a fade shadow, so the name keeps its width and does not move. **Decided:** user chose (2026-12-29) that hover-only tree row buttons float over the row end rather than reserving room. Since `feature/tree-fixes` (2026-12-29) the bar holds three buttons only: **lock** (`vs-node-lock`), **visibility** (`vs-node-visibility`) and **⋯** (`vs-node-more`, opens the row's right-click menu under itself); delete, the camera actions (effect preview, open viewer) and the components section moved into that menu. A `.sg-bar-room` spacer, the last item of the row's flow, takes the bar's width (80 px) while the bar shows (hover, focus-within, selected) and none while idle, so the name truncates before the bar instead of under it and nothing in the flow sits beneath a button. Compose rows use the same three (`vs-layer-lock`, `vs-layer-visibility`, `vs-layer-more`) and spacer.
 
-**Row layout** (`bugfix/ux-b-layout-fixes`, 2026-12-29; `SceneGraph.tsx`, `ComposeTree.tsx`, `sceneGraph.css`). A row's buttons sit in `.sg-actions`. `.sg-reveal` buttons that are not `.sg-on` are visually hidden while the row is idle (1 px, `clip-path`, still focusable) and take no room. On hover, focus-within or selection the `.sg-actions` group is `position: absolute` at the row's right end, on the row's background (`#141414`, or `#1a3a6a` when selected) with a fade shadow, so the name keeps its width and does not move. On hover the group can cover the end of a long name (camera rows have 5 buttons). **Decided:** user chose (2026-12-29) that hover-only tree row buttons float over the row end rather than reserving room. The Stage row's name has class `.sg-name` (`flex-shrink: 0`, `max-width: 100%`) and the bone note `.sg-bone-note` has `flex-shrink: 100`, so the note gives way before the name. The same layout is used by the Compose tree (see [compose.md](compose.md)). e2e: `cov-tree-row-room.spec.ts` (uses `sidewaysOverflow` / `isTruncated` from `e2e/fixtures/layout.ts`).
+In the row's flow, never in the bar (`.sg-flow`):
 
-- **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`
-- **Camera preview** (✦, camera nodes only) → `setPreviewEffectsCamera(nodeId)` — enables post-processing in the viewport for this camera
-- **Viewer link** (↗, camera nodes only) → opens `/viewer/:projectId/:nodeId` in a new tab
+- **Clip / logic icons** (`OwnedBadges` in `OwnedBadges.tsx`): on rows that are not the only selected one, a clapperboard and / or a workflow icon while the node (or layer) has track clips or logic graphs; the count is in the tooltip, a click opens where they are listed. The only selected row spells them out on a line of its own instead (`OwnedLinks`, "1 clip · no logic"). Counts come from one per-tree `useOwnedCounts` map (`mesh/hooks.ts`), not a subscription per row. Both trees.
+- **⚙ pill** (`vs-node-components-toggle`): shown only while the components section has something in it (N > 0) or is open; an empty section opens from the ⋯ menu's components entry (`vs-node-ctx-components`). *Change made in implementation, pending user confirmation (not a user decision):* plan decision 29 (accepted recommendation (b)) said an empty pill shows on hover or selection.
+- A camera's lit effect-preview button, only while the preview is on.
+
+**Per-node lock** (`components/editor/nodeLock.ts`, `feature/tree-fixes`, 2026-12-29). **Decided** (user, 2026-12-29): like the compose layer (2D) lock, a per-node flag with no inheritance, plus bulk actions. The flag is `properties.locked` on the node document, so it rides saves, copies and undo. A locked node can't be picked, dragged or wheel-dollied in a compose camera view (`ComposeSceneInteractions`, `ComposeEventCapture` check `nodeLockedNow`) and gets no transform gizmo in the Stage viewport (`useLockedNodeIds` in `Viewport.tsx`). It stays selectable, draggable in the tree and editable in Properties (a lock checkbox under the name, `NodeLockRow`). Menu entries: Lock / Unlock on a node, Lock with children / Unlock with children when it has a subtree (`subtreeIds`, bone-attached children included), Lock all nodes / Unlock all nodes on a scene row (`sceneLockItems`), Lock / Unlock for a multi-selection; each bulk change is one undo step (`setNodesLocked` in one `meshBatch`). An idle locked row keeps its lock icon in view (`.sg-on`).
+
+**Rename** (`NodeRowName` in `RowNames.tsx`, `nodeRename.ts`): a click on the name of the only selected row, the menu's Rename… (`vs-node-ctx-rename`) or F2 turns the name into a field; `startNodeRename` unfolds the node's scene and ancestors first so the row exists. Same gestures as compose layers; see [frontend.md § In-place rename](frontend.md#in-place-rename). The Stage row's name has class `.sg-name` (`flex-shrink: 0`, `max-width: 100%`) and the bone note `.sg-bone-note` has `flex-shrink: 100`, so the note gives way before the name. The same layout is used by the Compose tree (see [compose.md](compose.md)). e2e: `cov-tree-row-room.spec.ts` (uses `sidewaysOverflow` / `isTruncated` from `e2e/fixtures/layout.ts`).
+
+- **Visibility toggle** (eye icon) → toggles the node's `hidden`
+- **Camera preview** (camera nodes only, in the ⋯ / right-click menu, `vs-node-ctx-preview-effects`) → `setPreviewEffectsCamera(nodeId)` — enables post-processing in the viewport for this camera
+- **Viewer link** (camera nodes only, in the menu, `vs-node-ctx-open-viewer`) → opens `/viewer/:projectId/:nodeId` in a new tab
 - **Context menu** (right-click): real popup menu (was `window.prompt` based; refactored in `13f0021`) using the generic `components/ContextMenu.tsx`. `SceneNodeContextMenu` and `SceneContextMenu` build item lists for the generic menu (they used to render their own markup), so they share its keyboard support and shortcut hints (see [frontend.md § Keyboard](frontend.md#keyboard--overlays-menus-fields)). Items include Add Child, Move Into, Unparent, Delete, plus Copy / Paste entries that gate on the editor clipboard kind (`d26518a`, `47af189`) — see [clipboard.md](clipboard.md).
 - **Scene-root context menu** (`SceneContextMenu`, right-click the scene row): offers **Add node**, **Paste node at top level**, and **Paste logic here** so the user can create or paste directly at the scene's top level (`parentId: null`). `handlePasteNodeAsChild` and `refreshSceneNodes` take an explicit `sceneId`. i18n keys: `sceneGraph.context.addNode`, `sceneGraph.context.pasteNodeAtRoot`.
 
 ### Bone list source (live bones, then asset metadata)
 
-The body map (`useBoneLookup` in `BoneBodyMap.tsx`) takes an avatar/model's bone list
-from the live `vrmBonesByNode` entry when the viewport has loaded that VRM (the exact
-set for the loaded instance), and otherwise from the **persistent asset metadata**
+The body map (`useBoneLookup` in `BoneBodyMap.tsx`) takes an avatar/model's bones
+first from the loaded rig, `editorStore.skeletonByNode[nodeId]` (`SkeletonBone[]`: own
+name, parent index, humanoid name; set by `Viewport.tsx` when an avatar or model loads,
+VRM or not, and cleared when no canvas has it loaded), then from the live
+`vrmBonesByNode` entry (VRM humanoid names), and otherwise from the **persistent asset metadata**
 whose asset URL matches the node's `filePath` (extracted server-side at upload, stored
 on `asset_files.metadata` — see [backend-api.md](backend-api.md) and
 [shared-types.md](shared-types.md)). The metadata fallback is what makes the map work
-for avatars the viewport has not loaded (for example in a non-active scene, never
-mounted by `SceneNodes`). Bone rows are gone (B23); the list now feeds only the body
+for VRM avatars the viewport has not loaded (for example in a non-active scene, never
+mounted by `SceneNodes`). A non-VRM model has no bone metadata, so its bones are offered only once a 3D view has loaded it. Bone rows are gone (B23); the list now feeds only the body
 map's dots and its "Type a bone…" search. (The tree's old bone affordance on `dev`
 used the same order: live first, metadata second.)
 
@@ -326,9 +339,16 @@ The camera's visibility is not read for outputs: its hidden flag, a graph's `vis
 
 ### Bone attachment
 
-> **WIP** (branch `feature/bone-picker-skeletons`, not merged): non-VRM skeletons and attaching to raw bones by original name — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
-
 `BoneAttacher` is a component whose effect imperatively parents a node's group into the matching VRM bone node **without touching the group's local transform** — the node's own position/rotation/scale (applied declaratively) become bone-local, so it keeps its offset relative to the bone. This means bone-attached nodes (e.g., a prop on the right hand) follow skeleton motion without being part of the VRM's own bone hierarchy.
+
+**Non-VRM skeletons** (`feature/bone-picker-skeletons`, 2026-12-29; **Decided** by the user: map common rigs too). Avatar and model nodes can have nodes attached to any rig, not only VRM:
+
+- `rig/rigSkeleton.ts` — `buildRig(root, vrm?)` lists every bone (the scene's `isBone` objects plus a VRM's humanoid nodes) with its humanoid name, if any: the VRM's own humanoid map, else the guess below. The `LoadedRig` is kept on each canvas copy's group (`userData.__rig`) and its bone list goes to `skeletonByNode`. `resolveRigBone` / `boneOnGroup(group, ref)` find the Object3D for a stored reference (through the rig, else the group's VRM); `BoneAttacher` and `boneReattach.ts` use them.
+- `rig/humanoidRigMap.ts` — pure name heuristic (no three.js): splits names into words, takes out a side word, and maps Mixamo (`mixamorig:LeftArm`), Unreal (`upperarm_l`), Blender Rigify / metarig (`upper_arm.L`, `DEF-` bones; `ORG-` / `MCH-` / IK / FK helpers skipped) and look-alikes (VRoid `J_Bip_L_UpperArm`, 3ds Max biped `Bip01 L Thigh`) onto VRM 1.0 humanoid names. A rig counts as humanoid only when all of `HUMANOID_CORE` (hips, spine, head, upper arms, upper legs) map; otherwise no bone gets a humanoid name and the picker offers the list only. When several bones claim one part, deform bones win, then the unnumbered (or lowest-numbered), then the first in rig order. VRM 0.x thumb names are converted to 1.0 (`vrm1BoneName(s)`).
+- **Stored reference.** `boneAttachment` holds a humanoid name, or `raw:<name>` (`RAW_BONE_PREFIX`, `rawBoneRef`, `rawBoneName`) for a bone by the rig's own name; no humanoid name has a colon. With two bones of the same name, `raw:` resolves to the first in rig order (the picker refuses to pick such bones).
+- **Limitations (as built):** a non-VRM rig's bones are known only after a 3D view has loaded the model; Compose attach-on-drop targets VRM avatars only; tracking and animation (pose application) stay VRM-only.
+
+Extending the heuristic: add a naming scheme's part words / side words in `humanoidRigMap.ts` and a case to its unit test.
 
 **`boneAttach.ts`** (setup-session fixes B, 2026-12) holds the attach / detach logic: a prop attached to a bone follows its original parent's visibility (hiding the parent hides the prop), and on unmount the group is not re-added to the scene root (which used to leave a stray copy after delete).
 
