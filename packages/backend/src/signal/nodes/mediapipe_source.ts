@@ -17,6 +17,7 @@ type LandmarkList = SignalTypeMap['LandmarkList'];
   tags: ["input"],
   color: '#4a5a8a',
   internal: true,
+  owners: ['behavior'],
 })
 export class MediapipeSource extends Node {
   static readonly kind = 'mediapipe_source';

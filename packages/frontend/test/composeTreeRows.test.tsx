@@ -91,12 +91,15 @@ describe('compose tree rows (B8)', () => {
       expect(b.classList.contains('sg-reveal')).toBe(true);
       expect(b.classList.contains('sg-on')).toBe(false);
     }
-    // Delete is a trash icon now, not "×", and the last button.
-    const trash = plain.querySelector('.vs-layer-delete')!;
-    expect(trash.textContent).toBe('');
-    expect(trash.querySelector('svg')).toBeTruthy();
-    const buttons = plain.querySelectorAll('button');
-    expect(buttons[buttons.length - 1]).toBe(trash);
+    // Only lock, eye and ⋯ float; delete is in the menu ⋯ opens.
+    expect(
+      [...plain.querySelectorAll('.sg-actions button')].map(
+        (b) => b.classList[0]
+      )
+    ).toEqual(['vs-layer-lock', 'vs-layer-visibility', 'vs-layer-more']);
+    expect(plain.querySelector('.vs-layer-delete')).toBeNull();
+    fireEvent.click(plain.querySelector('.vs-layer-more')!);
+    expect(document.querySelector('.vs-layer-menu-delete')).toBeTruthy();
 
     // A locked layer keeps a grey lock in view; a hidden one its red eye.
     const lock = rowOf(container, 'locked').querySelector('.vs-layer-lock')!;
@@ -229,6 +232,82 @@ describe('compose tree rows (B8)', () => {
     fireEvent.click(clips);
     await waitFor(() => expect(scroll).toHaveBeenCalled());
     target.remove();
+  });
+
+  it('marks every row with clips or logic by an icon that opens them', async () => {
+    seed([layer('t', null), layer('u', null), layer('plain', null)]);
+    testPeer()
+      .collection<{ id: string }>('track_clip')
+      .put(
+        {
+          id: 'c1',
+          name: 'Fly',
+          ownerLayerId: 't',
+          duration: 1,
+          mode: 'override',
+          lanes: {},
+        } as { id: string },
+        SEED
+      );
+    for (const id of ['g1', 'g2'])
+      testPeer()
+        .collection<{ id: string }>('logic')
+        .put(
+          {
+            id,
+            ownerKind: 'compose_layer',
+            ownerId: 'u',
+            name: id,
+            enabled: true,
+            descriptor: {
+              id,
+              label: id,
+              readonly: false,
+              nodes: {},
+              edges: {},
+            },
+          } as { id: string },
+          SEED
+        );
+    useEditorStore.getState().selectComposeLayer(null);
+    useEditorStore.getState().clearSelection('compose_layer');
+    const { container } = renderWithProviders(<ComposeTree />);
+    // Not selected, and marked.
+    const clipBadge = await waitFor(() => {
+      const el = rowOf(container, 't').querySelector('.vs-row-clips-badge');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(clipBadge.title).toBe('1 clip');
+    expect(
+      rowOf(container, 't').querySelector('.vs-row-logic-badge')
+    ).toBeNull();
+    expect(
+      (
+        rowOf(container, 'u').querySelector(
+          '.vs-row-logic-badge'
+        ) as HTMLElement
+      ).title
+    ).toBe('2 logic graphs');
+    expect(rowOf(container, 'plain').querySelector('.sg-badges')).toBeNull();
+
+    // A click selects the row and scrolls Properties to the section.
+    const target = document.createElement('div');
+    target.className = 'compose-layer-logic';
+    const scroll = vi.fn();
+    target.scrollIntoView = scroll;
+    document.body.appendChild(target);
+    fireEvent.click(
+      rowOf(container, 'u').querySelector('.vs-row-logic-badge')!
+    );
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('u');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    target.remove();
+    // Selected, the row spells the counts out instead of the icons.
+    expect(rowOf(container, 'u').querySelector('.sg-badges')).toBeNull();
+    expect(
+      rowOf(container, 'u').querySelector('.vs-layer-logic-link')!.textContent
+    ).toBe('2 logic graphs');
   });
 
   it('puts Delete scene in the scene ⋯ and the viewer link as an icon', () => {

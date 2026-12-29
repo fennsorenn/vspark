@@ -43,6 +43,8 @@
       "rename": "Rename…",
       "bringToFront": "Bring to front",
       "sendToBack": "Send to back",
+      "bringForward": "Bring forward",
+      "sendBackward": "Send backward",
       "lock": "Lock",
       "unlock": "Unlock",
       "lock3d": "Lock 3D",
@@ -106,7 +108,9 @@
     "logicCount_other": "{{count}} logic graphs",
     "openInProperties": "Show in Properties",
     "more": "More",
-    "nameLabel": "Layer name"
+    "nameLabel": "Layer name",
+    "renameHint": "Click to rename (or F2)",
+    "layerMore": "More actions"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",

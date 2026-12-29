@@ -21,18 +21,51 @@ Every item in a scene is a **node**. Common kinds include:
 
 Select a node to edit it in the **Properties** panel on the right.
 
-Each node is one line in the tree. Its buttons show when you point at the
-row, move to it with **Tab**, or select it (also when several are selected):
-the **eye** hides or shows the node, and the **trash** icon deletes it. A
-hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
-number opens the section under the node: its behaviors, camera effects, clips
-and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
-node with none shows the pill only when you point at it or select it. On a
-camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
+To rename a node, click its name in the tree once it is selected, press
+**F2**, or right-click it and choose **Rename…**: the name becomes a field in
+its row. **Enter** keeps the new name, **Esc** the old one. **Name** at the top
+of its Properties does the same.
+
+Each node is one line in the tree. Its buttons show at the end of the row
+when you point at it, move to it with **Tab**, or select it (also when several
+are selected): the **lock** [locks](#lock) the node, the **eye** hides or shows
+it, and **⋯** opens the node's menu, the same one a right-click opens. The menu
+holds everything else, among it **Delete**, **Show behaviors, effects, clips
+and logic** and, on a camera, **Preview effects in viewport** and **Open
+viewer**. A hidden node keeps its crossed eye and a dimmed name.
+
+After the name, the **⚙** pill with a number opens the section under the node:
+its behaviors, camera effects, clips and logic graphs, and **+ Add…**. The
+number counts behaviors and effects; a node with none has no pill (open its
+section from **⋯** instead). On a camera, **✦** stays lit while effect
+preview is on; click it to turn the preview off. A node (or scene) with clips
+or logic graphs shows a small clapperboard (clips) or flow-chart icon (logic)
+after its name: point at it for how many, click it to select the node and open
+the section under it. The selected node spells them out on a line under its
+row instead, for example **1 clip · no logic**; click either to open the
+section.
 
 On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
 holds **Delete scene** (**Remove** for a scene shared with you by someone
 else). Right-click a row for everything else.
+
+## Locking nodes {#lock}
+
+Lock a node so you can't move it by accident: point at its row and click the
+**lock**, tick **Lock node** under its name in Properties, or right-click it
+and choose **Lock**. A locked node keeps a grey lock on its row.
+
+- In a compose **camera view** a locked node can't be clicked or dragged: a
+  click goes to whatever is behind it.
+- In the Stage view it gets no move handles. With several nodes selected, the
+  handles move only the unlocked ones.
+- You can still select it in the tree, drag it in the tree, and change
+  anything in its Properties.
+
+A lock belongs to the node alone: its children are not locked with it.
+Right-click a node with children for **Lock with children** and **Unlock with
+children**, and a scene row for **Lock all nodes** and **Unlock all nodes**.
+Each of these is undone in one step.
 
 ## Hierarchy {#hierarchy}
 
@@ -62,7 +95,7 @@ at the scene's top level.
 ## Attach to a bone {#attach-bone}
 
 A hat on the head, a sword in a hand: attach a node to one of an avatar's
-**bones** and it follows that bone as the avatar moves.
+(or a rigged model's) **bones** and it follows that bone as the avatar moves.
 
 In the scene list, **drag** the node onto the avatar's row and hold it there
 for a moment. A **body map** opens under the row: a figure with a dot for each
@@ -86,11 +119,29 @@ from then on follows the new bone. **Detach** takes it off the bone and puts it
 at the scene's top level, also where it is on screen. Dragging the node onto
 another node or onto the scene detaches it too.
 
-Fingers, eyes, jaw and toes have no dot on the map. Type their name in the
-search (for example *index* or *left eye*) — when you drag, drop the node on
-the hand or head first, then pick the exact bone under **Attached to**.
+**Eyes, jaw and fingers** have their own close-up of the head and of each
+hand. While you drag, hold the node over the head or a hand dot for about a
+second: the map switches to the close-up, and you drop on the exact bone there.
+When choosing by click, use the small **magnifier** next to the head or a hand.
+The **arrow** at the top of a close-up goes back to the whole body — click it,
+or hold a drag over it for a moment. Toes have no dot: type their name in the
+search (for example *toes* or *left eye*).
 
-While the body map is open, the 3D view shows the avatar's skeleton.
+**All bones** under the map lists the model's whole skeleton as it is built,
+with each bone's own name from the model file and, where it is one, the body
+part it stands for. Click a bone to choose it. This also reaches bones that
+have no body part, such as hair, a tail or a sword strap. A bone whose name
+another bone has too is shown greyed out and can't be chosen. The list appears
+once the model is loaded in the 3D view.
+
+Bones also work on **models** (glTF/GLB), not only on VRM avatars. For a
+model with a common rig (Mixamo, Unreal, Blender Rigify, VRoid and similar)
+vspark recognizes the body parts from the bone names and shows the body map.
+If a guess is wrong, pick the right bone under **All bones**. A model whose
+bones don't follow a human body (an animal, a prop with a few bones) gets
+the bone list only, both when you drag and when you choose by click.
+
+While the body map is open, the 3D view shows the model's skeleton.
 
 You can also attach in a **camera view** in Compose, by dropping an object
 onto the body part you want — see [Attach to a bone](topic:compose#attach-bone).

@@ -26,12 +26,11 @@
  * managers).
  */
 import { SignalGraph } from '../signal/engine.js';
-import { NODE_REGISTRY } from '../signal/registry.js';
+import { NODE_REGISTRY, checkNodeOwners } from '../signal/registry.js';
 import { Clock } from '../signal/nodes/clock.js';
 import { getDb } from '../db/index.js';
 import { isProjectActive } from '../projects/activation.js';
 import { toGraphDescriptor } from '@vspark/shared/signal';
-import { logicKindRefusal } from '@vspark/shared/signal';
 import { actionRunnable } from '@vspark/shared/actions';
 import type {
   GraphDescriptor,
@@ -41,7 +40,7 @@ import type {
 import type { LogicOwnerKind } from '@vspark/shared/types';
 
 /** The shared settings node (formerly `behavior_config`): it reads the owner's
- *  settings. Which logic may hold it: `logicKindRefusal` (@vspark/shared). */
+ *  settings. Which logic may hold it: its `owners` metadata. */
 const SETTINGS_KIND = 'settings';
 
 export interface LogicRow {
@@ -230,7 +229,9 @@ export class LogicManager {
       const descriptor = toGraphDescriptor(
         JSON.parse(row.descriptor) as GraphDescriptorDoc
       );
-      validateDescriptor(descriptor, row.owner_kind);
+      // Which nodes an owner may hold is checked on writes only (the mesh
+      // `validate` hook): a graph saved before a kind's owner list left this
+      // owner out still starts, its node running inert.
 
       const nodeStates = parseNodeStateMap(row.node_state);
 
@@ -426,43 +427,19 @@ function parseNodeStateMap(raw: string): Map<string, unknown> {
   }
 }
 
-/**
- * Reject descriptors that reference context nodes the owner kind can't
- * satisfy. behavior_id always needs a behavior context and so is forbidden in
- * every logic; the settings node needs an owner with settings (an Action);
- * scene_entity is allowed in
- * scene-node- and compose-layer-scoped graphs (where the manager auto-feeds its
- * nodeId config and its output type follows the scope), but not in
- * project-scoped graphs, which have no owner entity.
- */
-/** Reject a descriptor a logic graph cannot run.
+/** Reject a descriptor a logic graph cannot run: a node whose kind's
+ *  `owners` metadata leaves this owner out (`checkNodeOwners`; a node the
+ *  previous descriptor already had is kept).
  *
  *  Exported because the mesh `validate` hook applies it to every incoming
  *  write, so a tab-authored graph is checked on the same terms as one PUT over
  *  REST — the check has to live somewhere both paths reach. */
 export function validateDescriptor(
   d: GraphDescriptor,
-  ownerKind: string
+  ownerKind: string,
+  prev?: GraphDescriptor
 ): void {
-  for (const n of d.nodes) {
-    switch (logicKindRefusal(n.kind, ownerKind)) {
-      case 'behavior_context':
-        throw new Error(
-          `Logic cannot use behavior-context node "${n.kind}". ` +
-            `These nodes are only valid inside behavior graphs.`
-        );
-      case 'settings':
-        throw new Error(
-          `The settings node reads its owner's settings, so it is only valid ` +
-            `in Behavior and Action graphs, not '${ownerKind}' logic.`
-        );
-      case 'scene_entity':
-        throw new Error(
-          `scene_entity can only be used in scene-node- or compose-layer-scoped ` +
-            `graphs, not '${ownerKind}'.`
-        );
-    }
-  }
+  checkNodeOwners(d, ownerKind, 'Logic', prev);
 }
 
 // Singleton — mounted by routes/shared.ts.

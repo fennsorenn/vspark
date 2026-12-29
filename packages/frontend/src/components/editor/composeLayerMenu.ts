@@ -11,7 +11,7 @@
  * them, Delete N.
  *
  * The actions themselves are exported too: the tree row's lock, eye and trash
- * buttons and the compose keys (Ctrl+] / Ctrl+[, Ctrl+G / Ctrl+Shift+G, F2)
+ * buttons and the compose keys (Ctrl+↑ / ↓ with or without Shift, Ctrl+G / Ctrl+Shift+G, F2)
  * run the same code.
  */
 import type { TFunction } from 'i18next';
@@ -304,6 +304,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
             kind: 'item',
             label: t('tree.multi.ctxDelete', { count: current.length }),
             shortcut: t('common:shortcuts.delete'),
+            className: 'vs-layer-menu-delete',
             onClick: () => void deleteComposeLayers(current),
             danger: true,
           },
@@ -364,6 +365,22 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
         },
         {
           kind: 'item',
+          label: t('tree.ctx.bringForward'),
+          shortcut: t('common:shortcuts.bringForward'),
+          className: 'vs-layer-menu-forward',
+          disabled: place.atFront,
+          onClick: () => void restackLayer(layer.id, 'forward'),
+        },
+        {
+          kind: 'item',
+          label: t('tree.ctx.sendBackward'),
+          shortcut: t('common:shortcuts.sendBackward'),
+          className: 'vs-layer-menu-backward',
+          disabled: place.atBack,
+          onClick: () => void restackLayer(layer.id, 'backward'),
+        },
+        {
+          kind: 'item',
           label: t('tree.ctx.sendToBack'),
           shortcut: t('common:shortcuts.sendToBack'),
           className: 'vs-layer-menu-back',
@@ -421,6 +438,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
           kind: 'item',
           label: t('tree.ctx.delete'),
           shortcut: t('common:shortcuts.delete'),
+          className: 'vs-layer-menu-delete',
           onClick: () => void deleteComposeLayer(layer.id),
           danger: true,
         }

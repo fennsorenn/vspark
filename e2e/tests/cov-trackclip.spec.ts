@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 
@@ -63,8 +64,7 @@ test('cov-trackclip: the add menu creates a clip and persists it via REST', asyn
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   const addBtn = page.locator('.vs-merged-add').first();
@@ -113,8 +113,7 @@ test('cov-trackclip: vs-clip-row click opens the clip in the timeline editor', a
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // Wait for the clip row to appear in ClipsSection.
@@ -153,8 +152,7 @@ test('cov-trackclip: vs-clip-name renames the clip and persists via REST', async
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // Click the clip row to open it in the timeline editor.
@@ -208,8 +206,7 @@ test('cov-trackclip: vs-clip-duration and vs-clip-blend controls are exercised',
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   const clipRow = page.locator('.vs-clip-row').first();
@@ -267,8 +264,7 @@ test('cov-trackclip: vs-clip-loop toggles loop and persists via REST', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   const clipRow = page.locator('.vs-clip-row').first();
@@ -321,8 +317,7 @@ test('cov-trackclip: vs-clip-play button is reachable', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   const clipRow = page.locator('.vs-clip-row').first();
@@ -368,8 +363,7 @@ test('cov-trackclip: vs-clip-add-lane opens lane picker', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   const clipRow = page.locator('.vs-clip-row').first();

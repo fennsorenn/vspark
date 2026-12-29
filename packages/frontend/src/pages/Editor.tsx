@@ -51,6 +51,7 @@ import { NodePalette } from '../components/editor/signal/NodePalette';
 import { ActionKindDrawer } from '../components/editor/actions/ActionKindDrawer';
 import { ComposeView } from '../components/editor/ComposeView';
 import { startLayerRename } from '../components/editor/composeLayerMenu';
+import { startNodeRename } from '../components/editor/nodeRename';
 import { HelpWindow } from '../help/HelpWindow';
 import { AssistantWindow } from '../components/editor/AssistantWindow';
 import { AttachOverlay } from '../components/editor/AttachOverlay';
@@ -192,7 +193,8 @@ export function Editor() {
       }
 
       // F2 renames, in its row, the open logic graph (Logic tab), the
-      // selected scene (Stage tab) or the selected layer (Compose tab).
+      // selected scene or node (Stage tab) or the selected layer (Compose
+      // tab).
       if (
         e.key === 'F2' &&
         !e.ctrlKey &&
@@ -206,6 +208,14 @@ export function Editor() {
         } else if (state.leftTab === 'scene' && state.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));
+        } else if (
+          state.leftTab === 'scene' &&
+          state.selectedNodeId &&
+          (state.selections.scene_node?.ids.length ?? 0) <= 1
+        ) {
+          // The selected node, in its stage tree row.
+          e.preventDefault();
+          startNodeRename(state.selectedNodeId);
         } else if (
           state.leftTab === 'compose' &&
           state.selectedComposeLayerId &&

@@ -7,6 +7,28 @@ import { getDb } from '../src/db/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import { NormalizedPose, Quaternion } from '@vspark/shared/signal';
 import { poseInterceptorRegistry } from '../src/signal/pose_interceptor_registry.js';
+import { SignalNode } from '@vspark/shared/signal';
+import { Node } from '@vspark/shared/node';
+import {
+  registerNodeKinds,
+  unregisterNodeKinds,
+} from '../src/signal/registry.js';
+
+// One plugin kind, registered with or without an owner list, to change a
+// kind's `owners` under a graph that already holds it.
+@SignalNode({ label: 'Owner probe', tags: ['demo'], color: '#333333' })
+class OpenProbe extends Node {
+  static readonly kind = 'owner_probe';
+}
+@SignalNode({
+  label: 'Owner probe',
+  tags: ['demo'],
+  color: '#333333',
+  owners: ['behavior'],
+})
+class BehaviorOnlyProbe extends Node {
+  static readonly kind = 'owner_probe';
+}
 
 /**
  * `logic` as a synced document.
@@ -208,6 +230,96 @@ describe('logic collection', () => {
         }
       ).descriptor
     ).toMatchObject({ nodes: {}, edges: {} });
+  });
+
+  // ── which owners a node kind may sit in (its `owners` metadata) ─────────
+
+  const graphOwnedBy = (id: string, ownerKind: string, ownerId: string) =>
+    getMeshCollection('logic')!.set(id, '', {
+      id,
+      ownerKind,
+      ownerId,
+      name: 'G',
+      enabled: true,
+      descriptor: { id, label: 'G', readonly: false, nodes: {}, edges: {} },
+    }).ack;
+  const addNode = (graphId: string, id: string, kind: string) =>
+    getMeshCollection('logic')!.set(graphId, `descriptor.nodes.${id}`, {
+      id,
+      kind,
+      position: { x: 0, y: 0 },
+    }).ack;
+
+  it.each([
+    ['project', 'behavior_id', false],
+    ['action', 'behavior_id', false],
+    ['project', 'component_trigger', false],
+    ['scene_node', 'component_trigger', false],
+    ['action', 'component_trigger', false],
+    ['project', 'settings', false],
+    ['action', 'settings', true],
+    ['compose_layer', 'scene_entity', true],
+    ['scene_node', 'settings', false],
+    ['project', 'scene_entity', false],
+    ['scene_node', 'scene_entity', true],
+    ['project', 'mediapipe_source', false],
+    ['project', 'clock', true],
+  ])('%s logic holding %s: allowed = %s', async (owner, kind, allowed) => {
+    const ownerId = owner === 'project' ? projectId : nodeId;
+    expect((await graphOwnedBy('g', owner, ownerId)).status).not.toBe(
+      'rejected'
+    );
+    const out = await addNode('g', 'n', kind);
+    expect(out.status === 'rejected').toBe(!allowed);
+  });
+
+  it('names the kind and the owners it may sit in when refusing', async () => {
+    await request(app)
+      .post(`/api/projects/${projectId}/logic`)
+      .send({ id: 'g1', name: 'G' });
+    const res = await request(app)
+      .put('/api/logic/g1')
+      .send({
+        descriptor: {
+          id: 'g1',
+          label: 'G',
+          readonly: false,
+          nodes: { t: { id: 't', kind: 'component_trigger' } },
+          edges: {},
+        },
+      });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toMatch(
+      /Behavior Trigger.*component_trigger.*only works in behavior graphs, not 'project'/
+    );
+  });
+
+  it('keeps a node its kind no longer allows here; still refuses adding one', async () => {
+    registerNodeKinds('owner', [OpenProbe]);
+    try {
+      await graphOwnedBy('g', 'project', projectId);
+      expect((await addNode('g', 'p', 'owner_probe')).status).not.toBe(
+        'rejected'
+      );
+      // The kind's owner list now leaves project logic out …
+      unregisterNodeKinds('owner');
+      registerNodeKinds('owner', [BehaviorOnlyProbe]);
+      // … the graph stays editable, the node it already had kept …
+      expect((await addNode('g', 'c', 'clock')).status).not.toBe('rejected');
+      expect(
+        Object.keys(
+          (
+            getMeshCollection('logic')!.get('g') as {
+              descriptor: { nodes: Record<string, unknown> };
+            }
+          ).descriptor.nodes
+        ).sort()
+      ).toEqual(['c', 'p']);
+      // … but a new one is refused.
+      expect((await addNode('g', 'p2', 'owner_probe')).status).toBe('rejected');
+    } finally {
+      unregisterNodeKinds('owner');
+    }
   });
 
   it('reads back a descriptor stored in the pre-keying list form', async () => {

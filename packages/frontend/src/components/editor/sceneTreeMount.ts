@@ -6,7 +6,7 @@
  * groups, avatars, remote objects and model-like kinds do; the kinds in
  * {@link CHILDLESS_KINDS} render no children, and the {@link FLAT_MOUNTED_KINDS}
  * are mounted flat at the top level (their children aren't nested under them).
- * Bone-attached children are rendered only under avatars. A node whose parent
+ * Bone-attached children are rendered only under avatars and models. A node whose parent
  * chain hits one of those, or a parent missing from the canvas' node set, isn't
  * mounted by the tree.
  */
@@ -21,6 +21,12 @@ export const CHILDLESS_KINDS: ReadonlySet<string> = new Set([
   'godray_caster',
   'scene_instance',
   'scene',
+]);
+
+/** Kinds whose bone-attached children the tree renders (BoneAttacher). */
+export const BONE_PARENT_KINDS: ReadonlySet<string> = new Set([
+  'avatar',
+  'model',
 ]);
 
 /** Kinds SceneNodes mounts flat at the top level (renderNodeElement returns
@@ -74,7 +80,7 @@ export function isMountedInTree(
     if (!parent) return false;
     if (CHILDLESS_KINDS.has(parent.kind) || FLAT_MOUNTED_KINDS.has(parent.kind))
       return false;
-    if (cur.boneAttachment && parent.kind !== 'avatar') return false;
+    if (cur.boneAttachment && !BONE_PARENT_KINDS.has(parent.kind)) return false;
     cur = parent;
   }
   return false;

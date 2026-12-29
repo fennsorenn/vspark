@@ -15,7 +15,7 @@ export interface SceneEntityConfig {
     'Outputs the id of the entity this graph is scoped to — a scene node or a compose layer. Wire into target/scope inputs.',
   tags: ["utility"],
   color: '#2a2a4a',
-  internal: true,
+  owners: ['scene_node', 'compose_layer', 'behavior'],
 })
 export class SceneEntity extends Node {
   static readonly kind = 'scene_entity';

@@ -47,4 +47,11 @@ describe('dropZoneFromEvent', () => {
   test('degenerate zero-height row falls back to the inside band', () => {
     expect(dropZoneFromEvent(evAt(0, 0))).toBe<DropZone>('inside');
   });
+
+  test('an expanded row with children has no after zone: the bottom nests', () => {
+    expect(dropZoneFromEvent(evAt(10), true, true)).toBe<DropZone>('before');
+    expect(dropZoneFromEvent(evAt(50), true, true)).toBe<DropZone>('inside');
+    expect(dropZoneFromEvent(evAt(73), true, true)).toBe<DropZone>('inside');
+    expect(dropZoneFromEvent(evAt(99), true, true)).toBe<DropZone>('inside');
+  });
 });

@@ -177,6 +177,11 @@ export interface SceneNodeProperties {
    *  `poseSource` ("partial tracking", migration 044). See
    *  `@vspark/shared/trackingMix`. Applies to VRM avatar nodes. */
   trackingMix?: TrackingMix;
+  /** Locked (any node kind): it can't be picked or dragged in a compose
+   *  camera view and gets no transform gizmo in the Stage viewport; it can
+   *  still be selected in the tree and edited in Properties. Mirrors the
+   *  compose layer lock (`config.locked`). Default false. */
+  locked?: boolean;
 }
 
 /** One source's weights in a Tracking Mix. Key = VRM bone / blendshape name,
@@ -216,7 +221,10 @@ export interface StageObject {
   projectId: string;
   rootSceneNodeId: string;
   parentId: string | null;
-  boneAttachment: string | null; // VRM bone name if this node is pinned to a bone on its parent
+  /** The bone of its parent (an avatar or a rigged model) this node is
+   *  pinned to: a VRM humanoid bone name (`leftHand`), or `raw:<name>` for a
+   *  bone by the rig's own name (frontend rig/humanoidRigMap.ts). */
+  boneAttachment: string | null;
   name: string;
   kind: NodeKind;
   filePath: string | null; // local path to asset file

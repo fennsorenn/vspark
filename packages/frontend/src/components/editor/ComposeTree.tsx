@@ -1,7 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
-import { useDeleteElement } from '../../hooks/useDeleteElement';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,9 +20,11 @@ import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { MenuButton } from '../MenuButton';
-import { useLogicRecords, useTrackClips } from '../../mesh/hooks';
+import { useOwnedCounts, type OwnedCounts } from '../../mesh/hooks';
 import './sceneGraph.css';
 import { scrollToLayerSection } from './composeLayerSections';
+import { OwnedBadges, OwnedLinks } from './OwnedBadges';
+import { LockIcon } from './LockIcon';
 import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
@@ -39,7 +40,12 @@ import {
   takesFrameLook,
 } from './elementFrame';
 import { looksNow, useLooks } from '../../mesh/looks';
-import { ExternalLink, Frame as FrameIcon, Trash2 } from 'lucide-react';
+import {
+  ExternalLink,
+  Frame as FrameIcon,
+  MoreHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt, useConfirm } from '../DialogProvider';
@@ -51,6 +57,7 @@ import {
   useComposeLayerMenu,
 } from './composeLayerMenu';
 import { ComposeLayerRowName } from './RowNames';
+import { renameKey, useRenaming } from '../../store/renameStore';
 import {
   composeLayersNow,
   useComposeLayers,
@@ -63,29 +70,6 @@ import { useFold, useFoldSet } from '../../lib/folds';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
-function LockIcon({ locked, size = 12 }: { locked: boolean; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      {locked ? (
-        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-      ) : (
-        <path d="M8 11V7a4 4 0 0 1 7.8-1.3" />
-      )}
-    </svg>
-  );
-}
-
 function EyeIcon({ hidden, size = 13 }: { hidden: boolean; size?: number }) {
   return (
     <svg
@@ -297,67 +281,6 @@ function visualOrder(
   return out;
 }
 
-// ---- Clips and logic links on the selected row ------------------------------
-
-/** "1 clip · no logic" on its own line under the selected row's kind line:
- *  each a link that scrolls Properties to the layer's Clips or Logic section
- *  (TREE-15). The line wraps instead of clipping, so both links stay visible
- *  and clickable in the narrow (240px) dock — the kind line above it
- *  ellipsizes and would hide them. */
-function LayerLinks({ layerId }: { layerId: string }) {
-  const { t } = useTranslation('compose');
-  const clips = useTrackClips().filter((c) => c.ownerLayerId === layerId);
-  const logic = Object.values(useLogicRecords()).filter(
-    (g) => g.ownerKind === 'compose_layer' && g.ownerId === layerId
-  );
-  const link = (
-    className: string,
-    label: string,
-    section: 'clips' | 'logic'
-  ) => (
-    <button
-      type="button"
-      className={`${className} cl-link`}
-      title={t('tree.openInProperties')}
-      onClick={(e) => {
-        e.stopPropagation();
-        scrollToLayerSection(section);
-      }}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <span
-      className="cl-links-line"
-      style={{
-        // One line; what doesn't fit is cut off (the links are also in
-        // Properties).
-        display: 'flex',
-        flexWrap: 'nowrap',
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
-        alignItems: 'baseline',
-        columnGap: 4,
-        fontSize: 11,
-        color: '#b8cdea',
-      }}
-    >
-      {link(
-        'vs-layer-clips-link',
-        t('tree.clipCount', { count: clips.length }),
-        'clips'
-      )}
-      <span aria-hidden="true">·</span>
-      {link(
-        'vs-layer-logic-link',
-        t('tree.logicCount', { count: logic.length }),
-        'logic'
-      )}
-    </span>
-  );
-}
-
 // ---- Layer row (recursive for parentId nesting) -----------------------------
 
 function LayerRow({
@@ -367,6 +290,7 @@ function LayerRow({
   order,
   folded,
   setFolded,
+  owned,
 }: {
   layer: ComposeLayerRecord;
   layersByParent: Map<string | null, ComposeLayerRecord[]>;
@@ -376,6 +300,9 @@ function LayerRow({
   /** Layers whose children are folded away. */
   folded: ReadonlySet<string>;
   setFolded: (id: string, folded: boolean) => void;
+  /** Clip and logic counts per layer, for the row icons (one map per
+   *  compose scene, not a subscription per row). */
+  owned: ReadonlyMap<string, OwnedCounts>;
 }) {
   const { t } = useTranslation('compose');
   const { t: tk } = useTranslation('kinds');
@@ -403,7 +330,6 @@ function LayerRow({
   const selected = primary || sel.isSelected(layer.id);
   /** Several layers selected, this one among them: actions cover them all. */
   const many = selected && sel.ids.length > 1;
-  const { deleteComposeLayer } = useDeleteElement();
   const children = layersByParent.get(layer.id) ?? [];
   // Every layer in this compose scene (flattened from the parent buckets) —
   // used for the cycle guard when re-parenting via drag.
@@ -445,13 +371,15 @@ function LayerRow({
     setCtxMenu({ x: e.clientX, y: e.clientY });
   };
 
+  const renaming = useRenaming(renameKey.layer(layer.id));
   const locked = layer.config.locked === true;
   const locked3d = layer.config.locked3d === true;
 
   return (
     <div>
       <div
-        draggable
+        // Not while its name is a field: a drag there selects text.
+        draggable={!renaming}
         onContextMenu={handleContextMenu}
         onDragStart={(e) => {
           e.stopPropagation();
@@ -484,7 +412,9 @@ function LayerRow({
             isCreate || e.ctrlKey || e.metaKey ? 'copy' : 'move';
           // Top/bottom edge → place as sibling (before/after); middle → nest
           // as a child of this layer. Consistent with the stage tree.
-          setDropPos(dropZoneFromEvent(e));
+          setDropPos(
+            dropZoneFromEvent(e, true, children.length > 0 && !isFolded)
+          );
         }}
         onDragLeave={() => setDropPos(null)}
         onDrop={(e) => {
@@ -493,7 +423,11 @@ function LayerRow({
           // Read the zone from the drop itself: the hover state can already be
           // cleared by a dragleave from a child element of the row, which made
           // some drops silently do nothing.
-          const zone = dropZoneFromEvent(e);
+          const zone = dropZoneFromEvent(
+            e,
+            true,
+            children.length > 0 && !isFolded
+          );
           const copy = e.ctrlKey || e.metaKey;
           setDropPos(null);
 
@@ -692,17 +626,42 @@ function LayerRow({
             lineHeight: 1.3,
           }}
         >
-          <ComposeLayerRowName
-            id={layer.id}
-            name={layer.name}
-            className="vs-layer-name-label"
+          {/* The name, then (unless the row is the selected one, which
+              spells them out below) its clip and logic icons. */}
+          <span
             style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              opacity: layer.visible ? 1 : 0.5,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              minWidth: 0,
             }}
-          />
+          >
+            <ComposeLayerRowName
+              id={layer.id}
+              name={layer.name}
+              open={primary && !many}
+              className="vs-layer-name-label"
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                opacity: layer.visible ? 1 : 0.5,
+              }}
+            />
+            {!(primary && !many) && (
+              <OwnedBadges
+                counts={owned.get(layer.id)}
+                onOpen={(section) => {
+                  useEditorStore
+                    .getState()
+                    .select('compose_layer', layer.id, 'replace');
+                  selectNode(null);
+                  scrollToLayerSection(section);
+                }}
+              />
+            )}
+          </span>
           <span
             className="cl-kind-line"
             style={{
@@ -715,7 +674,16 @@ function LayerRow({
           >
             {kindLine}
           </span>
-          {primary && !many && <LayerLinks layerId={layer.id} />}
+          {/* The selected row spells out its clips and logic as links
+              that scroll Properties to the layer's sections (TREE-15). */}
+          {primary && !many && (
+            <OwnedLinks
+              counts={owned.get(layer.id)}
+              onOpen={scrollToLayerSection}
+              classPrefix="vs-layer"
+              title={t('tree.openInProperties')}
+            />
+          )}
         </span>
         {frame && (
           <span
@@ -762,11 +730,14 @@ function LayerRow({
             3D
           </button>
         )}
-        {/* Lock, eye and trash show on hover, focus or selection
+        {/* Lock, eye and ⋯ show on hover, focus or selection
             (sceneGraph.css). When idle, a locked layer keeps a grey lock
             and a hidden layer its red crossed eye (decision 5); the others
             take no room, and the group floats over the row's end while
-            shown, so the name keeps its width. */}
+            shown, so the name keeps its width. Only these three float, so
+            the bar stays short; everything else is in the ⋯ menu (the row's
+            right-click menu). */}
+        <span className="sg-bar-room" aria-hidden="true" />
         <span className="sg-actions">
           <button
             className={`vs-layer-lock sg-ib sg-reveal${
@@ -802,15 +773,18 @@ function LayerRow({
             <EyeIcon hidden={!layer.visible} size={14} />
           </button>
           <button
-            className="vs-layer-delete sg-ib sg-reveal"
-            title={t('tree.deleteLayerTitle')}
-            aria-label={t('tree.deleteLayerTitle')}
+            className="vs-layer-more sg-ib sg-reveal"
+            title={t('tree.layerMore')}
+            aria-label={t('tree.layerMore')}
+            aria-haspopup="menu"
             onClick={(e) => {
               e.stopPropagation();
-              void deleteComposeLayer(layer.id);
+              sel.ensureSelected(layer.id);
+              const r = e.currentTarget.getBoundingClientRect();
+              setCtxMenu({ x: r.left, y: r.bottom });
             }}
           >
-            <Trash2 size={14} />
+            <MoreHorizontal size={14} />
           </button>
         </span>
       </div>
@@ -827,6 +801,7 @@ function LayerRow({
               order={order}
               folded={folded}
               setFolded={setFolded}
+              owned={owned}
             />
           ))}
       {ctxMenu && (
@@ -865,6 +840,7 @@ function ComposeSceneRoot({
     setOpen((o) => !(typeof next === 'function' ? next(!o) : next));
   // Folded layers, remembered per project (lib/folds.ts); groups start open.
   const [folded, setFoldedSet] = useFoldSet(composeLayerFoldSet(projectId));
+  const owned = useOwnedCounts('compose_layer');
   const setFolded = (id: string, fold: boolean) =>
     setFoldedSet((s) => {
       const n = new Set(s);
@@ -1230,6 +1206,7 @@ function ComposeSceneRoot({
               order={order}
               folded={folded}
               setFolded={setFolded}
+              owned={owned}
             />
           ))
         ))}

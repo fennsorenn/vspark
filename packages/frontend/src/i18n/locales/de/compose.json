@@ -43,6 +43,8 @@
       "rename": "Umbenennen…",
       "bringToFront": "In den Vordergrund",
       "sendToBack": "In den Hintergrund",
+      "bringForward": "Eine Ebene nach vorne",
+      "sendBackward": "Eine Ebene nach hinten",
       "lock": "Sperren",
       "unlock": "Entsperren",
       "lock3d": "3D sperren",
@@ -106,7 +108,9 @@
     "logicCount_other": "{{count}} Logikgraphen",
     "openInProperties": "In den Eigenschaften zeigen",
     "more": "Mehr",
-    "nameLabel": "Name der Ebene"
+    "nameLabel": "Name der Ebene",
+    "renameHint": "Zum Umbenennen klicken (oder F2)",
+    "layerMore": "Weitere Aktionen"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",

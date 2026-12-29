@@ -181,6 +181,8 @@ With no peer able to author (offline authority), `previewLayerFields` still writ
 
 ## Tree drag-and-drop (reparent + reorder)
 
+> **WIP** (branch `feature/tree-fixes`, not merged): no "after" drop zone on an expanded group with children; front / back hotkeys move to Ctrl+Shift+↑/↓ and Ctrl+↑/↓ — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+
 `ComposeTree` supports dragging a layer row onto another to reparent and reorder.
 Drop classification is shared with the stage tree via `dropZoneFromEvent` /
 `DropZone` in [components/editor/dnd.ts](../../packages/frontend/src/components/editor/dnd.ts)
@@ -290,6 +292,8 @@ All three gestures apply to the Zustand store during the drag for instant local 
 **Open question (to the user, not decided):** Shift while dragging a 3D object inside a camera-view layer turns on bone attach mode (`#attach-bone`), while Shift while dragging a layer now constrains the gesture. Whether Shift should keep both meanings is unresolved.
 
 ## Layer QOL
+
+> **WIP** (branch `bugfix/compose-model-outline`, not merged): the selected 3D model in compose camera views gets a silhouette outline instead of the box glow — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 Editor-only quality-of-life polish in `ComposeLayerStack` / `ComposeLayerProperties` / `ComposeSelectionOverlay`:
 
@@ -545,6 +549,18 @@ state)`; in the editor a selected layer is floored at `SELECTED_MIN_OPACITY`
 - [components/editor/ComposeLayerProperties.tsx](../../packages/frontend/src/components/editor/ComposeLayerProperties.tsx) — right-panel properties (name, x/y, anchor grid, w/h, rotation, visibility, opacity, "Clip contents to bounds" toggle `vs-layer-clip`, kind-specific asset/url, and the **Stack order** buttons — see [Ordering](#ordering)). Wired into `PropertiesPanel` ahead of the effect/scene branches. Also exports **`ComposeSceneProperties`** (compose-scene resolution + preview background — see "Compose-scene settings panel").
 
 See also [frontend.md](frontend.md) for general editor structure and store conventions.
+
+## Selected 3D model in camera views (B24 / COMP-13)
+
+In the editor, a `camera_view` layer marks the primary selected scene node (`selectedNodeId`) inside its camera picture. Code: [components/editor/composeModelGlow.tsx](../../packages/frontend/src/components/editor/composeModelGlow.tsx), mounted by `CameraCanvas`.
+
+**Decided** (user, 2026-12-29): the selected model is outlined along its silhouette, with postprocessing's `OutlineEffect` in the camera's own effect composer. This replaces plan decision 40's option (c), a glow behind the model's 2D bounding box, because that glow lit up the camera background rather than the model.
+
+- **Outline.** `ModelOutline` creates the `OutlineEffect` and each frame hands the primary selected node's visible meshes to `effect.selection`, writing only when that set changes. `CameraCanvas` passes `<ModelOutline />` as a child of `<CameraEffects>`, which renders its children inside its `EffectComposer` after `ToneMapping` (see [camera-effects.md](camera-effects.md)). It is mounted only when `selectionGlow` is set, which is the editor; viewers and output windows never get it. Current settings (implementation choices, not decisions): warm visible edge `0xf5a524`, dimmer hidden (x-ray) edge `0x7a5212` where scenery covers the model, blur on with `KernelSize.SMALL`, `edgeStrength` 4, `SCREEN` blend.
+- **Name tag.** `ModelGlowTracker` positions `ModelGlowTag` at the projected top of the model's box (`projectedRect` over `visibleMeshBox`), or just inside the top edge when there is no room above. The tracker now only positions the tag; the earlier gradient glow and box ring are gone.
+- No new dependency: `postprocessing` and `@react-three/postprocessing` were already dependencies (decision 40 said option (a) would need one, which was wrong).
+- Only the primary selected node is outlined, not a multi-selection of 3D nodes. A skinned mesh's box (used for the tag only) is measured once, at its first pose, and does not follow animation.
+- Help: `compose.md#camera-view-editing` (en/de).
 
 ## Cross-References
 

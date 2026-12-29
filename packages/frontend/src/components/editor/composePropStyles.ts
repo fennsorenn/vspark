@@ -39,6 +39,9 @@ export const sectionHeader: CSSProperties = {
   marginTop: 16,
 };
 
+/** A VectorRow in place of a section header keeps the section's spacing. */
+export const vectorGap: CSSProperties = { marginTop: 16 };
+
 export const row: CSSProperties = {
   display: 'flex',
   alignItems: 'center',

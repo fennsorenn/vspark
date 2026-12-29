@@ -24,6 +24,9 @@ pnpm format           # Prettier format all packages
 # Testing (three tiers — see dev-notes/modules/testing.md for full details)
 pnpm test              # Vitest unit + API (all packages, fast ~30s)
 pnpm --filter @vspark/e2e e2e   # Playwright functional e2e (boots real stack ~2m)
+pnpm --filter @vspark/e2e e2e:affected [ref]   # only the specs whose area the diff vs ref (default origin/dev) touches
+pnpm --filter @vspark/e2e e2e:area <name...>   # one or more areas (pnpm --filter @vspark/e2e e2e:areas lists them)
+pnpm --filter @vspark/e2e e2e:areas-check      # every spec must be in an area of e2e/areas.json
 
 # Coverage
 pnpm --filter @vspark/shared    test:coverage   # 98%+ (hard gate)

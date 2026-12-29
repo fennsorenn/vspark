@@ -87,19 +87,20 @@ Arten:
   Spielaufnahme hinter dem Overlay (siehe [Ausschnitte](#cutouts) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
-rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
-Namen oder wähle **Umbenennen…** in ihrem Rechtsklick-Menü (oder drücke **F2**,
-während die Ebene ausgewählt ist): Der Name wird direkt in ihrer Zeile zu einem
-Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
+rechts zu bearbeiten. Zum Umbenennen klicke im Baum auf ihren Namen, wenn sie
+ausgewählt ist, wähle **Umbenennen…** in ihrem Rechtsklick-Menü oder drücke
+**F2**, während die Ebene ausgewählt ist: Der Name wird direkt in ihrer Zeile zu
+einem Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
 behält den alten.
 
 Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
 Kameraansicht mit ihrer Kamera, bei einer eingebundenen Szene mit deren Namen,
 bei einer Gruppe mit der Zahl der Ebenen darin. Die Schaltflächen Schloss,
-Auge und **Papierkorb** erscheinen, wenn du auf die Zeile zeigst, sie mit
-**Tab** erreichst oder sie auswählst (auch bei mehreren ausgewählten): Das
-Schloss verhindert, dass die Ebene in der Vorschau verschoben wird, das Auge
-blendet sie aus oder ein, der Papierkorb löscht sie. Eine gesperrte Ebene
+Auge und **⋯** erscheinen, wenn du auf die Zeile zeigst, sie mit **Tab**
+erreichst oder sie auswählst (auch bei mehreren ausgewählten): Das Schloss
+verhindert, dass die Ebene in der Vorschau verschoben wird, das Auge blendet
+sie aus oder ein, und **⋯** öffnet das [Ebenenmenü](#layer-menu), dasselbe
+wie per Rechtsklick, mit **Löschen** und allem Weiteren. Eine gesperrte Ebene
 behält ein graues Schloss, eine ausgeblendete ihr rotes durchgestrichenes Auge
 und einen abgedunkelten Namen. Bei einer Kameraansicht bleibt das
 **3D**-Schloss sichtbar: golden, solange sich 3D-Objekte darin nicht anklicken
@@ -111,7 +112,11 @@ ziehst, klappt sie auf.
 Die ausgewählte Zeile zeigt außerdem zum Beispiel **1 Clip · keine Logik**:
 Ein Klick darauf springt zum Abschnitt **Clips** oder **Logik** unten in den
 Eigenschaften der Ebene, wo du ihre Clips und Logikgraphen hinzufügst,
-einfügst und öffnest.
+einfügst und öffnest. Jede andere Ebene mit Clips oder Logikgraphen zeigt
+stattdessen hinter ihrem Namen eine kleine Filmklappe (Clips) oder ein
+Ablaufdiagramm-Symbol (Logik): Zeig darauf, um zu sehen, wie viele es
+sind, und klick darauf, um die Ebene auszuwählen und zu diesem Abschnitt zu
+springen.
 
 Eine ausgeblendete Ebene lässt sich in der Vorschau nicht anklicken, ebenso wenig
 eine Ebene in einer ausgeblendeten Gruppe oder einer ausgeblendeten eingebetteten
@@ -142,9 +147,10 @@ Stelle der Leinwand öffnet sich nichts.
 - **Ebene kopieren**, **Ebene duplizieren**, **Ebene als Kind einfügen** (wenn
   eine Ebene kopiert ist), **Logik hier einfügen** (wenn Logik kopiert ist) und
   **Widget auflösen** (bei einem Widget).
-- **In den Vordergrund** (**Strg++**) und **In den Hintergrund** (**Strg+Ü**)
-  setzen die Ebene an den Anfang bzw. das Ende ihrer Ebene (siehe
-  [Reihenfolge der Ebenen](#ordering)).
+- **In den Vordergrund** (**Strg+Umschalt+↑**) und **In den Hintergrund**
+  (**Strg+Umschalt+↓**) setzen die Ebene an den Anfang bzw. das Ende ihrer
+  Ebene, **Eine Ebene nach vorne** (**Strg+↑**) und **Eine Ebene nach hinten**
+  (**Strg+↓**) um einen Schritt (siehe [Reihenfolge der Ebenen](#ordering)).
 - **Auswahl gruppieren** (**Strg+G**) legt die Ebene in eine neue Gruppe, und
   bei einer Gruppe holt **Gruppierung aufheben** (**Strg+Umschalt+G**) ihre
   Ebenen wieder heraus (siehe [Ebenen gruppieren](#group)).
@@ -272,11 +278,10 @@ Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens ei
 Die Schaltflächen unter **Stapelreihenfolge** in den Eigenschaften einer Ebene
 tun dasselbe ohne Ziehen: **Ganz vorne** und **Ganz hinten** setzen sie an den
 Anfang bzw. das Ende ihrer Ebene, **Nach vorne** und **Nach hinten** um einen
-Schritt. **In den Vordergrund** und **In den Hintergrund** im
-[Ebenenmenü](#layer-menu) tun dasselbe wie Ganz vorne und Ganz hinten, ebenso
-**Strg++** und **Strg+Ü** (**⌘** auf dem Mac), wenn eine Ebene ausgewählt ist.
-Diese Tasten richten sich nach der Lage der Taste, nicht nach dem Zeichen, das
-sie tippt: Auf einer US-Tastatur sind es **Strg+]** und **Strg+[**.
+Schritt. Das [Ebenenmenü](#layer-menu) hat dieselben vier Schritte, ebenso die
+Tasten, wenn eine Ebene ausgewählt ist (**⌘** statt **Strg** auf dem Mac):
+**Strg+Umschalt+↑** und **Strg+Umschalt+↓** für Ganz vorne und Ganz hinten,
+**Strg+↑** und **Strg+↓** für Nach vorne und Nach hinten.
 
 Die 3D-Szene ist kein fester Hintergrund: Sie kommt über eine
 **Kameraansicht**-Ebene in die Ausgabe, die sich wie jede andere Ebene
@@ -336,9 +341,9 @@ anfassen musst.
   beim Drehen in 15°-Schritten zu drehen.
 - **Esc** während des Ziehens, Skalierens oder Drehens bricht ab: Die Ebene
   kehrt an ihren Platz zurück.
-- **Strg++** setzt die ausgewählte Ebene nach ganz vorne in ihrer Ebene,
-  **Strg+Ü** nach ganz hinten (auf einer US-Tastatur **Strg+]** und
-  **Strg+[**).
+- **Strg+Umschalt+↑** setzt die ausgewählte Ebene nach ganz vorne in ihrer
+  Ebene, **Strg+Umschalt+↓** nach ganz hinten; **Strg+↑** und **Strg+↓**
+  setzen sie einen Schritt nach vorne oder hinten.
 - **Strg+G** gruppiert die ausgewählten Ebenen, **Strg+Umschalt+G** hebt die
   Gruppierung der ausgewählten Gruppen auf (siehe [Ebenen gruppieren](#group)).
 - **F2** benennt die ausgewählte Ebene in ihrer Zeile um.
@@ -359,13 +364,22 @@ das Ganze rückgängig.
 
 Klicke ein in einer **Kameraansicht**-Ebene gezeigtes 3D-Objekt an, um es
 auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu
-verlassen. Das ausgewählte Modell bekommt ein warmes oranges Leuchten hinter
-sich, einen dünnen orangen Rahmen und darüber ein kleines Schild, zum Beispiel
-**Avatar · 3D in Kameraansicht**, egal wie du es ausgewählt hast (auf der
-Leinwand, im Bühnen-Baum oder anderswo). Feste 3D-Kulissen um das Modell, etwa
-ein Raum oder ein Boden dahinter, können das Leuchten verdecken; Rahmen und
-Schild bleiben sichtbar. Das alles gibt es nur im Editor; deine Zuschauer und
-OBS sehen es nie.
+verlassen. Das ausgewählte Modell bekommt einen warmen orangen Umriss, der seiner Form
+folgt, und darüber ein kleines Schild, zum Beispiel **Avatar · 3D in
+Kameraansicht**, egal wie du es ausgewählt hast (auf der Leinwand, im
+Bühnen-Baum oder anderswo). Verdeckt etwas vor dem Modell einen Teil davon,
+zeigt sich der Umriss dort schwächer, damit du trotzdem siehst, wo das Modell
+steht. Umriss und Schild gibt es nur im Editor; deine Zuschauer und OBS sehen
+sie nie.
+
+Solange ein 3D-Objekt ausgewählt ist (und keine Ebene), zeigt das
+Eigenschaften-Panel rechts seine Einstellungen, genau wie im Bühnen-Tab.
+
+Ein [gesperrtes](topic:scene#lock) 3D-Objekt lässt sich hier nicht anklicken,
+ziehen oder per Mausrad bewegen: Ein Klick trifft, was dahinter liegt. Sperre
+und entsperre es im Bühnen-Baum oder in seinen Eigenschaften. Um alle
+3D-Objekte einer Kameraansicht festzuhalten, nimm stattdessen das
+**3D**-Schloss der Kameraansicht-Ebene.
 
 - **Ziehen** — bewegt es auf der zur Kamera zeigenden Ebene.
 - **Strg + Ziehen** — dreht es um seine eigenen Achsen: nach links/rechts ziehen

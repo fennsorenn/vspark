@@ -2,6 +2,8 @@
  * The compose layer menu (B10): a right-click on the preview canvas opens the
  * same menu as the layer's tree row. Exercises vs-layer-menu-rename,
  * vs-layer-name-input, vs-layer-menu-front, vs-layer-menu-back,
+ * vs-layer-menu-forward, vs-layer-menu-backward (and their Ctrl(+Shift)+↑/↓
+ * keys),
  * vs-layer-menu-lock, vs-layer-menu-lock3d and vs-layer-menu-hide, from the
  * canvas and from the tree, for one layer and for a multi-selection. B24
  * adds vs-layer-menu-group and vs-layer-menu-ungroup, and their keys Ctrl+G
@@ -123,6 +125,31 @@ test('cov-compose-layer-menu: canvas and tree layer menu entries', async ({
       return l.Alpha!.orderKey < l.Bravo!.orderKey;
     })
     .toBe(true);
+  // One step forward from the menu, then the keys: Ctrl+↓ one step back,
+  // Ctrl+Shift+↑ to the front, Ctrl+Shift+↓ to the back again.
+  const alphaAboveBravo = async () => {
+    const l = await layers();
+    return l.Alpha!.orderKey > l.Bravo!.orderKey;
+  };
+  await rightClick(alpha);
+  await page.locator('.vs-layer-menu-forward').click();
+  await expect.poll(alphaAboveBravo).toBe(true);
+  await rightClick(alpha);
+  await page.locator('.vs-layer-menu-backward').click();
+  await expect.poll(alphaAboveBravo).toBe(false);
+  await page.keyboard.press('Control+ArrowUp');
+  await expect.poll(alphaAboveBravo).toBe(true);
+  await page.keyboard.press('Control+ArrowDown');
+  await expect.poll(alphaAboveBravo).toBe(false);
+  await page.keyboard.press('Control+Shift+ArrowUp');
+  await expect
+    .poll(async () => {
+      const l = await layers();
+      return l.Alpha!.orderKey > l.Cam!.orderKey;
+    })
+    .toBe(true);
+  await page.keyboard.press('Control+Shift+ArrowDown');
+  await expect.poll(alphaAboveBravo).toBe(false);
 
   await rightClick(alpha);
   await page.locator('.vs-layer-menu-rename').click();

@@ -1,7 +1,7 @@
-import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
 import type { StageObject } from '../../store/editorStore';
 import { commitNodePatch } from '../../mesh/writes';
 import { worldToBoneLocalTransform, worldTransform } from './boneAttachPick';
+import { boneOnGroup } from '../../rig/rigSkeleton';
 
 /** Re-attaching and detaching from Properties ("Attached to"). Both keep the
  *  node where it is on screen (decided 2026-12-28, bone-workflow decision 11),
@@ -19,7 +19,8 @@ async function nodeGroup(nodeId: string) {
   return getNodeGroup(nodeId);
 }
 
-/** Attach `nodeId` to `bone` of `avatarId`. */
+/** Attach `nodeId` to `bone` of `avatarId` (an avatar or a rigged model;
+ *  `bone` is a humanoid name or a `raw:` rig bone name). */
 export async function reattachToBone(
   nodeId: string,
   avatarId: string,
@@ -30,11 +31,9 @@ export async function reattachToBone(
     boneAttachment: bone,
   };
   const group = await nodeGroup(nodeId);
-  // The avatar's VRM in the same canvas as the node's group (each canvas
-  // loads its own copy; the group carries it, see getVrmForScene).
-  const vrm = (await nodeGroup(avatarId))?.userData.__vrm as VRM | undefined;
-  const boneNode =
-    vrm?.humanoid.getRawBoneNode(bone as VRMHumanBoneName) ?? null;
+  // The bone of the avatar's or model's group (the first canvas' copy; the
+  // group carries its rig, see rig/rigSkeleton.ts).
+  const boneNode = boneOnGroup(await nodeGroup(avatarId), bone);
   if (group && boneNode)
     patch.components = {
       transform: {

@@ -191,22 +191,25 @@ test('SceneGraph components toggle: opens and closes the behaviours section', as
     timeout: 30_000,
   });
 
-  // Click the ⚙ components toggle (vs-node-components-toggle). With an empty
-  // section it only shows on hover, so hover the row first.
+  // An empty section has no ⚙ pill: it opens from the row's ⋯ menu
+  // (vs-node-more → vs-node-ctx-components).
   const nodeRow = page.locator('.vs-node-row').filter({ hasText: 'CompNode' });
-  await nodeRow.hover();
   const toggleBtn = nodeRow.locator('.vs-node-components-toggle');
+  await nodeRow.hover();
+  await expect(toggleBtn).toHaveCount(0);
+  await nodeRow.locator('.vs-node-more').click();
+  await page.locator('.vs-node-ctx-components').click();
+  // While open, the pill shows (with 0) to close it again.
   await expect(toggleBtn).toHaveText('0');
-  await toggleBtn.click();
 
   // The section under the object opens: the pill is pressed and the shared
   // "+ Add…" button appears.
   await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.vs-merged-add').first()).toBeVisible();
 
-  // Toggle closed again.
+  // Toggle closed again: the empty pill goes with it.
   await toggleBtn.click();
-  await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggleBtn).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------

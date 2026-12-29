@@ -1,43 +1,36 @@
 /**
- * A warm glow and a name tag on the selected 3D model inside a compose
+ * A warm outline and a name tag on the selected 3D model inside a compose
  * camera view (COMP-13), so a model picked on the canvas (or anywhere else)
- * is easy to recognise as selected.
+ * is easy to recognise as selected. Editor only: viewers and the output
+ * never mount it.
  *
- * **Decided** (user, 2026-12-28, plan decision 40): option (c) — a
- * screen-space glow behind the model's projected 2D bounding box — with a
- * name tag, editor only (never in a viewer or the output), and no new
- * dependency.
+ * **Decided** (user, 2026-12-29): the model itself is outlined, along its
+ * silhouette, using postprocessing's OutlineEffect in the camera's existing
+ * effect composer. This replaces plan decision 40's option (c), a glow
+ * behind the model's 2D bounding box, which read as a glow on the camera
+ * background rather than on the model.
  *
- * As built (implementation choices, not decided): the glow is a soft
- * gradient in a DOM layer between the camera's background image and its
- * transparent canvas, so it shows around the model and behind it; the tag
- * sits above the box's top edge, kept at a readable size whatever the
- * stage zoom. A tracker inside the canvas projects the model's bounding box
- * every rendered frame and writes the two elements' styles directly (no
- * React render per frame). Only the primary selected node glows; a node that
- * isn't in this camera's scene, is off screen or has no visible mesh shows
- * nothing. A skinned mesh's box follows its pose every frame: the box of its
- * weighted bones, padded by how far the skin reached past them when the mesh
- * was first measured.
- *
- * The soft glow sits behind the canvas, so opaque 3D scenery around the
- * model (a room, a set, a floor behind it) hides it. A thin warm outline
- * at the same box is drawn over the canvas too, so the selection stays
- * visible there; the help page says so.
+ * As built (implementation choices, not decided): the outline is a soft,
+ * blurred warm edge; where scenery covers part of the model, that part's
+ * edge shows dimmer (x-ray). Only the primary selected node is outlined. The
+ * tag sits above the model's projected bounding box, kept at a readable size
+ * whatever the stage zoom; a tracker inside the canvas projects the box
+ * every rendered frame and writes the tag's style directly (no React render
+ * per frame). A node that isn't in this camera's scene, is off screen or has
+ * no visible mesh shows neither. A skinned mesh's box follows its pose every
+ * frame: the box of its weighted bones, padded by how far the skin reached
+ * past them when the mesh was first measured.
  */
-import { useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { BlendFunction, KernelSize, OutlineEffect } from 'postprocessing';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
 import { useSceneNode } from '../../mesh/nodes';
 import { getNodeGroupForScene } from './Viewport';
 import { composeStageScale } from './composeHitTest';
 
-/** How far the glow reaches past the box, as a share of its size. */
-const GLOW_SPREAD = 0.18;
-/** Screen px the outline keeps around the box (at most the glow's spread). */
-const RING_PAD = 8;
 /** Screen px the tag needs above the box to sit there. */
 const TAG_ROOM = 22;
 
@@ -205,59 +198,85 @@ export function visibleMeshBox(root: THREE.Object3D, out: THREE.Box3) {
 }
 
 interface GlowRefs {
-  glow: RefObject<HTMLDivElement>;
-  ring: RefObject<HTMLDivElement>;
   tag: RefObject<HTMLDivElement>;
 }
 
-/** The refs the tracker (inside the canvas) and the overlay share. */
+/** The ref the tracker (inside the canvas) and the tag share. */
 export function useModelGlowRefs(): GlowRefs {
-  return {
-    glow: useRef<HTMLDivElement>(null),
-    ring: useRef<HTMLDivElement>(null),
-    tag: useRef<HTMLDivElement>(null),
-  };
+  return { tag: useRef<HTMLDivElement>(null) };
 }
 
-/** The glow, drawn behind the canvas. Hidden until the tracker places it. */
-export function ModelGlow({ refs }: { refs: GlowRefs }) {
-  return (
-    <div
-      ref={refs.glow}
-      aria-hidden
-      style={{
-        position: 'absolute',
-        display: 'none',
-        pointerEvents: 'none',
-        borderRadius: '50%',
-        background:
-          'radial-gradient(closest-side, rgba(245,165,36,.55), rgba(245,165,36,.22) 65%, rgba(245,165,36,0))',
-        filter: 'blur(6px)',
-      }}
-    />
-  );
+/** Warm edge on the selected model's visible part, dimmer where covered. */
+const OUTLINE_VISIBLE = 0xf5a524;
+const OUTLINE_HIDDEN = 0x7a5212;
+
+function sameSet(a: Set<THREE.Object3D>, b: Set<THREE.Object3D>) {
+  if (a.size !== b.size) return false;
+  for (const o of a) if (!b.has(o)) return false;
+  return true;
 }
 
-/** A thin warm outline at the glow's box, drawn over the canvas, so the
- *  selection still shows where opaque 3D scenery hides the glow behind. */
-export function ModelGlowRing({ refs }: { refs: GlowRefs }) {
-  return (
-    <div
-      ref={refs.ring}
-      aria-hidden
-      style={{
-        position: 'absolute',
-        display: 'none',
-        pointerEvents: 'none',
-        boxSizing: 'border-box',
-        borderRadius: 12,
-        border: '1.5px solid rgba(245,165,36,.75)',
-        boxShadow:
-          '0 0 8px rgba(245,165,36,.45), inset 0 0 8px rgba(245,165,36,.3)',
-        mixBlendMode: 'screen',
-      }}
-    />
+/**
+ * OutlineEffect, with the renderer's autoClear off while it draws its mask.
+ * @react-three/postprocessing's EffectComposer turns autoClear on for each
+ * frame; the mask pass first clears its target to white and then renders,
+ * and with autoClear on that render clears it again to the canvas' clear
+ * colour (transparent black), so the mask has no edges and nothing shows.
+ */
+class EditorOutlineEffect extends OutlineEffect {
+  override update(
+    renderer: THREE.WebGLRenderer,
+    inputBuffer: THREE.WebGLRenderTarget,
+    deltaTime?: number
+  ) {
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      super.update(renderer, inputBuffer, deltaTime);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  }
+}
+
+/**
+ * The selected model's outline, as an effect of the camera's effect
+ * composer: render it as a child of `CameraEffects`. Each frame it hands the
+ * selected node's visible meshes to the effect's selection (only when that
+ * set changed).
+ */
+export function ModelOutline() {
+  const { scene, camera } = useThree();
+  const effect = useMemo(
+    () =>
+      new EditorOutlineEffect(scene, camera, {
+        blendFunction: BlendFunction.SCREEN,
+        edgeStrength: 4,
+        visibleEdgeColor: OUTLINE_VISIBLE,
+        hiddenEdgeColor: OUTLINE_HIDDEN,
+        blur: true,
+        kernelSize: KernelSize.SMALL,
+        xRay: true,
+      }),
+    [scene, camera]
   );
+  // R3F doesn't dispose a primitive on unmount; its render targets are freed
+  // here. (No `dispose={null}` on the primitive: R3F would write that onto
+  // the effect and replace its dispose method.)
+  useEffect(() => () => effect.dispose(), [effect]);
+  const selected = useRef(new Set<THREE.Object3D>());
+  useFrame(() => {
+    const id = useEditorStore.getState().selectedNodeId;
+    const group = id ? getNodeGroupForScene(id, scene) : null;
+    const meshes = new Set<THREE.Object3D>();
+    group?.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes.add(o);
+    });
+    if (sameSet(meshes, selected.current)) return;
+    selected.current = meshes;
+    effect.selection.set(meshes);
+  });
+  return <primitive object={effect} />;
 }
 
 /** The name tag, drawn over the canvas: "<model> · 3D in <camera view>". */
@@ -295,16 +314,14 @@ export function ModelGlowTag({
 
 const _box = new THREE.Box3();
 
-/** Inside the camera's canvas: places the glow and tag on the selected node
- *  each frame, or hides them. */
+/** Inside the camera's canvas: places the tag over the selected node each
+ *  frame, or hides it. */
 export function ModelGlowTracker({ refs }: { refs: GlowRefs }) {
   const { scene, camera, size } = useThree();
   const shown = useRef(false);
   useFrame(() => {
-    const glow = refs.glow.current;
-    const ring = refs.ring.current;
     const tag = refs.tag.current;
-    if (!glow || !ring || !tag) return;
+    if (!tag) return;
     const id = useEditorStore.getState().selectedNodeId;
     const group = id ? getNodeGroupForScene(id, scene) : null;
     const rect = group
@@ -317,33 +334,12 @@ export function ModelGlowTracker({ refs }: { refs: GlowRefs }) {
       : null;
     if (!rect) {
       if (shown.current) {
-        glow.style.display = 'none';
-        ring.style.display = 'none';
         tag.style.display = 'none';
         shown.current = false;
       }
       return;
     }
     shown.current = true;
-    const padX = rect.width * GLOW_SPREAD;
-    const padY = rect.height * GLOW_SPREAD;
-    Object.assign(glow.style, {
-      display: 'block',
-      left: `${rect.left - padX}px`,
-      top: `${rect.top - padY}px`,
-      width: `${rect.width + 2 * padX}px`,
-      height: `${rect.height + 2 * padY}px`,
-    });
-    // The outline hugs the box a little closer than the glow reaches.
-    const ringX = Math.min(padX, RING_PAD);
-    const ringY = Math.min(padY, RING_PAD);
-    Object.assign(ring.style, {
-      display: 'block',
-      left: `${rect.left - ringX}px`,
-      top: `${rect.top - ringY}px`,
-      width: `${rect.width + 2 * ringX}px`,
-      height: `${rect.height + 2 * ringY}px`,
-    });
     // Keep the tag readable at any stage zoom: undo the stage's scale.
     const stage = composeStageScale.current?.() || 1;
     // Above the box; inside its top edge when there is no room above.

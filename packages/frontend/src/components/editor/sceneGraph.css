@@ -46,6 +46,20 @@
   background: #1a3a6a;
   box-shadow: -10px 0 8px -2px #1a3a6a;
 }
+/* While the bar floats, the row's flow keeps clear of it: .sg-bar-room, the
+ * flow's last item, takes the bar's width (three 22px buttons, their gaps,
+ * the padding and the fade), so the name truncates before it rather than
+ * under it, and nothing in the flow (the ⚙ pill, a badge) sits beneath a
+ * button. Idle it takes no room, so the name gets the row's width. */
+.sg-bar-room {
+  flex-shrink: 0;
+  width: 0;
+}
+.sg-row:hover .sg-bar-room,
+.sg-row:focus-within .sg-bar-room,
+.sg-row[aria-selected='true'] .sg-bar-room {
+  width: 80px;
+}
 .sg-row:hover .sg-reveal,
 .sg-row:focus-within .sg-reveal,
 .sg-row[aria-selected='true'] .sg-reveal {
@@ -69,10 +83,23 @@
   height: 22px;
 }
 /* The name keeps its room ahead of the "on Head" note, which gives way
- * first (the full bone is in its tooltip). */
+ * first (the full bone is in its tooltip). It leaves room for the
+ * indicators after it (.sg-flow): the row sets --sg-flow-w to their width. */
 .sg-name {
   flex-shrink: 0;
-  max-width: 100%;
+  max-width: calc(100% - var(--sg-flow-w, 0px));
+}
+/* Indicators in a stage row's flow, right after the name: the clip / logic
+ * icons, the "⚙ N" pill, a camera's lit effect preview. Never in the
+ * floating bar, which would cover them. */
+.sg-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sg-flow:empty {
+  display: none;
 }
 .sg-bone-note {
   flex-shrink: 100;
@@ -193,6 +220,36 @@
   color: #fff;
 }
 .cl-link:focus-visible {
+  outline: 2px solid #4a8eff;
+  outline-offset: 1px;
+}
+
+/* Clip and logic icons after an unselected row's name (OwnedBadges.tsx):
+ * always in view, in the row's flow. */
+.sg-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+.sg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #8fa6c0;
+  cursor: pointer;
+}
+.sg-badge:hover {
+  background: #2a2a2a;
+  color: #fff;
+}
+.sg-badge:focus-visible {
   outline: 2px solid #4a8eff;
   outline-offset: 1px;
 }

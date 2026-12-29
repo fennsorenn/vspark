@@ -7,8 +7,6 @@
     "rotation": "Rotation (°)",
     "scale": "Scale",
     "opacity": "Opacity",
-    "castShadow": "Cast shadows",
-    "receiveShadow": "Receive shadows",
     "shadows": "Shadows",
     "cast": "Cast",
     "receive": "Receive",
@@ -216,9 +214,7 @@
     "alphaFadeInOut": "Fade In→Out",
     "emissiveIntensity": "Emissive Intensity",
     "directionHeader": "Direction & Speed",
-    "dirX": "Dir X",
-    "dirY": "Dir Y",
-    "dirZ": "Dir Z",
+    "direction": "Direction",
     "spread": "Spread (°)",
     "speed": "Speed",
     "speedRandom": "Speed ±",
@@ -227,9 +223,7 @@
     "originHeight": "Height",
     "originDepth": "Depth",
     "motionHeader": "Motion",
-    "gravityX": "Gravity X",
-    "gravityY": "Gravity Y",
-    "gravityZ": "Gravity Z",
+    "gravity": "Gravity",
     "turbulence": "Turbulence",
     "rotationHeader": "Rotation",
     "rotationMode": "Mode",
@@ -1011,7 +1005,8 @@
     "blendTransition": "How fast the avatar blends between animation and tracking",
     "behaviorKind": "Help for this behavior ({{kind}})",
     "behaviorsList": "What behaviors are, and how to open a behavior's settings",
-    "materialsWindow": "The Materials window: every material of this avatar with all its settings"
+    "materialsWindow": "The Materials window: every material of this avatar with all its settings",
+    "lock": "Learn about locking nodes"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -1080,5 +1075,10 @@
     "header": "Behaviors",
     "open": "Settings ›",
     "openTip": "Open the settings of {{name}}"
+  },
+  "lock": {
+    "section": "Lock",
+    "node": "Lock node",
+    "hint": "A locked node can't be picked or dragged in a camera view and gets no move handles in the Stage view. You can still select it in the tree and edit it here."
   }
 }

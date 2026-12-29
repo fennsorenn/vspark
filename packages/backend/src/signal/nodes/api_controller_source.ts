@@ -15,6 +15,7 @@ import type { Blendshapes } from '@vspark/shared/signal';
   tags: ['input'],
   color: '#4a7a5a',
   internal: true,
+  owners: ['behavior'],
 })
 export class ApiControllerSource extends Node {
   static readonly kind = 'api_controller_source';

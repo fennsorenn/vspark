@@ -613,6 +613,8 @@ The center view is bound strictly to the left-dock tab (`leftTab`, `Editor.tsx`)
 
 ### Properties panel layout — `PropertiesPanel.tsx` + `components/editor/properties/`
 
+> **WIP** (branch `feature/vector-rows`, not merged): one shared vector row component for all panels, light / camera rows on `LabelRow`; `feature/tree-fixes`: compose right panel shows a selected 3D node — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+
 B13 of [the UX layout plan](../plans/ux-layout-b-bundles.md) (implemented on `feature/ux-b13-properties-headers`). The node part of the panel is split into files under `components/editor/properties/`:
 
 - `NameRow.tsx` — kind icon (kind name as tooltip / accessible name), the name field (`vs-node-name`) and a `HelpButton` from `kindHelp.ts` (`NODE_KIND_HELP`, per node kind; fallback `scene#nodes`). Hidden in the embedded (multi-selection) panel. The old "Properties" title bar and kind badge are gone.
@@ -785,6 +787,8 @@ State lives in a **standalone** `store/assistantStore.ts` (Zustand, mirroring `h
 Help: `overview.md` `{#keyboard}`, `compose.md` `{#layer-keys}` (en/de). Tests: `components.contextMenu.test.tsx`, `hooks.test.ts`, `keys.test.ts`, `numericInputs.keys.test.tsx`, `draftInputs.test.tsx`, `signal.inlineFields.test.tsx`, `lookChooser.test.tsx`, `composeKeys.test.ts`.
 
 ## In-place rename
+
+> **WIP** (branch `feature/tree-fixes`, not merged): the same rename behaviour in the Stage and Compose trees — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 Logic graph, scene and Home project card names (and the project description) are edited where they are shown, not in a prompt dialog (branch `feature/ux-inline-rename`, 2026-12-27; decisions in [ARCHITECTURE.md](../ARCHITECTURE.md)).
 

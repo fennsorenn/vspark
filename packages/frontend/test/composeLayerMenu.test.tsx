@@ -212,6 +212,23 @@ describe('compose layer menu (B10)', () => {
     expect(container.querySelector('.vs-layer-name-input')).toBeNull();
   });
 
+  it('a click on the selected layer’s name renames it, on another selects', () => {
+    seed([
+      layer('a', null, { orderKey: 'a2', name: 'Alpha' }),
+      layer('b', null, { orderKey: 'a1', name: 'Bravo' }),
+    ]);
+    const { container } = renderWithProviders(<ComposeTree />);
+    const nameIn = (id: string) =>
+      rowOf(container, id).querySelector('.vs-layer-name-label')!;
+    fireEvent.click(nameIn('a'), { detail: 1 });
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('a');
+    expect(container.querySelector('.vs-layer-name-input')).toBeNull();
+    fireEvent.click(nameIn('a'), { detail: 1 });
+    expect(
+      container.querySelector<HTMLInputElement>('.vs-layer-name-input')?.value
+    ).toBe('Alpha');
+  });
+
   it('starts the rename from the menu entry', () => {
     seed([layer('t', null, { name: 'Title' })]);
     const { container } = renderWithProviders(<ComposeTree />);
@@ -342,22 +359,48 @@ describe('compose canvas menu (B10)', () => {
     ]);
   });
 
-  it('brings the selected layer forward with Ctrl+] by physical key', () => {
+  it('restacks the selected layer with Ctrl(+Shift)+arrow keys', () => {
     seed([
-      layer('a', null, { orderKey: 'a2' }),
-      layer('b', null, { orderKey: 'a1' }),
+      layer('a', null, { orderKey: 'a3' }),
+      layer('b', null, { orderKey: 'a2' }),
+      layer('c', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore.getState().selectComposeLayer('b');
+    useEditorStore.getState().selectComposeLayer('c');
     renderCapture();
-    // German QWERTZ: the key right of Ü types "+", its code is BracketRight.
-    fireEvent.keyDown(window, {
-      key: '+',
-      code: 'BracketRight',
-      ctrlKey: true,
-    });
-    expect(doc('b').orderKey > doc('a').orderKey).toBe(true);
-    fireEvent.keyDown(window, { key: 'ü', code: 'BracketLeft', ctrlKey: true });
-    expect(doc('b').orderKey < doc('a').orderKey).toBe(true);
+    const press = (key: string, shiftKey = false) =>
+      fireEvent.keyDown(window, { key, code: key, ctrlKey: true, shiftKey });
+    // Ctrl+↑: one step forward (past b, still behind a).
+    press('ArrowUp');
+    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
+    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
+    // Ctrl+Shift+↑: all the way to the front.
+    press('ArrowUp', true);
+    expect(doc('c').orderKey > doc('a').orderKey).toBe(true);
+    // Ctrl+↓: one step back (behind a, in front of b).
+    press('ArrowDown');
+    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
+    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
+    // Ctrl+Shift+↓: all the way to the back. The layer did not move (no
+    // nudge): plain arrows nudge, Ctrl+arrows restack.
+    press('ArrowDown', true);
+    expect(doc('c').orderKey < doc('b').orderKey).toBe(true);
+    expect(doc('c').y).toBe(0);
+  });
+
+  it('moves a layer one step from the menu', () => {
+    seed([
+      layer('a', null, { orderKey: 'a3' }),
+      layer('b', null, { orderKey: 'a2' }),
+      layer('c', null, { orderKey: 'a1' }),
+    ]);
+    const { container } = renderWithProviders(<ComposeTree />);
+    fireEvent.contextMenu(rowOf(container, 'c'));
+    click('.vs-layer-menu-forward');
+    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
+    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
+    fireEvent.contextMenu(rowOf(container, 'c'));
+    click('.vs-layer-menu-backward');
+    expect(doc('c').orderKey < doc('b').orderKey).toBe(true);
   });
 
   it('groups with Ctrl+G and ungroups with Ctrl+Shift+G (B24)', () => {
@@ -385,16 +428,22 @@ describe('compose canvas menu (B10)', () => {
     expect(docsOf('compose_layer').some((l) => l.id === groupId)).toBe(false);
   });
 
-  it('matches the restack keys by code, not by character', () => {
+  it('maps Ctrl/⌘ (+Shift) + ↑ / ↓ to the restack targets', () => {
     const k = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
-    expect(restackKey(k({ code: 'BracketRight', ctrlKey: true }))).toBe(
-      'front'
-    );
-    expect(restackKey(k({ code: 'BracketLeft', metaKey: true }))).toBe('back');
-    expect(restackKey(k({ code: 'BracketLeft' }))).toBeNull();
-    // AltGr (Ctrl+Alt) types the bracket character: not the shortcut.
+    expect(restackKey(k({ key: 'ArrowUp', ctrlKey: true }))).toBe('forward');
+    expect(restackKey(k({ key: 'ArrowDown', metaKey: true }))).toBe('backward');
     expect(
-      restackKey(k({ code: 'Digit8', key: '[', ctrlKey: true, altKey: true }))
+      restackKey(k({ key: 'ArrowUp', ctrlKey: true, shiftKey: true }))
+    ).toBe('front');
+    expect(
+      restackKey(k({ key: 'ArrowDown', ctrlKey: true, shiftKey: true }))
+    ).toBe('back');
+    // Plain arrows nudge; Alt combinations are left alone.
+    expect(restackKey(k({ key: 'ArrowUp' }))).toBeNull();
+    expect(
+      restackKey(k({ key: 'ArrowUp', ctrlKey: true, altKey: true }))
     ).toBeNull();
+    // The old bracket keys are gone.
+    expect(restackKey(k({ code: 'BracketRight', ctrlKey: true }))).toBeNull();
   });
 });

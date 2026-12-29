@@ -23,21 +23,60 @@ Jedes Element einer Szene ist ein **Knoten**. Gängige Arten sind:
 
 Wähle einen Knoten aus, um ihn im **Eigenschaften**-Bereich rechts zu bearbeiten.
 
-Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
-auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
-mehreren ausgewählten): Das **Auge** blendet den Knoten aus oder ein, das
-**Papierkorb**-Symbol löscht ihn. Ein ausgeblendeter Knoten behält sein
-durchgestrichenes Auge und einen abgedunkelten Namen. Die **⚙**-Plakette mit
-einer Zahl öffnet den Bereich unter dem Knoten: seine Verhalten,
-Kameraeffekte, Clips und Logikgraphen sowie **+ Hinzufügen…**. Die Zahl zählt
-Verhalten und Effekte; bei einem Knoten ohne beides erscheint die Plakette nur,
-wenn du auf ihn zeigst oder ihn auswählst. Bei einer Kamera leuchtet **✦**,
-solange die Effektvorschau an ist, und **↗** öffnet ihren Viewer.
+Um einen Knoten umzubenennen, klicke im Baum auf seinen Namen, wenn er
+ausgewählt ist, drücke **F2** oder wähle im Rechtsklick-Menü **Umbenennen…**:
+Der Name wird in seiner Zeile zu einem Feld. **Enter** übernimmt den neuen
+Namen, **Esc** behält den alten. **Name** oben in seinen Eigenschaften tut
+dasselbe.
+
+Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen am Ende
+der Zeile, wenn du auf sie zeigst, sie mit **Tab** erreichst oder sie
+auswählst (auch bei mehreren ausgewählten): Das **Schloss** [sperrt](#lock)
+den Knoten, das **Auge** blendet ihn aus oder ein, und **⋯** öffnet das Menü
+des Knotens, dasselbe wie per Rechtsklick. Darin steht alles Weitere, unter
+anderem **Löschen**, **Verhalten, Effekte, Clips und Logik anzeigen** und bei
+einer Kamera **Effekte im Ansichtsfenster vorschauen** und **Betrachter
+öffnen**. Ein
+ausgeblendeter Knoten behält sein durchgestrichenes Auge und einen
+abgedunkelten Namen.
+
+Hinter dem Namen öffnet die **⚙**-Plakette mit einer Zahl den Bereich unter
+dem Knoten: seine Verhalten, Kameraeffekte, Clips und Logikgraphen sowie
+**+ Hinzufügen…**. Die Zahl zählt Verhalten und Effekte; ein Knoten ohne
+beides hat keine Plakette (öffne seinen Bereich dann über **⋯**).
+Bei einer Kamera leuchtet **✦**, solange die Effektvorschau an ist; ein Klick
+darauf schaltet sie aus. Ein Knoten (oder eine Szene) mit Clips oder
+Logikgraphen zeigt hinter seinem Namen eine kleine Filmklappe (Clips) oder ein
+Ablaufdiagramm-Symbol (Logik): Zeig darauf, um zu sehen, wie viele es sind,
+und klick darauf, um den Knoten auszuwählen und den Bereich darunter zu
+öffnen. Der ausgewählte Knoten schreibt sie stattdessen in eine Zeile unter
+seiner Zeile aus, zum Beispiel **1 Clip · keine Logik**; ein Klick darauf
+öffnet den Bereich.
 
 In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
 Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,
 die jemand anderes mit dir teilt). Alles andere findest du per Rechtsklick auf
 die Zeile.
+
+## Knoten sperren {#lock}
+
+Sperre einen Knoten, damit du ihn nicht aus Versehen verschiebst: Zeig auf
+seine Zeile und klick auf das **Schloss**, setz in den Eigenschaften unter
+seinem Namen den Haken bei **Knoten sperren** oder wähle im Rechtsklick-Menü
+**Sperren**. Ein gesperrter Knoten behält ein graues Schloss in seiner Zeile.
+
+- In einer **Kameraansicht** in Compose lässt sich ein gesperrter Knoten nicht
+  anklicken oder ziehen: Ein Klick trifft, was dahinter liegt.
+- In der Bühnenansicht hat er keine Verschiebe-Griffe. Sind mehrere Knoten
+  ausgewählt, bewegen die Griffe nur die nicht gesperrten.
+- Im Baum kannst du ihn weiter auswählen und ziehen, und in seinen
+  Eigenschaften alles ändern.
+
+Eine Sperre gilt nur für den Knoten selbst: Seine Kinder werden nicht mit
+gesperrt. Per Rechtsklick auf einen Knoten mit Kindern gibt es **Mit Kindern
+sperren** und **Mit Kindern entsperren**, auf eine Szenenzeile **Alle Knoten
+sperren** und **Alle Knoten entsperren**. Jeder dieser Schritte lässt sich in
+einem Schritt rückgängig machen.
 
 ## Hierarchie {#hierarchy}
 
@@ -70,8 +109,8 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
 ## An einem Knochen befestigen {#attach-bone}
 
 Ein Hut auf dem Kopf, ein Schwert in der Hand: Befestige einen Knoten an einem
-**Knochen** eines Avatars, und er folgt diesem Knochen, wenn sich der Avatar
-bewegt.
+**Knochen** eines Avatars (oder eines Modells mit Skelett), und er folgt diesem
+Knochen, wenn sich der Avatar bewegt.
 
 **Ziehe** den Knoten in der Szenenliste auf die Zeile des Avatars und halte ihn
 dort einen Moment. Unter der Zeile öffnet sich eine **Körperkarte**: eine Figur
@@ -98,12 +137,32 @@ nimmt ihn vom Knochen und legt ihn auf die oberste Ebene der Szene, ebenfalls
 an seiner Stelle im Bild. Auch wenn du den Knoten auf einen anderen Knoten oder
 auf die Szene ziehst, löst er sich.
 
-Finger, Augen, Kiefer und Zehen haben keinen Punkt auf der Karte. Gib ihren
-Namen in die Suche ein (zum Beispiel *Zeigefinger* oder *linkes Auge*) — beim
-Ziehen legst du den Knoten zuerst auf Hand oder Kopf ab und wählst dann unter
-**Befestigt an** den genauen Knochen.
+**Augen, Kiefer und Finger** haben eine eigene Nahansicht des Kopfes und jeder
+Hand. Halte den Knoten beim Ziehen etwa eine Sekunde über dem Punkt des Kopfes
+oder einer Hand: Die Karte wechselt zur Nahansicht, und du legst ihn dort auf
+dem genauen Knochen ab. Beim Auswählen per Klick nimmst du die kleine **Lupe**
+neben dem Kopf oder einer Hand. Der **Pfeil** oben in einer Nahansicht führt
+zurück zum ganzen Körper — klicke ihn an oder halte einen gezogenen Knoten kurz
+darüber. Zehen haben keinen Punkt: Gib ihren Namen in die Suche ein (zum
+Beispiel *Zehen* oder *linkes Auge*).
 
-Solange die Körperkarte offen ist, zeigt die 3D-Ansicht das Skelett des Avatars.
+**Alle Knochen** unter der Karte listet das ganze Skelett des Modells so auf,
+wie es aufgebaut ist: mit dem eigenen Namen jedes Knochens aus der Modelldatei
+und, wo es einer ist, dem Körperteil, für den er steht. Klicke einen Knochen an,
+um ihn zu wählen. So erreichst du auch Knochen ohne Körperteil, etwa Haare,
+einen Schwanz oder einen Schwertgurt. Ein Knochen, dessen Namen auch ein anderer
+Knochen trägt, ist ausgegraut und kann nicht gewählt werden. Die Liste erscheint,
+sobald das Modell in der 3D-Ansicht geladen ist.
+
+Knochen funktionieren auch bei **Modellen** (glTF/GLB), nicht nur bei
+VRM-Avataren. Bei einem Modell mit einem gängigen Rig (Mixamo, Unreal, Blender
+Rigify, VRoid und ähnliche) erkennt vspark die Körperteile an den Knochennamen
+und zeigt die Körperkarte. Liegt die Zuordnung daneben, wähle den richtigen
+Knochen unter **Alle Knochen**. Ein Modell, dessen Knochen keinem menschlichen
+Körper folgen (ein Tier, ein Requisit mit wenigen Knochen), bekommt nur die
+Knochenliste — beim Ziehen wie beim Auswählen per Klick.
+
+Solange die Körperkarte offen ist, zeigt die 3D-Ansicht das Skelett des Modells.
 
 Du kannst auch in einer **Kameraansicht** in der Komposition befestigen, indem
 du ein Objekt auf den gewünschten Körperteil fallen lässt — siehe

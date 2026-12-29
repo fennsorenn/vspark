@@ -12,6 +12,7 @@ import type {
 import type { UpdateChannel } from '@vspark/shared';
 import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import type { NodeKindMeta } from '@vspark/shared/signal';
+import type { SkeletonBone } from '../rig/rigSkeleton';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
@@ -417,6 +418,9 @@ export interface EditorState {
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
   vrmBonesByNode: Record<string, string[]>; // nodeId → VRM humanoid bone names
+  /** nodeId → the loaded rig's whole skeleton (avatars and models, VRM or
+   *  not; rig/rigSkeleton.ts). Set while any canvas has the model loaded. */
+  skeletonByNode: Record<string, SkeletonBone[]>;
   vrmExpressionsByNode: Record<string, string[]>; // nodeId → VRM expression names
   vrmMorphTargetsByNode: Record<string, string[]>; // nodeId → mesh morph target names
   live2dParamsByNode: Record<string, string[]>; // nodeId → Live2D parameter ids
@@ -577,6 +581,7 @@ export interface EditorState {
   selectBehavior: (id: string | null) => void;
   setVrmBonesForNode: (nodeId: string, bones: string[]) => void;
   clearVrmBonesForNode: (nodeId: string) => void;
+  setSkeletonForNode: (nodeId: string, bones: SkeletonBone[] | null) => void;
   setVrmExpressionsForNode: (nodeId: string, expressions: string[]) => void;
   clearVrmExpressionsForNode: (nodeId: string) => void;
   setVrmMorphTargetsForNode: (nodeId: string, names: string[]) => void;
@@ -786,6 +791,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   sceneSelected: false,
   selectedBehaviorId: null,
   vrmBonesByNode: {},
+  skeletonByNode: {},
   vrmExpressionsByNode: {},
   live2dParamsByNode: {},
   vrmMorphTargetsByNode: {},
@@ -902,6 +908,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setVrmBonesForNode: (nodeId, bones) =>
     set((s) => ({ vrmBonesByNode: { ...s.vrmBonesByNode, [nodeId]: bones } })),
+  setSkeletonForNode: (nodeId, bones) =>
+    set((s) => {
+      const next = { ...s.skeletonByNode };
+      if (bones) next[nodeId] = bones;
+      else delete next[nodeId];
+      return { skeletonByNode: next };
+    }),
   clearVrmBonesForNode: (nodeId) =>
     set((s) => {
       const next = { ...s.vrmBonesByNode };

@@ -70,7 +70,10 @@
       "ctxCopy": "{{count}} Knoten kopieren",
       "ctxDuplicate": "{{count}} Knoten duplizieren",
       "failDelete": "Die Knoten konnten nicht gelöscht werden"
-    }
+    },
+    "nameLabel": "Knotenname",
+    "renameHint": "Zum Umbenennen klicken (oder F2)",
+    "more": "Weitere Aktionen"
   },
   "bones": {
     "help": "So befestigst du ein Objekt an einem Knochen",
@@ -153,7 +156,14 @@
     "delete": "Löschen",
     "duplicateNode": "Knoten duplizieren",
     "renameScene": "Umbenennen…",
-    "pasteOntoBone": "An Knochen einfügen…"
+    "pasteOntoBone": "An Knochen einfügen…",
+    "renameNode": "Umbenennen…",
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "lockWithChildren": "Mit Kindern sperren",
+    "unlockWithChildren": "Mit Kindern entsperren",
+    "lockAll": "Alle Knoten sperren",
+    "unlockAll": "Alle Knoten entsperren"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",
@@ -220,9 +230,17 @@
     "clickBone": "Klicke einen Knochen an.",
     "search": "Knochen eingeben…",
     "noMatch": "Kein Knochen mit diesem Namen.",
-    "dropHint": "Finger, Augen und Kiefer: auf Hand oder Kopf ablegen, dann unter „Befestigt an“ in den Eigenschaften den genauen Knochen wählen.",
-    "pickHint": "Finger, Augen, Kiefer und Zehen: Namen eingeben.",
-    "close": "Schließen"
+    "dropHint": "Augen, Kiefer und Finger: einen Moment über dem Kopf oder einer Hand halten, um sie zu sehen.",
+    "pickHint": "Augen, Kiefer und Finger: auf die Lupe am Kopf oder an einer Hand klicken. Zehen und andere Knochen: Namen eingeben oder „Alle Knochen“ öffnen.",
+    "close": "Schließen",
+    "back": "Zurück zum Körper",
+    "backDropHint": "Über dem Pfeil oben halten, um zum Körper zurückzukehren.",
+    "backPickHint": "Der Pfeil oben führt zurück zum Körper.",
+    "zoomHead": "Augen und Kiefer zeigen",
+    "zoomHand": "Finger zeigen",
+    "allBones": "Alle Knochen ({{n}})",
+    "sameName": "ein anderer Knochen hat denselben Namen, daher kann dieser nicht per Name gewählt werden",
+    "listOnlyHint": "Die Knochen dieses Modells folgen keinem menschlichen Körper, daher gibt es keine Körperkarte: Wähle einen Knochen aus der Liste."
   },
   "boneNames": {
     "hips": "Hüfte",
@@ -280,5 +298,15 @@
     "rightLittleProximal": "Rechter kleiner Finger (Grundglied)",
     "rightLittleIntermediate": "Rechter kleiner Finger (Mittelglied)",
     "rightLittleDistal": "Rechter kleiner Finger (Endglied)"
+  },
+  "owned": {
+    "clips_one": "{{count}} Clip",
+    "clips_other": "{{count}} Clips",
+    "logic_one": "{{count}} Logikgraph",
+    "logic_other": "{{count}} Logikgraphen"
+  },
+  "lock": {
+    "lockTitle": "Knoten sperren (er lässt sich in den Ansichten nicht anklicken oder verschieben)",
+    "unlockTitle": "Knoten entsperren"
   }
 }

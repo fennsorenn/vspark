@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
@@ -55,8 +56,7 @@ async function openPanel(page: Page, request: APIRequestContext) {
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
   const row = page.getByText('Lipsync', { exact: true }).first();
   await expect(row).toBeVisible({ timeout: 10_000 });
