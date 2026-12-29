@@ -23,7 +23,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { MODELS } from '@vspark/shared/models';
+import { MODELS, modelDecl } from '@vspark/shared/models';
 import { createMeshPeer } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
@@ -450,7 +450,7 @@ describe('MediaControlManager', () => {
   it('the playback document hangs off its target, like overrides do', () => {
     // So a subtree grant on the scene routes it to every peer holding it.
     expect(
-      MODELS.media_playback.parent({
+      modelDecl('media_playback').parent!({
         targetKind: 'scene_node',
         targetId: 'node-9',
       })
