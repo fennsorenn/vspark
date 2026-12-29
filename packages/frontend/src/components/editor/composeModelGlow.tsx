@@ -217,6 +217,29 @@ function sameSet(a: Set<THREE.Object3D>, b: Set<THREE.Object3D>) {
 }
 
 /**
+ * OutlineEffect, with the renderer's autoClear off while it draws its mask.
+ * @react-three/postprocessing's EffectComposer turns autoClear on for each
+ * frame; the mask pass first clears its target to white and then renders,
+ * and with autoClear on that render clears it again to the canvas' clear
+ * colour (transparent black), so the mask has no edges and nothing shows.
+ */
+class EditorOutlineEffect extends OutlineEffect {
+  override update(
+    renderer: THREE.WebGLRenderer,
+    inputBuffer: THREE.WebGLRenderTarget,
+    deltaTime?: number
+  ) {
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      super.update(renderer, inputBuffer, deltaTime);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  }
+}
+
+/**
  * The selected model's outline, as an effect of the camera's effect
  * composer: render it as a child of `CameraEffects`. Each frame it hands the
  * selected node's visible meshes to the effect's selection (only when that
@@ -226,7 +249,7 @@ export function ModelOutline() {
   const { scene, camera } = useThree();
   const effect = useMemo(
     () =>
-      new OutlineEffect(scene, camera, {
+      new EditorOutlineEffect(scene, camera, {
         blendFunction: BlendFunction.SCREEN,
         edgeStrength: 4,
         visibleEdgeColor: OUTLINE_VISIBLE,
