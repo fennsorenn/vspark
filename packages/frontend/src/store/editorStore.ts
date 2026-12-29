@@ -104,15 +104,6 @@ function initialLogicCompact(): boolean {
   return lsGet(LS.logicView) === 'compact'; // default Detailed
 }
 
-/** What the action drawer lists: ready-made actions, triggers or steps. */
-export type ActionDrawerMode = 'actions' | 'triggers' | 'steps';
-/** How the Actions list groups its rows. */
-export type ActionGrouping =
-  | 'triggerCategory'
-  | 'stepCategory'
-  | 'trigger'
-  | 'step';
-
 /** A wire selected on the graph canvas: the edge itself, the names its ends
  *  show, and whether the graph may be edited. */
 export interface SelectedGraphWire {
@@ -145,13 +136,6 @@ export interface EditorState {
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
   activeLogicId: string | null;
-  /** The action whose settings the Actions tab shows in the main view. */
-  activeActionId: string | null;
-  /** What the action drawer lists (the editor's "Change trigger" / "Add
-   *  step" switch it). */
-  actionDrawerMode: ActionDrawerMode;
-  /** How the Actions list groups its rows. */
-  actionGrouping: ActionGrouping;
   /** True when the active graph is a writable standalone project graph;
    *  false when it's a behavior-owned (read-only) graph or no graph is active.
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
@@ -228,9 +212,6 @@ export interface EditorState {
   pruneSelection: (kind: SelectionKind, alive: (id: string) => boolean) => void;
   selectBehavior: (id: string | null) => void;
   setActiveLogic: (id: string | null) => void;
-  setActiveAction: (id: string | null) => void;
-  setActionDrawerMode: (mode: ActionDrawerMode) => void;
-  setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
   setLogicCompact: (compact: boolean) => void;
@@ -330,9 +311,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedBehaviorId: null,
   activeLogicWritable: false,
   activeLogicId: null,
-  activeActionId: null,
-  actionDrawerMode: 'actions',
-  actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
   logicCompact: initialLogicCompact(),
   placeSignalNodeRequest: null,
@@ -412,9 +390,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       leftTab: id != null ? 'graphs' : s.leftTab,
     }));
   },
-  setActiveAction: (id) => set({ activeActionId: id }),
-  setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
-  setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setLogicCompact: (compact) => {
     lsSet(LS.logicView, compact ? 'compact' : 'detailed');

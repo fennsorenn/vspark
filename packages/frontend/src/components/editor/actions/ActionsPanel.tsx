@@ -32,10 +32,11 @@ import {
   unmetInputs,
   type ActionSettings,
 } from '@vspark/shared/actions';
+import { useEditorStore } from '../../../store/editorStore';
 import {
-  useEditorStore,
+  useActionsViewStore,
   type ActionGrouping,
-} from '../../../store/editorStore';
+} from '../../../store/actionsViewStore';
 import {
   commitActionDelete,
   commitActionPatch,
@@ -297,14 +298,14 @@ export function ActionsPanel({
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();
-  const activeId = useEditorStore((s) => s.activeActionId);
-  const setActiveAction = useEditorStore((s) => s.setActiveAction);
+  const activeId = useActionsViewStore((s) => s.activeActionId);
+  const setActiveAction = useActionsViewStore((s) => s.setActiveAction);
   // New actions are added from the action drawer at the bottom; the "+" on a
   // type's group header adds another with that trigger / step.
   const onAdd = useAddAction(projectId);
 
-  const grouping = useEditorStore((s) => s.actionGrouping);
-  const setGrouping = useEditorStore((s) => s.setActionGrouping);
+  const grouping = useActionsViewStore((s) => s.actionGrouping);
+  const setGrouping = useActionsViewStore((s) => s.setActionGrouping);
   const groupOf = useGroupOf(grouping);
   const byKey = new Map<string, Group>();
   for (const a of actions) {

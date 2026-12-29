@@ -27,10 +27,11 @@ import {
   stepsOf,
   triggerDefaults,
 } from '@vspark/shared/actions';
+import { useEditorStore } from '../../../store/editorStore';
 import {
-  useEditorStore,
+  useActionsViewStore,
   type ActionDrawerMode,
-} from '../../../store/editorStore';
+} from '../../../store/actionsViewStore';
 import { useProjectActions } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
 import { BottomDockResizeHandle } from '../AssetManager';
@@ -66,9 +67,9 @@ export function ActionKindDrawer() {
   const categoryLabel = useCategoryLabel();
   const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
   const projectId = useEditorStore((s) => s.projectId) ?? undefined;
-  const mode = useEditorStore((s) => s.actionDrawerMode);
-  const setMode = useEditorStore((s) => s.setActionDrawerMode);
-  const activeId = useEditorStore((s) => s.activeActionId);
+  const mode = useActionsViewStore((s) => s.actionDrawerMode);
+  const setMode = useActionsViewStore((s) => s.setActionDrawerMode);
+  const activeId = useActionsViewStore((s) => s.activeActionId);
   const actions = useProjectActions(projectId);
   const addAction = useAddAction();
   // The open action, when it is a trigger → steps action (cards add to it).

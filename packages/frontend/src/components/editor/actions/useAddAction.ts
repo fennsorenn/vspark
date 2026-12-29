@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ACTION_KIND, type ActionSettings } from '@vspark/shared/actions';
 import { commitActionCreate, useProjectActions } from '../../../mesh/actions';
 import { useEditorStore } from '../../../store/editorStore';
+import { useActionsViewStore } from '../../../store/actionsViewStore';
 import { actionTitleKey } from './modelKeys';
 
 /** Create a trigger → steps action from initial settings (a preset, a lone
@@ -15,7 +16,7 @@ export function useAddAction(
   const storeProjectId = useEditorStore((s) => s.projectId);
   const projectId = projectIdOverride ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
-  const setActiveAction = useEditorStore((s) => s.setActiveAction);
+  const setActiveAction = useActionsViewStore((s) => s.setActiveAction);
   const busy = useRef(false);
 
   return async (initial: ActionSettings, label?: string) => {
