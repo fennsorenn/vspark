@@ -40,10 +40,10 @@ Frontend `useWsSync` applies these to the store in real time.
 ## Frontend — `Viewport.tsx` (`CameraEffects` component)
 
 ```tsx
-export function CameraEffects({ forceNodeId?: string })
+export function CameraEffects({ forceNodeId?: string, children?: ReactNode })
 ```
 
-Reads `previewEffectsCamera` from the store (or uses `forceNodeId` override). Filters `cameraEffects` by that nodeId and `enabled === true`. Renders an `EffectComposer` with the matching effects.
+Reads `previewEffectsCamera` from the store (or uses `forceNodeId` override). Filters `cameraEffects` by that nodeId and `enabled === true`. Renders an `EffectComposer` with the matching effects. `children` are rendered inside the composer after `ToneMapping`; `CameraCanvas` uses this for the editor-only selected-model outline (`ModelOutline`, see [compose.md](compose.md#selected-3d-model-in-camera-views-b24--comp-13)).
 
 **Helper accessors** (internal):
 - `has(kind)` — true if that kind is enabled for this camera
