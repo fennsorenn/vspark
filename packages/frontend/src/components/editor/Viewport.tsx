@@ -92,6 +92,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
+import { useViewportStore } from '../../store/viewportStore';
 import { useRigStore } from '../../store/rigStore';
 import { useOverridesStore } from '../../store/overridesStore';
 import type { StageObject, Behavior } from '../../store/editorTypes';
@@ -6224,8 +6225,8 @@ function GizmoToolbar({
   setMode: (m: GizmoMode) => void;
 }) {
   const { t } = useTranslation('misc');
-  const workLight = useEditorStore((s) => s.workLightEnabled);
-  const setWorkLight = useEditorStore((s) => s.setWorkLightEnabled);
+  const workLight = useViewportStore((s) => s.workLightEnabled);
+  const setWorkLight = useViewportStore((s) => s.setWorkLightEnabled);
   return (
     <div
       style={{
@@ -6490,7 +6491,8 @@ export function CameraEffects({
   /** Extra effects after tone mapping (the editor's selection outline). */
   children?: React.ReactNode;
 } = {}) {
-  const { previewEffectsCamera, activeSceneId } = useEditorStore();
+  const { activeSceneId } = useEditorStore();
+  const { previewEffectsCamera } = useViewportStore();
   const nodes = useSceneNodes();
   const effectiveRoot = useSceneContentRoot(sceneId ?? activeSceneId);
 
@@ -6850,7 +6852,7 @@ export function Viewport() {
   // and snap around when a scene is first opened.
   const fadeIn = useSceneFadeIn();
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const workLight = useEditorStore((s) => s.workLightEnabled);
+  const workLight = useViewportStore((s) => s.workLightEnabled);
 
   return (
     <div

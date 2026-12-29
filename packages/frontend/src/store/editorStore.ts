@@ -4,6 +4,7 @@ import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
 import { COMPOSE_HIDDEN_TABS } from './dockTabs';
+import { LS, lsGet, lsSet } from './prefs';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -84,34 +85,6 @@ export type BottomDockTab =
   | 'presets'
   | 'looks';
 
-// ── Dock-layout persistence ────────────────────────────────────────────────
-// The active tabs + dock height are session-spanning UI prefs, persisted to
-// localStorage so the editor reopens the way the user left it. Guarded so a
-// disabled/again unavailable storage never throws.
-const LS = {
-  leftTab: 'vspark.leftTab',
-  bottomTab: 'vspark.bottomTab',
-  bottomDockHeight: 'vspark.bottomDockHeight',
-  composeSnap: 'vspark.composeSnap',
-  composeAttach: 'vspark.composeAttach',
-  workLight: 'vspark.workLight',
-  collapsedSections: 'vspark.collapsedSections',
-  logicView: 'vspark.logicView',
-};
-function lsGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function lsSet(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* storage unavailable — ignore */
-  }
-}
 const LEFT_TABS: LeftDockTab[] = ['scene', 'compose', 'graphs', 'actions'];
 const BOTTOM_TABS: BottomDockTab[] = [
   'create',
@@ -154,9 +127,6 @@ function initialComposeAttach(): boolean {
 }
 function initialLogicCompact(): boolean {
   return lsGet(LS.logicView) === 'compact'; // default Detailed
-}
-function initialWorkLight(): boolean {
-  return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
 }
 
 /** What the action drawer lists: ready-made actions, triggers or steps. */
@@ -222,7 +192,6 @@ export interface EditorState {
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
-  previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
   selectedEffect: { nodeId: string; kind: string } | null;
 
   // Compose view. The layers themselves are mesh documents (mesh/compose.ts).
@@ -261,10 +230,6 @@ export interface EditorState {
    *  bone-local); dropping it clear of any model sends it back to top level.
    *  Holding Shift during a drag does the same as a one-shot. Persisted. */
   composeAttachEnabled: boolean;
-  /** Editor viewport: light the scene with the default lights even when it
-   *  has lights of its own (a scene without lights always gets them).
-   *  Persisted. */
-  workLightEnabled: boolean;
   selectedComposeLayerId: string | null;
   /** The right-hand look editor: what it was opened from and the trail of
    *  themes and looks opened in it (the current one last). It takes the
@@ -316,7 +281,6 @@ export interface EditorState {
   setLogicCompact: (compact: boolean) => void;
   requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
-  setPreviewEffectsCamera: (nodeId: string | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
   clearSelectedEffect: () => void;
 
@@ -370,7 +334,6 @@ export interface EditorState {
   setComposeSnapEnabled: (on: boolean) => void;
   toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
-  setWorkLightEnabled: (on: boolean) => void;
   selectComposeLayer: (id: string | null) => void;
 
   /** Apply a UI-control action pushed by the assistant agent over the
@@ -458,8 +421,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   logicCompact: initialLogicCompact(),
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
-
-  previewEffectsCamera: null,
   selectedEffect: null,
 
   activeComposeSceneId: null,
@@ -473,7 +434,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   composeSnapEnabled: initialComposeSnap(),
   collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
-  workLightEnabled: initialWorkLight(),
   selectedComposeLayerId: null,
   lookEditing: null,
   editLook: (sel, origin = null) =>
@@ -557,10 +517,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         : null,
     })),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
-  setPreviewEffectsCamera: (nodeId) =>
-    set((s) => ({
-      previewEffectsCamera: s.previewEffectsCamera === nodeId ? null : nodeId,
-    })),
   selectEffect: (nodeId, kind) =>
     set({ selectedEffect: { nodeId, kind }, selectedBehaviorId: null }),
   clearSelectedEffect: () => set({ selectedEffect: null }),
@@ -642,10 +598,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setComposeAttachEnabled: (on) => {
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
-  },
-  setWorkLightEnabled: (on) => {
-    lsSet(LS.workLight, on ? '1' : '0');
-    set({ workLightEnabled: on });
   },
   select: (kind, id, mode, order) =>
     applySelection(

@@ -9,7 +9,7 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { LiveMark } from '../src/components/editor/liveMark';
 import { sceneHasLights } from '../src/components/defaultLights';
-import { useEditorStore } from '../src/store/editorStore';
+import { useViewportStore } from '../src/store/viewportStore';
 import { type StageObject } from '../src/store/editorTypes';
 
 const runtime = { channel: 'runtime' } as const;
@@ -165,11 +165,11 @@ describe('default lights', () => {
   });
 
   it('the work light is off by default and remembered', () => {
-    expect(useEditorStore.getState().workLightEnabled).toBe(false);
-    useEditorStore.getState().setWorkLightEnabled(true);
-    expect(useEditorStore.getState().workLightEnabled).toBe(true);
+    expect(useViewportStore.getState().workLightEnabled).toBe(false);
+    useViewportStore.getState().setWorkLightEnabled(true);
+    expect(useViewportStore.getState().workLightEnabled).toBe(true);
     expect(localStorage.getItem('vspark.workLight')).toBe('1');
-    useEditorStore.getState().setWorkLightEnabled(false);
+    useViewportStore.getState().setWorkLightEnabled(false);
     expect(localStorage.getItem('vspark.workLight')).toBe('0');
   });
 });

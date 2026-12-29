@@ -31,6 +31,7 @@ import {
   i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useViewportStore } from '../src/store/viewportStore';
 import type {
   SceneItem,
   StageObject,
@@ -705,7 +706,7 @@ describe('SceneGraph', () => {
       fireEvent.click(row.querySelector('.vs-node-more')!);
       expect(document.querySelector('.vs-node-ctx-open-viewer')).toBeTruthy();
       fireEvent.click(document.querySelector('.vs-node-ctx-preview-effects')!);
-      expect(useEditorStore.getState().previewEffectsCamera).toBe('cam-1');
+      expect(useViewportStore.getState().previewEffectsCamera).toBe('cam-1');
       // While on, the lit preview stays in the row's flow, not in the bar.
       const lit = row.querySelector('.vs-node-preview-effects')!;
       expect(lit.closest('.sg-flow')).toBeTruthy();

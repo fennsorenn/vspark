@@ -17,6 +17,7 @@ import {
   commitLogicPath,
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useViewportStore } from '../../store/viewportStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { api } from '../../api/client';
@@ -506,8 +507,8 @@ function SceneNodeContextMenu({
   const { t } = useTranslation(['sceneGraph', 'common']);
   const node = nodes.find((n) => n.id === menu.nodeId)!;
   const projectId = useEditorStore((s) => s.projectId);
-  const previewEffectsCamera = useEditorStore((s) => s.previewEffectsCamera);
-  const setPreviewEffectsCamera = useEditorStore(
+  const previewEffectsCamera = useViewportStore((s) => s.previewEffectsCamera);
+  const setPreviewEffectsCamera = useViewportStore(
     (s) => s.setPreviewEffectsCamera
   );
   const moveTargets = useMemo(
@@ -2039,11 +2040,10 @@ export function SceneGraph() {
     activeSceneId,
     selectedNodeId,
     selectNode,
-    previewEffectsCamera,
-    setPreviewEffectsCamera,
     sceneSelected,
     setSceneSelected,
   } = useEditorStore();
+  const { previewEffectsCamera, setPreviewEffectsCamera } = useViewportStore();
   const scenes = useScenes();
   // The scene root the active scene's nodes hang off: for a mounted scene,
   // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
