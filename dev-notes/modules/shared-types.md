@@ -83,7 +83,7 @@ Declarations live in `types/<domain>.ts` (table above); the list below is by top
 - `AnimationClip` — id, name, sourceNodeId, sourceFilePath, clipIndex, label, startTime, endTime, duration, fps
 - `AssetFile` — id, projectId, originalName, storedPath, mimeType, size, hash, isDeduplicated, and optional `metadata: VrmAssetMetadata | null` (the frontend DTO parses the `metadata` JSON column in `api/client.ts`).
 - `VrmAssetMetadata` — `{ bones, materials, morphTargets, expressions }`, all string lists, extracted server-side from a VRM/GLB's embedded glTF JSON at upload time (VRM 0.x + 1.0; `null` for non-GLB) — see `vrm/metadata.ts` `extractVrmMetadata`, [backend-api.md](backend-api.md). Read-only UI-population data keyed by asset; not used by live rendering/pose/material-apply.
-- `Behavior` (the behavioral-driver record, formerly `NodeComponent`) — id, nodeId, kind, enabled, config (any), sortOrder. The frontend record type is `Behavior` / `BehaviorRecord` (in `editorStore.ts` / `api/client.ts`); persisted in the `behaviors` table.
+- `Behavior` (the behavioral-driver record, formerly `NodeComponent`) — id, nodeId, kind, enabled, config (any), sortOrder. The frontend record type is `Behavior` / `BehaviorRecord` (in `store/editorTypes.ts` / `api/client.ts`); persisted in the `behaviors` table.
 - `Logic` — `{ id, ownerKind: LogicOwnerKind, ownerId, name, enabled, descriptor, ... }` — the user-built standalone-signal-graph record (formerly `Graph`); `LogicOwnerKind = 'project' | 'scene_node' | 'compose_layer'`.
 - `TrackingMix` / `TrackingMixSource` — `SceneNodeProperties.trackingMix = { order?: string[]; sources?: Record<behaviorId | 'animation', { bones?, blendshapes? }> }`, the per-avatar-node per-source influence weights (Zod-validated; absent weight = 1, clamped 0..2). Replaced `PoseSource` / `PoseSection` / `PoseSectionInfluence` and `SceneNodeProperties.poseSource` ("partial tracking", removed; data migrated by migration 044). Helpers live in the `@vspark/shared/trackingMix` subpath (`trackingMix.ts`). See [animation.md](animation.md) (Tracking Mix).
 - `SceneNodeProperties.trackingGracePeriod` — seconds (Zod `min(0.1).max(60)`, optional). How long a tracking dropout is tolerated before a source reports a loss and the avatar returns to idle — the *when* to `blendTransitionTime`'s *how fast*. Per-node rather than per-behavior so every tracking source on the avatar shares one window; read backend-side via `behaviors/tracking_grace.ts` `trackingGraceMs()` and frontend-side by the `Viewport.tsx` server→client pose watchdog. Mirrored in both frontend `NodeProperties` interfaces. See [animation.md](animation.md) (Tracking-loss grace period).
@@ -119,7 +119,7 @@ Pure, dependency-free maths of the Emotion Detection behavior, exported via the
 `EmotionHoldOptions` / `EmotionHoldState`; functions `fitEmotionModel`,
 `emotionStrengths`, `unfamiliarityOf`, `emotionHoldStep`, `emotionOverrides`,
 `normalizeEmotions`, `normalizeEmotionProfileDoc`, `defaultEmotions`,
-`toFaceVector`. The `emotion_profile` document type is declared in `models.ts`
+`toFaceVector`. The `emotion_profile` document type is declared in `models/emotion.ts`
 (also in `TAB_MODELS`). See [emotion-detection.md](emotion-detection.md). Released in
 v0.18.0.
 
@@ -132,8 +132,8 @@ subpath (added to `package.json` exports, frontend `tsconfig` paths, and the
 description, defaultConfig }`; `defaultConfig` is the canonical config shape
 (the camera-effects route stores `config` as an opaque blob, so this catalog is
 how a caller discovers valid keys). 19 `fx_`-prefixed kinds. Moved here from the
-frontend `editorStore`, which now re-exports `CAMERA_EFFECT_KINDS` /
-`CameraEffectKind` from this module (no behaviour change). Consumed by the
+frontend store (then `editorStore`, since split into domain stores); the frontend
+imports `CAMERA_EFFECT_KINDS` from `@vspark/shared/cameraEffects` directly. Consumed by the
 frontend effect picker / PropertiesPanel and the backend MCP
 `list_camera_effect_kinds` tool. See [camera-effects.md](camera-effects.md) and
 [mcp-assistant.md](mcp-assistant.md).

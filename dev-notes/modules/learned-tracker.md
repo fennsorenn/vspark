@@ -194,7 +194,7 @@ so it never outlives vspark), then SIGTERM after 3 s and SIGKILL 3 s after that 
 
 <a id="preview"></a>**Camera preview** (the runtime holds the webcam, so vspark can't show it itself): the
 **Camera preview** button in the behavior's properties opens `LearnedPreviewWindow` (frontend
-`components/LearnedPreviewWindow.tsx`, mounted by `TopBar` from `editorStore.learnedPreviewBehavior`), a
+`components/LearnedPreviewWindow.tsx`, mounted by `TopBar` from `windowsStore.learnedPreviewBehavior`), a
 draggable floating window with **Picture** / **Landmarks** checkboxes and a size (320/480/640 px), kept in
 `localStorage`. It subscribes over /ws with `{kind: 'learned_preview', behaviorId, image, landmarks}`, repeated
 every 3 s (survives reconnects), and sends both false when it closes. The backend's `PreviewHub`

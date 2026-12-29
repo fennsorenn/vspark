@@ -604,7 +604,7 @@ presets and `sinkStep`'s def carry an optional `category?: string`
 
 Left-dock tab `actions`, after Logic; the selected action's settings show in
 the main view (`ActionEditor.tsx`, rendered by `Editor.tsx` when
-`leftTab === 'actions'`). Grouping (`editorStore.actionGrouping`, type
+`leftTab === 'actions'`). Grouping (`actionsViewStore.actionGrouping`, type
 `ActionGrouping`, control `vs-action-grouping`; in memory, not persisted):
 `triggerCategory` (default), `stepCategory`, `trigger` (type) or `step`
 (type); the step groupings use the **first** step. Category groups sort by
@@ -658,7 +658,7 @@ committing.
 (`setActionDrawerMode('triggers' | 'steps')`); the part is then chosen with a
 drawer card's button (below). There is no per-step *Change*: swapping a step
 is add + remove (**decided**, user, 2026-12-06). The former slot mode
-(`editorStore.actionSlot` / `ActionSlot`) is removed. Observed: replacing the
+(`actionSlot` / `ActionSlot` in the former `editorStore`) is removed. Observed: replacing the
 trigger does not ask separately when step inputs would lose their
 placeholders; the inputs then show the missing placeholders in red. Only the
 modified-graph confirmation applies.
@@ -667,7 +667,7 @@ modified-graph confirmation applies.
 
 Bottom dock while the Actions tab is open. Modes **Actions** (presets) /
 **Triggers** / **Steps** (`vs-action-drawer-mode-<mode>`), held in the store
-(`editorStore.actionDrawerMode`, `setActionDrawerMode`). Tabs: **All + one
+(`actionsViewStore.actionDrawerMode`, `setActionDrawerMode`). Tabs: **All + one
 per category present** in the mode (`categoryOf` / `presetCategory`, sorted
 by `compareCategories`, labelled via `useCategoryLabel`;
 `vs-action-drawer-tab-<category>` with `:` → `-`), search across tabs. A

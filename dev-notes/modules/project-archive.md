@@ -28,7 +28,7 @@ install. The zip travels tab ↔ server as one streaming mesh blob
 | `packages/backend/src/projectArchive/remap.ts` | `planRemap` / `remapper` / `remapRows` — the id remap |
 | `packages/backend/src/projectArchive/archive.ts` | `exportProject` (→ temp zip), `importArchive`, `ArchiveError` |
 | `packages/backend/src/mesh/projectArchiveCommands.ts` | the `project_archive` command handler |
-| `packages/shared/src/models.ts`, `types/projectArchive.ts` | `project_archive` model (control channel, in `TAB_MODELS`); `ProjectArchiveCommand` / `Reply` / `Error` |
+| `packages/shared/src/models/commands.ts`, `types/projectArchive.ts` | `project_archive` model (control channel, in `TAB_MODELS`); `ProjectArchiveCommand` / `Reply` / `Error` |
 | `packages/frontend/src/mesh/projectArchive.ts` | `exportProjectFile`, `importProjectFile`, `offerFile`, `saveBlob` |
 | `packages/frontend/src/components/ProjectArchive.tsx` | `ExportProjectPanel`, `ImportProjectButton` (wired in `Home.tsx`) |
 

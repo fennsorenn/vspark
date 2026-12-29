@@ -51,7 +51,7 @@ paths, `backend/bundle.mjs`, and frontend `vite.config.ts` + `vitest.config.ts`
   the obs-websocket on-air set if there is one, else the browser source's own
   `obsActive`, else unknown — and unknown means render normally.
 
-## Mesh models — `packages/shared/src/models.ts`
+## Mesh models — `packages/shared/src/models/output.ts`
 
 Both are in `TAB_MODELS`.
 

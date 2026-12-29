@@ -30,12 +30,7 @@ Why the override is dropped rather than also kept (the semantics before `7792ec0
 - Mounted content (phase 6 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)): an override on a spawned copy of a mounted scene's clip hangs off the spawn, which the mounting server writes into its own home (a writer-tree patch, see [spawn.md](spawn.md#collab)), so the override follows the spawn into the writer's tree and needs no id scheme of its own. An override on a mounted **real** node or layer is still refused: `_resolveSceneId` reads SQLite, where a mounted scene's nodes have no rows, so `set` reports the target as not found in any scene. Allowing it would be a new feature (a writer-tree `runtime_override` plus merged readers; open question Q3 in the plan).
 - A clear is a document **remove**, including the whole-target form — which the receiver sees as one remove per path, not a single message with an optional `paramPath`.
 
-**Frontend:** `editorStore.ts` exposes two parallel slices:
-
-- `runtimeNodeOverrides: Record<nodeId, Partial<Record<paramPath, scalar>>>`
-- `runtimeLayerOverrides: Record<layerId, Partial<Record<paramPath, scalar>>>`
-
-Actions: `setRuntimeOverride`, `clearRuntimeOverride`. `sync/meshStoreFeeder.ts` drives them from the `runtime_override` collection — an upsert sets, a remove clears. On remove the target is parsed out of the document id, since there is no document left to read it from.
+**Frontend:** the `runtime_override` collection is read straight from the tab's replica through the hooks in `src/mesh/runtime.ts` (`useRuntimeOverrides`, `runtimeOverridesNow`, `useVisibleOverrides`, `visibleOverrideNow`, `useNumericOverrides`, `numericOverridesNow`). No store mirrors it: the former `editorStore` slices `runtimeNodeOverrides` / `runtimeLayerOverrides` and the `sync/meshStoreFeeder.ts` observer that filled them are gone (step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)). The ephemeral gesture overrides in `store/overridesStore.ts` (`nodeTransformOverrides`, `composeLayerOverrides`) are a different thing (clip transport, see [track-clips.md](track-clips.md)).
 
 ## Read paths
 
@@ -77,8 +72,7 @@ A graph's `visible` override (param path `visible`) wins over the saved flag (`h
 - `packages/frontend/src/components/editor/liveMark.tsx` — `LiveMark`, the Properties-panel live-value line
 - `packages/backend/test/runtimeOverrides.persist.test.ts` — persist tests
 - `packages/backend/src/mesh/runtime.ts` — the `runtime` channel + the `runtime_override` collection, keying and containment
-- `packages/frontend/src/store/editorStore.ts` — `runtimeNodeOverrides`, `runtimeLayerOverrides` slices + actions
-- `packages/frontend/src/sync/meshStoreFeeder.ts` — the `runtime_override` observer
+- `packages/frontend/src/mesh/runtime.ts` — the `runtime_override` read hooks
 - `packages/frontend/src/mesh/peer.ts` — the tab's channel + rtype registration
 - `packages/frontend/src/components/editor/Viewport.tsx` — `useTransformWithOverride`, `useApplyOpacity`
 - `packages/frontend/src/components/editor/ComposeLayerStack.tsx` — `LayerView` merge

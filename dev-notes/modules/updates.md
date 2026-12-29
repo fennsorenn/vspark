@@ -17,7 +17,7 @@ three places that must agree on a contract:
 
 Shared types: `UpdateStatus`, `UpdateChannel`, `AppConfig` in
 `packages/shared/src/types/appConfig.ts`. Channel preference is persisted via `routes/config.ts`
-(`config.json`); see also the `TopBar` update badge and `editorStore` update slice.
+(`config.json`); see also the `TopBar` update badge and `updateStore` (`store/updateStore.ts`).
 
 ## The start-script ↔ server contract
 
@@ -114,7 +114,7 @@ progress (both `null` when no download is in flight).
 `POST /update/apply` requires `downloadReady`. It broadcasts `server_update`
 (`{ reloadOnReconnect: true }`) over WS, returns `{ ok: true }`, then after 500 ms exits
 with code 42. The browser reloads on WS reconnect (handled by `useWsSync` /
-`editorStore` `pendingReload`).
+`updateStore` `pendingReload`).
 
 ## Frontend (UpdatesPanel — Settings → Updates)
 

@@ -454,6 +454,7 @@ Suggested value order if only 2–3 lanes run at once: B1 → (B13 ∥ B7 ∥ B1
     - Lock / Lock 3D / Hide (recommend yes, also for multi-selection)
     - Rename… F2, in place in the tree row (recommend yes)
     - Bring to front / Send to back (recommend yes; shortcuts match `e.code` for German keyboards)
+      - **Note** (2026-12-29, `feature/tree-fixes`): the shortcuts no longer match `e.code` (`[` / `]`); they are Ctrl/⌘+Shift+↑/↓ (to front / back) and Ctrl/⌘+↑/↓ (one step), matched on `e.key` in `components/editor/composeKeys.ts`. **Decided** (user, 2026-12-29): the `[` / `]` keys do not work on German keyboards.
 39. **Group selection, Ctrl+G (yellow).** Now, later or never? With Ungroup? Recommend: later (B24), with Ungroup, keeping units and recomputing positions.
 40. **Warm glow on a selected 3D model (yellow).** Yes or no? Technique: (a) a postprocessing outline pass (new dependency); (b) an emissive or inverted-hull tint; (c) a screen-space glow behind a 2D bounding box. Recommend: yes, with (c) and a name tag, editor-only.
     - **Superseded** (user, 2026-12-29, branch `bugfix/compose-model-outline`): (c) was built, but the box glow lit up the camera background rather than the model. The selected model is now outlined along its silhouette with postprocessing's `OutlineEffect` in the camera's existing composer; the name tag stays. Option (a) needed no new dependency after all: `postprocessing` and `@react-three/postprocessing` were already dependencies.

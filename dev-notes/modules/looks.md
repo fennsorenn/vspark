@@ -994,8 +994,8 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
 - Migration `059_themes_looks` creates `themes` and `looks`; `060_frame_looks`
   converts existing frame layers.
 - Mesh models `theme` (parent: project) and `look` (parent: theme) in
-  `shared/src/models.ts`; resources + `BINDINGS` in `backend/src/sync/resources.ts` and
-  `backend/src/mesh/index.ts` (a look needs its theme to exist). Both tables are in
+  `shared/src/models/looks.ts`; resources in `backend/src/sync/resources.ts`, stored classes
+  (`@stored`) in `backend/src/looks/stored.ts` (a look needs its theme to exist). Both tables are in
   `backend/src/projectArchive/tables.ts`. Recipe: [mesh.md](mesh.md).
 
 ## Frontend
@@ -1013,7 +1013,7 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   theme's looks are listed one row per kind, labelled with the kind name like the
   built-in rows — see [Looks dock rows](#looks-dock-rows)),
   `LookEditorPanel` (shown in place of the Properties panel while
-  `editorStore.lookEditing` is set). As built (UX bundle B19):
+  `lookEditStore.lookEditing` is set). As built (UX bundle B19):
   `lookEditing` is `{ origin, trail }` — `origin` is the element whose
   `LookSection` "Edit look" opened it (`compose_layer` / `scene_node`, null from
   the dock), `trail` the themes / looks opened since, current last
@@ -1166,7 +1166,7 @@ context menu with **Move to** / **Copy to** submenus listing the project and eve
 (Move to leaves out the item's current place). Section headers are collapsible (button
 `vs-section-toggle`; a collapsed header shows its item count). Collapsed state is
 `collapsedSections: string[]` (theme ids, or `__project`) with `toggleSectionCollapsed` in
-`editorStore`, persisted in localStorage key `vspark.collapsedSections` and shared by the
+`layoutStore`, persisted in localStorage key `vspark.collapsedSections` and shared by the
 Assets dock and the preset library. `ContextMenu.tsx` carries `role="menu"` /
 `role="menuitem"` (submenu items `aria-haspopup`).
 

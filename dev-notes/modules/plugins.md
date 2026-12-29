@@ -376,7 +376,7 @@ editor's `ApiKeyForm` (in `PluginAccountsSection.tsx`) renders it.
 **Account pickers** (`components/editor/accounts/PluginAccountPicker.tsx`):
 `usePluginAccounts(provider, projectId)`, `AccountSetupLink` ("Set up in Accounts",
 `vs-account-setup-link` — opens Settings → Accounts scrolled to the provider via
-`editorStore.openAccounts(provider)` / `accountsFocus`) and `PluginAccountSelect`
+`windowsStore.openAccounts(provider)` / `accountsFocus`) and `PluginAccountSelect`
 (shows the link when the project has no account of that provider). Used by
 `SchemaForm` (`account` fields with a plugin provider), composite `account` settings
 with `provider: '<pluginId>:<provider>'` (`CompositeSetting.provider`; absent /

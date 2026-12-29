@@ -177,7 +177,7 @@ an existing video node / layer, temporarily.
   on the mesh as a blob (`audio: BlobRefValue`, see
   [Generated audio](#generated-audio-plugin-generated-sound)).
   `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
-  `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
+  `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models/runtime.ts`): channel
   `control` (unretained), listed in `TAB_MODELS`. A project cue hangs off the `project`
   document (`inProject()`); a cue with `sceneId` is parented to that scene
   (`scene_node`).
@@ -519,7 +519,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
   the new exts.
 - `AssetManager.tsx`: Videos + Audio bottom-dock tabs (upload/list/search/delete) with
   "Add as Video" / "Add as Audio" + apply-source actions. `BottomDockTab` in
-  `editorStore` gained `'videos'` | `'audio'`. `AssetThumb.tsx` renders a first-frame
+  the editor store (now `layoutStore`) gained `'videos'` | `'audio'`. `AssetThumb.tsx` renders a first-frame
   `<video>` poster for video and a 🔊 icon for audio.
 - Shared: `NodeKind` + `sceneNodeKindSchema` gained `'video'`, `'audio'` (and
   backfilled the missing `'billboard'`).
@@ -549,7 +549,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
   `types/scene.ts` — `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
 - `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
-- `models.ts` — `media_playback` and `sound_cue` mesh models
+- `models/clips.ts`, `models/runtime.ts` — `media_playback` and `sound_cue` mesh models
 - `actions.ts` — `play_sound` / `play_video` in `RESPONSE_TYPES`
 
 **Frontend:**
@@ -573,7 +573,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `components/editor/AssetManager.tsx` + `AssetThumb.tsx` — Videos/Audio tabs + thumbs
 - `components/editor/TrackClipTimeline.tsx` — `EventLane` editor
 - `api/client.ts` — asset kinds + `TrackClipEventRecord` + `replaceTrackClipEvents`
-- `store/editorStore.ts` — `editorAudioPreviewEnabled`, `BottomDockTab`,
+- `store/mediaStore.ts` — `editorAudioPreviewEnabled`; `store/layoutStore.ts` — `BottomDockTab`,
   `replaceTrackClipEvents`
 
 ## Cross-References

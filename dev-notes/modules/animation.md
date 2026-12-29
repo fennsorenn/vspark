@@ -346,7 +346,7 @@ Before this landed, the vmc_receiver carried a `poseTimeout` config field (UI la
 
 **Frontend watchdog still exists, and now reads the same value.** `Viewport.tsx`'s `POSE_TIMEOUT_MS` is `Math.max(0.1, node.properties?.trackingGracePeriod ?? 2) * 1000`. It covers the **server→client leg** only — pose updates that stop arriving without a matching transition message (e.g. a WS reconnect mid-deactivation). At its old hardcoded 2s it overruled any longer server-side window before that window had elapsed, dropping the avatar to idle early.
 
-**Persistence.** `SceneNodeProperties.trackingGracePeriod` (`packages/shared/src/types/scene.ts`), Zod `z.number().min(0.1).max(60).optional()` (`schema.ts`), mirrored in both frontend `NodeProperties` interfaces (`store/editorStore.ts`, `api/client.ts`). Migration `035_tracking_grace_period_to_node.ts` lifts existing `poseTimeout` values onto the owning node (largest wins where several behaviors on one node disagree), strips the dead key, skips nodes that already carry `trackingGracePeriod`, ignores non-numeric values, and is idempotent.
+**Persistence.** `SceneNodeProperties.trackingGracePeriod` (`packages/shared/src/types/scene.ts`), Zod `z.number().min(0.1).max(60).optional()` (`schema.ts`), mirrored in both frontend `NodeProperties` interfaces (`store/editorTypes.ts`, `api/client.ts`). Migration `035_tracking_grace_period_to_node.ts` lifts existing `poseTimeout` values onto the owning node (largest wins where several behaviors on one node disagree), strips the dead key, skips nodes that already carry `trackingGracePeriod`, ignores non-numeric values, and is idempotent.
 
 **UI.** A `vs-avatar-tracking-grace` `NumInput` in the PropertiesPanel avatar section next to Blend transition (moved out of `VmcReceiverProps`), i18n `avatar.trackingGracePeriod` + `help.trackingGracePeriod` in EN/DE `properties.json` (the old `vmc.idleAfter` key is gone), `HelpButton` → topic `avatar`, anchor `animation`.
 
@@ -379,7 +379,7 @@ Replaced two stacked filters: the hardcoded One Euro `BoneFilterBank` (`oneEuroF
 
 **Wiring** (`Viewport.tsx`, `AvatarNode` `useFrame`, Step 2 broadcast pose composition): `boneFiltersRef = useRef(new PoseFilterBank())`; per bone `filters.filter(bone, q, delta, resolvePoseFilter(node.properties?.poseFilter), newSample)`. `newSample` is true only when the bone's raw broadcast rotation changed (the bus re-emits identical values every tick). The filter also runs during the `TrackedPoseLatch` replay with `newSample = false`. The bank is reset on the `modeWeight > 0 → 0` edge (see "Why the exit needed more than the ramp").
 
-**Config:** `properties.poseFilter` = `{ preset, smoothing?, adaptation?, damping?, response? }` — `PoseFilter` in shared `packages/shared/src/types/scene.ts`, Zod in `schema.ts`, mirrored as `Partial<PoseFilterConfig>` in both frontend `NodeProperties` (`store/editorStore.ts`, `api/client.ts`). Missing = Minimal.
+**Config:** `properties.poseFilter` = `{ preset, smoothing?, adaptation?, damping?, response? }` — `PoseFilter` in shared `packages/shared/src/types/scene.ts`, Zod in `schema.ts`, mirrored as `Partial<PoseFilterConfig>` in both frontend `NodeProperties` (`store/editorTypes.ts`, `api/client.ts`). Missing = Minimal.
 
 **UI:** `PoseFilterSection` in the PropertiesPanel avatar block (see [frontend.md](frontend.md)). i18n `avatar.poseFilter.*` + `help.poseFilter` (en/de); help section "Motion filter" `{#motion-filter}` in `help/content/{en,de}/avatar.md` (replaced `{#snappiness}`); the pose stylizer follow-through text in `behaviors.md` links to it.
 
@@ -415,7 +415,7 @@ A clipId is resolved to a localized source URL + duration through the `animation
 
 ### Idle migration (content-addressed)
 
-Idle moved from the legacy `components.animation.idleUrl` to `properties.animation.idle = { clipId, speed }` (typed on `NodeProperties` in `api/client.ts` + `editorStore.ts`). A frontend **lazy migration** in Viewport upgrades existing avatars once the matching `animation_clip` is registered (the resolver falls back to the legacy URL until then). The PropertiesPanel idle picker reads either shape; **editing always writes the legacy shape + clears the migrated idle**, so the migration re-derives a fresh clip id (single edit path). The offset field and the local pause/seek/stop transport controls were removed — playback is now driven by the synced timeline, so the panel transport is reduced to speed.
+Idle moved from the legacy `components.animation.idleUrl` to `properties.animation.idle = { clipId, speed }` (typed on `NodeProperties` in `api/client.ts` + `store/editorTypes.ts`). A frontend **lazy migration** in Viewport upgrades existing avatars once the matching `animation_clip` is registered (the resolver falls back to the legacy URL until then). The PropertiesPanel idle picker reads either shape; **editing always writes the legacy shape + clears the migrated idle**, so the migration re-derives a fresh clip id (single edit path). The offset field and the local pause/seek/stop transport controls were removed — playback is now driven by the synced timeline, so the panel transport is reduced to speed.
 
 The `api_controller` behavior PROJECTS its animation queue onto this timeline; the old `api_animation` WS path is retired. See [api-controller.md](api-controller.md).
 

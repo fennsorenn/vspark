@@ -10,7 +10,7 @@ Lets a signal graph show a *copy* of a node or layer with one of its clips playi
 
 ## The document
 
-`spawn` (declared in `packages/shared/src/models.ts`, shape and helpers in `packages/shared/src/spawn.ts`, `@vspark/shared/spawn`):
+`spawn` (declared in `packages/shared/src/models/runtime.ts`, shape and helpers in `packages/shared/src/spawn.ts`, `@vspark/shared/spawn`):
 
 ```ts
 {
@@ -104,7 +104,7 @@ A spawn the mounting server's graphs make of mounted content (**Decided**, user,
 ## Files
 
 - `packages/shared/src/spawn.ts` — `SpawnDoc`, `isSpawnId`, `overlay`, `spawnedCopy`, `spawnEndsAt`, `spawnLoops`, `spawnPlayback`, `retargetToSpawn`, `withSpawnedCopies`
-- `packages/shared/src/models.ts` — the `spawn` declaration
+- `packages/shared/src/models/runtime.ts` — the `spawn` declaration
 - `packages/backend/src/spawn/manager.ts`, `packages/backend/src/spawn/worldTransform.ts`
 - `packages/backend/src/mesh/spawns.ts` — the collection and the tab grant
 - `packages/backend/src/signal/nodes/spawn_clip.ts`

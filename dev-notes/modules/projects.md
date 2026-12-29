@@ -31,7 +31,7 @@ but none of its server-side runtimes run.
 
 ## `project` mesh document
 
-- Model in `shared/src/models.ts`, first entry of `TAB_MODELS`. Resource in
+- Model `ProjectModel` in `shared/src/models/projects.ts`; first entry of `TAB_MODELS` (`shared/src/models.ts`). Resource in
   backend `sync/resources.ts`; binding in backend `mesh/index.ts`.
 - `guardProject`: `name` required, at most 200 chars; `description` at most 2000
   chars; writes to peer-owned projects are refused, and peer-owned rows are not

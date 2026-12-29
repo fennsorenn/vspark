@@ -117,7 +117,7 @@ AddToObsSection (compose scene settings)
 ```
 
 - **Transport.** `obs_command` is a mesh collection on the `control` channel
-  (`packages/shared/src/models.ts`, in `TAB_MODELS`); the backend grants it to its
+  (`packages/shared/src/models/commands.ts`, in `TAB_MODELS`); the backend grants it to its
   own tabs only. Same pattern as `plugin_command` (mesh principle 7: the mesh
   carries all client↔server traffic). Shared types `ObsCommand`,
   `ObsCommandError`, `ObsCommandReply` in `packages/shared/src/types/obs.ts`. The
@@ -306,7 +306,7 @@ payload.
   help section `## Add to OBS {#add-to-obs}` in `help/content/{en,de}/compose.md`.
   The `{#add-to-obs}` section also says that a compose-scene rename is carried
   over to OBS (flow 6).
-- `editorStore.obsConnections` is the source of truth (so live
+- `catalogStore.obsConnections` is the source of truth (so live
   `server_status` documents of kind `obs_connection` reach the status pills via
   `patchObsConnectionStatus`, called from `applyStatus` in
   `sync/meshStoreFeeder.ts`). The OBS Connections modal section

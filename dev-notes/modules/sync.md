@@ -63,6 +63,8 @@ It's a string convention, not a query engine.
 
 ## Frontend — apply dispatcher + bindings
 
+> **Note (2026-12-29):** the frontend parts below are history. `sync/meshStoreFeeder.ts` is deleted (step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md): the replica is the document store, no mirror), and the `editorStore` they mention was split into domain view stores (see [frontend.md](frontend.md#state--store-editor-view-stores)). This section has not been rewritten.
+
 `packages/frontend/src/sync/`:
 
 - **`registry.ts`** — `bindResource(rtype, { apply })` + the single `applyRemote(env)` dispatcher. `useWsSync` routes every `'sync'` envelope through `applyRemote`, replacing the per-message if/else chain as resources migrate. Unknown rtypes are ignored (so the new path coexists with not-yet-migrated legacy messages).

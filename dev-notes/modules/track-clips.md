@@ -334,7 +334,7 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 
 **Frontend:**
 - `packages/frontend/src/api/client.ts` — `TrackClipRecord`/`TrackClipLaneRecord`/`TrackClipKeyframeRecord`/`TrackClipEventRecord` (ordered lists), `mapTrackClip*` helpers (the keyed-document boundary), the REST surface used as fallback; `getScenes` returns `trackClips`
-- `packages/frontend/src/store/editorStore.ts` — slice: `trackClips`, `selectedTrackClipId`, `clipPlayback` (the transport documents), ephemeral `nodeTransformOverrides` + `composeLayerOverrides`, `bottomTab: BottomDockTab`
+- `packages/frontend/src/store/` — `selectionStore` `selectedTrackClipId`, `overridesStore` ephemeral `nodeTransformOverrides` + `composeLayerOverrides`, `layoutStore` `bottomTab: BottomDockTab`, `editorTypes.ts` `ClipPlayback`; the clips and their `clip_playback` transport documents are replica reads
 - `packages/frontend/src/mesh/clipWrites.ts` — per-element clip writes (lane / keyframe / event), preview + commit
 - `packages/frontend/src/mesh/playbackWrites.ts` — transport writes (`undo: false`)
 - `packages/frontend/src/sync/meshStoreFeeder.ts` — mirrors clip documents into the store through `mapTrackClip`
