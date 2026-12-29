@@ -111,7 +111,7 @@ A spawn the mounting server's graphs make of mounted content (**Decided**, user,
 - `packages/backend/src/track_clips/lifecycle.ts` — `onSweep`, `onClipStopped`, `isFinishStop`
 - `packages/backend/src/track_clips/mediaEvents.ts` — spawned clips' event lanes
 - `packages/frontend/src/mesh/spawns.ts` — `useWithSpawns`, `withSpawnsNow`
-- `packages/shared/src/signal.ts` — `SpawnRef` in `SignalTypeMap`, colour entry in `SIGNAL_TYPE_COLORS`
+- `packages/shared/src/signal/ports.ts` — `SpawnRef` in `SignalTypeMap`; `signal/nodeClass.ts` — colour entry in `SIGNAL_TYPE_COLORS`
 
 ## Out of scope
 

@@ -170,7 +170,7 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 
 `overlive_*` event currency-kind / reward-id / command / tier / `isGift` / `resub` / `minMonths` / `size` / `minCount` filters are read from `config.<field>` on `execute()` and short-circuit before `setState`/emit. See `chat_command.ts` for the canonical pattern.
 
-The `Account` port type is registered in `packages/shared/src/signal.ts` (`SignalTypeMap.Account: string`, colour `#9146ff` in `SIGNAL_TYPE_COLORS`). It is set today via the inline account dropdown in `SignalNodeCard` (the dropdown is data-bound to the editor store's `overliveAccounts`). The port type accepts a connected source, but there is no literal `account_value` node yet — connections from another node's `Account` output are the only non-inline source.
+The `Account` port type is registered in `packages/shared/src/signal/ports.ts` (`SignalTypeMap.Account: string`; colour `#9146ff` in `SIGNAL_TYPE_COLORS`, `signal/nodeClass.ts`). It is set today via the inline account dropdown in `SignalNodeCard` (the dropdown is data-bound to the editor store's `overliveAccounts`). The port type accepts a connected source, but there is no literal `account_value` node yet — connections from another node's `Account` output are the only non-inline source.
 
 ## Outbound actions
 

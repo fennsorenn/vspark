@@ -22,7 +22,7 @@ A project id that does not exist (a stale bookmark, a project deleted in another
 Zustand store for the editor session's **view and UI state**. Synced documents
 are not in it: since step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)
 the tab's mesh replica is the document store, read through the hooks in
-`src/mesh/` (`hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written
+`src/mesh/` (the per-domain `*Reads.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written
 through `src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store).
 The slices that were removed are nodes, scenes, behaviors, camera effects,
 compose layers/scenes, track clips, logic, clip playback, schedules, animation
@@ -45,10 +45,10 @@ Actions: `setUpdateAvailable(info)`, `setPendingReload(value)`.
 
 **Behavior state**
 - `selectedBehaviorId`
-- behaviors: replica (`useNodeBehaviors` / `useAllBehaviors` in `mesh/hooks.ts`); receiver connected/tracking: `useTrackingStatuses` (`server_status` documents)
+- behaviors: replica (`useNodeBehaviors` / `useAllBehaviors` in `mesh/behaviorReads.ts`); receiver connected/tracking: `useTrackingStatuses` (`server_status` documents)
 
 **Avatar animation** (synced clip playback; see [animation.md](animation.md))
-- schedules (`scheduled_animation`) and registered `animation_clip` rows: replica (`useNodeSchedule`, `useAnimationClips` in `mesh/hooks.ts`)
+- schedules (`scheduled_animation`) and registered `animation_clip` rows: replica (`useNodeSchedule`, `useAnimationClips` in `mesh/animationReads.ts`)
 - Idle is content-addressed on the node itself: `node.properties.animation.idle = { clipId, speed }`
 
 **VRM skeleton**
@@ -75,7 +75,7 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 - the open project's files: replica (`useAssets()`, `assetsNow()`, `assetNow(id)`, `useAssetUrl(id)` in `mesh/assets.ts`); no page loads them over REST
 
 **Camera effects**
-- `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/hooks.ts`)
+- `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/effectReads.ts`)
 - 16 effect kinds: ToneMapping, Bloom, Vignette, DOF, ChromaticAberration, SSAO, Outline, Noise, Scanline, Pixelation, ASCII, DotScreen, Glitch, SMAA, TiltShift, Water
 
 Actions are standard Zustand setters. Document edits are not store actions; they are mesh writes (`src/mesh/*Writes.ts`).
@@ -141,7 +141,7 @@ their container. Two hooks build on `useListSelection` for lists whose items spa
   can span several nodes (**decided**, user, 2026-12-19). Also exports `pasteBehaviors` /
   `pasteEffects`.
 
-`mesh/hooks.useAllCameraEffects()` (new in step 9) returns every camera effect in the
+`useAllCameraEffects()` in `mesh/effectReads.ts` (new in step 9) returns every camera effect in the
 replica, used for selections across nodes. `ContextMenu.tsx` clamps itself into the
 window (opens left / up near the edges; `abd0e4fc`).
 
@@ -389,7 +389,7 @@ Incoming message handlers:
 | `sync` (envelope) | Routed through `applyRemote` — currently only `scene_node` (node_added/updated/removed). Document rtypes are read from the mesh replica (see [mesh.md](mesh.md#the-replica-is-the-store)). |
 | `server_update` | Sets `updateAvailable` + `updateInfo` in store |
 
-Receiver connected/tracking state is no longer a WS message: it arrives as `server_status` mesh documents, read with `useTrackingStatuses` (`mesh/hooks.ts`) / `useServerStatus(es)` (`mesh/runtime.ts`).
+Receiver connected/tracking state is no longer a WS message: it arrives as `server_status` mesh documents, read with `useTrackingStatuses` (`mesh/behaviorReads.ts`) / `useServerStatus(es)` (`mesh/runtime.ts`).
 
 **pendingReload-on-reconnect**: a `pendingReloadRef` (not store state — avoids re-render) is set when a `server_update` message carries `reloadOnReconnect: true`. On the next `ws.onopen`, if the ref is set, the page is reloaded. Normal reconnects are unaffected.
 

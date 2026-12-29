@@ -76,11 +76,11 @@ Per audio frame:
 
 A retry keeps showing `error` (rather than flipping back to `starting`) until `parec` has stayed up for 1 s (so a `parec` that keeps exiting right after start stays shown as `error`).
 
-`LipsyncManager` publishes it as the behavior's `tracking` server status (`publishTracking({ behaviorId, connected: state === 'capturing', capture })`, see [mesh.md](mesh.md#runtime-state-the-runtime-channel)) and clears it when the capture stops. The frontend reads it from `TrackingStatus.capture` (`LipsyncCaptureStatus`, `mesh/hooks.ts`).
+`LipsyncManager` publishes it as the behavior's `tracking` server status (`publishTracking({ behaviorId, connected: state === 'capturing', capture })`, see [mesh.md](mesh.md#runtime-state-the-runtime-channel)) and clears it when the capture stops. The frontend reads it from `TrackingStatus.capture` (`LipsyncCaptureStatus`, `mesh/behaviorReads.ts`).
 
 ### Capability gate
 
-`canCapturePipeWire()` (Linux and `parec --version` succeeds) is checked once at boot in `packages/backend/src/index.ts` and published as server status `capabilities:main` `{ pipewireLipsync }`. The frontend reads it with `useServerCapabilities()` (`mesh/hooks.ts`; `undefined` until the document arrives). Because it is checked only at boot, a `parec` installed later is presumably not noticed until the server restarts (inferred from the code, not tested).
+`canCapturePipeWire()` (Linux and `parec --version` succeeds) is checked once at boot in `packages/backend/src/index.ts` and published as server status `capabilities:main` `{ pipewireLipsync }`. The frontend reads it with `useServerCapabilities()` (`mesh/runtime.ts`; `undefined` until the document arrives). Because it is checked only at boot, a `parec` installed later is presumably not noticed until the server restarts (inferred from the code, not tested).
 
 ### UI
 

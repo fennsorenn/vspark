@@ -46,8 +46,8 @@ Frontend:
 - `packages/frontend/src/components/editor/Avatar.tsx` — VRM bone application
 
 Shared:
-- `packages/shared/src/types.ts` — `IkTarget`, `IkTargetFrame`, WS message kinds (`tracking_input`, `ik_targets`)
-- `packages/shared/src/signal.ts` — `IkTargets`, `LandmarkList` entries in `SignalTypeMap`
+- `packages/shared/src/types/wsMessages.ts` — `IkTarget`, `IkTargetFrame`, WS message kinds (`tracking_input`, `ik_targets`)
+- `packages/shared/src/signal/ports.ts` — `IkTargets`, `LandmarkList` entries in `SignalTypeMap`
 
 ## Pipeline
 
@@ -71,7 +71,7 @@ mediapipe_source
 
 Whatever the source, face expressions arrive as **ARKit-named** blendshape weights, get packed
 into `TrackingResult.faceBlendshapes` (`CameraCapture`), travel on
-`TrackingInputMessage.faceBlendshapes` (`packages/shared/src/types.ts`), and are forwarded by
+`TrackingInputMessage.faceBlendshapes` (`packages/shared/src/types/wsMessages.ts`), and are forwarded by
 `index.ts` to `TrackingManager.fireLandmarks`, which fires them as an **`arkit`**
 (`ArkitBlendshapes`) event via `Blendshapes.fromRecord` into `mediapipe_source`. From there the
 graph routes them **exactly like the VMC pipeline**: `arkit` event → `unpack_arkit` → a trio of

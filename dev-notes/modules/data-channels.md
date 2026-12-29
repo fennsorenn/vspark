@@ -177,7 +177,7 @@ the resolved scope (`scope().id`, else config fallback, else `''`/global) via
 config-resolved scope (see bare-name note above).
 
 The `scope` input is a `SceneEntity` — the generic supertype of the entity-ref
-types in `shared/signal.ts` (all three carry a **bare id string** at runtime;
+types in `shared/src/signal/ports.ts` (`SignalTypeMap`; all three carry a **bare id string** at runtime;
 ids are unique across nodes/layers, so the kind isn't needed in the value):
 
 - `SceneNode` — a scene node id (e.g. `scene_entity.nodeId`, the `targetId` of
@@ -196,7 +196,7 @@ The labeled-field editor (`PackFieldsEditor`) is shown for both `pack_event` and
 `set_data`.
 
 ### `feed` compose layer — `ComposeLayerStack.tsx` (`FeedLayer`)
-New `ComposeLayerKind` `'feed'` (added to `shared/types.ts`,
+New `ComposeLayerKind` `'feed'` (added to `shared/types.ts`, now `shared/src/types/compose.ts`;
 `shared/schema.ts`, and the frontend's local `ComposeLayerKind` in
 `api/client.ts`; icon + addable entry in `ComposeTree.tsx`; config editor in
 `ComposeLayerProperties.tsx`). Config is just `template` (a **JSX-ish (htm)
@@ -245,7 +245,7 @@ those urls, and its `create_compose_layer` description spells this out. See
 ### `feed` scene node (3D) — `Viewport.tsx` (`FeedCanvasNode`) + `feedCanvasTexture.ts`
 
 The in-scene (3D) analog of the 2D `feed` compose layer: a `feed` scene
-`NodeKind` (added to `shared/types.ts` + `sceneNodeKindSchema`) rendered as a
+`NodeKind` (added to `shared/types.ts`, now `shared/src/types/scene.ts`, + `sceneNodeKindSchema`) rendered as a
 `THREE.CanvasTexture` on a plane, flat-mounted alongside `text_canvas`. Config
 lives under `node.components.feed`: `{ template, css, width, height, padding,
 fontSize, color, billboard? }`. Like the 2D layer it's a **config-free

@@ -142,7 +142,7 @@ colour `#7a3a6a`):
 
 Ports are static (no dynamic ports), so no `infer_nodes.ts` entry is needed.
 
-### Shared types — `packages/shared/src/types.ts`
+### Shared types — `packages/shared/src/types/media.ts`
 
 - `MediaTargetKind = 'scene_node' | 'compose_layer'`.
 - `MediaAction = 'play' | 'pause' | 'stop' | 'restart' | 'seek' | 'setVolume' | 'mute' | 'unmute'`.
@@ -169,7 +169,7 @@ an existing video node / layer, temporarily.
 ### Play a sound without an entity — the `sound_cue` model
 
 - **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
-  (`packages/shared/src/types.ts`). `id` is `sc:<projectId>` (`soundCueId`; or `<sceneId>:sound`
+  (`packages/shared/src/types/media.ts`). `id` is `sc:<projectId>` (`soundCueId`; or `<sceneId>:sound`
   for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
   a tab); `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
@@ -543,9 +543,10 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `index.ts` — starts `startMediaEvents()` and `startAutoplayAnchor()`
 
 **Shared:**
-- `types.ts` — `MediaTargetKind`, `MediaAction`, `MediaCommand` (incl. `assetId`), `SoundCue`,
-  `MediaControlMessage`, `TrackClipEvent`, `TrackClip.events`, `WSMessageKind`
-  `MediaCommand` / `MediaControlMessage`, `NodeKind` (`video`/`audio`)
+- `types/media.ts` — `MediaTargetKind`, `MediaAction`, `MediaCommand` (incl. `assetId`), `SoundCue`,
+  `MediaControlMessage`; `types/trackClips.ts` — `TrackClipEvent`, `TrackClip.events`;
+  `types/wsMessages.ts` — `WSMessageKind` `MediaCommand` / `MediaControlMessage`;
+  `types/scene.ts` — `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
 - `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
 - `models.ts` — `media_playback` and `sound_cue` mesh models

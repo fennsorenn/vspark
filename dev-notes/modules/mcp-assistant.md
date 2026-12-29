@@ -561,7 +561,7 @@ are inlined to cached data URLs first via **`inlineCssAssetUrls`**
 
 ## Config
 
-`AppConfig` (`packages/shared/src/types.ts`) gains an optional
+`AppConfig` (`packages/shared/src/types/appConfig.ts`) gains an optional
 `assistant?: AssistantConfig { enabled, baseUrl, apiKey, model, maxTokens? }` (`maxTokens` = the per-call `max_tokens` budget, default 1024; env `ASSISTANT_MAX_TOKENS`; `PUT /api/assistant-config` takes a positive integer to set it or `null` to clear it), plus an
 `AssistantConfigPublic` (apiKey replaced by `hasApiKey: boolean`).
 
@@ -635,7 +635,7 @@ Lets the user attach concrete editor elements to a message so the agent resolves
 deictic references ("this image", "that object", "these layers") to a real
 id/url instead of guessing. Shared type `AssistantAttachment { kind:
 'asset'|'scene_node'|'compose_layer'; id; name; url? }`
-(`packages/shared/src/types.ts`); `url` carries the served `/uploads/…` path for
+(`packages/shared/src/types/appConfig.ts`); `url` carries the served `/uploads/…` path for
 assets (usable in feed CSS / as a `filePath`).
 
 - **Picking — `AttachOverlay`** (`components/editor/AttachOverlay.tsx`, mounted in

@@ -120,7 +120,7 @@ AddToObsSection (compose scene settings)
   (`packages/shared/src/models.ts`, in `TAB_MODELS`); the backend grants it to its
   own tabs only. Same pattern as `plugin_command` (mesh principle 7: the mesh
   carries all client↔server traffic). Shared types `ObsCommand`,
-  `ObsCommandError`, `ObsCommandReply` in `packages/shared/src/types.ts`. The
+  `ObsCommandError`, `ObsCommandReply` in `packages/shared/src/types/obs.ts`. The
   handler is registered in backend `index.ts` after `initObsWsManager`.
 - **`ObsWsManager.clientFor(projectId)`** is the public accessor for the
   identified client (commands need request/response, not fire-and-forget).
@@ -283,7 +283,7 @@ they re-emit without touching state, otherwise they apply the config filter,
 `setState` the latest payload, and emit. The value outputs pull the last stored
 payload.
 
-## Shared types — `packages/shared/src/types.ts`
+## Shared types — `packages/shared/src/types/obs.ts`
 
 - `ObsOutputKind`, `ObsOutputState` — the folded output-event vocabulary.
 - `ObsEvent` — the normalised event union (`scene_changed` | `output_state`) the
@@ -378,7 +378,7 @@ debounce) and feeds `composeSceneRenameWatcher` → `composeSceneRenamed` (flow 
 ## Extending
 
 **Add a new inbound OBS event family:**
-1. Add a variant to the `ObsEvent` union in `packages/shared/src/types.ts` (or a
+1. Add a variant to the `ObsEvent` union in `packages/shared/src/types/obs.ts` (or a
    plain payload shape, as the volume/mute events use).
 2. Make sure the event's `EVENT_SUB` bit is in `DEFAULT_SUBSCRIPTIONS`
    (`ws_client.ts`) — without it OBS never sends the event.
@@ -398,7 +398,7 @@ debounce) and feeds `composeSceneRenameWatcher` → `composeSceneRenamed` (flow 
    `config._projectId`, and register it in `signal/registry.ts`.
 
 **Add a new tab → OBS command:** add a variant to `ObsCommand` (and its reply /
-error codes) in shared `types.ts`, dispatch it in `handleObsCommand`
+error codes) in shared `types/obs.ts`, dispatch it in `handleObsCommand`
 (`obs/add_compose_scene.ts` today; a new command may warrant its own module),
 resolve the client with `ObsWsManager.clientFor`, and send it from the frontend
 with `sendObsCommand`. Add to OBS returns its failures as typed

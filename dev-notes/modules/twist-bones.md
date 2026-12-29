@@ -126,7 +126,7 @@ Two booleans on the VRM avatar node's `properties` bag (the
 Both are wired identically:
 
 - Shared type: `SceneNodeProperties.forceTwistBone` / `.excludeSleeves` in
-  [`packages/shared/src/types.ts`](../../packages/shared/src/types.ts); Zod in
+  [`packages/shared/src/types/scene.ts`](../../packages/shared/src/types/scene.ts); Zod in
   [`packages/shared/src/schema.ts`](../../packages/shared/src/schema.ts).
 - Mirrored on the store `NodeProperties`
   ([`store/editorStore.ts`](../../packages/frontend/src/store/editorStore.ts))

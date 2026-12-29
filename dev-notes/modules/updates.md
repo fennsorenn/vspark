@@ -16,7 +16,7 @@ three places that must agree on a contract:
   [hotkeys.md](hotkeys.md#bundling)).
 
 Shared types: `UpdateStatus`, `UpdateChannel`, `AppConfig` in
-`packages/shared/src/types.ts`. Channel preference is persisted via `routes/config.ts`
+`packages/shared/src/types/appConfig.ts`. Channel preference is persisted via `routes/config.ts`
 (`config.json`); see also the `TopBar` update badge and `editorStore` update slice.
 
 ## The start-script ↔ server contract
@@ -134,7 +134,7 @@ with code 42. The browser reloads on WS reconnect (handled by `useWsSync` /
 
 ## Extending / gotchas
 
-- **Adding a field to `UpdateStatus`** — update the interface in `shared/src/types.ts`,
+- **Adding a field to `UpdateStatus`** — update the interface in `shared/src/types/appConfig.ts`,
   set it on `_status` in `update.ts`, and read it in `UpdatesPanel`.
 - **Changing the sentinel code or zip path** — you must edit *both* `update.ts` and the
   inline start scripts in `release.yml`. There is no shared source of truth across the
