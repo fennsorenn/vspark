@@ -19,7 +19,8 @@ import {
   type MultiRtype,
 } from '../../mesh/multiEdit';
 import { MixedValuesProvider } from './mixedValues';
-import { NumInput, VecInput } from './numericInputs';
+import { NumInput } from './numericInputs';
+import { VectorRow } from './properties/VectorRow';
 import { ComposeLayerProperties } from './ComposeLayerProperties';
 import { PropertiesPanel } from './PropertiesPanel';
 import { HelpButton } from '../../help/HelpButton';
@@ -36,6 +37,9 @@ const sectionHeader: CSSProperties = {
   letterSpacing: 0.5,
   margin: '14px 0 6px',
 };
+
+/** A vector row in place of a section header keeps its spacing. */
+const vectorGap: CSSProperties = { marginTop: 10 };
 
 /** The kinds in a selection, in the order they first appear, with ids. */
 export function kindGroups(
@@ -149,10 +153,10 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
       <MixedValuesProvider docs={docs}>
         {rtype === 'scene_node' ? (
           <>
-            <div style={sectionHeader}>{t('selection.position')}</div>
-            <VecInput
+            <VectorRow
               className="vs-multi-position"
-              labels={['X', 'Y', 'Z']}
+              label={t('selection.position')}
+              style={vectorGap}
               values={['x', 'y', 'z'].map((a) =>
                 num(`components.transform.${a}`, 0)
               )}
@@ -163,10 +167,10 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
                 setAll(`components.transform.${'xyz'[i]}`, next[i])
               }
             />
-            <div style={sectionHeader}>{t('selection.rotation')}</div>
-            <VecInput
+            <VectorRow
               className="vs-multi-rotation"
-              labels={['X', 'Y', 'Z']}
+              label={t('selection.rotation')}
+              style={vectorGap}
               suffix="°"
               step={1}
               values={['rx', 'ry', 'rz'].map(
@@ -182,10 +186,10 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
                 )
               }
             />
-            <div style={sectionHeader}>{t('selection.scale')}</div>
-            <VecInput
+            <VectorRow
               className="vs-multi-scale"
-              labels={['X', 'Y', 'Z']}
+              label={t('selection.scale')}
+              style={vectorGap}
               values={['sx', 'sy', 'sz'].map((a) =>
                 num(`components.transform.${a}`, 1)
               )}
@@ -199,19 +203,20 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
           </>
         ) : (
           <>
-            <div style={sectionHeader}>{t('selection.position')}</div>
-            <VecInput
+            <VectorRow
               className="vs-multi-position"
-              labels={['X', 'Y']}
+              label={t('selection.position')}
+              style={vectorGap}
               step={1}
               values={[num('x', 0), num('y', 0)]}
               mixedPaths={['x', 'y']}
               onCommit={(next, i) => setAll(i === 0 ? 'x' : 'y', next[i])}
             />
-            <div style={sectionHeader}>{t('selection.size')}</div>
-            <VecInput
+            <VectorRow
               className="vs-multi-size"
-              labels={['W', 'H']}
+              label={t('selection.size')}
+              style={vectorGap}
+              axisLabels={['W', 'H']}
               step={1}
               min={[0, 0]}
               values={[num('width', 0), num('height', 0)]}

@@ -90,7 +90,8 @@ import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
 import { compositeOf } from '../../mesh/composites';
 
-import { NumInput, VecInput, SliderInput } from './numericInputs';
+import { NumInput, SliderInput } from './numericInputs';
+import { VectorRow } from './properties/VectorRow';
 import {
   EmotionDetectionProps,
   EmotionOverrideNote,
@@ -3317,11 +3318,10 @@ function BoneCalibRow({
             padding: '2px 2px 8px 16px',
           }}
         >
-          <VecInput
+          <VectorRow
+            label="Multiplier"
             values={m as number[]}
-            labels={['X', 'Y', 'Z']}
             step={0.1}
-            groupLabel="Multiplier"
             onChange={(next) =>
               onChange({ multiplier: next as [number, number, number] })
             }
@@ -3330,12 +3330,11 @@ function BoneCalibRow({
             }
             style={{ minWidth: 0 }}
           />
-          <VecInput
+          <VectorRow
+            label="Offset (°)"
             values={o as number[]}
-            labels={['X', 'Y', 'Z']}
             step={1}
             suffix="°"
-            groupLabel="Offset (°)"
             onChange={(next) =>
               onChange({ offset: next as [number, number, number] })
             }
@@ -4437,14 +4436,13 @@ function RigBoneRow({
             />
           </div>
           {used.map((driver) => (
-            <VecInput
+            <VectorRow
               key={driver}
               className={`vs-stylize-drv-${bone}-${driver}`}
+              label={t(`stylizedTracking.driver.${driver}`)}
               values={(entry.drivers[driver] ?? [0, 0, 0]) as number[]}
-              labels={['X', 'Y', 'Z']}
               step={1}
               suffix="°"
-              groupLabel={t(`stylizedTracking.driver.${driver}`)}
               onChange={(next) => setDriver(driver, next as DriverResponse)}
               onCommit={(next) => setDriver(driver, next as DriverResponse)}
               style={{ minWidth: 0 }}
@@ -6592,26 +6590,22 @@ export function PropertiesPanel({
               bodyStyle={{ display: 'block' }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: '#888',
-                      width: 60,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    {t('light.type')}
-                    <MixedMark path="components.light.lightType" />
+                <LabelRow
+                  label={
+                    <>
+                      {t('light.type')}
+                      <MixedMark path="components.light.lightType" />
+                    </>
+                  }
+                  help={
                     <HelpButton
                       topic="lighting"
                       anchor="type"
                       tip={t('help.lightType')}
                       size={12}
                     />
-                  </span>
+                  }
+                >
                   <select
                     className="vs-light-type"
                     style={{ ...textInput, width: 'auto', flex: 1 }}
@@ -6627,12 +6621,15 @@ export function PropertiesPanel({
                     <option value="ambient">{t('light.typeAmbient')}</option>
                     <option value="spot">{t('light.typeSpot')}</option>
                   </select>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: '#888', width: 60 }}>
-                    {t('light.color')}
-                    <MixedMark path="components.light.color" />
-                  </span>
+                </LabelRow>
+                <LabelRow
+                  label={
+                    <>
+                      {t('light.color')}
+                      <MixedMark path="components.light.color" />
+                    </>
+                  }
+                >
                   <ColorPicker
                     className="vs-light-color"
                     value={light.color}
@@ -6644,31 +6641,23 @@ export function PropertiesPanel({
                     }}
                     height={28}
                   />
-                </div>
+                </LabelRow>
                 <LiveMark
                   kind="scene_node"
                   id={node.id}
                   paths={['light.color']}
                 />
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: '#888',
-                      width: 60,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    {t('light.intensity')}
+                <LabelRow
+                  label={t('light.intensity')}
+                  help={
                     <HelpButton
                       topic="lighting"
                       anchor="intensity"
                       tip={t('help.lightIntensity')}
                       size={12}
                     />
-                  </span>
+                  }
+                >
                   <NumInput
                     mixedPath="components.light.intensity"
                     className="vs-light-intensity"
@@ -6681,7 +6670,7 @@ export function PropertiesPanel({
                       setLightField('intensity', v);
                     }}
                   />
-                </div>
+                </LabelRow>
                 <LiveMark
                   kind="scene_node"
                   id={node.id}
@@ -6721,19 +6710,14 @@ export function PropertiesPanel({
                     </label>
                     {light.castShadow && (
                       <>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                          }}
+                        <LabelRow
+                          label={
+                            <>
+                              {t('light.mapSize')}
+                              <MixedMark path="components.light.shadowMapSize" />
+                            </>
+                          }
                         >
-                          <span
-                            style={{ fontSize: 12, color: '#888', width: 60 }}
-                          >
-                            {t('light.mapSize')}
-                            <MixedMark path="components.light.shadowMapSize" />
-                          </span>
                           <select
                             style={{ ...textInput, width: 'auto', flex: 1 }}
                             value={String(light.shadowMapSize ?? 1024)}
@@ -6755,20 +6739,14 @@ export function PropertiesPanel({
                               {t('light.mapSize4096')}
                             </option>
                           </select>
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                          }}
+                        </LabelRow>
+                        <LabelRow
+                          label={
+                            <span title={t('light.biasTip')}>
+                              {t('light.bias')}
+                            </span>
+                          }
                         >
-                          <span
-                            style={{ fontSize: 12, color: '#888', width: 60 }}
-                            title={t('light.biasTip')}
-                          >
-                            {t('light.bias')}
-                          </span>
                           <NumInput
                             mixedPath="components.light.shadowBias"
                             value={light.shadowBias ?? -0.0005}
@@ -6779,21 +6757,15 @@ export function PropertiesPanel({
                               setLightField('shadowBias', v);
                             }}
                           />
-                        </div>
+                        </LabelRow>
                         {light.lightType === 'directional' && (
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                            }}
+                          <LabelRow
+                            label={
+                              <span title={t('light.areaTip')}>
+                                {t('light.area')}
+                              </span>
+                            }
                           >
-                            <span
-                              style={{ fontSize: 12, color: '#888', width: 60 }}
-                              title={t('light.areaTip')}
-                            >
-                              {t('light.area')}
-                            </span>
                             <NumInput
                               mixedPath="components.light.shadowCameraSize"
                               value={light.shadowCameraSize ?? 10}
@@ -6807,7 +6779,7 @@ export function PropertiesPanel({
                                 setLightField('shadowCameraSize', v);
                               }}
                             />
-                          </div>
+                          </LabelRow>
                         )}
                       </>
                     )}
@@ -6827,26 +6799,22 @@ export function PropertiesPanel({
               bodyStyle={{ display: 'block' }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: '#888',
-                      width: 60,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    {t('camera.projection')}
-                    <MixedMark path="components.camera.projection" />
+                <LabelRow
+                  label={
+                    <>
+                      {t('camera.projection')}
+                      <MixedMark path="components.camera.projection" />
+                    </>
+                  }
+                  help={
                     <HelpButton
                       topic="camera"
                       anchor="projection"
                       tip={t('help.camProjection')}
                       size={12}
                     />
-                  </span>
+                  }
+                >
                   <select
                     className="vs-camera-projection"
                     value={camera.projection}
@@ -6865,29 +6833,19 @@ export function PropertiesPanel({
                       {t('camera.projectionOrthographic')}
                     </option>
                   </select>
-                </div>
+                </LabelRow>
                 {camera.projection === 'perspective' ? (
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: '#888',
-                        width: 60,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      {t('camera.fov')}
+                  <LabelRow
+                    label={t('camera.fov')}
+                    help={
                       <HelpButton
                         topic="camera"
                         anchor="fov"
                         tip={t('help.camFov')}
                         size={12}
                       />
-                    </span>
+                    }
+                  >
                     <NumInput
                       mixedPath="components.camera.fov"
                       className="vs-camera-fov"
@@ -6900,30 +6858,23 @@ export function PropertiesPanel({
                         setCameraField('fov', v);
                       }}
                     />
-                  </div>
+                  </LabelRow>
                 ) : (
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: '#888',
-                        width: 60,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                      title={t('camera.sizeTip')}
-                    >
-                      {t('camera.size')}
+                  <LabelRow
+                    label={
+                      <span title={t('camera.sizeTip')}>
+                        {t('camera.size')}
+                      </span>
+                    }
+                    help={
                       <HelpButton
                         topic="camera"
                         anchor="projection"
                         tip={t('help.camProjection')}
                         size={12}
                       />
-                    </span>
+                    }
+                  >
                     <NumInput
                       mixedPath="components.camera.orthoSize"
                       value={camera.orthoSize}
@@ -6934,7 +6885,7 @@ export function PropertiesPanel({
                         setCameraField('orthoSize', v);
                       }}
                     />
-                  </div>
+                  </LabelRow>
                 )}
                 {(
                   [
@@ -6942,30 +6893,20 @@ export function PropertiesPanel({
                     [t('camera.far'), 'far', 1],
                   ] as [string, 'near' | 'far', number][]
                 ).map(([lab, key, step]) => (
-                  <div
+                  <LabelRow
                     key={key}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: '#888',
-                        width: 60,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      {lab}
-                      {key === 'near' && (
+                    label={lab}
+                    help={
+                      key === 'near' && (
                         <HelpButton
                           topic="camera"
                           anchor="clipping"
                           tip={t('help.camClipping')}
                           size={12}
                         />
-                      )}
-                    </span>
+                      )
+                    }
+                  >
                     <NumInput
                       className={
                         key === 'near' ? 'vs-camera-near' : 'vs-camera-far'
@@ -6978,7 +6919,7 @@ export function PropertiesPanel({
                         setCameraField(key, v);
                       }}
                     />
-                  </div>
+                  </LabelRow>
                 ))}
               </div>
             </PropSection>
@@ -7010,13 +6951,14 @@ export function PropertiesPanel({
                   {t('camera.shadowsEnable')}
                 </label>
                 {camera.shadowsEnabled && (
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  <LabelRow
+                    label={
+                      <>
+                        {t('camera.shadowQuality')}
+                        <MixedMark path="components.camera.shadowQuality" />
+                      </>
+                    }
                   >
-                    <span style={{ fontSize: 12, color: '#888', width: 60 }}>
-                      {t('camera.shadowQuality')}
-                      <MixedMark path="components.camera.shadowQuality" />
-                    </span>
                     <select
                       style={{ ...textInput, width: 'auto', flex: 1 }}
                       value={camera.shadowQuality}
@@ -7031,7 +6973,7 @@ export function PropertiesPanel({
                       <option value="medium">{t('camera.shadowMedium')}</option>
                       <option value="high">{t('camera.shadowHigh')}</option>
                     </select>
-                  </div>
+                  </LabelRow>
                 )}
                 <div
                   style={{
@@ -7051,26 +6993,22 @@ export function PropertiesPanel({
               bodyStyle={{ display: 'block' }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: '#888',
-                      width: 60,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    {t('camera.envIntensity')}
-                    <MixedMark path="components.camera.envIntensity" />
+                <LabelRow
+                  label={
+                    <>
+                      {t('camera.envIntensity')}
+                      <MixedMark path="components.camera.envIntensity" />
+                    </>
+                  }
+                  help={
                     <HelpButton
                       topic="camera"
                       anchor="env"
                       tip={t('help.camEnv')}
                       size={12}
                     />
-                  </span>
+                  }
+                >
                   <input
                     type="range"
                     min={0}
@@ -7095,7 +7033,7 @@ export function PropertiesPanel({
                   >
                     {camera.envIntensity.toFixed(2)}
                   </span>
-                </div>
+                </LabelRow>
                 <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
                   {t('camera.envHint')}
                 </div>
@@ -8958,26 +8896,20 @@ export function PropertiesPanel({
                   <div
                     style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <EffectRow
-                      label={t('particle.dirX')}
-                      cfg={pc}
-                      field="directionX"
+                    <VectorRow
+                      className="vs-particle-direction"
+                      label={t('particle.direction')}
+                      values={['directionX', 'directionY', 'directionZ'].map(
+                        (f) => (pc[f] as number) ?? 0
+                      )}
                       step={0.1}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.dirY')}
-                      cfg={pc}
-                      field="directionY"
-                      step={0.1}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.dirZ')}
-                      cfg={pc}
-                      field="directionZ"
-                      step={0.1}
-                      onSave={savePc}
+                      onCommit={(next, axis) =>
+                        savePc({
+                          [(
+                            ['directionX', 'directionY', 'directionZ'] as const
+                          )[axis]!]: next[axis],
+                        })
+                      }
                     />
                     <EffectRow
                       label={t('particle.spread')}
@@ -9067,26 +8999,20 @@ export function PropertiesPanel({
                   <div
                     style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <EffectRow
-                      label={t('particle.gravityX')}
-                      cfg={pc}
-                      field="gravityX"
+                    <VectorRow
+                      className="vs-particle-gravity"
+                      label={t('particle.gravity')}
+                      values={['gravityX', 'gravityY', 'gravityZ'].map(
+                        (f) => (pc[f] as number) ?? 0
+                      )}
                       step={0.05}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.gravityY')}
-                      cfg={pc}
-                      field="gravityY"
-                      step={0.05}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.gravityZ')}
-                      cfg={pc}
-                      field="gravityZ"
-                      step={0.05}
-                      onSave={savePc}
+                      onCommit={(next, axis) =>
+                        savePc({
+                          [(['gravityX', 'gravityY', 'gravityZ'] as const)[
+                            axis
+                          ]!]: next[axis],
+                        })
+                      }
                     />
                     <EffectRow
                       label={t('particle.turbulence')}

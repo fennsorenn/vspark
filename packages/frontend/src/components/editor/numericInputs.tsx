@@ -9,8 +9,8 @@
  *                  blur / Enter / drag-release / wheel-idle. Escape puts back
  *                  the value the field had when it got focus.
  *
- *   VecInput     — variadic group of NumInputs sharing a row. Common case:
- *                  Vec3 transforms with X/Y/Z labels and a group keyframe button.
+ *   VecInput     — variadic group of joined NumInputs sharing a row (the
+ *                  cells of properties/VectorRow.tsx).
  *
  *   SliderInput  — range slider with the numeric value overlaid in the middle.
  *                  Frameless until focused; click the value to edit it directly
@@ -65,7 +65,7 @@ const baseInputStyle: CSSProperties = {
 // Frameless keyframe icon. Visible inside / next to numeric inputs only when
 // the bottom dock is on the Clips tab; we lean on contrast (color, not box)
 // to save space.
-const kfBtnStyle: CSSProperties = {
+export const kfBtnStyle: CSSProperties = {
   background: 'transparent',
   color: COLORS.kfBtnFg,
   border: 'none',
@@ -74,18 +74,6 @@ const kfBtnStyle: CSSProperties = {
   padding: '0 3px',
   cursor: 'pointer',
   flexShrink: 0,
-};
-
-const kfGroupBtnStyle: CSSProperties = {
-  background: 'transparent',
-  color: COLORS.kfBtnFg,
-  border: 'none',
-  fontSize: 10,
-  lineHeight: '1',
-  padding: '0 4px',
-  cursor: 'pointer',
-  textTransform: 'none',
-  letterSpacing: 'normal',
 };
 
 // ── NumInput ──────────────────────────────────────────────────────────────────
@@ -499,6 +487,8 @@ function formatValue(v: number, precision?: number): string {
 
 // ── VecInput ──────────────────────────────────────────────────────────────────
 
+/** The joined input cells of a vector. Its label, group keyframe and live
+ *  mark belong to properties/VectorRow.tsx, which every vector field uses. */
 export interface VecInputProps {
   values: number[];
   /** Per axis: the document path, for "mixed" (see NumInput.mixedPath). */
@@ -518,21 +508,13 @@ export interface VecInputProps {
   axisSuffix?: (axis: number) => ReactNode;
   /** Optional per-axis keyframe handler — renders an inline ◆ on each scalar. */
   onSetAxisKeyframe?: (axis: number, value: number) => void | Promise<void>;
-  /** Optional group keyframe handler — renders a "◆ set group" button in the row header. */
-  onSetGroupKeyframe?: (values: number[]) => void | Promise<void>;
   canRecord?: boolean;
-  /** Title shown before the inputs (e.g. "Position"). When omitted, just renders the inputs. */
-  groupLabel?: string;
   /** Row container style override. */
   style?: CSSProperties;
   /** Style applied to every NumInput. */
   inputStyle?: CSSProperties;
   /** Targeting class(es) for the row container (per-call-site `vs-` handle). */
   className?: string;
-  /** Opt-in label-column layout: `groupLabel` sits on the left in a column
-   *  this many px wide, the cells follow, and the group keyframe button is a
-   *  ◆ at the end of the row (instead of the label-above header). */
-  labelColumn?: number;
 }
 
 const ax = (
@@ -557,20 +539,17 @@ export function VecInput({
   suffix,
   axisSuffix,
   onSetAxisKeyframe,
-  onSetGroupKeyframe,
   canRecord,
-  groupLabel,
   style,
   inputStyle,
   className,
   mixedPaths,
-  labelColumn,
 }: VecInputProps) {
-  const { t } = useTranslation('misc');
-  const showGroupKf = onSetGroupKeyframe != null && (canRecord ?? true);
-  const hasHeader = labelColumn == null && (groupLabel != null || showGroupKf);
-  const cells = (
-    <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+  return (
+    <div
+      className={className}
+      style={{ display: 'flex', alignItems: 'center', minWidth: 0, ...style }}
+    >
       {values.map((v, i) => {
         const isFirst = i === 0;
         const isLast = i === values.length - 1;
@@ -617,81 +596,6 @@ export function VecInput({
           />
         );
       })}
-    </div>
-  );
-  if (labelColumn != null) {
-    return (
-      <div
-        className={className}
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `${labelColumn}px minmax(0, 1fr) auto`,
-          alignItems: 'center',
-          gap: 8,
-          ...style,
-        }}
-      >
-        <span
-          style={{
-            fontSize: 12,
-            color: '#b0b0b0',
-            minWidth: 0,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {groupLabel}
-        </span>
-        {cells}
-        {showGroupKf ? (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              void onSetGroupKeyframe?.(values);
-            }}
-            title={t('numericInputs.setKeyframeAll')}
-            aria-label={t('numericInputs.setKeyframeAll')}
-            style={kfBtnStyle}
-          >
-            ◆
-          </button>
-        ) : (
-          <span />
-        )}
-      </div>
-    );
-  }
-  return (
-    <div
-      className={className}
-      style={{ display: 'flex', flexDirection: 'column', gap: 4, ...style }}
-    >
-      {hasHeader && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 11,
-            color: COLORS.mutedText,
-            gap: 8,
-          }}
-        >
-          <span>{groupLabel}</span>
-          {showGroupKf && (
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                void onSetGroupKeyframe?.(values);
-              }}
-              title={t('numericInputs.setKeyframeAll')}
-              style={kfGroupBtnStyle}
-            >
-              {t('numericInputs.setGroupBtn')}
-            </button>
-          )}
-        </div>
-      )}
-      {cells}
     </div>
   );
 }

@@ -9,7 +9,8 @@ import type { ComposeAnchorH, ComposeAnchorV } from '../../api/client';
 import { LAYER_KIND_ICON } from '../icons';
 import { Globe } from 'lucide-react';
 import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
-import { NumInput, VecInput, SliderInput } from './numericInputs';
+import { NumInput, SliderInput } from './numericInputs';
+import { VectorRow } from './properties/VectorRow';
 import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
 import { ClipsSection } from './ClipsSection';
@@ -53,6 +54,7 @@ import {
   textInput,
   titleInput,
   sectionHeader,
+  vectorGap,
   row,
   label,
   select,
@@ -129,7 +131,7 @@ export function ComposeLayerProperties({
   const composeLayers = useComposeLayers();
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   const nodes = useSceneNodes();
-  const { canRecord, recordKeyframe, recordKeyframes } = useTrackClipRecorder();
+  const { canRecord, recordKeyframe } = useTrackClipRecorder();
 
   const cameraNode = layer.cameraNodeId
     ? nodes.find((n) => n.id === layer.cameraNodeId)
@@ -520,11 +522,11 @@ export function ComposeLayerProperties({
 
       {!multi && (
         <>
-          <div style={sectionHeader}>{t('properties.sectionPosition')}</div>
-          <VecInput
+          <VectorRow
             className="vs-layer-position"
+            label={t('properties.sectionPosition')}
+            style={vectorGap}
             values={[layer.x, layer.y]}
-            labels={['X', 'Y']}
             step={1}
             axisSuffix={(axis) =>
               unitSelectInline(
@@ -533,48 +535,11 @@ export function ComposeLayerProperties({
                 axis === 0 ? 'vs-layer-x-unit' : 'vs-layer-y-unit'
               )
             }
-            onChange={(_next, axis) => {
-              // Suppress any active clip override so the typed value isn't masked.
-              const paramPath = axis === 0 ? 'x' : 'y';
-              useEditorStore
-                .getState()
-                .suppressOverride('compose_layer', layer.id, paramPath);
-            }}
+            target={{ kind: 'compose_layer', id: layer.id }}
+            paths={['x', 'y']}
             onCommit={(next, axis) =>
               commit(axis === 0 ? { x: next[0] } : { y: next[1] })
             }
-            canRecord={canRecord}
-            onSetAxisKeyframe={(axis, value) => {
-              const paramPath = axis === 0 ? 'x' : 'y';
-              return recordKeyframe({
-                targetKind: 'compose_layer',
-                targetId: layer.id,
-                paramPath,
-                value,
-              });
-            }}
-            onSetGroupKeyframe={() =>
-              recordKeyframes([
-                {
-                  targetKind: 'compose_layer',
-                  targetId: layer.id,
-                  paramPath: 'x',
-                  value: layer.x,
-                },
-                {
-                  targetKind: 'compose_layer',
-                  targetId: layer.id,
-                  paramPath: 'y',
-                  value: layer.y,
-                },
-              ])
-            }
-          />
-          <LiveMark
-            kind="compose_layer"
-            id={layer.id}
-            paths={['x', 'y']}
-            labels={['X', 'Y']}
           />
         </>
       )}
@@ -603,11 +568,12 @@ export function ComposeLayerProperties({
 
       {!multi && (
         <>
-          <div style={sectionHeader}>{t('properties.sectionSize')}</div>
-          <VecInput
+          <VectorRow
             className="vs-layer-size"
+            label={t('properties.sectionSize')}
+            style={vectorGap}
             values={[layer.width, layer.height]}
-            labels={['W', 'H']}
+            axisLabels={['W', 'H']}
             step={1}
             min={[0, 0]}
             axisSuffix={(axis) =>
@@ -617,15 +583,13 @@ export function ComposeLayerProperties({
                 axis === 0 ? 'vs-layer-w-unit' : 'vs-layer-h-unit'
               )
             }
+            // Live values show, but size has no clip lanes.
+            target={{ kind: 'compose_layer', id: layer.id }}
+            paths={['width', 'height']}
+            noKeyframes
             onCommit={(next, axis) =>
               commit(axis === 0 ? { width: next[0] } : { height: next[1] })
             }
-          />
-          <LiveMark
-            kind="compose_layer"
-            id={layer.id}
-            paths={['width', 'height']}
-            labels={['W', 'H']}
           />
 
           <div style={sectionHeader}>{t('properties.sectionRotation')}</div>
@@ -1415,11 +1379,12 @@ export function ComposeSceneProperties({
         style={{ ...titleInput, marginBottom: 6 }}
       />
 
-      <div style={sectionHeader}>{t('sceneProps.resolution')}</div>
-      <VecInput
+      <VectorRow
         className="vs-compose-resolution"
+        label={t('sceneProps.resolution')}
+        style={vectorGap}
         values={[w, h]}
-        labels={['W', 'H']}
+        axisLabels={['W', 'H']}
         min={16}
         step={1}
         precision={0}
