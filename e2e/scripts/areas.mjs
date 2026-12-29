@@ -139,11 +139,35 @@ function check() {
   return 0;
 }
 
+// Playwright reuses a server already on its port (reuseExistingServer), so
+// with the default ports a running dev stack (5173 / 3001) would get the
+// test seeds in its real database. Refuse unless the ports are set.
+function portInUse(port) {
+  const probe = `const s=require('net').createServer();s.once('error',()=>process.exit(1));s.listen(${port},()=>s.close(()=>process.exit(0)))`;
+  return spawnSync(process.execPath, ['-e', probe]).status === 1;
+}
+
+function defaultPortsBusy() {
+  if (process.env.CI) return false;
+  if (process.env.PW_FRONTEND_PORT && process.env.PW_BACKEND_PORT) return false;
+  const busy = [
+    !process.env.PW_FRONTEND_PORT && 5173,
+    !process.env.PW_BACKEND_PORT && 3001,
+  ].filter((p) => p && portInUse(p));
+  if (!busy.length) return false;
+  console.error(
+    `${busy.length > 1 ? 'Ports' : 'Port'} ${busy.join(' and ')} ${busy.length > 1 ? 'are' : 'is'} in use (a dev stack?). Playwright would reuse it and seed its database.\n` +
+      'Set PW_FRONTEND_PORT and PW_BACKEND_PORT to free ports, e.g. PW_FRONTEND_PORT=5391 PW_BACKEND_PORT=3191.'
+  );
+  return true;
+}
+
 function run(specs, extra) {
   if (!specs.length) {
     console.log('No e2e specs affected.');
     return 0;
   }
+  if (defaultPortsBusy()) return 2;
   const r = spawnSync(
     'npx',
     ['playwright', 'test', ...specs.map((s) => `tests/${s}`), ...extra],
