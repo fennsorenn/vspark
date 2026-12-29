@@ -72,7 +72,7 @@ Per-layer fields:
 - Display: `visible`, `name` (opacity is not a column — it lives in `config.opacity`)
 - Ordering: `order_key` (TEXT, string fractional key) — see [Ordering](#ordering)
 
-Shared types live in [packages/shared/src/types.ts](../../packages/shared/src/types.ts) (`ComposeLayer`, `ComposeLayerKind`, anchor enums) and Zod schemas in [packages/shared/src/schema.ts](../../packages/shared/src/schema.ts) (`createComposeLayerSchema`, `updateComposeLayerSchema`).
+Shared types live in [packages/shared/src/types/compose.ts](../../packages/shared/src/types/compose.ts) (`ComposeLayer`, `ComposeLayerKind`, anchor enums) and Zod schemas in [packages/shared/src/schema.ts](../../packages/shared/src/schema.ts) (`createComposeLayerSchema`, `updateComposeLayerSchema`).
 
 ## Ordering
 
@@ -264,7 +264,7 @@ The component itself no longer attaches an `onPointerDown` to its wrapper `<grou
 
 ## Anchors {#anchors}
 
-**Decided** (user, 2026-12-11): add centre anchors. Shared types `ComposeAnchorH = 'left' | 'center' | 'right'` and `ComposeAnchorV = 'top' | 'center' | 'bottom'` (`types.ts`, Zod in `schema.ts`). With `center`, `x` / `y` are the offset of the layer's centre from the parent's centre.
+**Decided** (user, 2026-12-11): add centre anchors. Shared types `ComposeAnchorH = 'left' | 'center' | 'right'` and `ComposeAnchorV = 'top' | 'center' | 'bottom'` (`types/compose.ts`, Zod in `schema.ts`). With `center`, `x` / `y` are the offset of the layer's centre from the parent's centre.
 
 - [components/editor/composeAnchor.ts](../../packages/frontend/src/components/editor/composeAnchor.ts) holds the conversions: `edgeFromAnchor` (anchor-relative offset → distance from the left/top edge), `anchorFromEdge` (the inverse) and `anchorCss` (CSS position for an anchor; centre renders as `left: calc(50% - w/2 + x)`). Render (`ComposeLayerStack` `layerStyle`), hit test (`composeHitTest` `childFrame`), snapping, drag and resize all go through it.
 - Properties show a 3×3 anchor grid (handles `vs-layer-anchor-<h>-<v>`). Switching anchor converts `x` / `y` so the layer stays where it is; switching the px↔% unit converts against the parent's box (`parentPxSize` in `composeHitTest.ts`) — before 2026-12-11 the toggle converted against the compose frame, so nested layers jumped.

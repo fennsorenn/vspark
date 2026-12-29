@@ -64,7 +64,7 @@ Non-scalar registry entries (e.g. `text.content`) are excluded from lane creatio
 
 **Easing kinds:** `linear`, `step`, `bezier` (per-keyframe outgoing-segment easing; bezier uses the four handle fields).
 
-Shared types (`TrackClip`, `TrackClipLane`, `TrackClipKeyframe`, `TrackClipMode`, `TargetKind`, `Easing`) live in `packages/shared/src/types.ts`; Zod schemas in `schema.ts`. The transport document's type is `ClipPlaybackDoc` in `packages/shared/src/clipPlayback.ts`, next to the derivation helpers.
+Shared types (`TrackClip`, `TrackClipLane`, `TrackClipKeyframe`, `TrackClipMode`, `TargetKind`, `Easing`) live in `packages/shared/src/types/trackClips.ts`; Zod schemas in `schema.ts`. The transport document's type is `ClipPlaybackDoc` in `packages/shared/src/clipPlayback.ts`, next to the derivation helpers.
 
 ## Playback State Model
 
@@ -327,7 +327,7 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 - `packages/backend/src/index.ts` — starts the clip lifecycle sweep
 
 **Shared:**
-- `packages/shared/src/types.ts` — `TrackClip` (with `events`), `TrackClipLane`, `TrackClipKeyframe`, `TrackClipEvent`, `TrackClipMode`, `TrackClipTargetKind`, `TrackClipEasing`; the child collections are `IdMap`s
+- `packages/shared/src/types/trackClips.ts` — `TrackClip` (with `events`), `TrackClipLane`, `TrackClipKeyframe`, `TrackClipEvent`, `TrackClipMode`, `TrackClipTargetKind`, `TrackClipEasing`; the child collections are `IdMap`s
 - `packages/shared/src/idMap.ts` — `IdMap`, `itemsOf`, `byId`, `sortedBy`
 - `packages/shared/src/clipPlayback.ts` — `ClipPlaybackDoc`, `playbackDocId`, `playheadAt`, `anchorFor`, `displayPlayhead`
 - `packages/shared/src/schema.ts` — Zod schemas + `*Input` types

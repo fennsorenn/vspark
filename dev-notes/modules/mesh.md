@@ -596,7 +596,7 @@ from [plans/project-export-import.md](../plans/project-export-import.md) Part 1.
   LRU cap 16 GiB (`VSPARK_BLOB_CACHE_BYTES`); `writer()` refuses a blob that
   would leave less than 512 MB of free disk. `blob-cache/` is gitignored. The
   backend hashes with `node:crypto` (`nodeSha256`).
-- **Shared type.** `BlobRefValue` in `packages/shared/src/types.ts` mirrors the
+- **Shared type.** `BlobRefValue` in `packages/shared/src/types/blob.ts` mirrors the
   package's `BlobRef` (`{ $blob, mime, size }`).
 - **Server↔server.** Binary frames also travel the backend's `ServerMesh` (see
   [multiplayer.md](multiplayer.md#transport-topology)).

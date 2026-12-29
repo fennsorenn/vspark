@@ -18,7 +18,61 @@ A new `@vspark/shared/<name>` subpath has to be registered in every resolver, an
 `@vspark/shared/placement` (branch `bugfix/core-audit-bugs`) is a recent example
 that touched all six; see [composites.md](composites.md#placement-defaults).
 
+## Layout: `signal.ts` and `types.ts` are barrels
+
+`signal.ts` (the `@vspark/shared/signal` entry point) and `types.ts` (the
+`@vspark/shared` entry point) hold no declarations of their own: each is a list
+of `export * from` lines over per-domain files. Hub-split step 2 (branch
+`feature/split-shared-types`, commit `c605a066`, pending merge into `dev`) moved
+the declarations there verbatim; importers and resolver configs did not change
+and no subpath was added. See [ARCHITECTURE.md](../ARCHITECTURE.md) (Hub file split).
+
+`packages/shared/src/signal/`:
+
+| File | Holds |
+|------|-------|
+| `bones.ts` | `VRM_BONE_NAMES`, `VRMBoneName` |
+| `quaternion.ts` | `Quaternion` |
+| `pose.ts` | `BoneRotations`, `BoneOffset`, `NormalizedPose`, `Blendshapes`, `InterceptorFrame`, `BlendshapeInterceptorFrame`, `PoseFrame` |
+| `ports.ts` | `Event` / `mkEvent`, `BoneConfidence`, `SignalTypeMap`, `SignalTypeName` |
+| `nodeClass.ts` | `SignalNodeClass`, `NodeDisplay`, `SIGNAL_TYPE_COLORS`, `@SignalNode`, `getNodeDisplay`, `logicKindAllowed` |
+| `descriptor.ts` | `GraphNodeDescriptor`, `GraphEdgeDescriptor`, `GraphDescriptor`, `GraphDescriptorDoc`, `edgeKey`, `toGraphDescriptor`, `toDescriptorDoc` |
+| `nodeKindMeta.ts` | `NodeKindMeta`, `NodePortMeta`, node / edge / graph state snapshots |
+| `graphUpgrades.ts` | `wireSceneTapTargets` / `SCENE_TAP_NODE_KINDS`, `wireMocapSources` / `MOCAP_SOURCE_NODE_KINDS` |
+
+`packages/shared/src/types/`:
+
+| File | Holds |
+|------|-------|
+| `scene.ts` | `NodeKind`, the ECS `Component` union and its members, `SceneNodeProperties`, `TrackingMix`, `PoseFilter`, `StageObject`, `SceneRuntimeSettings`, `Scene`, `Project` |
+| `media.ts` | `MediaTargetKind`, `MediaAction`, `MediaCommand`, `SoundCue` / `soundCueId`, `MediaControlMessage` |
+| `blob.ts` | `BlobRefValue` |
+| `compose.ts` | `ComposeLayerKind`, `ComposeAnchorH` / `ComposeAnchorV`, `ComposeLayer`, `obsOutputWindowTitle` |
+| `logic.ts` | `LogicOwnerKind`, `Logic` |
+| `trackClips.ts` | `TrackClip` and its mode / target / easing / keyframe / lane / event types |
+| `records.ts` | `Player`, `Session`, `PresenceState`, `Trigger`, `Preference`, `AuditLog` |
+| `assets.ts` | `Avatar`, `VrmAssetMetadata`, `AssetFile`, `AnimationClip` |
+| `wsMessages.ts` | `WSMessageKind`, `WSMessage`, `IkTarget` / `IkTargetFrame`, `Landmark`, the lipsync / tracking / API-animation / expressions-report / client-hello messages |
+| `appConfig.ts` | `UpdateChannel`, `UpdateStatus`, `AppConfig`, `PluginsConfig`, `AssistantConfig` / `AssistantConfigPublic`, `AssistantAttachment` |
+| `obs.ts` | `ObsOutputKind`, `ObsOutputState`, `ObsEvent`, `ObsConnectionStatus`, `ObsCommand` / `ObsCommandError` / `ObsCommandReply` |
+| `projectArchive.ts` | `ProjectArchiveCommand` / `Error` / `Reply` |
+| `presets.ts` | `PresetRootKind`, `Preset` |
+| `api.ts` | `APIError`, `APIResponse` |
+| `plugins.ts` | plugin documents, commands and replies (`PluginDoc`, `PluginCommand`, `PluginStatusDoc`, …) |
+| `library.ts` | `LibraryCommand` / `LibraryReply`, `ThemeFileCommand` / `ThemeFileReply` |
+
+**Adding a shared type** (convention set with the split; recorded from the
+caller's brief): put it in the domain file it belongs to, or a new file in the
+same folder plus one `export *` line in the barrel. It is then exported from
+the existing entry point, so importers keep importing from `@vspark/shared` /
+`@vspark/shared/signal`. The folders have no `index.ts`: the barrel files
+`signal.ts` / `types.ts` sit next to folders of the same name, and the imports
+have to keep resolving to the file. A new *entry point* is a different thing:
+see Adding a subpath above.
+
 ## `types.ts` — Domain types
+
+Declarations live in `types/<domain>.ts` (table above); the list below is by topic.
 
 **Node kinds**: `'scene' | 'scene_instance' | 'avatar' | 'model' | 'light' | 'camera' | 'trigger' | 'particle' | 'sfx' | 'fx' | 'prop' | 'godray_caster' | 'billboard' | 'video' | 'audio' | 'group' | 'text_troika' | 'text_canvas' | 'feed'`
 
@@ -96,6 +150,8 @@ Request body validation for all REST routes. All schemas are strict (no extra ke
 `Error`, `EmptyOk`, `SceneNodeKind`, `CreateProject`, `UpdateProject`, `CreateScene`, `UpdateScene`, `CreateSceneNode`, `UpdateSceneNode`, `CreateAnimationClip`, `CreateAsset`, `CreateBehavior`, `UpdateBehavior` (renamed from `CreateNodeComponent`/`UpdateNodeComponent`), `LogicOwnerKind`, `CreateCameraEffect`, `UpdateCameraEffect`, `FireGraphEvent` (substrate fire schema; name kept), `ApiControllerAnimation`, `ApiControllerAnimationQueue`, `ApiControllerBlendshapes`.
 
 ## `signal.ts` — Signal graph type system
+
+Declarations live in `signal/<domain>.ts` (table above).
 
 ### Core data types
 

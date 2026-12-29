@@ -450,7 +450,7 @@ integrators advance exactly once per frame.
 the drivers edge is typed rather than `Any`. Both nodes are ordinary static nodes
 — decorated ports via `defaultInfer`, no `INFER_BY_KIND` entry.
 
-`Quaternion.slerp` was added to `shared/src/signal.ts` for the `amount` blend
+`Quaternion.slerp` was added to `shared/src/signal.ts` (now `shared/src/signal/quaternion.ts`) for the `amount` blend
 (shortest-arc, with a normalized-lerp fallback for nearly-parallel rotations).
 
 ---

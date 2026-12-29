@@ -69,7 +69,7 @@ Self-referential FK with cascade: deleting a parent deletes all descendants.
   - Animatable via track clips and runtime overrides.
 - **Runtime override read path:** `useTransformWithOverride` merges `runtimeNodeOverrides[node.id]` alongside the existing clip override slot. Conflict on transform/scalar paths: **clip wins**. For `opacity` and `text.content`, runtime overrides are the only surface. See [runtime-overrides.md](runtime-overrides.md).
 - **Spawned copies** come from runtime `spawn` documents: `SceneNodes` expands them into copies of their source (`useWithSpawns`, `mesh/spawns.ts`) and renders them through the same per-kind renderers as documents. See [spawn.md](spawn.md).
-- **Schema:** `sceneNodeKindSchema` and the `NodeKind` union (`packages/shared/src/types.ts`) extended with `text_troika`, `text_canvas`, `video`, `audio` (and backfilled `billboard`). New frontend deps: `dompurify`, `html2canvas`, `troika-three-text` (ambient `.d.ts` at `packages/frontend/src/types/troika-three-text.d.ts`).
+- **Schema:** `sceneNodeKindSchema` and the `NodeKind` union (now in `packages/shared/src/types/scene.ts`) extended with `text_troika`, `text_canvas`, `video`, `audio` (and backfilled `billboard`). New frontend deps: `dompurify`, `html2canvas`, `troika-three-text` (ambient `.d.ts` at `packages/frontend/src/types/troika-three-text.d.ts`).
 
 ## Implemented — video & audio scene-node kinds
 

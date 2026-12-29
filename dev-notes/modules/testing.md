@@ -285,6 +285,8 @@ Thresholds are enforced only when collecting coverage (`test:coverage` / CI), no
 | `backend` | 50/38/48/50 stmt/br/fn/ln | 56.1%/42.4%/53.0%/56.5% |
 | `frontend` | 10/9/11/10 stmt/br/fn/ln | ~11.7%/~10.2%/~12.6%/~11.7% |
 
+**Known issue** (measured 2026-12-29 on `dev`): the `shared` coverage gate fails on branches, 87.39% against the 90% threshold (statements 95.53%, functions 96.18%, lines 96.84%, all above their gates). The "Achieved baseline" row above is older than that measurement.
+
 Frontend thresholds are low because R3F/WebGL paths (`Viewport.tsx`, `Avatar.tsx`, etc.) are excluded from jsdom coverage and exercised by the e2e tier instead. Raise the ratchet as non-visual coverage grows.
 
 ## Adding tests for a new feature

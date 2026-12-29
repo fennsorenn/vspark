@@ -11,7 +11,7 @@ Two animation sources can drive a VRM avatar simultaneously, blended per-bone:
 
 Both produce per-bone world-space quaternions. The blend weight ramps smoothly between them.
 
-## Core types — `packages/shared/src/signal.ts`
+## Core types — `packages/shared/src/signal/` (`quaternion.ts`, `pose.ts`, `bones.ts`)
 
 **Convention: quaternions are always xyzw.** Every serialization path (JSON tuples, WS messages, DB state) uses `[x, y, z, w]`. Mixing this up with wxyz breaks all rotations silently.
 
@@ -177,7 +177,7 @@ Overrides a single named bone in a `NormalizedPose`. Modes: `multiply` (compose 
 
 **`euler_to_quaternion`**
 
-Convention: ZYX intrinsic (Rz(roll) × Ry(yaw) × Rx(pitch)). Used by the breathing component to drive sine wave output into bone rotations. The shared `Quaternion.fromEuler` / `Quaternion.toEuler` helpers (`signal.ts`) follow the same ZYX convention and are used by `pose_manual_calibration`.
+Convention: ZYX intrinsic (Rz(roll) × Ry(yaw) × Rx(pitch)). Used by the breathing component to drive sine wave output into bone rotations. The shared `Quaternion.fromEuler` / `Quaternion.toEuler` helpers (`signal/quaternion.ts`) follow the same ZYX convention and are used by `pose_manual_calibration`.
 
 ### Pose interceptor chain
 
@@ -346,7 +346,7 @@ Before this landed, the vmc_receiver carried a `poseTimeout` config field (UI la
 
 **Frontend watchdog still exists, and now reads the same value.** `Viewport.tsx`'s `POSE_TIMEOUT_MS` is `Math.max(0.1, node.properties?.trackingGracePeriod ?? 2) * 1000`. It covers the **server→client leg** only — pose updates that stop arriving without a matching transition message (e.g. a WS reconnect mid-deactivation). At its old hardcoded 2s it overruled any longer server-side window before that window had elapsed, dropping the avatar to idle early.
 
-**Persistence.** `SceneNodeProperties.trackingGracePeriod` (`packages/shared/src/types.ts`), Zod `z.number().min(0.1).max(60).optional()` (`schema.ts`), mirrored in both frontend `NodeProperties` interfaces (`store/editorStore.ts`, `api/client.ts`). Migration `035_tracking_grace_period_to_node.ts` lifts existing `poseTimeout` values onto the owning node (largest wins where several behaviors on one node disagree), strips the dead key, skips nodes that already carry `trackingGracePeriod`, ignores non-numeric values, and is idempotent.
+**Persistence.** `SceneNodeProperties.trackingGracePeriod` (`packages/shared/src/types/scene.ts`), Zod `z.number().min(0.1).max(60).optional()` (`schema.ts`), mirrored in both frontend `NodeProperties` interfaces (`store/editorStore.ts`, `api/client.ts`). Migration `035_tracking_grace_period_to_node.ts` lifts existing `poseTimeout` values onto the owning node (largest wins where several behaviors on one node disagree), strips the dead key, skips nodes that already carry `trackingGracePeriod`, ignores non-numeric values, and is idempotent.
 
 **UI.** A `vs-avatar-tracking-grace` `NumInput` in the PropertiesPanel avatar section next to Blend transition (moved out of `VmcReceiverProps`), i18n `avatar.trackingGracePeriod` + `help.trackingGracePeriod` in EN/DE `properties.json` (the old `vmc.idleAfter` key is gone), `HelpButton` → topic `avatar`, anchor `animation`.
 
@@ -379,7 +379,7 @@ Replaced two stacked filters: the hardcoded One Euro `BoneFilterBank` (`oneEuroF
 
 **Wiring** (`Viewport.tsx`, `AvatarNode` `useFrame`, Step 2 broadcast pose composition): `boneFiltersRef = useRef(new PoseFilterBank())`; per bone `filters.filter(bone, q, delta, resolvePoseFilter(node.properties?.poseFilter), newSample)`. `newSample` is true only when the bone's raw broadcast rotation changed (the bus re-emits identical values every tick). The filter also runs during the `TrackedPoseLatch` replay with `newSample = false`. The bank is reset on the `modeWeight > 0 → 0` edge (see "Why the exit needed more than the ramp").
 
-**Config:** `properties.poseFilter` = `{ preset, smoothing?, adaptation?, damping?, response? }` — `PoseFilter` in shared `packages/shared/src/types.ts`, Zod in `schema.ts`, mirrored as `Partial<PoseFilterConfig>` in both frontend `NodeProperties` (`store/editorStore.ts`, `api/client.ts`). Missing = Minimal.
+**Config:** `properties.poseFilter` = `{ preset, smoothing?, adaptation?, damping?, response? }` — `PoseFilter` in shared `packages/shared/src/types/scene.ts`, Zod in `schema.ts`, mirrored as `Partial<PoseFilterConfig>` in both frontend `NodeProperties` (`store/editorStore.ts`, `api/client.ts`). Missing = Minimal.
 
 **UI:** `PoseFilterSection` in the PropertiesPanel avatar block (see [frontend.md](frontend.md)). i18n `avatar.poseFilter.*` + `help.poseFilter` (en/de); help section "Motion filter" `{#motion-filter}` in `help/content/{en,de}/avatar.md` (replaced `{#snappiness}`); the pose stylizer follow-through text in `behaviors.md` links to it.
 
