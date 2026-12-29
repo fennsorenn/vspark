@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
 import { useEditorStore } from '../store/editorStore';
+import { useClipboardStore } from '../store/clipboardStore';
 import { type Behavior } from '../store/editorTypes';
 import type { CameraEffectRecord } from '../api/client';
 import { useAllBehaviors } from '../mesh/behaviorReads';
@@ -116,7 +117,7 @@ export function useComponentSelection(
     [kind, behaviors, effects]
   );
   const confirm = useConfirm();
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   const pruneSelection = useEditorStore((s) => s.pruneSelection);
   // Rows live under several nodes; drop only items that are gone.
   useEffect(() => {

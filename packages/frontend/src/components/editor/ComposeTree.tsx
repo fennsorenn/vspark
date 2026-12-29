@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
@@ -829,7 +830,7 @@ function ComposeSceneRoot({
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
   const composeLayers = useComposeLayers();
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   // Remembered per compose scene (lib/folds.ts).
   const [open, setOpen] = useFold(composeSceneFoldKey(scene.id), true);

@@ -10,6 +10,7 @@ import {
   useEditorStore,
   type PresetSummary,
 } from '../../store/editorStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { HelpButton } from '../../help/HelpButton';
 import {
   getPresets,
@@ -503,7 +504,7 @@ export function PresetLibrary() {
       );
       await copyToClipboard(
         presetClipboardItem(payload),
-        useEditorStore.getState().setClipboard
+        useClipboardStore.getState().setClipboard
       );
     } catch (e) {
       notifyError(t('errors.copyFailed'), e);
@@ -515,7 +516,7 @@ export function PresetLibrary() {
     try {
       const preset = clipboardPreset(
         await pasteLatestFromClipboard(
-          useEditorStore.getState().clipboardPayload
+          useClipboardStore.getState().clipboardPayload
         )
       );
       if (preset) await instantiatePayload(preset);

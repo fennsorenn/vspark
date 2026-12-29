@@ -8,6 +8,7 @@ import {
 } from '../../mesh/logicWrites';
 import { useLogicSelection } from '../../hooks/useLogicSelection';
 import { useEditorStore } from '../../store/editorStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { type LogicRecord } from '../../api/client';
 import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { ContextMenu } from './ContextMenu';
@@ -41,7 +42,7 @@ export function LogicSection({
   const prompt = usePrompt();
   const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
   const activeLogicId = useEditorStore((s) => s.activeLogicId);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
 
   // Fed from the mesh replica. This used to be local state refreshed by a

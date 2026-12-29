@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useTranslation } from 'react-i18next';
 import { Play, Clapperboard } from 'lucide-react';
 import { useEditorStore } from '../../store/editorStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { type TrackClipRecord } from '../../api/client';
 import {
   commitClipCreate,
@@ -41,8 +42,8 @@ export function ClipsSection({
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
   const setBottomTab = useEditorStore((s) => s.setBottomTab);
   const playback = useClipPlaybacks();
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   const canPasteClip = clipboardPayload?.kind === 'track-clip';
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;

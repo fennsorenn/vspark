@@ -4,9 +4,10 @@
  */
 import type { StoreApi } from 'zustand';
 import { useEditorStore } from '../../src/store/editorStore';
+import { useClipboardStore } from '../../src/store/clipboardStore';
 import { useUpdateStore } from '../../src/store/updateStore';
 
-const STORES: StoreApi<object>[] = [useUpdateStore];
+const STORES: StoreApi<object>[] = [useClipboardStore, useUpdateStore];
 
 /** Merge `state` into the editor stores, each key into the store that has
  *  it; a key no store has goes to useEditorStore. */

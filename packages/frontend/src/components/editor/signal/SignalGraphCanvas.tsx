@@ -56,6 +56,7 @@ export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
 import { useEditorStore } from '../../../store/editorStore';
+import { useClipboardStore } from '../../../store/clipboardStore';
 import { type Behavior } from '../../../store/editorTypes';
 import { api, getSignalGraphStates } from '../../../api/client';
 import {
@@ -786,8 +787,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   // div first, but guards on the active element being inside the wrapper
   // (and not a text input) so the shortcut doesn't fire while editing
   // a property panel field.
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   useEffect(() => {
     const isEditableTarget = (el: EventTarget | null): boolean => {
       if (!(el instanceof HTMLElement)) return false;

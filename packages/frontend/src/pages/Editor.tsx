@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useClipboardStore } from '../store/clipboardStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
@@ -174,6 +175,7 @@ export function Editor() {
       )
         return;
       const state = useEditorStore.getState();
+      const stateClipboard = useClipboardStore.getState();
       if (!state.projectId || !state.activeSceneId) return;
 
       // Undo / redo (mesh-native, tab peer). Ctrl/Cmd+Z undoes; Ctrl+Shift+Z
@@ -270,7 +272,7 @@ export function Editor() {
           );
           await copyToClipboard(
             presetClipboardItem(payload),
-            state.setClipboard
+            stateClipboard.setClipboard
           );
         } catch {
           /* ignore */
@@ -293,7 +295,7 @@ export function Editor() {
           // Any copied node / layer preset: the tree menus' Copy, Ctrl+C,
           // the preset library, or a bare preset JSON from outside.
           const preset = clipboardPreset(
-            await pasteLatestFromClipboard(state.clipboardPayload)
+            await pasteLatestFromClipboard(stateClipboard.clipboardPayload)
           );
           if (preset) await instantiatePresetAtSelection(preset);
         } catch {

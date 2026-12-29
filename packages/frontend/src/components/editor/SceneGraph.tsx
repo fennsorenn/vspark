@@ -17,6 +17,7 @@ import {
   commitLogicPath,
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { api } from '../../api/client';
 import type { StageObject, Behavior } from '../../store/editorTypes';
 import { newBehaviorId } from '../../store/editorTypes';
@@ -153,7 +154,7 @@ function MergedSections({
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const setBottomTab = useEditorStore((s) => s.setBottomTab);
 
   const [logicCount, setLogicCount] = useState(0);
@@ -715,7 +716,7 @@ function BehaviorsSection({
   const selectBehavior = useEditorStore((s) => s.selectBehavior);
   const receiverStatus = useTrackingStatuses();
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteBehavior =
     clipboardItems(clipboardPayload, 'node-component').length > 0;
   const components = nodeBehaviors.filter(
@@ -1016,7 +1017,7 @@ function CameraEffectsSection({
   const selectedEffect = useEditorStore((s) => s.selectedEffect);
   const selectEffect = useEditorStore((s) => s.selectEffect);
   const clearSelectedEffect = useEditorStore((s) => s.clearSelectedEffect);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteEffect =
     clipboardItems(clipboardPayload, 'camera-effect').length > 0;
   // Several effects, also across cameras (multi-select step 9).
@@ -1375,7 +1376,7 @@ function LogicListPanel() {
     'logic.behaviors',
     false
   );
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -2078,8 +2079,8 @@ export function SceneGraph() {
   const setActiveScene = useEditorStore((s) => s.setActiveScene);
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   const requestFocusName = useEditorStore((s) => s.requestFocusName);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';
   const canPasteLogicClipboard =
     clipboardItems(clipboardPayload, 'graph').length > 0;

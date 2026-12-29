@@ -312,12 +312,6 @@ export interface EditorState {
    *  and select its text — e.g. right after creating a node so the user can
    *  immediately rename it. */
   focusNameNonce: number;
-  /** In-memory mirror of the OS clipboard. Written on every editor copy;
-   *  read synchronously by context menus to decide which Paste items are
-   *  applicable. Null when the editor hasn't seen a copy in this session
-   *  (a paste can still succeed via async OS-clipboard read). See
-   *  packages/frontend/src/clipboard.ts. */
-  clipboardPayload: import('../clipboard').ClipboardContent | null;
   /** Height of the bottom dock (AssetManager / NodePalette) in pixels.
    *  Persisted in-session only; clamped at the call site. */
   bottomDockHeight: number;
@@ -495,9 +489,6 @@ export interface EditorState {
   toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
   setWorkLightEnabled: (on: boolean) => void;
-  setClipboard: (
-    payload: import('../clipboard').ClipboardContent | null
-  ) => void;
   selectComposeLayer: (id: string | null) => void;
 
   /** Apply a UI-control action pushed by the assistant agent over the
@@ -643,7 +634,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
   workLightEnabled: initialWorkLight(),
-  clipboardPayload: null,
   selectedComposeLayerId: null,
   lookEditing: null,
   editLook: (sel, origin = null) =>
@@ -883,7 +873,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setConnectionsModalOpen: (open) => set({ connectionsModalOpen: open }),
   requestFocusName: () =>
     set((s) => ({ focusNameNonce: s.focusNameNonce + 1 })),
-  setClipboard: (payload) => set({ clipboardPayload: payload }),
   setBottomDockHeight: (h) => {
     const clamped = Math.max(120, Math.min(800, Math.round(h)));
     lsSet(LS.bottomDockHeight, String(clamped));
