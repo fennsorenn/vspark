@@ -10,7 +10,8 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import type { PluginCatalogDoc } from '@vspark/shared/types';
-import { useEditorStore, type SettingsTab } from '../../store/editorStore';
+import { useWindowsStore, type SettingsTab } from '../../store/windowsStore';
+import { useUpdateStore } from '../../store/updateStore';
 import { useServerStatus } from '../../mesh/runtime';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
@@ -45,10 +46,10 @@ export function usePluginBadge(): boolean {
 
 export function SettingsWindow() {
   const { t } = useTranslation('topbar');
-  const tab = useEditorStore((s) => s.settingsTab);
-  const setTab = useEditorStore((s) => s.setSettingsTab);
-  const close = useEditorStore((s) => s.closeSettings);
-  const updateOffered = useEditorStore((s) => s.updateAvailable);
+  const tab = useWindowsStore((s) => s.settingsTab);
+  const setTab = useWindowsStore((s) => s.setSettingsTab);
+  const close = useWindowsStore((s) => s.closeSettings);
+  const updateOffered = useUpdateStore((s) => s.updateAvailable);
   const pluginBadge = usePluginBadge();
   // While an update downloads, nothing closes the window or leaves the
   // Updates tab: the tab polls the download and applies it when done.

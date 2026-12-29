@@ -11,7 +11,7 @@
 import type {
   AnimationClipMeta,
   ScheduledAnimation,
-} from './store/editorStore';
+} from './store/editorTypes';
 
 /** Playback layer driving a clock-anchored playhead. `startEpoch` is in this
  *  client's clock; 0 means "anchored to the epoch" (the idle base loop, so every

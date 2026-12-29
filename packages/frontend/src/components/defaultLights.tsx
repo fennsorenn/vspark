@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { sceneContentRoot, useSceneNodes } from '../mesh/nodes';
 import { useWithSpawns } from '../mesh/spawns';
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 import { useSceneNodeVisibleOverrides } from '../mesh/runtime';
 import { makeEffectiveVisible } from './nodeVisibility';
 

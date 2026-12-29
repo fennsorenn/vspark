@@ -12,7 +12,14 @@
     "packages/frontend/src/App.tsx",
     "packages/frontend/src/App.css",
     "packages/frontend/src/pages/Editor.tsx",
-    "packages/frontend/src/store/editorStore.ts",
+    "packages/frontend/src/store/projectStore.ts",
+    "packages/frontend/src/store/selectionStore.ts",
+    "packages/frontend/src/store/layoutStore.ts",
+    "packages/frontend/src/store/editorTypes.ts",
+    "packages/frontend/src/store/prefs.ts",
+    "packages/frontend/src/store/clipboardStore.ts",
+    "packages/frontend/src/store/catalogStore.ts",
+    "packages/frontend/src/store/liveViewStore.ts",
     "packages/frontend/src/store/listSelection.ts",
     "packages/frontend/src/mesh/peer.ts",
     "packages/frontend/src/mesh/clientMesh.ts",
@@ -158,7 +165,10 @@
         "packages/backend/src/runtime_overrides/**",
         "packages/backend/src/routes/scene-nodes.ts",
         "packages/backend/src/routes/scenes.ts",
-        "packages/backend/src/routes/camera-effects.ts"
+        "packages/backend/src/routes/camera-effects.ts",
+        "packages/frontend/src/store/overridesStore.ts",
+        "packages/frontend/src/store/rigStore.ts",
+        "packages/frontend/src/store/viewportStore.ts"
       ]
     },
     "compose": {
@@ -212,7 +222,9 @@
         "packages/frontend/src/i18n/locales/*/composites.json",
         "packages/backend/src/composites/**",
         "packages/backend/src/routes/compose-*.ts",
-        "packages/backend/src/compose/**"
+        "packages/backend/src/compose/**",
+        "packages/frontend/src/store/composeViewStore.ts",
+        "packages/frontend/src/store/overridesStore.ts"
       ]
     },
     "logic": {
@@ -241,7 +253,8 @@
         "packages/backend/src/variables/**",
         "packages/backend/src/triggers/**",
         "packages/backend/src/routes/logic.ts",
-        "packages/backend/src/routes/signal.ts"
+        "packages/backend/src/routes/signal.ts",
+        "packages/frontend/src/store/logicViewStore.ts"
       ]
     },
     "behaviors": {
@@ -281,7 +294,8 @@
         "packages/backend/src/routes/behaviors.ts",
         "packages/backend/src/routes/expressions.ts",
         "packages/backend/src/routes/learned-tracker.ts",
-        "packages/backend/src/routes/api-controller.ts"
+        "packages/backend/src/routes/api-controller.ts",
+        "packages/frontend/src/store/rigStore.ts"
       ]
     },
     "actions": {
@@ -299,7 +313,8 @@
         "packages/frontend/src/i18n/locales/*/actions.json",
         "packages/backend/src/actions/**",
         "packages/backend/src/hotkeys/**",
-        "packages/backend/src/routes/actions.ts"
+        "packages/backend/src/routes/actions.ts",
+        "packages/frontend/src/store/actionsViewStore.ts"
       ]
     },
     "looks": {
@@ -332,7 +347,8 @@
         "packages/frontend/src/mesh/themeAssets.ts",
         "packages/frontend/src/mesh/themeFiles.ts",
         "packages/frontend/src/i18n/locales/*/looks.json",
-        "packages/backend/src/looks/**"
+        "packages/backend/src/looks/**",
+        "packages/frontend/src/store/lookEditStore.ts"
       ]
     },
     "clips": {
@@ -356,7 +372,8 @@
         "packages/frontend/src/mesh/playbackReads.ts",
         "packages/frontend/src/i18n/locales/*/clips.json",
         "packages/backend/src/track_clips/**",
-        "packages/backend/src/routes/track-clips.ts"
+        "packages/backend/src/routes/track-clips.ts",
+        "packages/frontend/src/store/overridesStore.ts"
       ]
     },
     "assets": {
@@ -434,7 +451,8 @@
         "packages/backend/src/obs/**",
         "packages/backend/src/broadcast/**",
         "packages/backend/src/routes/obs-connections.ts",
-        "packages/backend/src/routes/connections.ts"
+        "packages/backend/src/routes/connections.ts",
+        "packages/frontend/src/store/mediaStore.ts"
       ]
     },
     "shell": {
@@ -489,7 +507,15 @@
         "packages/frontend/src/hooks/useEscapeKey.ts",
         "packages/frontend/src/hooks/useListSelection.ts",
         "packages/frontend/src/hooks/useDeleteElement.ts",
-        "packages/frontend/src/store/*.ts",
+        "packages/frontend/src/store/assistantStore.ts",
+        "packages/frontend/src/store/connectionsStore.ts",
+        "packages/frontend/src/store/dockTabs.ts",
+        "packages/frontend/src/store/loadErrorStore.ts",
+        "packages/frontend/src/store/renameStore.ts",
+        "packages/frontend/src/store/toastStore.ts",
+        "packages/frontend/src/store/windowsStore.ts",
+        "packages/frontend/src/store/updateStore.ts",
+        "packages/frontend/src/store/uiActions.ts",
         "packages/frontend/src/mesh/projects.ts",
         "packages/frontend/src/mesh/projectArchive.ts",
         "packages/frontend/src/mesh/pluginCommands.ts",
@@ -518,7 +544,8 @@
         "packages/frontend/src/hooks/useSharedSubscriptions.ts",
         "packages/backend/src/sync/**",
         "packages/backend/src/ws/**",
-        "packages/backend/src/multiplayer/**"
+        "packages/backend/src/multiplayer/**",
+        "packages/frontend/src/store/projectedNodesStore.ts"
       ]
     }
   }

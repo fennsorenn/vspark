@@ -55,7 +55,9 @@ import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
-import { useEditorStore, type Behavior } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
+import { useClipboardStore } from '../../../store/clipboardStore';
+import { type Behavior } from '../../../store/editorTypes';
 import { api, getSignalGraphStates } from '../../../api/client';
 import {
   OWN_CLIPBOARD_KEYS_CLASS,
@@ -252,8 +254,10 @@ export function SignalGraphCanvas(props: Props) {
 
 function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   const { t } = useTranslation('signalGraph');
-  const setSelectedSignalNode = useEditorStore((s) => s.setSelectedSignalNode);
-  const setActiveLogicWritable = useEditorStore(
+  const setSelectedSignalNode = useLogicViewStore(
+    (s) => s.setSelectedSignalNode
+  );
+  const setActiveLogicWritable = useLogicViewStore(
     (s) => s.setActiveLogicWritable
   );
   const { screenToFlowPosition } = useReactFlow();
@@ -707,8 +711,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     },
     [kindMap, graphId, screenToFlowPosition]
   );
-  const placeRequest = useEditorStore((s) => s.placeSignalNodeRequest);
-  const requestPlace = useEditorStore((s) => s.requestPlaceSignalNode);
+  const placeRequest = useLogicViewStore((s) => s.placeSignalNodeRequest);
+  const requestPlace = useLogicViewStore((s) => s.requestPlaceSignalNode);
   useEffect(() => {
     if (!placeRequest) return;
     placeNode(placeRequest.kind);
@@ -735,7 +739,7 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
 
   // The selected wire goes to the side panel (with Remove), so a selected
   // wire is visible as such and its removal discoverable.
-  const setSelectedGraphWire = useEditorStore((s) => s.setSelectedGraphWire);
+  const setSelectedGraphWire = useLogicViewStore((s) => s.setSelectedGraphWire);
   const selectedEdge = edges.find((e) => e.selected) ?? null;
   const selectedWireKey = selectedEdge?.id ?? null;
   useEffect(() => {
@@ -785,8 +789,8 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   // div first, but guards on the active element being inside the wrapper
   // (and not a text input) so the shortcut doesn't fire while editing
   // a property panel field.
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   useEffect(() => {
     const isEditableTarget = (el: EventTarget | null): boolean => {
       if (!(el instanceof HTMLElement)) return false;

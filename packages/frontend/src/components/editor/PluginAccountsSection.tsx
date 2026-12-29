@@ -25,7 +25,7 @@ import { getMeshHandles } from '../../mesh/peer';
 import { createDoc, removeDoc, setField } from '../../mesh/docs';
 import { sendPluginCommand } from '../../mesh/pluginCommands';
 import { useServerStatuses } from '../../mesh/runtime';
-import { useEditorStore } from '../../store/editorStore';
+import { useWindowsStore } from '../../store/windowsStore';
 import { DraftText } from './actions/draftInputs';
 import {
   codeStyle,
@@ -707,7 +707,7 @@ export function PluginAccountsSection({ projectId }: { projectId: string }) {
   );
   // Opened from a "Set up in Accounts" link: scroll to that provider once
   // its section is there.
-  const focus = useEditorStore((s) => s.accountsFocus);
+  const focus = useWindowsStore((s) => s.accountsFocus);
   const scrolled = useRef<string | null>(null);
   useEffect(() => {
     if (!focus) {

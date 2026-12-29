@@ -4,7 +4,8 @@ import { pluginForKind } from '../../../plugins/loader';
 import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
-import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
@@ -314,7 +315,7 @@ function useSummaryText(): (
 ) => string | null {
   const nodes = useSceneNodes();
   const layers = useComposeLayers();
-  const accounts = useEditorStore((s) => s.overliveAccounts);
+  const accounts = useCatalogStore((s) => s.overliveAccounts);
   return (typeTag, label, value) => {
     if (value === null || value === undefined || value === '') return null;
     if (typeof value === 'boolean') return value ? label : null;
@@ -449,7 +450,7 @@ export function SignalNodeCard({
 
   // Compact (a view preference): only a selected node shows everything —
   // and every node while a wire is being drawn, so any input can take it.
-  const compact = useEditorStore((s) => s.logicCompact);
+  const compact = useLogicViewStore((s) => s.logicCompact);
   const connecting = useConnection((c) => c.inProgress);
   const full = !compact || selected || connecting;
 

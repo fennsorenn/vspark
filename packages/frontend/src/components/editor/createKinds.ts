@@ -1,5 +1,6 @@
 import i18n from 'i18next';
-import { useEditorStore, type StageObject } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { type StageObject } from '../../store/editorTypes';
 import { notifyError } from '../../lib/notify';
 import { commitNodeCreate } from '../../mesh/writes';
 import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';
@@ -481,7 +482,7 @@ export async function createLayer(
         : {}),
     });
     // The created layer is already in the replica; just select it.
-    useEditorStore.getState().selectComposeLayer(created.id);
+    useSelectionStore.getState().selectComposeLayer(created.id);
   } catch (e) {
     notifyError(i18n.t('compose:tree.errors.addLayerFailed'), e);
   }
@@ -530,13 +531,13 @@ export async function dropAssetIntoCompose(
   const onto = opts.onto ?? null;
   if (onto && onto.kind === kind && !opts.add) {
     commitLayerPath(onto.id, 'assetId', asset.id);
-    useEditorStore.getState().selectComposeLayer(onto.id);
+    useSelectionStore.getState().selectComposeLayer(onto.id);
     return true;
   }
   // An image dropped onto a frame becomes its 9-slice image.
   if (onto && onto.kind === 'frame' && kind === 'image' && !opts.add) {
     applyFrameImage(onto.id, asset.id);
-    useEditorStore.getState().selectComposeLayer(onto.id);
+    useSelectionStore.getState().selectComposeLayer(onto.id);
     return true;
   }
   const parentId = onto

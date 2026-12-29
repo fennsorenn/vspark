@@ -5,7 +5,7 @@
  * The viewport otherwise skips it (`layersAtClientPoint` never lists it).
  */
 import { describe, expect, it } from 'vitest';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import {
   clientPointInLayerFrame,
   layersAtClientPoint,

@@ -1,7 +1,7 @@
 /**
  * Scroll to and briefly pulse-highlight a UI control by its `vs-` handle.
  * Driven by the assistant's ui_highlight_control tool → ui_action →
- * editorStore.dispatchUiAction. Pure DOM (runs outside React) so it can target
+ * store/uiActions.ts dispatchUiAction. Pure DOM (runs outside React) so it can target
  * any handle without each control opting in.
  */
 const HIGHLIGHT_CLASS = 'vs-ai-highlight';

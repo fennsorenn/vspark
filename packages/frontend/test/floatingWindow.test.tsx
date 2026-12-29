@@ -30,7 +30,7 @@ import {
   windowPlace,
 } from '../src/lib/windowPlaces';
 import { useComposeKeys } from '../src/components/editor/composeKeys';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 
 const escape = (target: EventTarget = document.body) =>
   act(() => {
@@ -446,7 +446,7 @@ describe('compose keys and floating windows', () => {
     return null;
   }
   beforeEach(() => {
-    useEditorStore.setState({ selectedComposeLayerId: 'L1' });
+    useSelectionStore.setState({ selectedComposeLayerId: 'L1' });
   });
 
   it('Escape with focus in a window closes the window and keeps the layer selection', () => {
@@ -462,7 +462,7 @@ describe('compose keys and floating windows', () => {
     const win = screen.getByRole('dialog');
     escape(win);
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('L1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('L1');
   });
 
   it('Escape elsewhere still clears the layer selection while a window is open', () => {
@@ -483,6 +483,6 @@ describe('compose keys and floating windows', () => {
     );
     escape(document.body);
     expect(onClose).not.toHaveBeenCalled();
-    expect(useEditorStore.getState().selectedComposeLayerId).toBeNull();
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBeNull();
   });
 });

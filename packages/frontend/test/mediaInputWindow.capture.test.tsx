@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderWithProviders, screen, userEvent } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useMediaStore } from '../src/store/mediaStore';
 
 const mics: { stop: ReturnType<typeof vi.fn> }[] = [];
 const cams: { stop: ReturnType<typeof vi.fn> }[] = [];
@@ -51,13 +51,13 @@ const { MediaInputWindow } = await import('../src/components/MediaInputWindow');
 // The level bar and preview draw on a canvas jsdom does not implement.
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
-const capture = () => useEditorStore.getState().mediaCapture;
+const capture = () => useMediaStore.getState().mediaCapture;
 
 beforeEach(() => {
   mics.length = 0;
   cams.length = 0;
   act(() =>
-    useEditorStore.setState({
+    useMediaStore.setState({
       mediaCapture: { mic: false, camera: false },
       mediaStopNonce: 0,
     })
@@ -88,7 +88,7 @@ describe('MediaInputWindow capture state', () => {
     const [mic, cam] = startButtons();
     await userEvent.click(mic!);
     await userEvent.click(cam!);
-    await act(async () => useEditorStore.getState().stopMediaCapture());
+    await act(async () => useMediaStore.getState().stopMediaCapture());
     expect(capture()).toEqual({ mic: false, camera: false });
     expect(mics[0]!.stop).toHaveBeenCalled();
     expect(cams[0]!.stop).toHaveBeenCalled();

@@ -23,7 +23,7 @@ import {
 } from './layerWrites';
 import { committedDoc } from './docs';
 import { meshBatch } from './peer';
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 import type { ComposeLayerRecord } from '../api/client';
 
 export type MultiRtype = 'scene_node' | 'compose_layer';

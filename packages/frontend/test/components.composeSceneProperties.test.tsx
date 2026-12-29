@@ -6,7 +6,7 @@ import {
   fireEvent,
   i18n,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+
 import type { ComposeLayerRecord } from '../src/api/client';
 
 const updateComposeLayer = vi.fn(() => Promise.resolve({}));

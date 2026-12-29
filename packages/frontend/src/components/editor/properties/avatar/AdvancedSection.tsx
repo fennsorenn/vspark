@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useRigStore } from '../../../../store/rigStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { PropSection } from '../PropSection';
 import { SubHeading } from '../SubHeading';
@@ -22,7 +22,7 @@ const checkLabel: React.CSSProperties = {
  *  the editor-only debug toggle. */
 export function AdvancedSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const { fbxDebugVisible, setFbxDebugVisible } = useEditorStore();
+  const { fbxDebugVisible, setFbxDebugVisible } = useRigStore();
   const forced = node.properties?.forceTwistBone === true;
   return (
     <PropSection

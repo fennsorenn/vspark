@@ -13,8 +13,9 @@ import {
   i18n,
 } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import { ComposeToolbar } from '../src/components/editor/ComposeToolbar';
 
 const tc = (key: string, opts?: Record<string, unknown>) =>
@@ -65,10 +66,10 @@ function renderToolbar(scale = 0.4) {
 describe('ComposeToolbar', () => {
   beforeEach(() => {
     seedEditor({ projectId: 'p1', composeScenes: [scene], assets: [] });
-    useEditorStore.setState({
+    useSelectionStore.setState({ selectedComposeLayerId: 'l1' });
+    useComposeViewStore.setState({
       composeSnapEnabled: true,
       composeAttachEnabled: false,
-      selectedComposeLayerId: 'l1',
     });
   });
 
@@ -89,8 +90,8 @@ describe('ComposeToolbar', () => {
     expect(attach.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(snap);
     fireEvent.click(attach);
-    expect(useEditorStore.getState().composeSnapEnabled).toBe(false);
-    expect(useEditorStore.getState().composeAttachEnabled).toBe(true);
+    expect(useComposeViewStore.getState().composeSnapEnabled).toBe(false);
+    expect(useComposeViewStore.getState().composeAttachEnabled).toBe(true);
     expect(snap.getAttribute('aria-pressed')).toBe('false');
     expect(attach.getAttribute('aria-pressed')).toBe('true');
   });
@@ -116,7 +117,7 @@ describe('ComposeToolbar', () => {
     expect(pop).not.toBeNull();
     expect(pop.querySelector('.vs-compose-resolution')).not.toBeNull();
     expect(pop.querySelector('.vs-compose-add-to-obs')).not.toBeNull();
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('l1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('l1');
     // A second click closes it.
     fireEvent.click(q('.vs-compose-scene-settings')!);
     expect(q('.vs-compose-scene-settings-popover')).toBeNull();

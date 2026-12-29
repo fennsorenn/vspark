@@ -23,7 +23,7 @@ import {
 } from '@vspark/shared/looks';
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
 import { randomUUID } from '@fennsorenn/mesh';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { collectionOf } from './docs';
 import { getMeshHandles, meshBatch } from './peer';
 import { offerFile, saveBlob } from './projectArchive';
@@ -348,7 +348,7 @@ export async function exportTheme(
   themeId: string,
   confirmLarge: (bytes: number) => Promise<boolean> = async () => true
 ): Promise<ThemeFileResult> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   const theme = themesNow().find((t) => t.id === themeId);
   if (!projectId || !theme) return { ok: false, error: 'failed' };
   const { body, assetIds } = themeFileOf(theme, looksNow());
@@ -384,7 +384,7 @@ export async function importTheme(
   confirmUpdate: (current: Theme, next: ThemeFileBody) => Promise<boolean>,
   chooseRemove: (uses: LookUse[]) => Promise<RemoveChoice | null>
 ): Promise<ThemeFileResult> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) return { ok: false, error: 'failed' };
   const ref = await offerFile(file);
   if (!ref) return { ok: false, error: 'offline' };

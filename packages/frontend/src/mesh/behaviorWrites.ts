@@ -8,7 +8,7 @@
  * for outside services.
  */
 import { createDoc, patchDoc, previewField, removeDoc, setField } from './docs';
-import type { Behavior } from '../store/editorStore';
+import type { Behavior } from '../store/editorTypes';
 
 import { randomUUID } from '@fennsorenn/mesh';
 const RTYPE = 'behavior';

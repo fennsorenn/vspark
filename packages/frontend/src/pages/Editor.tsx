@@ -13,7 +13,15 @@ import {
   presetClipboardItem,
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { useSelectionStore } from '../store/selectionStore';
+import { useLogicViewStore } from '../store/logicViewStore';
+import { useLayoutStore } from '../store/layoutStore';
+import { useLookEditStore } from '../store/lookEditStore';
+import { useMediaStore } from '../store/mediaStore';
+import { useComposeViewStore } from '../store/composeViewStore';
+import { useCatalogStore } from '../store/catalogStore';
+import { useClipboardStore } from '../store/clipboardStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
@@ -94,33 +102,28 @@ export function Editor() {
   const { projectId } = useParams<{ projectId: string }>();
   // One-shot sounds (Play sound): audible in the editor only with audio preview
   // on, like video and audio entities.
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const audioPreview = useMediaStore((s) => s.editorAudioPreviewEnabled);
   useSoundCues(projectId, audioPreview);
-  const {
-    setProject,
-    setActiveScene,
-    setBehaviorKinds,
-    selectComposeScene,
-    setOverliveAccounts,
-    setPresets,
-    activeLogicId,
-    leftTab,
-    activeLogicWritable,
-    lookEditing,
-  } = useEditorStore();
+  const { setProject, setActiveScene } = useProjectStore();
+  const { activeLogicId, activeLogicWritable } = useLogicViewStore();
+  const { leftTab } = useLayoutStore();
+  const { lookEditing } = useLookEditStore();
+  const { selectComposeScene } = useComposeViewStore();
+  const { setBehaviorKinds, setOverliveAccounts, setPresets } =
+    useCatalogStore();
   // The node catalog lives in the store: the node inspector in Properties
   // needs it too.
-  const kindMeta = useEditorStore((s) => s.signalKindMeta);
+  const kindMeta = useCatalogStore((s) => s.signalKindMeta);
   // The palette leaves out the nodes the open graph's owner can't hold.
   const activeLogicOwner = useLogicOwnerKind(activeLogicId);
-  const setKindMeta = useEditorStore((s) => s.setSignalKindMeta);
+  const setKindMeta = useCatalogStore((s) => s.setSignalKindMeta);
 
   // Scenes and compose scenes come from the replica: once there are some,
   // keep one of each open. An open one that disappears (deleted) gives way to
   // the first; one that isn't there YET (just mounted, its documents still on
   // the way) is left alone.
   const scenes = useScenes();
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const seenScenes = useRef(new Set<string>());
   useEffect(() => {
     for (const sc of scenes) seenScenes.current.add(sc.id);
@@ -130,7 +133,9 @@ export function Editor() {
       setActiveScene(scenes[0].id);
   }, [scenes, activeSceneId, setActiveScene]);
   const composeScenes = useComposeScenes();
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const seenComposeScenes = useRef(new Set<string>());
   useEffect(() => {
     for (const c of composeScenes) seenComposeScenes.current.add(c.id);
@@ -173,8 +178,18 @@ export function Editor() {
         target?.isContentEditable
       )
         return;
-      const state = useEditorStore.getState();
+      const state = useProjectStore.getState();
+      const stateClipboard = useClipboardStore.getState();
+      const stateLayout = useLayoutStore.getState();
+      const stateLogicView = useLogicViewStore.getState();
+      const stateSel = useSelectionStore.getState();
       if (!state.projectId || !state.activeSceneId) return;
+      const panelState = {
+        leftTab: stateLayout.leftTab,
+        selectedBehaviorId: stateSel.selectedBehaviorId,
+        selectedNodeId: stateSel.selectedNodeId,
+        selections: stateSel.selections,
+      };
 
       // Undo / redo (mesh-native, tab peer). Ctrl/Cmd+Z undoes; Ctrl+Shift+Z
       // and Ctrl+Y redo. Shift uppercases e.key, so compare case-insensitively.
@@ -202,37 +217,38 @@ export function Editor() {
         !e.altKey &&
         !e.shiftKey
       ) {
-        if (state.leftTab === 'graphs' && state.activeLogicId) {
+        if (stateLayout.leftTab === 'graphs' && stateLogicView.activeLogicId) {
           e.preventDefault();
-          startRename(renameKey.logic(state.activeLogicId));
-        } else if (state.leftTab === 'scene' && state.sceneSelected) {
+          startRename(renameKey.logic(stateLogicView.activeLogicId));
+        } else if (stateLayout.leftTab === 'scene' && stateSel.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));
         } else if (
-          state.leftTab === 'scene' &&
-          state.selectedNodeId &&
-          (state.selections.scene_node?.ids.length ?? 0) <= 1
+          stateLayout.leftTab === 'scene' &&
+          stateSel.selectedNodeId &&
+          (stateSel.selections.scene_node?.ids.length ?? 0) <= 1
         ) {
           // The selected node, in its stage tree row.
           e.preventDefault();
-          startNodeRename(state.selectedNodeId);
+          startNodeRename(stateSel.selectedNodeId);
         } else if (
-          state.leftTab === 'compose' &&
-          state.selectedComposeLayerId &&
-          (state.selections.compose_layer?.ids.length ?? 0) <= 1
+          stateLayout.leftTab === 'compose' &&
+          stateSel.selectedComposeLayerId &&
+          (stateSel.selections.compose_layer?.ids.length ?? 0) <= 1
         ) {
           // The selected layer, in its compose tree row (COMP-10).
           e.preventDefault();
-          startLayerRename(state.selectedComposeLayerId);
+          startLayerRename(stateSel.selectedComposeLayerId);
         }
         return;
       }
 
       // Delete or Backspace removes the selected element (no modifier).
       if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (!deleteKeyDeletesElement(state.leftTab, target)) return;
-        if (behaviorPanelHidesNode(state)) return;
-        if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
+        if (!deleteKeyDeletesElement(stateLayout.leftTab, target)) return;
+        if (behaviorPanelHidesNode(panelState)) return;
+        if (!stateSel.selectedComposeLayerId && !stateSel.selectedNodeId)
+          return;
         e.preventDefault();
         await deleteSelected();
         return;
@@ -244,7 +260,7 @@ export function Editor() {
       // would act on a node no longer shown.
       if (
         ['c', 'd', 'v'].includes(e.key.toLowerCase()) &&
-        behaviorPanelHidesNode(state)
+        behaviorPanelHidesNode(panelState)
       )
         return;
 
@@ -259,7 +275,7 @@ export function Editor() {
         if (sel && sel.toString().length > 0) return;
         // Several selected elements of one kind copy as one preset with a
         // top-level entry each (multi-select step 5).
-        const roots = elementRoots(state);
+        const roots = elementRoots(stateSel);
         if (!roots) return;
         e.preventDefault();
         try {
@@ -270,7 +286,7 @@ export function Editor() {
           );
           await copyToClipboard(
             presetClipboardItem(payload),
-            state.setClipboard
+            stateClipboard.setClipboard
           );
         } catch {
           /* ignore */
@@ -280,7 +296,7 @@ export function Editor() {
       // Ctrl+D duplicates the selected nodes or layers beside the
       // originals (multi-select step 6).
       if (e.key.toLowerCase() === 'd' && !e.shiftKey && !e.altKey) {
-        const roots = elementRoots(state);
+        const roots = elementRoots(stateSel);
         if (!roots) return;
         e.preventDefault();
         await duplicateElements(roots.rootKind, roots.ids);
@@ -293,7 +309,7 @@ export function Editor() {
           // Any copied node / layer preset: the tree menus' Copy, Ctrl+C,
           // the preset library, or a bare preset JSON from outside.
           const preset = clipboardPreset(
-            await pasteLatestFromClipboard(state.clipboardPayload)
+            await pasteLatestFromClipboard(stateClipboard.clipboardPayload)
           );
           if (preset) await instantiatePresetAtSelection(preset);
         } catch {
@@ -372,7 +388,7 @@ export function Editor() {
           }}
           onDrop={(e) => {
             if (leftTab !== 'scene') return;
-            const sceneId = useEditorStore.getState().activeSceneId;
+            const sceneId = useProjectStore.getState().activeSceneId;
             if (isFileDrag(e)) {
               void handleSceneFileDrop(e, sceneId);
               return;

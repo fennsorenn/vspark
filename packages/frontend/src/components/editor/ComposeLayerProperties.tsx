@@ -1,10 +1,9 @@
 import { useLayerField } from '../../hooks/useMeshField';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-  type OutputWindowStatus,
-} from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useOverridesStore } from '../../store/overridesStore';
+import { type OutputWindowStatus } from '../../store/editorTypes';
+import { type ComposeLayerRecord } from '../../api/client';
 import type { ComposeAnchorH, ComposeAnchorV } from '../../api/client';
 import { LAYER_KIND_ICON } from '../icons';
 import { Globe } from 'lucide-react';
@@ -129,7 +128,7 @@ export function ComposeLayerProperties({
   const { t: tk } = useTranslation('kinds');
   const assets = useAssets();
   const composeLayers = useComposeLayers();
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   const nodes = useSceneNodes();
   const { canRecord, recordKeyframe } = useTrackClipRecorder();
 
@@ -600,7 +599,7 @@ export function ComposeLayerProperties({
             prefix="∠"
             suffix="°"
             onChange={() =>
-              useEditorStore
+              useOverridesStore
                 .getState()
                 .suppressOverride('compose_layer', layer.id, 'rotation')
             }

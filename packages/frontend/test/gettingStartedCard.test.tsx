@@ -24,7 +24,7 @@ import {
   gettingStartedDone,
   isNewProject,
 } from '../src/components/editor/GettingStartedCard';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
 
@@ -241,12 +241,12 @@ describe('GettingStartedCard', () => {
     vi.useFakeTimers();
     try {
       project('2026-12-28 12:00:00');
-      useEditorStore.setState({ leftTab: 'compose', bottomTab: 'create' });
+      useLayoutStore.setState({ leftTab: 'compose', bottomTab: 'create' });
       renderWithProviders(<GettingStartedCard projectId="p1" />);
       fireEvent.click(
         document.querySelector('.vs-getting-started-show-model') as HTMLElement
       );
-      const s = useEditorStore.getState();
+      const s = useLayoutStore.getState();
       expect(s.leftTab).toBe('scene');
       expect(s.bottomTab).toBe('models');
       expect(useHelpStore.getState()).toMatchObject({

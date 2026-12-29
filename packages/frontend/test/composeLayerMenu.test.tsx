@@ -8,7 +8,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithProviders } from './helpers/render';
 import { docsOf, seedEditor } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useRenameStore } from '../src/store/renameStore';
 import {
@@ -80,8 +81,8 @@ function seed(layers: Record<string, unknown>[]) {
       ...layers,
     ],
   });
-  useEditorStore.setState({ activeComposeSceneId: 'cs' });
-  useEditorStore.getState().clearSelection('compose_layer');
+  useComposeViewStore.setState({ activeComposeSceneId: 'cs' });
+  useSelectionStore.getState().clearSelection('compose_layer');
 }
 
 const doc = (id: string) =>
@@ -167,7 +168,7 @@ describe('compose layer menu (B10)', () => {
       layer('t1', null, { orderKey: 'a2', config: { locked: true } }),
       layer('t2', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore
+    useSelectionStore
       .getState()
       .setSelection('compose_layer', ['cam', 't1', 't2']);
     const { container } = renderWithProviders(<ComposeTree />);
@@ -199,7 +200,7 @@ describe('compose layer menu (B10)', () => {
     );
     expect(rowOf(container, 'child')).toBeNull();
 
-    useEditorStore.getState().selectComposeLayer('child');
+    useSelectionStore.getState().selectComposeLayer('child');
     act(() => startLayerRename('child'));
     const input = container.querySelector<HTMLInputElement>(
       '.vs-layer-name-input'
@@ -221,7 +222,7 @@ describe('compose layer menu (B10)', () => {
     const nameIn = (id: string) =>
       rowOf(container, id).querySelector('.vs-layer-name-label')!;
     fireEvent.click(nameIn('a'), { detail: 1 });
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('a');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('a');
     expect(container.querySelector('.vs-layer-name-input')).toBeNull();
     fireEvent.click(nameIn('a'), { detail: 1 });
     expect(
@@ -244,7 +245,7 @@ describe('compose layer menu (B10)', () => {
       layer('a', null, { orderKey: 'a2', x: 300, y: 200 }),
       layer('b', null, { orderKey: 'a1', x: 100, y: 100 }),
     ]);
-    useEditorStore.getState().setSelection('compose_layer', ['a', 'b']);
+    useSelectionStore.getState().setSelection('compose_layer', ['a', 'b']);
     const { container } = renderWithProviders(<ComposeTree />);
     fireEvent.contextMenu(rowOf(container, 'a'));
     expect(menuLabels()).toContain('Group selection');
@@ -270,7 +271,7 @@ describe('compose layer menu (B10)', () => {
       layer('in', 'grp'),
       layer('out', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore.getState().setSelection('compose_layer', ['in', 'out']);
+    useSelectionStore.getState().setSelection('compose_layer', ['in', 'out']);
     const { container } = renderWithProviders(<ComposeTree />);
     fireEvent.contextMenu(rowOf(container, 'out'));
     const item = document.querySelector('.vs-layer-menu-group')!;
@@ -315,7 +316,7 @@ describe('compose canvas menu (B10)', () => {
     const { capture, container } = renderCapture();
     const ev = fireEvent.contextMenu(capture, { clientX: 50, clientY: 50 });
     expect(ev).toBe(false); // the browser's menu is suppressed
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('top');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('top');
     expect(menuLabels()).toEqual(
       expect.arrayContaining(['Rename…', 'Copy layer', 'Bring to front'])
     );
@@ -331,15 +332,15 @@ describe('compose canvas menu (B10)', () => {
     ]);
     const { capture } = renderCapture();
     fireEvent.contextMenu(capture, { clientX: 50, clientY: 50 });
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('under');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('under');
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: 'Escape',
     });
 
-    useEditorStore.getState().selectComposeLayer(null);
+    useSelectionStore.getState().selectComposeLayer(null);
     const ev = fireEvent.contextMenu(capture, { clientX: 1500, clientY: 900 });
     expect(ev).toBe(false);
-    expect(useEditorStore.getState().selectedComposeLayerId).toBeNull();
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBeNull();
   });
 
   it('opens the selection’s menu over a selected layer', () => {
@@ -347,13 +348,13 @@ describe('compose canvas menu (B10)', () => {
       layer('a', null, { orderKey: 'a2', x: 500 }),
       layer('b', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore.getState().setSelection('compose_layer', ['a', 'b']);
+    useSelectionStore.getState().setSelection('compose_layer', ['a', 'b']);
     const { capture } = renderCapture();
     fireEvent.contextMenu(capture, { clientX: 50, clientY: 50 });
     expect(menuLabels()).toEqual(
       expect.arrayContaining(['Copy 2 layers', 'Arrange', 'Delete 2 layers'])
     );
-    expect(useEditorStore.getState().selections.compose_layer?.ids).toEqual([
+    expect(useSelectionStore.getState().selections.compose_layer?.ids).toEqual([
       'a',
       'b',
     ]);
@@ -365,7 +366,7 @@ describe('compose canvas menu (B10)', () => {
       layer('b', null, { orderKey: 'a2' }),
       layer('c', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore.getState().selectComposeLayer('c');
+    useSelectionStore.getState().selectComposeLayer('c');
     renderCapture();
     const press = (key: string, shiftKey = false) =>
       fireEvent.keyDown(window, { key, code: key, ctrlKey: true, shiftKey });
@@ -408,7 +409,7 @@ describe('compose canvas menu (B10)', () => {
       layer('a', null, { orderKey: 'a2' }),
       layer('b', null, { orderKey: 'a1' }),
     ]);
-    useEditorStore.getState().setSelection('compose_layer', ['a', 'b']);
+    useSelectionStore.getState().setSelection('compose_layer', ['a', 'b']);
     renderCapture();
     const ev = fireEvent.keyDown(window, {
       key: 'g',
@@ -416,7 +417,7 @@ describe('compose canvas menu (B10)', () => {
       ctrlKey: true,
     });
     expect(ev).toBe(false); // no browser "find next"
-    const groupId = useEditorStore.getState().selectedComposeLayerId!;
+    const groupId = useSelectionStore.getState().selectedComposeLayerId!;
     expect(doc('a')).toMatchObject({ parentId: groupId });
     fireEvent.keyDown(window, {
       key: 'G',

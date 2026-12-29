@@ -5,7 +5,7 @@
  */
 import { seedEditor } from './helpers/mesh';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useEditorStore } from '../src/store/editorStore';
+
 import {
   applySoundCue,
   playSoundCue,

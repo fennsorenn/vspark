@@ -12,7 +12,7 @@ import {
 } from '@fennsorenn/mesh-react';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { getMeshHandles } from './peer';
-import type { RuntimeOverrideMap } from '../store/editorStore';
+import type { RuntimeOverrideMap } from '../store/editorTypes';
 
 /** A runtime override document (`runtime_override`): one per overridden
  *  param path of a scene node or compose layer. */

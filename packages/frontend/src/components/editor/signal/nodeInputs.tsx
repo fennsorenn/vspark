@@ -17,7 +17,8 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
@@ -370,7 +371,7 @@ function AccountSelect({
   wide: boolean;
 }) {
   const { t } = useTranslation('signalGraph');
-  const accounts = useEditorStore((s) => s.overliveAccounts);
+  const accounts = useCatalogStore((s) => s.overliveAccounts);
   const current = typeof configValue === 'string' ? configValue : '';
   return (
     <select
@@ -403,7 +404,7 @@ function PluginAccountInput({
   onChange: (value: unknown) => void;
   wide: boolean;
 }) {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   return (
     <span
       onKeyDown={(e) => e.stopPropagation()}

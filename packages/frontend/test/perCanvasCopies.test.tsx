@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import {
   getVrm,
   hasVrm,
@@ -26,7 +26,7 @@ import { mountR3F, type R3FTestRoot } from './helpers/r3f';
 const fakeVrm = (name: string) => ({ name }) as unknown as VRM;
 
 function seedLists(nodeId: string) {
-  const s = useEditorStore.getState();
+  const s = useRigStore.getState();
   s.setVrmBonesForNode(nodeId, ['hips']);
   s.setVrmExpressionsForNode(nodeId, ['happy']);
   s.setVrmMorphTargetsForNode(nodeId, ['A']);
@@ -34,7 +34,7 @@ function seedLists(nodeId: string) {
 }
 
 function lists(nodeId: string) {
-  const s = useEditorStore.getState();
+  const s = useRigStore.getState();
   return [
     s.vrmBonesByNode[nodeId],
     s.vrmExpressionsByNode[nodeId],

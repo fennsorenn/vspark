@@ -38,7 +38,8 @@ import {
   partMoveBlocked,
   refusePartMove,
 } from './composites';
-import { useEditorStore, type StageObject } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { type StageObject } from '../store/editorTypes';
 import type { ComposeLayerRecord } from '../api/client';
 
 const RTYPE = 'compose_layer';
@@ -313,7 +314,7 @@ export function commitLayerCreate(
   });
   const doc = {
     id: randomUUID(),
-    projectId: useEditorStore.getState().projectId ?? '',
+    projectId: useProjectStore.getState().projectId ?? '',
     rootComposeSceneId: composeSceneId,
     cameraNodeId: spec.cameraNodeId ?? null,
     parentId,
@@ -373,7 +374,7 @@ export async function commitPromoteLayerToNode(
 /** Create an empty compose scene (a `kind: 'compose_scene'` root layer) in the
  *  open project, after the last one. Resolves its id. */
 export async function commitComposeSceneCreate(name: string): Promise<string> {
-  const projectId = useEditorStore.getState().projectId ?? '';
+  const projectId = useProjectStore.getState().projectId ?? '';
   const keys = composeScenesNow()
     .map((c) => c.orderKey)
     .filter((k): k is string => typeof k === 'string')

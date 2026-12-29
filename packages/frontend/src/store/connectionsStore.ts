@@ -1,6 +1,6 @@
 /**
- * Multiplayer connections state (Phase 5) — kept separate from the large
- * editorStore. Holds this server's identity, rendezvous status, the contacts
+ * Multiplayer connections state (Phase 5) — a store of its own, like the
+ * other editor stores. Holds this server's identity, rendezvous status, the contacts
  * list, who's currently connected, and pending inbound prompts.
  *
  * Two consumers: the Connections window (full peer list) and the TopBar button

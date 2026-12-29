@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderWithProviders, fireEvent } from './helpers/render';
-import type { Behavior } from '../src/store/editorStore';
+import type { Behavior } from '../src/store/editorTypes';
 import { EyeRangeSettings } from '../src/components/editor/EyeRangeSettings';
 import { docsOf, seedEditor } from './helpers/mesh';
 

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { useEditorStore } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
+import { useLayoutStore } from '../store/layoutStore';
 import { displayPlayhead } from '@vspark/shared/clipPlayback';
 import { commitKeyframe, commitLaneCreate } from '../mesh/clipWrites';
 import type {
@@ -29,8 +30,8 @@ export function useTrackClipRecorder(): {
   recordKeyframe: (opts: RecordOpts) => Promise<void>;
   recordKeyframes: (entries: RecordOpts[]) => Promise<void>;
 } {
-  const bottomTab = useEditorStore((s) => s.bottomTab);
-  const selectedClipId = useEditorStore((s) => s.selectedTrackClipId);
+  const bottomTab = useLayoutStore((s) => s.bottomTab);
+  const selectedClipId = useSelectionStore((s) => s.selectedTrackClipId);
   const playback = useClipPlaybacks();
   const selectedClip = useTrackClip(selectedClipId) ?? null;
   const canRecord = bottomTab === 'clips' && selectedClip != null;

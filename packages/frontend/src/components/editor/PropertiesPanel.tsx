@@ -62,10 +62,17 @@ import {
   type RigMode,
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useWindowsStore } from '../../store/windowsStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { useRigStore } from '../../store/rigStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { api, fireSignalEvent, updateScene } from '../../api/client';
-import type { StageObject, Behavior } from '../../store/editorStore';
-import { CAMERA_EFFECT_KINDS } from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import {
   ComposeLayerProperties,
   ComposeSceneProperties,
@@ -1085,7 +1092,7 @@ const VRM_EXPR_PRESETS = [
 
 function VmcReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -1360,10 +1367,10 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const fps = cfg.fps ?? 10;
   const historyShift = cfg.historyShift ?? 'none';
   const tracker = cfg.tracker ?? 'mg3';
-  const previewOpen = useEditorStore(
+  const previewOpen = useWindowsStore(
     (s) => s.learnedPreviewBehavior === comp.id
   );
-  const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
+  const setPreview = useWindowsStore((s) => s.setLearnedPreviewBehavior);
   const port = cfg.port ?? LEARNED_TRACKER_PORT;
   const refineFx = cfg.refineFx ?? 1;
   const [cameras, setCameras] = useState<LearnedCamera[]>([]);
@@ -1945,7 +1952,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
  */
 function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -3558,7 +3565,7 @@ function NameListEditor({
 
 /** Emotion Detection settings, given the avatar's expression and morph names. */
 function EmotionDetectionHost({ comp }: { comp: Behavior }) {
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -3580,7 +3587,7 @@ function EmotionDetectionHost({ comp }: { comp: Behavior }) {
 
 function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
 
@@ -4895,7 +4902,7 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
  *  be a different one. */
 function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const { t } = useTranslation('properties');
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const nodes = useSceneNodes();
   const scenes = useScenes();
   const ct = behaviorKinds.find((k) => k.kind === behavior.kind);
@@ -4912,18 +4919,19 @@ function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const owner = ownerNode
     ? {
         name: ownerNode.name,
-        onBack: () => useEditorStore.getState().selectNode(ownerNode.id),
+        onBack: () => useSelectionStore.getState().selectNode(ownerNode.id),
       }
     : ownerScene
       ? {
           name: ownerScene.name,
           onBack: () => {
-            const st = useEditorStore.getState();
+            const st = useProjectStore.getState();
+            const stSel = useSelectionStore.getState();
             // As the scene row's click: selectNode(null) also drops the
             // behavior, so no node stays selected behind scene settings.
-            st.selectNode(null);
+            stSel.selectNode(null);
             st.setActiveScene(ownerScene.id);
-            st.setSceneSelected(true);
+            stSel.setSceneSelected(true);
           },
         }
       : null;
@@ -5874,7 +5882,7 @@ const LIVE2D_SOURCE_SUGGESTIONS = [
  *  other node kinds via inline IIFEs that cannot host hooks. */
 function Live2DProperties({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const { live2dParamsByNode } = useEditorStore();
+  const { live2dParamsByNode } = useRigStore();
   const assets = useAssets();
   const [licenseAccepted, setLicenseAccepted] = useState<boolean | null>(null);
   const [licenseBusy, setLicenseBusy] = useState(false);
@@ -6266,19 +6274,18 @@ export function PropertiesPanel({
 }: { embeddedNodeId?: string } = {}) {
   const { t } = useTranslation('properties');
   const { projectId } = useParams<{ projectId: string }>();
+  const { activeSceneId } = useProjectStore();
   const {
     selectedNodeId,
     selectedBehaviorId,
     selectedEffect,
-    activeSceneId,
     sceneSelected,
-    activeComposeSceneId,
     selectedComposeLayerId,
-    leftTab,
-    activeLogicId,
-    selectedGraphWire,
-    selectedSignalNodeId,
-  } = useEditorStore();
+  } = useSelectionStore();
+  const { activeLogicId, selectedGraphWire, selectedSignalNodeId } =
+    useLogicViewStore();
+  const { leftTab } = useLayoutStore();
+  const { activeComposeSceneId } = useComposeViewStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const scenes = useScenes();
@@ -6301,11 +6308,11 @@ export function PropertiesPanel({
   const embedded = embeddedNodeId != null;
   // Several nodes or layers selected (the primary among them): the
   // multi-selection panel (multi-select step 8).
-  const multiNodes = useEditorStore((s) => {
+  const multiNodes = useSelectionStore((s) => {
     const ids = s.selections.scene_node?.ids;
     return !!ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '');
   });
-  const multiLayers = useEditorStore((s) => {
+  const multiLayers = useSelectionStore((s) => {
     const ids = s.selections.compose_layer?.ids;
     return (
       !!ids && ids.length > 1 && ids.includes(s.selectedComposeLayerId ?? '')
@@ -6324,9 +6331,9 @@ export function PropertiesPanel({
     : null;
 
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const focusNameNonce = useEditorStore((s) => s.focusNameNonce);
+  const focusNameNonce = useLayoutStore((s) => s.focusNameNonce);
   const lastFocusNonce = useRef(focusNameNonce);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
 
   // Focus + select the name field on request (e.g. right after a node is
   // created from the Create palette, so the user can rename immediately).

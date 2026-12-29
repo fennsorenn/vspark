@@ -32,10 +32,12 @@ import {
   unmetInputs,
   type ActionSettings,
 } from '@vspark/shared/actions';
+import { useProjectStore } from '../../../store/projectStore';
+import { useSelectionStore } from '../../../store/selectionStore';
 import {
-  useEditorStore,
+  useActionsViewStore,
   type ActionGrouping,
-} from '../../../store/editorStore';
+} from '../../../store/actionsViewStore';
 import {
   commitActionDelete,
   commitActionPatch,
@@ -293,18 +295,18 @@ export function ActionsPanel({
   projectId?: string;
 }) {
   const { t } = useTranslation('actions');
-  const storeProjectId = useEditorStore((s) => s.projectId);
+  const storeProjectId = useProjectStore((s) => s.projectId);
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();
-  const activeId = useEditorStore((s) => s.activeActionId);
-  const setActiveAction = useEditorStore((s) => s.setActiveAction);
+  const activeId = useActionsViewStore((s) => s.activeActionId);
+  const setActiveAction = useActionsViewStore((s) => s.setActiveAction);
   // New actions are added from the action drawer at the bottom; the "+" on a
   // type's group header adds another with that trigger / step.
   const onAdd = useAddAction(projectId);
 
-  const grouping = useEditorStore((s) => s.actionGrouping);
-  const setGrouping = useEditorStore((s) => s.setActionGrouping);
+  const grouping = useActionsViewStore((s) => s.actionGrouping);
+  const setGrouping = useActionsViewStore((s) => s.setActionGrouping);
   const groupOf = useGroupOf(grouping);
   const byKey = new Map<string, Group>();
   for (const a of actions) {
@@ -323,7 +325,7 @@ export function ActionsPanel({
     [groups.map((g) => g.items.map((a) => a.id).join()).join('|')]
   );
   const sel = useListSelection('action', order);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   useEffect(() => {
     const shown = new Set(order);
     pruneSelection('action', (id) => shown.has(id));

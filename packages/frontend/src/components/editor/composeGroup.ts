@@ -23,10 +23,9 @@
  */
 import i18n from 'i18next';
 import { compareByOrder, keysBetween, randomUUID } from '@fennsorenn/mesh';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
 import { commitGroupLayers, commitUngroupLayer } from '../../mesh/layerWrites';
 import { isCompositeRoot, owningCompositeId } from '../../mesh/composites';
@@ -294,7 +293,7 @@ function sceneFrame(
 /** The layers Ctrl+G and Ctrl+Shift+G act on: the selection, else the one
  *  selected layer. */
 export function selectedLayerIds(): string[] {
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   const many = st.selections.compose_layer?.ids ?? [];
   if (many.length) return [...many];
   return st.selectedComposeLayerId ? [st.selectedComposeLayerId] : [];
@@ -329,7 +328,8 @@ export function groupLayers(ids: readonly string[]): boolean {
     (id) => !!owningCompositeId(RTYPE, id)
   );
   if ('blocked' in plan) return false;
-  const st = useEditorStore.getState();
+  const st = useProjectStore.getState();
+  const stSel = useSelectionStore.getState();
   const taken = new Set(
     all.filter((l) => l.rootComposeSceneId === plan.sceneId).map((l) => l.name)
   );
@@ -354,7 +354,7 @@ export function groupLayers(ids: readonly string[]): boolean {
     visible: true,
   } as ComposeLayerRecord;
   void commitGroupLayers(group, plan.children);
-  st.setSelection(RTYPE, [group.id]);
+  stSel.setSelection(RTYPE, [group.id]);
   return true;
 }
 
@@ -392,7 +392,7 @@ export function ungroupLayers(ids: readonly string[]): boolean {
   if (!plans.length) return false;
   void commitUngroupLayer(plans);
   const kids = plans.flatMap((p) => p.children.map((c) => c.id));
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   if (kids.length) st.setSelection(RTYPE, kids);
   else st.clearSelection(RTYPE);
   return true;

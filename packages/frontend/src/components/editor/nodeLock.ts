@@ -8,8 +8,8 @@
  */
 import { useMemo } from 'react';
 import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
-import type { StageObject } from '../../store/editorStore';
-import { useEditorStore } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
+import { useProjectedNodesStore } from '../../store/projectedNodesStore';
 import { collectionOf } from '../../mesh/docs';
 import { commitNodePath } from '../../mesh/writes';
 import { meshBatch } from '../../mesh/peer';
@@ -32,7 +32,7 @@ export function nodeLockedNow(id: string): boolean {
   const doc = collectionOf<StageObject>('scene_node').get(id);
   if (doc) return isNodeLocked(doc);
   return isNodeLocked(
-    useEditorStore.getState().projectedNodes.find((n) => n.id === id)
+    useProjectedNodesStore.getState().projectedNodes.find((n) => n.id === id)
   );
 }
 
@@ -102,7 +102,7 @@ export function useLockedNodeIds(): ReadonlySet<string> {
         .sort()
         .join(',')
   );
-  const projectedKey = useEditorStore((s) =>
+  const projectedKey = useProjectedNodesStore((s) =>
     s.projectedNodes
       .filter(isNodeLocked)
       .map((n) => n.id)

@@ -20,7 +20,7 @@ import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import { useEditorStore } from '../../store/editorStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useConfirm } from '../DialogProvider';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -45,7 +45,7 @@ export function AccountsPanel() {
   const { t } = useTranslation('accounts');
   const { projectId } = useParams<{ projectId: string }>();
   const confirm = useConfirm();
-  const setStoreAccounts = useEditorStore((s) => s.setOverliveAccounts);
+  const setStoreAccounts = useCatalogStore((s) => s.setOverliveAccounts);
   const [apps, setApps] = useState<OverliveAppCredentialRecord[]>([]);
   const [accounts, _setAccounts] = useState<OverliveAccountRecord[]>([]);
   // Mirror modal-local accounts into the editor store so Account port dropdowns
@@ -74,13 +74,13 @@ export function AccountsPanel() {
   const otherProjects = useProjects().filter((p) => p.id !== projectId);
   // OBS connections and accounts are REST records; their live status is a
   // server_status document, laid over them where the pills render.
-  const obsConnections = useEditorStore((s) => s.obsConnections);
+  const obsConnections = useCatalogStore((s) => s.obsConnections);
   const obsStatus = useServerStatuses('obs_connection');
   const accountStatus = useServerStatuses('overlive_account');
   const obsShown = obsConnections.map((c) =>
     withLiveStatus(c, obsStatus[c.id])
   );
-  const setObsConnections = useEditorStore((s) => s.setObsConnections);
+  const setObsConnections = useCatalogStore((s) => s.setObsConnections);
   // null = closed; 'new' = add form; a record = editing it.
   const [obsForm, setObsForm] = useState<ObsConnectionRecord | 'new' | null>(
     null

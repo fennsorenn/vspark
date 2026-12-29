@@ -1,6 +1,8 @@
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { api } from '../../api/client';
 import { commitNodePath } from '../../mesh/writes';
 import { isWritableRemoteNode } from '../../sync/remoteEdit';
@@ -37,7 +39,8 @@ export async function handleSceneFileDrop(
   sceneId: string | null
 ): Promise<boolean> {
   if (!sceneId) return false;
-  const store = useEditorStore.getState();
+  const store = useProjectStore.getState();
+  const storeSel = useSelectionStore.getState();
   const projectId = store.projectId;
   if (!projectId) return false;
   const files = Array.from(e.dataTransfer.files).filter((f) =>
@@ -56,8 +59,8 @@ export async function handleSceneFileDrop(
     }
   }
   if (lastId) {
-    store.selectNode(lastId);
-    store.setSceneSelected(false);
+    storeSel.selectNode(lastId);
+    storeSel.setSceneSelected(false);
   }
   return true;
 }
@@ -110,7 +113,8 @@ export async function handleSceneNodeDrop(
   parentId: string | null
 ): Promise<boolean> {
   if (!sceneId) return false;
-  const store = useEditorStore.getState();
+  const store = useSelectionStore.getState();
+  const storeLayout = useLayoutStore.getState();
 
   const defJson = e.dataTransfer.getData(DND_CREATE_NODE);
   if (defJson) {
@@ -124,7 +128,7 @@ export async function handleSceneNodeDrop(
       );
       store.selectNode(node.id);
       store.setSceneSelected(false);
-      store.requestFocusName();
+      storeLayout.requestFocusName();
     } catch (err) {
       notifyError(i18n.t('sceneGraph:nodes.failCreate'), err);
     }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FloatingWindow } from '../../../FloatingWindow';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { setFoldOpen } from '../../../../lib/folds';
 import type { MaterialSlotInfo } from '../../materialOverrides';
 import {

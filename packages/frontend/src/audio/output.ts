@@ -25,7 +25,7 @@ import {
   type PresenceSource,
   type ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
-import { useEditorStore, type OutputAudio } from '../store/editorStore';
+import { useMediaStore, type OutputAudio } from '../store/mediaStore';
 
 /** What this page runs in. */
 export function presenceSource(): PresenceSource {
@@ -147,7 +147,7 @@ export function useAudioOutput(
   const routes = useCollection<AudioRouteDoc>('audio_route');
   const routeId = audioRouteId(projectId ?? '');
   const route = useMeshSelector(routes, routeId, (c) => c.get(routeId));
-  const setOutputAudio = useEditorStore((s) => s.setOutputAudio);
+  const setOutputAudio = useMediaStore((s) => s.setOutputAudio);
   useEffect(() => {
     setOutputAudio(outputFor(route, myId, source, devices));
   }, [route, myId, source, devices, setOutputAudio]);
@@ -156,14 +156,14 @@ export function useAudioOutput(
 /** Is media audio audible here: on a viewer when the route gives it media, in
  *  the editor when audio preview is on. */
 export function useMediaAudible(viewer: boolean): boolean {
-  return useEditorStore((s) =>
+  return useMediaStore((s) =>
     viewer ? s.outputAudio.media : s.editorAudioPreviewEnabled
   );
 }
 
 /** The output device chosen for this page (output windows only). */
 export function useSinkId(): string | null {
-  return useEditorStore((s) => s.outputAudio.sinkId);
+  return useMediaStore((s) => s.outputAudio.sinkId);
 }
 
 type Sinkable = { setSinkId?: (id: string) => Promise<void> };

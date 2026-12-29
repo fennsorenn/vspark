@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Look, Theme } from '@vspark/shared/looks';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
+import { useLookEditStore } from '../src/store/lookEditStore';
 
 const THEME: Theme = {
   id: 't1',
@@ -46,7 +47,6 @@ vi.mock('../src/mesh/lookActions', async (orig) => ({
   removeLooksWithUses: removeMock,
 }));
 
-const { useEditorStore } = await import('../src/store/editorStore');
 const { LookEditorPanel } =
   await import('../src/components/looks/LookEditorPanel');
 
@@ -58,7 +58,7 @@ describe('look editor delete confirms (U116)', () => {
 
   it('Delete look asks first; Cancel keeps it', async () => {
     confirmMock.mockResolvedValue(false);
-    useEditorStore.setState({
+    useLookEditStore.setState({
       lookEditing: { origin: null, trail: [{ kind: 'look', id: 'wood' }] },
     });
     const { container } = renderWithProviders(<LookEditorPanel />);
@@ -73,7 +73,7 @@ describe('look editor delete confirms (U116)', () => {
 
   it('Delete theme asks first, naming the theme and its looks', async () => {
     confirmMock.mockResolvedValue(true);
-    useEditorStore.setState({
+    useLookEditStore.setState({
       lookEditing: { origin: null, trail: [{ kind: 'theme', id: 't1' }] },
     });
     const { container } = renderWithProviders(<LookEditorPanel />);

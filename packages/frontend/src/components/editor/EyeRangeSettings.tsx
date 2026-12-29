@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
-import type { Behavior } from '../../store/editorStore';
+import type { Behavior } from '../../store/editorTypes';
 import { NumInput } from './numericInputs';
 import { PropSection } from './properties/PropSection';
 import { LABEL_COL } from './properties/LabelRow';

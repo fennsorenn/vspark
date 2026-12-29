@@ -8,8 +8,8 @@ import { act } from '@testing-library/react';
 import { createRef } from 'react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import { useOverridesStore } from '../src/store/overridesStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import { effectiveGeometry } from '../src/components/editor/composeGeometry';
 import { layersAtClientPoint } from '../src/components/editor/composeHitTest';
 import { findOverlappingCameraView } from '../src/components/editor/composeSendTo3D';
@@ -60,7 +60,7 @@ function graphSets(id: string, paramPath: string, value: number) {
 
 const rect = { left: 0, top: 0, width: 400, height: 400 } as DOMRect;
 
-afterEach(() => useEditorStore.setState({ composeLayerOverrides: {} }));
+afterEach(() => useOverridesStore.setState({ composeLayerOverrides: {} }));
 
 describe('effective layer geometry', () => {
   it('folds the graph override, then the clip override, over the saved values', () => {
@@ -75,7 +75,7 @@ describe('effective layer geometry', () => {
 
 describe('hit-testing', () => {
   it('clicks a layer where a clip has moved it', () => {
-    useEditorStore.setState({ composeLayerOverrides: { a: { x: 200 } } });
+    useOverridesStore.setState({ composeLayerOverrides: { a: { x: 200 } } });
     expect(layersAtClientPoint(rect, [L('a')], 50, 50)).toEqual([]);
     expect(layersAtClientPoint(rect, [L('a')], 250, 50)).toEqual(['a']);
   });
@@ -97,7 +97,7 @@ describe('send to 3D', () => {
     });
     const src = L('src');
     expect(findOverlappingCameraView(src, [cam, src], 400, 400)).toBeNull();
-    useEditorStore.setState({ composeLayerOverrides: { src: { x: 300 } } });
+    useOverridesStore.setState({ composeLayerOverrides: { src: { x: 300 } } });
     // The saved record comes back, not the shown copy.
     expect(findOverlappingCameraView(src, [cam, src], 400, 400)).toBe(cam);
   });

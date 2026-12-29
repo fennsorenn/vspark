@@ -24,7 +24,10 @@ import {
   useRenameStore,
   useRenaming,
 } from '../../../store/renameStore';
-import { useEditorStore, type Behavior } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
+import { useCatalogStore } from '../../../store/catalogStore';
+import { type Behavior } from '../../../store/editorTypes';
 import { commitLogicPatch } from '../../../mesh/logicWrites';
 import { commitActionPatch, type ActionRecord } from '../../../mesh/actions';
 import { api, type LogicRecord } from '../../../api/client';
@@ -83,8 +86,8 @@ const viewButtonStyle = (on: boolean): React.CSSProperties => ({
 /** Detailed | Compact: how the canvas draws the nodes that are not selected. */
 function ViewSwitch() {
   const { t } = useTranslation('signalGraph');
-  const compact = useEditorStore((s) => s.logicCompact);
-  const setCompact = useEditorStore((s) => s.setLogicCompact);
+  const compact = useLogicViewStore((s) => s.logicCompact);
+  const setCompact = useLogicViewStore((s) => s.setLogicCompact);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       <span
@@ -148,7 +151,7 @@ function useOwnerEntityName(
     layerId ?? ''
   );
   const local = nodeId ? node?.name : layerId ? layer?.name : undefined;
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const [fetched, setFetched] = useState<{ id: string; name: string } | null>(
     null
   );
@@ -381,7 +384,7 @@ function BehaviorControls({
   extra: React.ReactNode;
 }) {
   const { t } = useTranslation('properties');
-  const kinds = useEditorStore((s) => s.behaviorKinds);
+  const kinds = useCatalogStore((s) => s.behaviorKinds);
   const meta = kinds.find((k) => k.kind === behavior.kind);
   const label = t(`kinds:behavior.${behavior.kind}.label`, {
     defaultValue: meta?.label ?? behavior.kind,

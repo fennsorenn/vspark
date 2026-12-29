@@ -7,7 +7,7 @@
  */
 import { useMemo } from 'react';
 import { textLookRef, type VarValue } from '@vspark/shared/looks';
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { useEffectiveLook } from '../looks/LookView';
 
 export interface TextLookValues {

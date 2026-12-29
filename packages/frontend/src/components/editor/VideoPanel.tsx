@@ -15,14 +15,14 @@ import {
   type VideoRouteDoc,
   type VideoSettingsDoc,
 } from '@vspark/shared/videoOutput';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { HelpButton } from '../../help/HelpButton';
 import { NumInput } from './numericInputs';
 import { sectionHeaderStyle, sectionStyle } from './AccountsPanel';
 
 export function VideoPanel() {
   const { t } = useTranslation('video');
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   const settingsCol = useCollection<VideoSettingsDoc>('video_settings');
   const saved = useMeshDoc(settingsCol, videoSettingsId(projectId));
   const settings = saved ?? defaultVideoSettings(projectId);

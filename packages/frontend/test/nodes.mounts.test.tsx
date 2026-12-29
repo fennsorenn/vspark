@@ -20,7 +20,7 @@ import {
   useSceneNodes,
   useScenes,
 } from '../src/mesh/nodes';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -160,13 +160,13 @@ describe('scenes with mounts', () => {
     expect(result.current.nodes.map((n) => n.id)).toEqual(['lamp']);
     expect(scenesForContentRoot('S')).toEqual(['M1']);
 
-    act(() => useEditorStore.setState({ projectId: 'p2' }));
+    act(() => useProjectStore.setState({ projectId: 'p2' }));
     expect(result.current.scenes.map((s) => s.id)).toEqual(['M2']);
     expect(result.current.nodes.map((n) => n.id)).toEqual(['lamp']);
     expect(scenesForContentRoot('S')).toEqual(['M2']);
 
     // A project without a mount doesn't see the author's content.
-    act(() => useEditorStore.setState({ projectId: 'p3' }));
+    act(() => useProjectStore.setState({ projectId: 'p3' }));
     expect(result.current.scenes).toEqual([]);
     expect(result.current.nodes).toEqual([]);
   });

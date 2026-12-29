@@ -28,8 +28,8 @@ async function fresh() {
       { v: { t: 1, c: 0, n: 'seed' } }
     );
   const ps = await import('../src/previewSmoother');
-  const { useEditorStore } = await import('../src/store/editorStore');
-  return { ps, store: useEditorStore };
+  const { useLiveViewStore } = await import('../src/store/liveViewStore');
+  return { ps, store: useLiveViewStore };
 }
 
 describe('node preview playback', () => {

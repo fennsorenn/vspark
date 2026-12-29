@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import { renderWithProviders, userEvent } from './helpers/render';
 import { testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { outputFor } from '../src/audio/output';
 import { audioEntities } from '../src/pages/AudioPage';
 import { AudioPanel, deviceLabels } from '../src/components/editor/AudioPanel';
@@ -124,7 +124,7 @@ describe('audioEntities', () => {
 
 describe('Audio tab', () => {
   beforeEach(() => {
-    act(() => useEditorStore.setState({ projectId: 'P' }));
+    act(() => useProjectStore.setState({ projectId: 'P' }));
   });
 
   const presence = (p: Partial<ViewerPresenceDoc>) =>

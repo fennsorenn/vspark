@@ -32,7 +32,8 @@ import {
   THEME_FILE_EXT,
   type Look,
 } from '@vspark/shared/looks';
-import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useConfirm, usePrompt } from '../DialogProvider';
 import { importTheme } from '../../mesh/themeFiles';
@@ -216,8 +217,8 @@ export function LooksLibrary() {
   const themes = useThemes();
   const looks = useLooks();
   const prompt = usePrompt();
-  const editing = useEditorStore((s) => currentLookEntry(s.lookEditing));
-  const editLook = useEditorStore((s) => s.editLook);
+  const editing = useLookEditStore((s) => currentLookEntry(s.lookEditing));
+  const editLook = useLookEditStore((s) => s.editLook);
   const [dragId, setDragId] = useState<string | null>(null);
   const kindLabel = useKindLabel();
   const confirm = useConfirm();
@@ -310,7 +311,7 @@ export function LooksLibrary() {
   );
   const order = useMemo(() => ordered.map((l) => l.id), [ordered]);
   const sel = useListSelection('look', order);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   useEffect(() => {
     const shown = new Set(order);
     pruneSelection('look', (id) => shown.has(id));

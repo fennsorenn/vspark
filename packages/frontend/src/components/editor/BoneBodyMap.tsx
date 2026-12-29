@@ -13,8 +13,8 @@ import {
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
 import { HelpButton } from '../../help/HelpButton';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { useEditorStore } from '../../store/editorStore';
-import type { StageObject } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
+import type { StageObject } from '../../store/editorTypes';
 import { useAssets } from '../../mesh/assets';
 import {
   rawBoneName,
@@ -301,8 +301,8 @@ export function boneSetOf(
  *  instance, VRM or not), else the humanoid names its asset recorded at
  *  upload (VRMs only). Null for other kinds and for models with no bones. */
 export function useBoneLookup(): (node: StageObject) => BoneSet | null {
-  const skeletonByNode = useEditorStore((s) => s.skeletonByNode);
-  const vrmBonesByNode = useEditorStore((s) => s.vrmBonesByNode);
+  const skeletonByNode = useRigStore((s) => s.skeletonByNode);
+  const vrmBonesByNode = useRigStore((s) => s.vrmBonesByNode);
   const assets = useAssets();
   const byFile = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -435,8 +435,8 @@ export function BoneBodyMap({
   style,
 }: BoneBodyMapProps) {
   const { t } = useTranslation('sceneGraph');
-  const setHoveredBone = useEditorStore((s) => s.setHoveredBone);
-  const setBodyMapNode = useEditorStore((s) => s.setBodyMapNode);
+  const setHoveredBone = useRigStore((s) => s.setHoveredBone);
+  const setBodyMapNode = useRigStore((s) => s.setBodyMapNode);
   const [hovered, setHovered] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<BodyMapView>(() => viewOfBone(current));
@@ -460,7 +460,7 @@ export function BoneBodyMap({
   useEffect(() => {
     setBodyMapNode(avatarId);
     return () => {
-      if (useEditorStore.getState().bodyMapNodeId === avatarId)
+      if (useRigStore.getState().bodyMapNodeId === avatarId)
         setBodyMapNode(null);
     };
   }, [avatarId, setBodyMapNode]);
@@ -472,8 +472,8 @@ export function BoneBodyMap({
   // Clear the viewport highlight when the map goes away.
   useEffect(
     () => () => {
-      if (useEditorStore.getState().hoveredBoneNodeId === avatarId)
-        useEditorStore.getState().setHoveredBone(null);
+      if (useRigStore.getState().hoveredBoneNodeId === avatarId)
+        useRigStore.getState().setHoveredBone(null);
     },
     [avatarId]
   );

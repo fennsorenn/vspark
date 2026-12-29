@@ -14,7 +14,7 @@
  * failed with no error and no log. All OBS control and state now goes over
  * obs-websocket, backend-side. See dev-notes/modules/obs.md.
  */
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 
 /** The socket to announce on — refreshed on each (re)connect. */
 let currentWs: WebSocket | null = null;
@@ -30,13 +30,13 @@ function send(kind: string, body: Record<string, unknown>): void {
 function resolveTarget(): string {
   const param = new URLSearchParams(window.location.search).get('obsTarget');
   if (param) return param;
-  return useEditorStore.getState().activeSceneId ?? '';
+  return useProjectStore.getState().activeSceneId ?? '';
 }
 
 /** projectId from the store, falling back to the first URL path segment (the
  *  editor route is `/:projectId`, which is what an OBS source URL points at). */
 function resolveProjectId(): string {
-  const fromStore = useEditorStore.getState().projectId;
+  const fromStore = useProjectStore.getState().projectId;
   if (fromStore) return fromStore;
   return window.location.pathname.split('/').filter(Boolean)[0] ?? '';
 }

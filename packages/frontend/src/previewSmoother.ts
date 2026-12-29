@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { useEditorStore } from './store/editorStore';
+import { useLiveViewStore } from './store/liveViewStore';
 import type { ComposeLayerRecord } from './api/client';
 import { getPath, type MeshPeer } from '@fennsorenn/mesh';
 import { collectionOf } from './mesh/docs';
@@ -209,7 +209,7 @@ function ensureLoop() {
     const nodePatches = playNodeTracks(now);
     const layerPatches = playLayerTracks(now);
 
-    const store = useEditorStore.getState();
+    const store = useLiveViewStore.getState();
     // A node's tween shows through `liveNodes`, and its last values stay there
     // until a committed transform replaces them (see startPreviewSmoothing):
     // node lists skip transform previews, so the document underneath still
@@ -258,7 +258,7 @@ function shownTransform(nodeId: string): Record<string, number> | undefined {
   // A node created without a transform has none committed yet: start from the
   // defaults (callers fall back to the target per missing field).
   const committed = (raw.components?.transform ?? {}) as Record<string, number>;
-  const live = useEditorStore.getState().liveNodes[nodeId];
+  const live = useLiveViewStore.getState().liveNodes[nodeId];
   return live ? { ...committed, ...live } : committed;
 }
 
@@ -322,7 +322,7 @@ export function smoothComposeLayer(id: string, patch: Record<string, unknown>) {
     if (!committed) return;
     // Start from what this tab shows now: a live value, else the committed one
     // (the overlay already holds the target).
-    const shown = useEditorStore.getState().liveLayers[id] as
+    const shown = useLiveViewStore.getState().liveLayers[id] as
       | Record<string, number>
       | undefined;
     const v: Record<string, number> = {};
@@ -391,8 +391,8 @@ export function startPreviewSmoothing(peer: MeshPeer): () => void {
         return;
       }
       // A committed transform ends the gesture: the document shows it now.
-      if (!hasNodeTween(c.id) && useEditorStore.getState().liveNodes[c.id])
-        useEditorStore.getState().setLiveNode(c.id, null);
+      if (!hasNodeTween(c.id) && useLiveViewStore.getState().liveNodes[c.id])
+        useLiveViewStore.getState().setLiveNode(c.id, null);
     });
   return () => {
     offLayers();

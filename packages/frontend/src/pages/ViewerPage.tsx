@@ -2,7 +2,9 @@ import { useAudioOutput } from '../audio/output';
 import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { useMediaStore } from '../store/mediaStore';
+import { useComposeViewStore } from '../store/composeViewStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
@@ -64,7 +66,8 @@ function ViewerContent() {
     nodeId?: string;
     composeSceneId?: string;
   }>();
-  const { setProject, setActiveScene, selectComposeScene } = useEditorStore();
+  const { setProject, setActiveScene } = useProjectStore();
+  const { selectComposeScene } = useComposeViewStore();
   const assets = useAssets();
   // Slowed while OBS doesn't show it, if the project asks (Settings → Video).
   useOffAirFrameCap(projectId);
@@ -76,7 +79,7 @@ function ViewerContent() {
     composeSceneId ?? nodeId ?? null
   );
   // One-shot sounds (Play sound): only on the page the route plays them on.
-  const cuesAudible = useEditorStore((s) => s.outputAudio.cues);
+  const cuesAudible = useMediaStore((s) => s.outputAudio.cues);
   useSoundCues(projectId, cuesAudible);
   const nodes = useSceneNodes();
   // The camera with its live transform, so the output follows a camera drag.

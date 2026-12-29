@@ -26,7 +26,7 @@ vi.mock('../src/mesh/obsCommands', () => ({
 
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { OutputButton } from '../src/components/editor/OutputPopover';
-import { useEditorStore } from '../src/store/editorStore';
+import { useWindowsStore } from '../src/store/windowsStore';
 
 const tt = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'topbar', ...opts });
@@ -151,7 +151,7 @@ describe('OutputButton', () => {
     ) as HTMLButtonElement;
     expect(link.textContent).toBe(tt('output.obs.setup'));
     fireEvent.click(link);
-    const s = useEditorStore.getState();
+    const s = useWindowsStore.getState();
     expect(s.settingsOpen).toBe(true);
     expect(s.settingsTab).toBe('accounts');
     expect(document.querySelector('.vs-topbar-output-popover')).toBeNull();

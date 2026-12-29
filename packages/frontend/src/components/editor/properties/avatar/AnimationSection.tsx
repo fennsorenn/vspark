@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useLayoutStore } from '../../../../store/layoutStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import type { AssetFile } from '../../../../api/client';
 import { commitNodePatch, commitNodePath } from '../../../../mesh/multiEdit';
 import { useAssets } from '../../../../mesh/assets';
@@ -20,7 +20,7 @@ import { LabelRow } from '../LabelRow';
  *  transition, idle after). */
 export function AnimationSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   const assets = useAssets();
   const animAssets: AssetFile[] = assets.filter((a) => a.kind === 'animation');
   const animationClips = useAnimationClips();

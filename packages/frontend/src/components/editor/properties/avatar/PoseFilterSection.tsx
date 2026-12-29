@@ -7,7 +7,7 @@ import {
   type PoseFilterParams,
   type PoseFilterPreset,
 } from '../../../../poseFilter';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { previewNodePath } from '../../../../mesh/writes';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { useFold } from '../../../../lib/folds';

@@ -84,7 +84,7 @@ vi.mock('../src/mesh/runtime', async (orig) => ({
   useFeedFields: () => FIELDS,
 }));
 
-const { useEditorStore } = await import('../src/store/editorStore');
+const { useProjectStore } = await import('../src/store/projectStore');
 const {
   useSetThumbnailColours,
   SourcePictures,
@@ -278,7 +278,7 @@ describe('a set’s thumbnail (user decision 2026-12-22)', () => {
       name: 'song',
       picture: (f) => (f.cover as string | undefined) ?? null,
     });
-    useEditorStore.setState({ projectId: 'p' });
+    useProjectStore.setState({ projectId: 'p' });
     FIELDS = {};
     const r = render(<Thumb id="song" />);
     await settle();

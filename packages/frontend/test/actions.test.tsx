@@ -28,7 +28,7 @@ import { seedEditor, testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { ActionsPanel } from '../src/components/editor/actions/ActionsPanel';
 import { ActionKindDrawer } from '../src/components/editor/actions/ActionKindDrawer';
-import { useEditorStore } from '../src/store/editorStore';
+import { useActionsViewStore } from '../src/store/actionsViewStore';
 import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
 import {
   commitActionCreate,
@@ -105,7 +105,7 @@ const rowOf = (c: HTMLElement, name: string) =>
   ) as HTMLElement;
 
 beforeEach(() => {
-  useEditorStore.setState({
+  useActionsViewStore.setState({
     activeActionId: null,
     actionDrawerMode: 'actions',
     actionGrouping: 'step',
@@ -210,8 +210,8 @@ describe('Actions panel', () => {
   });
 
   it('defaults to grouping by trigger category', () => {
-    useEditorStore.setState({
-      actionGrouping: useEditorStore.getInitialState().actionGrouping,
+    useActionsViewStore.setState({
+      actionGrouping: useActionsViewStore.getInitialState().actionGrouping,
     });
     seedAction('a1');
     const { container } = renderPanel();
@@ -414,7 +414,7 @@ describe('Action drawer', () => {
     await user.click(
       container.querySelector('.vs-action-drawer-tab-animation')!
     );
-    act(() => useEditorStore.getState().setActionDrawerMode('steps'));
+    act(() => useActionsViewStore.getState().setActionDrawerMode('steps'));
     expect(
       container.querySelector('.vs-action-card-steps-set_property')
     ).toBeTruthy();
@@ -438,7 +438,7 @@ describe('Action editor', () => {
       container.querySelector('.vs-action-drawer-mode-actions')!
     );
     await user.click(container.querySelector('.vs-action-change-trigger')!);
-    expect(useEditorStore.getState().actionDrawerMode).toBe('triggers');
+    expect(useActionsViewStore.getState().actionDrawerMode).toBe('triggers');
     expect(
       (
         container.querySelector(
@@ -460,7 +460,7 @@ describe('Action editor', () => {
     expect(container.querySelector('.vs-action-user-cooldown')).toBeTruthy();
 
     await user.click(container.querySelector('.vs-action-add-step')!);
-    expect(useEditorStore.getState().actionDrawerMode).toBe('steps');
+    expect(useActionsViewStore.getState().actionDrawerMode).toBe('steps');
     await user.click(
       container.querySelector(
         '.vs-action-card-steps-reply .vs-action-card-add'

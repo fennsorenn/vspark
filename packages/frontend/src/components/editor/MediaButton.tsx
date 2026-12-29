@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ExternalLink, Mic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useMediaStore } from '../../store/mediaStore';
 import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -40,10 +40,10 @@ interface Props {
  */
 export function MediaButton({ projectId, barBtn }: Props) {
   const { t } = useTranslation('topbar');
-  const mediaOpen = useEditorStore((s) => s.mediaModalOpen);
-  const setMediaOpen = useEditorStore((s) => s.setMediaModalOpen);
-  const capture = useEditorStore((s) => s.mediaCapture);
-  const stopAll = useEditorStore((s) => s.stopMediaCapture);
+  const mediaOpen = useMediaStore((s) => s.mediaModalOpen);
+  const setMediaOpen = useMediaStore((s) => s.setMediaModalOpen);
+  const capture = useMediaStore((s) => s.mediaCapture);
+  const stopAll = useMediaStore((s) => s.stopMediaCapture);
   const uses = useProjectUsesMedia();
   const running = capture.mic || capture.camera;
   const [popover, setPopover] = useState<{ x: number; y: number } | null>(null);

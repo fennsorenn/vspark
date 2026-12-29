@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useRigStore } from '../../../../store/rigStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { previewNodePath } from '../../../../mesh/writes';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { useAssets } from '../../../../mesh/assets';
@@ -31,7 +31,7 @@ const linkBtn: React.CSSProperties = {
  *  targets behind "Show list". Hidden until the model's lists are known. */
 export function FaceSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const { vrmExpressionsByNode, vrmMorphTargetsByNode } = useEditorStore();
+  const { vrmExpressionsByNode, vrmMorphTargetsByNode } = useRigStore();
   const assets = useAssets();
   const [allExprs, setAllExprs] = useFold('avatar.face.allExpressions', false);
   const [morphList, setMorphList] = useFold('avatar.face.morphList', false);

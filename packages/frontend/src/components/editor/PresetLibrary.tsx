@@ -5,11 +5,12 @@ import { pushToast } from '../../store/toastStore';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import {
-  currentLookEntry,
-  useEditorStore,
-  type PresetSummary,
-} from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { useCatalogStore, type PresetSummary } from '../../store/catalogStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { HelpButton } from '../../help/HelpButton';
 import {
   getPresets,
@@ -94,17 +95,19 @@ export function PresetLibrary() {
     rootKind === 'compose_layer'
       ? t(hasTarget ? 'card.useCompose' : 'card.needCompose')
       : t(hasTarget ? 'card.use3d' : 'card.need3d');
-  const projectId = useEditorStore((s) => s.projectId);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
-  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
-  const selectedComposeLayerId = useEditorStore(
+  const projectId = useProjectStore((s) => s.projectId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
+  const selectedNodeId = useSelectionStore((s) => s.selectedNodeId);
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
-  const presets = useEditorStore((s) => s.presets);
-  const setPresets = useEditorStore((s) => s.setPresets);
-  const addPreset = useEditorStore((s) => s.addPreset);
-  const removePreset = useEditorStore((s) => s.removePreset);
+  const presets = useCatalogStore((s) => s.presets);
+  const setPresets = useCatalogStore((s) => s.setPresets);
+  const addPreset = useCatalogStore((s) => s.addPreset);
+  const removePreset = useCatalogStore((s) => s.removePreset);
   const [saving, setSaving] = useState(false);
   const [instantiating, setInstantiating] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -125,7 +128,7 @@ export function PresetLibrary() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const themes = useThemes();
   const looks = useLooks();
-  const lookEditing = useEditorStore((s) => currentLookEntry(s.lookEditing));
+  const lookEditing = useLookEditStore((s) => currentLookEntry(s.lookEditing));
   // The theme open in the look editor: its section shows even when empty,
   // as a drop target (theme assets plan).
   const editedThemeId =
@@ -136,7 +139,7 @@ export function PresetLibrary() {
         : null;
   const choose = useChoose();
   const confirm = useConfirm();
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   const [builtinMenu, setBuiltinMenu] = useState<{
     x: number;
     y: number;
@@ -274,7 +277,7 @@ export function PresetLibrary() {
     if (!projectId || !name.trim()) return;
     // Several selected elements of one kind make one preset (multi-select
     // step 5): each is a top-level entry.
-    const roots = elementRoots(useEditorStore.getState());
+    const roots = elementRoots(useSelectionStore.getState());
     if (!roots) return;
     setSaving(true);
     try {
@@ -493,7 +496,7 @@ export function PresetLibrary() {
   };
 
   const handleCopy = async () => {
-    const roots = elementRoots(useEditorStore.getState());
+    const roots = elementRoots(useSelectionStore.getState());
     if (!roots) return;
     try {
       const payload = await serializePreset(
@@ -503,7 +506,7 @@ export function PresetLibrary() {
       );
       await copyToClipboard(
         presetClipboardItem(payload),
-        useEditorStore.getState().setClipboard
+        useClipboardStore.getState().setClipboard
       );
     } catch (e) {
       notifyError(t('errors.copyFailed'), e);
@@ -515,7 +518,7 @@ export function PresetLibrary() {
     try {
       const preset = clipboardPreset(
         await pasteLatestFromClipboard(
-          useEditorStore.getState().clipboardPayload
+          useClipboardStore.getState().clipboardPayload
         )
       );
       if (preset) await instantiatePayload(preset);

@@ -91,8 +91,12 @@ import { tickCanvasSource } from '../../lib/canvasSources';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
-import { useEditorStore } from '../../store/editorStore';
-import type { StageObject, Behavior } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useViewportStore } from '../../store/viewportStore';
+import { useRigStore } from '../../store/rigStore';
+import { useOverridesStore } from '../../store/overridesStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
 import { editorWsRef } from '../../hooks/useWsSync';
 import {
   resolveAvatarAnimation,
@@ -246,7 +250,7 @@ function registerNodeGroup(nodeId: string, group: THREE.Group): () => void {
 function registerRig(nodeId: string, group: THREE.Group, rig: LoadedRig) {
   if (rig.bones.length === 0) return;
   group.userData.__rig = rig;
-  useEditorStore.getState().setSkeletonForNode(nodeId, rig.bones);
+  useRigStore.getState().setSkeletonForNode(nodeId, rig.bones);
 }
 
 /** Drop this canvas' rig of a node; the store's bone list goes only when no
@@ -255,8 +259,8 @@ function releaseRig(nodeId: string, group: THREE.Group | null) {
   if (group) delete group.userData.__rig;
   const others = nodeGroupRegistry.get(nodeId) ?? [];
   if (others.some((g) => g !== group && g.userData.__rig)) return;
-  if (useEditorStore.getState().skeletonByNode?.[nodeId])
-    useEditorStore.getState().setSkeletonForNode(nodeId, null);
+  if (useRigStore.getState().skeletonByNode?.[nodeId])
+    useRigStore.getState().setSkeletonForNode(nodeId, null);
 }
 
 /** Walk up an Object3D's parent chain and return the nodeId of the first ancestor
@@ -551,7 +555,7 @@ function BoneHighlight({
   useFrame(() => {
     const cyl = ref.current;
     if (!cyl) return;
-    const { hoveredBoneName, hoveredBoneNodeId } = useEditorStore.getState();
+    const { hoveredBoneName, hoveredBoneNodeId } = useRigStore.getState();
     const rig = rigGroup.current?.userData.__rig as LoadedRig | undefined;
     const i =
       hoveredBoneName &&
@@ -1043,7 +1047,9 @@ void addBoneAxes; // retained for debugging — re-enable calls above when neede
  *  Resolution order per field: track-clip override > runtime override > base
  *  ({@link resolveTransform}). See dev-notes/plans/unified-sync-layer.md. */
 function useTransformWithOverride(node: StageObject): Transform {
-  const clipOverride = useEditorStore((s) => s.nodeTransformOverrides[node.id]);
+  const clipOverride = useOverridesStore(
+    (s) => s.nodeTransformOverrides[node.id]
+  );
   const runtimeOverride = useRuntimeOverrides('scene_node', node.id);
   // A running gesture or another tab's drag tween (liveNodes), per node.
   const base = getTransform(node, useLiveTransform(node));
@@ -2110,10 +2116,8 @@ function AvatarNode({
 
   // The skeleton shows while this avatar's body map is open (tree or
   // Properties), so the dots can be matched to the model.
-  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
-  const showFbxDebug = useEditorStore(
-    (s) => s.fbxDebugVisible[node.id] ?? false
-  );
+  const showBoneHelper = useRigStore((s) => s.bodyMapNodeId === node.id);
+  const showFbxDebug = useRigStore((s) => s.fbxDebugVisible[node.id] ?? false);
 
   useEffect(() => {
     if (!outerRef.current) return;
@@ -2159,7 +2163,7 @@ function AvatarNode({
     setVrmExpressionsForNode,
     setVrmMorphTargetsForNode,
     setVrmMaterialsForNode,
-  } = useEditorStore();
+  } = useRigStore();
 
   // name → all meshes+indices that have that morph target
   type MorphEntry = { mesh: THREE.SkinnedMesh; index: number };
@@ -2377,7 +2381,7 @@ function AvatarNode({
           (vrmHelper.material as THREE.LineBasicMaterial).depthTest = false;
           vrmHelperRef.current.add(vrmHelper);
           vrmHelperRef.current.visible =
-            useEditorStore.getState().bodyMapNodeId === node.id;
+            useRigStore.getState().bodyMapNodeId === node.id;
         }
         // The skeleton for bone attachments and the bone picker: the VRM's
         // humanoid map, or for a plain glTF avatar a guess from bone names.
@@ -2695,7 +2699,7 @@ function AvatarNode({
             fbxGroupRef.current.add(fbx);
             // addBoneAxes(fbx, 5)
             fbxGroupRef.current.visible =
-              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+              useRigStore.getState().fbxDebugVisible[node.id] ?? false;
           }
           if (fbxHelperRef.current) {
             fbxHelperRef.current.clear();
@@ -2704,7 +2708,7 @@ function AvatarNode({
             (helper.material as THREE.LineBasicMaterial).depthTest = false;
             fbxHelperRef.current.add(helper);
             fbxHelperRef.current.visible =
-              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+              useRigStore.getState().fbxDebugVisible[node.id] ?? false;
           }
 
           // Collect FBX bone world Qs via getWorldQuaternion — same as what SkeletonHelper reads.
@@ -3943,7 +3947,7 @@ function LightNode({
 }
 
 function CameraNode({ node }: { node: StageObject }) {
-  const { selectedNodeId } = useEditorStore();
+  const { selectedNodeId } = useSelectionStore();
   const isSelected = selectedNodeId === node.id;
   const groupRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
@@ -4365,8 +4369,8 @@ function Live2DNode({
 
   const runtimeRef = useRef<Live2DRuntime | null>(null);
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
-  const setLive2dParams = useEditorStore((s) => s.setLive2dParamsForNode);
-  const clearLive2dParams = useEditorStore((s) => s.clearLive2dParamsForNode);
+  const setLive2dParams = useRigStore((s) => s.setLive2dParamsForNode);
+  const clearLive2dParams = useRigStore((s) => s.clearLive2dParamsForNode);
 
   // Load (or reload) the model when the source changes. The runtime fetches the
   // proprietary Core lazily and only with consent; any failure leaves the
@@ -5699,7 +5703,7 @@ function ModelNode({
   // The skeleton shows while this model's bone picker is open, like an
   // avatar's (see AvatarNode).
   const helperRef = useRef<THREE.Group>(null);
-  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
+  const showBoneHelper = useRigStore((s) => s.bodyMapNodeId === node.id);
   useEffect(() => {
     if (helperRef.current) helperRef.current.visible = showBoneHelper;
   }, [showBoneHelper]);
@@ -5729,7 +5733,7 @@ function ModelNode({
           mat.depthTest = false;
           helperRef.current.add(helper);
           helperRef.current.visible =
-            useEditorStore.getState().bodyMapNodeId === node.id;
+            useRigStore.getState().bodyMapNodeId === node.id;
         }
       },
       undefined,
@@ -5953,7 +5957,7 @@ export function SceneNodes({
    *  cameras). */
   viewCameraId?: string;
 } = {}) {
-  const { activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
   // Spawned copies are drawn like the nodes they copy (mesh/spawns.ts).
   const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
@@ -6013,7 +6017,7 @@ export function TransformGizmo(props: {
 }) {
   // Several nodes selected (the primary among them): one shared gizmo at
   // their centre (multi-select step 7).
-  const multi = useEditorStore((s) => {
+  const multi = useSelectionStore((s) => {
     const ids = s.selections.scene_node?.ids;
     return ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '')
       ? ids
@@ -6135,7 +6139,7 @@ function SingleTransformGizmo({
   /** Locked nodes: the selected node gets no gizmo when it is one. */
   locked?: ReadonlySet<string>;
 }) {
-  const { selectedNodeId: selected } = useEditorStore();
+  const { selectedNodeId: selected } = useSelectionStore();
   const selectedNodeId =
     nodeId ?? (selected && !locked?.has(selected) ? selected : null);
   const scene = useThree((s) => s.scene);
@@ -6222,8 +6226,8 @@ function GizmoToolbar({
   setMode: (m: GizmoMode) => void;
 }) {
   const { t } = useTranslation('misc');
-  const workLight = useEditorStore((s) => s.workLightEnabled);
-  const setWorkLight = useEditorStore((s) => s.setWorkLightEnabled);
+  const workLight = useViewportStore((s) => s.workLightEnabled);
+  const setWorkLight = useViewportStore((s) => s.setWorkLightEnabled);
   return (
     <div
       style={{
@@ -6488,7 +6492,8 @@ export function CameraEffects({
   /** Extra effects after tone mapping (the editor's selection outline). */
   children?: React.ReactNode;
 } = {}) {
-  const { previewEffectsCamera, activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
+  const { previewEffectsCamera } = useViewportStore();
   const nodes = useSceneNodes();
   const effectiveRoot = useSceneContentRoot(sceneId ?? activeSceneId);
 
@@ -6820,7 +6825,7 @@ export function ViewportCapture() {
 function useEditorShadowQuality(): ShadowQuality | null {
   const nodes = useSceneNodes();
   const activeRoot = useSceneContentRoot(
-    useEditorStore((s) => s.activeSceneId)
+    useProjectStore((s) => s.activeSceneId)
   );
   return useMemo(() => {
     let best: ShadowQuality | null = null;
@@ -6847,8 +6852,8 @@ export function Viewport() {
   // pose frames settle, then fade in — avoids seeing models pop in one by one
   // and snap around when a scene is first opened.
   const fadeIn = useSceneFadeIn();
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const workLight = useEditorStore((s) => s.workLightEnabled);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
+  const workLight = useViewportStore((s) => s.workLightEnabled);
 
   return (
     <div

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
-import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
 import { commitGraphEdgeDelete } from '../../../mesh/logicWrites';
 import { HelpButton } from '../../../help/HelpButton';
 import { portLabel, type LabelT } from './portLabel';
@@ -10,9 +10,9 @@ import { portLabel, type LabelT } from './portLabel';
  *  same). */
 export function GraphWireProperties() {
   const { t } = useTranslation('signalGraph');
-  const wire = useEditorStore((s) => s.selectedGraphWire);
+  const wire = useLogicViewStore((s) => s.selectedGraphWire);
   const { t: tn } = useTranslation('signalNodes');
-  const setWire = useEditorStore((s) => s.setSelectedGraphWire);
+  const setWire = useLogicViewStore((s) => s.setSelectedGraphWire);
   if (!wire) return null;
   const end = (label: string, port: string, side: 'input' | 'output') => (
     <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>

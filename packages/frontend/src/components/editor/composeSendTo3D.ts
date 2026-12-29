@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-  type StageObject,
-} from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { type StageObject } from '../../store/editorTypes';
+import { type ComposeLayerRecord } from '../../api/client';
 import { layerFrame } from './composeHitTest';
 import { effectiveLayersNow } from './composeGeometry';
 import { commitPromoteLayerToNode } from '../../mesh/layerWrites';
@@ -196,7 +196,8 @@ export function canSendTo3D(source: ComposeLayerRecord): boolean {
 export async function sendComposeLayerTo3D(
   source: ComposeLayerRecord
 ): Promise<void> {
-  const store = useEditorStore.getState();
+  const store = useProjectStore.getState();
+  const storeSel = useSelectionStore.getState();
   const { w, h } = sceneResolution(source);
   const camView = findOverlappingCameraView(source, composeLayersNow(), w, h);
   if (!camView?.cameraNodeId) return;
@@ -294,8 +295,8 @@ export async function sendComposeLayerTo3D(
     // The 2D layer has been promoted into 3D — remove it, and stay in the
     // compose view (the new node lives in the camera's scene and shows through
     // the camera_view).
-    if (store.selectedComposeLayerId === source.id)
-      store.selectComposeLayer(null);
+    if (storeSel.selectedComposeLayerId === source.id)
+      storeSel.selectComposeLayer(null);
     await commitPromoteLayerToNode(node, source.id);
     const sceneItem = scenesNow().find(
       (sc) => sc.id === sceneIdsForContentRoot(scenesNow(), sceneId)[0]
@@ -311,10 +312,12 @@ export async function sendComposeLayerTo3D(
         action: {
           label: i18n.t('compose:sendTo3d.show'),
           run: () => {
-            const st = useEditorStore.getState();
+            const st = useProjectStore.getState();
+            const stSel = useSelectionStore.getState();
+            const stLayout = useLayoutStore.getState();
             if (sceneItem) st.setActiveScene(sceneItem.id);
-            st.setLeftTab('scene');
-            st.selectNode(nodeId);
+            stLayout.setLeftTab('scene');
+            stSel.selectNode(nodeId);
           },
         },
       }

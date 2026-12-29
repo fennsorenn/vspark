@@ -11,7 +11,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useEditorStore, type LeftDockTab } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useLayoutStore, type LeftDockTab } from '../../store/layoutStore';
+import { useWindowsStore } from '../../store/windowsStore';
+import { useMediaStore } from '../../store/mediaStore';
+import { useUpdateStore } from '../../store/updateStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
 import { api } from '../../api/client';
 import { useConnectionsSeed } from '../../hooks/useConnectionsSeed';
@@ -71,14 +75,15 @@ export function TopBar() {
   const navigate = useNavigate();
   const { t } = useTranslation('topbar');
   const { canUndo, canRedo } = useMeshUndoStatus();
-  const { projectId, updateAvailable, setUpdateAvailable } = useEditorStore();
+  const { projectId } = useProjectStore();
+  const { updateAvailable, setUpdateAvailable } = useUpdateStore();
   // Store-driven open flags so the assistant can open these via a ui_action;
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).
-  const mediaOpen = useEditorStore((s) => s.mediaModalOpen);
-  const learnedPreview = useEditorStore((s) => s.learnedPreviewBehavior);
+  const mediaOpen = useMediaStore((s) => s.mediaModalOpen);
+  const learnedPreview = useWindowsStore((s) => s.learnedPreviewBehavior);
   const [mediaMounted, setMediaMounted] = useState(false);
-  const connectionsOpen = useEditorStore((s) => s.connectionsModalOpen);
-  const setConnectionsOpen = useEditorStore((s) => s.setConnectionsModalOpen);
+  const connectionsOpen = useWindowsStore((s) => s.connectionsModalOpen);
+  const setConnectionsOpen = useWindowsStore((s) => s.setConnectionsModalOpen);
   const [connectionsMounted, setConnectionsMounted] = useState(false);
   useEffect(() => {
     if (mediaOpen) setMediaMounted(true);
@@ -93,8 +98,8 @@ export function TopBar() {
   // Seed multiplayer state so the button reflects connections without opening
   // the window (WS mp_* events keep it live afterwards).
   useConnectionsSeed();
-  const settingsOpen = useEditorStore((s) => s.settingsOpen);
-  const openSettings = useEditorStore((s) => s.openSettings);
+  const settingsOpen = useWindowsStore((s) => s.settingsOpen);
+  const openSettings = useWindowsStore((s) => s.openSettings);
   // Badge on the settings button: plugin updates or a pending restart.
   const pluginBadge = usePluginBadge();
 
@@ -349,8 +354,8 @@ function AssistantToggle() {
  *  play audio. In the top bar so it is visible from every tab. */
 function AudioPreviewToggle() {
   const { t } = useTranslation('topbar');
-  const on = useEditorStore((s) => s.editorAudioPreviewEnabled);
-  const setOn = useEditorStore((s) => s.setEditorAudioPreviewEnabled);
+  const on = useMediaStore((s) => s.editorAudioPreviewEnabled);
+  const setOn = useMediaStore((s) => s.setEditorAudioPreviewEnabled);
   return (
     <button
       className="vs-topbar-audio-preview"
@@ -513,7 +518,7 @@ function HelpMenu() {
       kind: 'item',
       label: t('help.screen'),
       className: 'vs-topbar-help-screen',
-      onClick: () => openHelp(SCREEN_HELP[useEditorStore.getState().leftTab]),
+      onClick: () => openHelp(SCREEN_HELP[useLayoutStore.getState().leftTab]),
     },
     {
       kind: 'item',

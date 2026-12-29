@@ -45,7 +45,7 @@ import type { ComposeLayerRecord } from '../../api/client';
 import { compositeOf } from '../../mesh/composites';
 import { useFeedFields } from '../../mesh/runtime';
 import { useLooks, useThemes } from '../../mesh/looks';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { knownPictureColors, loadPictureColors } from '../../lib/imageColors';
 
 /** A colour-set choice (`config.colours` of an element, group or scene):
@@ -346,7 +346,7 @@ export function useSetThumbnailColours(set: Look): {
 } {
   const looks = useLooks();
   const themes = useThemes();
-  const projectId = useEditorStore((st) => st.projectId);
+  const projectId = useProjectStore((st) => st.projectId);
   const settings = colourSetSettings(set.vars);
   const dynamic = isDynamicSet(settings);
   const live = dynamic && settings.source !== ELEMENT_PICTURE;

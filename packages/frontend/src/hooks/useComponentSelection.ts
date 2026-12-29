@@ -12,8 +12,10 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
-import { useEditorStore, type Behavior } from '../store/editorStore';
-import type { CameraEffectRecord } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
+import { useClipboardStore } from '../store/clipboardStore';
+import { type Behavior } from '../store/editorTypes';
+import type { CameraEffectRecord } from '../api/client';
 import { useAllBehaviors } from '../mesh/behaviorReads';
 import { useAllCameraEffects } from '../mesh/effectReads';
 import {
@@ -115,8 +117,8 @@ export function useComponentSelection(
     [kind, behaviors, effects]
   );
   const confirm = useConfirm();
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   // Rows live under several nodes; drop only items that are gone.
   useEffect(() => {
     pruneSelection(kind, (id) => all.has(id));
@@ -159,7 +161,7 @@ export function useComponentSelection(
       if (!ok) return;
     }
     // Close the settings of what goes.
-    const st = useEditorStore.getState();
+    const st = useSelectionStore.getState();
     if (kind === 'behavior') {
       if (list.some((x) => x.id === st.selectedBehaviorId))
         st.selectBehavior(null);

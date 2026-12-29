@@ -9,7 +9,7 @@
  * authoritative echo (or a `_share_write_nak` → rollback) reconciles it. See
  * dev-notes/plans/multiplayer-phase6.md.
  */
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 import { canWriteObject } from '../store/connectionsStore';
 import { setRemoteWriteRouter } from '../api/client';
 import { randomUUID } from '@fennsorenn/mesh';

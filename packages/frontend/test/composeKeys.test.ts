@@ -35,10 +35,10 @@ import {
   createNudger,
   NUDGE_COMMIT_MS,
 } from '../src/components/editor/composeKeys';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../src/store/editorStore';
+
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
+import { type ComposeLayerRecord } from '../src/api/client';
 
 const layer = (
   id: string,
@@ -83,7 +83,7 @@ beforeEach(() => {
   commits.length = 0;
   previews.length = 0;
   batches = 0;
-  useEditorStore.setState({ composeSnapEnabled: false });
+  useComposeViewStore.setState({ composeSnapEnabled: false });
 });
 
 describe('pure Shift helpers', () => {
@@ -170,7 +170,7 @@ describe('arrow nudge', () => {
       layer('b', { x: 0, y: 0 }),
       layer('l', { config: { locked: true } }),
     ];
-    useEditorStore.setState((s) => ({
+    useSelectionStore.setState((s) => ({
       selectedComposeLayerId: 'a',
       selections: {
         ...s.selections,

@@ -8,10 +8,10 @@
  * nothing is being dragged.
  */
 import { useEffect } from 'react';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useOverridesStore } from '../../store/overridesStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
@@ -69,7 +69,7 @@ export function groupKey(e: KeyboardEvent): 'group' | 'ungroup' | null {
 /** Restack one selected layer (with several selected, the keys do
  *  nothing). True when the key was used. */
 function restackSelected(to: RestackTarget): boolean {
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   const many = st.selections.compose_layer?.ids ?? [];
   const id = st.selectedComposeLayerId;
   if (!id || many.length > 1) return false;
@@ -81,7 +81,7 @@ function restackSelected(to: RestackTarget): boolean {
  *  ones, so a child doesn't move twice), else the one selected layer; locked
  *  layers stay. */
 function nudgeTargets(): ComposeLayerRecord[] {
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   const all = composeLayersNow();
   const byId = new Map(all.map((l) => [l.id, l]));
   const many = st.selections.compose_layer?.ids ?? [];
@@ -112,7 +112,7 @@ export function createNudger(
     meshBatch(() => {
       for (const [id, pos] of writes) commitLayerPatch(id, pos);
     });
-    const st = useEditorStore.getState();
+    const st = useLiveViewStore.getState();
     for (const [id] of writes) st.setLiveLayer(id, null);
   };
 
@@ -120,7 +120,8 @@ export function createNudger(
   const nudge = (dx: number, dy: number): boolean => {
     const layers = nudgeTargets();
     if (!layers.length) return false;
-    const st = useEditorStore.getState();
+    const st = useOverridesStore.getState();
+    const stLive = useLiveViewStore.getState();
     for (const layer of layers) {
       const base = pending.get(layer.id) ?? { x: layer.x, y: layer.y };
       const frame = frameFor(layer);
@@ -134,7 +135,7 @@ export function createNudger(
       st.suppressOverride('compose_layer', layer.id, 'x');
       st.suppressOverride('compose_layer', layer.id, 'y');
       pending.set(layer.id, pos);
-      st.setLiveLayer(layer.id, pos);
+      stLive.setLiveLayer(layer.id, pos);
       previewLayerFields(layer.id, pos);
     }
     if (timer) clearTimeout(timer);
@@ -181,7 +182,7 @@ export function useComposeKeys(
         return;
       }
       if (e.key === 'Escape') {
-        const st = useEditorStore.getState();
+        const st = useSelectionStore.getState();
         if (
           st.selectedComposeLayerId ||
           st.selections.compose_layer?.ids.length

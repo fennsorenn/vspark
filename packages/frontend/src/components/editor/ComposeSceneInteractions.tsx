@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useEditorStore, type StageObject } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { useRigStore } from '../../store/rigStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
+import { type StageObject } from '../../store/editorTypes';
 import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
 import {
   getNodeGroupForScene,
@@ -269,7 +273,7 @@ export function ComposeSceneInteractions({
     lastStoreSyncAtRef.current = { nodeId, t: now };
     const node = sceneNodesNow().find((n) => n.id === nodeId);
     if (!node) return;
-    useEditorStore
+    useLiveViewStore
       .getState()
       .setLiveNode(nodeId, transformPayload(group, node, liveScale));
   };
@@ -382,9 +386,10 @@ export function ComposeSceneInteractions({
    *  skinned meshes. */
   const lastBonePick = useRef(0);
   const highlightAttachBone = (ev: PointerEvent, nodeId: string) => {
-    const store = useEditorStore.getState();
+    const store = useComposeViewStore.getState();
+    const storeRig = useRigStore.getState();
     if (!(store.composeAttachEnabled || ev.shiftKey)) {
-      if (store.hoveredBoneName) store.setHoveredBone(null);
+      if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
       return;
     }
     const now = performance.now();
@@ -396,8 +401,11 @@ export function ComposeSceneInteractions({
     const humanoid = vrm && bhit ? humanoidBoneFor(vrm, bhit.bone) : null;
     const name = humanoid ? (humanoid.name as string) : null;
     const owner = humanoid ? bhit!.nodeId : null;
-    if (name !== store.hoveredBoneName || owner !== store.hoveredBoneNodeId)
-      store.setHoveredBone(name, owner);
+    if (
+      name !== storeRig.hoveredBoneName ||
+      owner !== storeRig.hoveredBoneNodeId
+    )
+      storeRig.setHoveredBone(name, owner);
   };
 
   const onUp = (ev: PointerEvent) => {
@@ -411,8 +419,9 @@ export function ComposeSceneInteractions({
     dragRef.current = null;
 
     // Persist the new transform.
-    const store = useEditorStore.getState();
-    if (store.hoveredBoneName) store.setHoveredBone(null);
+    const store = useComposeViewStore.getState();
+    const storeRig = useRigStore.getState();
+    if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
     const node = sceneNodesNow().find((n) => n.id === d.nodeId);
     if (!node) return;
 
@@ -442,7 +451,7 @@ export function ComposeSceneInteractions({
           },
         };
         commitNodePatch(d.nodeId, patch);
-        useEditorStore.getState().setLiveNode(d.nodeId, null);
+        useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }
       // Missed a model: detach back to top level if it wasn't already there.
@@ -455,13 +464,13 @@ export function ComposeSceneInteractions({
           },
         };
         commitNodePatch(d.nodeId, patch);
-        useEditorStore.getState().setLiveNode(d.nodeId, null);
+        useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }
     }
 
     commitTransform(d.nodeId, transformPayload(d.group, node));
-    useEditorStore.getState().setLiveNode(d.nodeId, null);
+    useLiveViewStore.getState().setLiveNode(d.nodeId, null);
   };
 
   // Wheel: instead of moving the object directly, each tick imparts an impulse
@@ -509,7 +518,7 @@ export function ComposeSceneInteractions({
         ctrlKey: boolean,
         shiftKey: boolean
       ) => {
-        const store = useEditorStore.getState();
+        const store = useSelectionStore.getState();
         const nodeId = store.selectedNodeId;
         // A locked node stays where it is (nodeLock.ts).
         if (!nodeId || nodeLockedNow(nodeId)) return;
@@ -588,7 +597,8 @@ export function ComposeSceneInteractions({
     const w = wheelStateRef.current;
     if (!w) return;
     const group = getNodeGroupForScene(w.nodeId, scene);
-    const stillSelected = useEditorStore.getState().selectedNodeId === w.nodeId;
+    const stillSelected =
+      useSelectionStore.getState().selectedNodeId === w.nodeId;
     if (!group || !stillSelected) {
       // Lost target — drop velocity without persisting (the last write was already optimistic).
       wheelStateRef.current = null;
@@ -630,7 +640,7 @@ export function ComposeSceneInteractions({
       wheelStateRef.current = null;
       if (!node) return;
       commitTransform(w.nodeId, transformPayload(group, node));
-      useEditorStore.getState().setLiveNode(w.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(w.nodeId, null);
     }
   });
 
@@ -642,7 +652,7 @@ export function ComposeSceneInteractions({
     if (!st) return;
     const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
-      useEditorStore.getState().selectedNodeId === st.nodeId;
+      useSelectionStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
       scaleStateRef.current = null;
       return;
@@ -676,7 +686,7 @@ export function ComposeSceneInteractions({
       scaleStateRef.current = null;
       if (!node) return;
       commitTransform(st.nodeId, transformPayload(group, node, true));
-      useEditorStore.getState().setLiveNode(st.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(st.nodeId, null);
     }
   });
 
@@ -688,7 +698,7 @@ export function ComposeSceneInteractions({
     if (!st) return;
     const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
-      useEditorStore.getState().selectedNodeId === st.nodeId;
+      useSelectionStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
       rollStateRef.current = null;
       return;
@@ -711,7 +721,7 @@ export function ComposeSceneInteractions({
       rollStateRef.current = null;
       if (!node) return;
       commitTransform(st.nodeId, transformPayload(group, node));
-      useEditorStore.getState().setLiveNode(st.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(st.nodeId, null);
     }
   });
 

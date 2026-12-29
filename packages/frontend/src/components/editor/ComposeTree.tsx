@@ -3,10 +3,12 @@ import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { useClipboardStore } from '../../store/clipboardStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import {
@@ -124,8 +126,8 @@ function rowStyle(selected: boolean): CSSProperties {
  *  compose scene the active one so the palette adds layers to it. */
 function AddLayerButton({ composeSceneId }: { composeSceneId: string }) {
   const { t } = useTranslation('compose');
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   return (
     <button
       className="vs-compose-add-layer sg-ib"
@@ -307,11 +309,11 @@ function LayerRow({
   const { t } = useTranslation('compose');
   const { t: tk } = useTranslation('kinds');
   const nodes = useSceneNodes();
-  const selectedComposeLayerId = useEditorStore(
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectNode = useEditorStore((s) => s.selectNode);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectNode = useSelectionStore((s) => s.selectNode);
   const lookName = useLookName();
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
@@ -358,8 +360,8 @@ function LayerRow({
     .filter(Boolean)
     .join(' · ');
 
-  const projectId = useEditorStore((s) => s.projectId);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const projectId = useProjectStore((s) => s.projectId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
 
   // The right-click menu: the same builder as the preview canvas's
   // (composeLayerMenu.ts), so the two menus can't drift.
@@ -653,7 +655,7 @@ function LayerRow({
               <OwnedBadges
                 counts={owned.get(layer.id)}
                 onOpen={(section) => {
-                  useEditorStore
+                  useSelectionStore
                     .getState()
                     .select('compose_layer', layer.id, 'replace');
                   selectNode(null);
@@ -826,13 +828,15 @@ function ComposeSceneRoot({
   projectId?: string;
 }) {
   const { t } = useTranslation('compose');
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectNode = useEditorStore((s) => s.selectNode);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectNode = useSelectionStore((s) => s.selectNode);
   const composeLayers = useComposeLayers();
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   // Remembered per compose scene (lib/folds.ts).
   const [open, setOpen] = useFold(composeSceneFoldKey(scene.id), true);
   const collapsed = !open;
@@ -1229,7 +1233,7 @@ export function ComposeTree() {
   const prompt = usePrompt();
   const { projectId } = useParams<{ projectId: string }>();
   const composeScenes = useComposeScenes();
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
 
   const handleNewComposeScene = async () => {
     if (!projectId) return;

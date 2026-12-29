@@ -23,7 +23,8 @@ import {
   behaviorGraphStatus,
   commitBehaviorGraphReset,
 } from '../src/mesh/behaviorGraphs';
-import { useEditorStore, type Behavior } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
+import { type Behavior } from '../src/store/editorTypes';
 import type { BehaviorTemplate } from '../src/api/client';
 
 const TEMPLATE_GRAPH: GraphDescriptor = {
@@ -191,7 +192,7 @@ describe('BehaviorGraphBar', () => {
     await userEvent
       .setup()
       .click(container.querySelector('.vs-behavior-open-graph')!);
-    expect(useEditorStore.getState().activeLogicId).toBe('breathing:b1');
+    expect(useLogicViewStore.getState().activeLogicId).toBe('breathing:b1');
   });
 
   it('Reset asks first, then rebuilds the graph', async () => {

@@ -8,6 +8,7 @@ import type { PluginDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { useWindowsStore } from '../src/store/windowsStore';
 const sent: unknown[] = [];
 vi.mock('../src/mesh/pluginCommands', () => ({
   sendPluginCommand: vi.fn(async (cmd: unknown) => {
@@ -256,16 +257,15 @@ describe('api_key providers', () => {
 describe('account picker and setup link', () => {
   it('without accounts, shows a link that opens the Accounts window at the provider', async () => {
     const { PluginAccountSelect } = await import('../src/components/editor/accounts/PluginAccountPicker');
-    const { useEditorStore } = await import('../src/store/editorStore');
     const user = userEvent.setup();
     const { container } = renderWithProviders(
       <PluginAccountSelect className="pick" provider="demo:none" projectId={P} value="" onChange={() => {}} />
     );
     expect(container.querySelector('select')).toBeNull();
     await user.click(container.querySelector('.vs-account-setup-link')!);
-    expect(useEditorStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'accounts', accountsFocus: 'demo:none' });
-    useEditorStore.getState().closeSettings();
-    expect(useEditorStore.getState().accountsFocus).toBeNull();
+    expect(useWindowsStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'accounts', accountsFocus: 'demo:none' });
+    useWindowsStore.getState().closeSettings();
+    expect(useWindowsStore.getState().accountsFocus).toBeNull();
   });
 
   it('with accounts, lists them after the default entry', async () => {

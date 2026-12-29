@@ -26,7 +26,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BlendFunction, KernelSize, OutlineEffect } from 'postprocessing';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useSceneNode } from '../../mesh/nodes';
 import { getNodeGroupForScene } from './Viewport';
 import { composeStageScale } from './composeHitTest';
@@ -266,7 +266,7 @@ export function ModelOutline() {
   useEffect(() => () => effect.dispose(), [effect]);
   const selected = useRef(new Set<THREE.Object3D>());
   useFrame(() => {
-    const id = useEditorStore.getState().selectedNodeId;
+    const id = useSelectionStore.getState().selectedNodeId;
     const group = id ? getNodeGroupForScene(id, scene) : null;
     const meshes = new Set<THREE.Object3D>();
     group?.traverseVisible((o) => {
@@ -288,7 +288,7 @@ export function ModelGlowTag({
   viewName: string;
 }) {
   const { t } = useTranslation('compose');
-  const id = useEditorStore((s) => s.selectedNodeId);
+  const id = useSelectionStore((s) => s.selectedNodeId);
   const node = useSceneNode(id);
   return (
     <div
@@ -322,7 +322,7 @@ export function ModelGlowTracker({ refs }: { refs: GlowRefs }) {
   useFrame(() => {
     const tag = refs.tag.current;
     if (!tag) return;
-    const id = useEditorStore.getState().selectedNodeId;
+    const id = useSelectionStore.getState().selectedNodeId;
     const group = id ? getNodeGroupForScene(id, scene) : null;
     const rect = group
       ? projectedRect(

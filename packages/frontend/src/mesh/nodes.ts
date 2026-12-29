@@ -30,11 +30,10 @@ import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
-import {
-  useEditorStore,
-  type SceneItem,
-  type StageObject,
-} from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { useLiveViewStore } from '../store/liveViewStore';
+import { useProjectedNodesStore } from '../store/projectedNodesStore';
+import { type SceneItem, type StageObject } from '../store/editorTypes';
 import { remoteRefOf } from '@vspark/shared/models';
 import { shareIdFor } from '@fennsorenn/mesh';
 
@@ -158,8 +157,8 @@ export function useSceneNodes(): StageObject[] {
     (c) => c.all(),
     LIST_OPTS
   );
-  const projectId = useEditorStore((s) => s.projectId);
-  const projected = useEditorStore((s) => s.projectedNodes);
+  const projectId = useProjectStore((s) => s.projectId);
+  const projected = useProjectedNodesStore((s) => s.projectedNodes);
   return useMemo(
     () => projectNodes(docs, projectId, NO_LIVE, projected),
     [docs, projectId, projected]
@@ -174,14 +173,14 @@ export function useScenes(): SceneItem[] {
     (c) => c.all(),
     LIST_OPTS
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   return useMemo(() => scenesOf(docs, projectId), [docs, projectId]);
 }
 
 /** One node, live and projected views included. */
 export function useSceneNode(id: string | null | undefined) {
   const nodes = useSceneNodes();
-  const live = useEditorStore((s) => (id ? s.liveNodes[id] : undefined));
+  const live = useLiveViewStore((s) => (id ? s.liveNodes[id] : undefined));
   return useMemo(() => {
     const n = id ? nodes.find((x) => x.id === id) : undefined;
     return n && withLive(n, live);
@@ -193,7 +192,7 @@ export function useSceneNode(id: string | null | undefined) {
 export function useLiveTransform(
   node: StageObject
 ): Record<string, unknown> | undefined {
-  const live = useEditorStore((s) => s.liveNodes[node.id]);
+  const live = useLiveViewStore((s) => s.liveNodes[node.id]);
   const t = (node.components as Record<string, unknown> | undefined)
     ?.transform as Record<string, unknown> | undefined;
   return useMemo(() => (live ? { ...t, ...live } : t), [t, live]);
@@ -201,19 +200,21 @@ export function useLiveTransform(
 
 /** Imperative reads (event handlers, frame loops). */
 export function sceneNodesNow(): StageObject[] {
-  const s = useEditorStore.getState();
+  const s = useProjectStore.getState();
+  const sLive = useLiveViewStore.getState();
+  const sProjected = useProjectedNodesStore.getState();
   return projectNodes(
     collectionOf<StageObject>(RTYPE).all(),
     s.projectId,
-    s.liveNodes,
-    s.projectedNodes
+    sLive.liveNodes,
+    sProjected.projectedNodes
   );
 }
 
 export function scenesNow(): SceneItem[] {
   return scenesOf(
     collectionOf<StageObject>(RTYPE).all(),
-    useEditorStore.getState().projectId
+    useProjectStore.getState().projectId
   );
 }
 

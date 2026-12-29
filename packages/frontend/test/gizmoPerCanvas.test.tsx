@@ -20,7 +20,8 @@ vi.mock('@react-three/drei', async (orig) => ({
 import { createRef } from 'react';
 import { act } from '@react-three/fiber';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { useEditorStore } from '../src/store/editorStore';
+
+import { useSelectionStore } from '../src/store/selectionStore';
 import {
   SceneNodes,
   TransformGizmo,
@@ -77,7 +78,7 @@ describe('transform gizmo per canvas', () => {
   it('a single selection attaches to the copy in its own canvas', async () => {
     const { viewScene, editor } = await mountViewThenEditor();
     // Selected once both canvases are up, as a click in the viewport does.
-    await act(async () => useEditorStore.getState().selectNode('a'));
+    await act(async () => useSelectionStore.getState().selectNode('a'));
     const editorScene = editor.state().scene;
     const attached = gizmoObjects.at(-1);
     expect(attached).toBe(getNodeGroupForScene('a', editorScene));
@@ -85,8 +86,8 @@ describe('transform gizmo per canvas', () => {
   });
 
   it('a multi-selection centres on the copies in its own canvas', async () => {
-    useEditorStore.getState().selectNode('a');
-    useEditorStore.setState((s) => ({
+    useSelectionStore.getState().selectNode('a');
+    useSelectionStore.setState((s) => ({
       selections: {
         ...s.selections,
         scene_node: { ids: ['a', 'b'], anchor: 'a', primary: 'a' },

@@ -1,5 +1,5 @@
 import type { VRM } from '@pixiv/three-vrm';
-import { useEditorStore } from './store/editorStore';
+import { useRigStore } from './store/rigStore';
 
 /**
  * nodeId → the VRMs loaded for that avatar node, one per canvas that draws it
@@ -49,7 +49,7 @@ export function releaseVrmCopy(
 ): void {
   unregister?.();
   if (hasVrm(nodeId)) return;
-  const s = useEditorStore.getState();
+  const s = useRigStore.getState();
   s.clearVrmBonesForNode(nodeId);
   s.clearVrmExpressionsForNode(nodeId);
   reportExpressions(nodeId, []);

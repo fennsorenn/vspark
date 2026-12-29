@@ -3,7 +3,9 @@ import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useTranslation } from 'react-i18next';
 import { Play, Clapperboard } from 'lucide-react';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { type TrackClipRecord } from '../../api/client';
 import {
   commitClipCreate,
@@ -38,11 +40,11 @@ export function ClipsSection({
 }) {
   const { t } = useTranslation('clips');
   const trackClips = useTrackClips();
-  const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
-  const setBottomTab = useEditorStore((s) => s.setBottomTab);
+  const selectTrackClip = useSelectionStore((s) => s.selectTrackClip);
+  const setBottomTab = useLayoutStore((s) => s.setBottomTab);
   const playback = useClipPlaybacks();
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   const canPasteClip = clipboardPayload?.kind === 'track-clip';
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -316,7 +318,8 @@ export function ClipsSection({
           items={
             // Several selected: only what acts on all of them.
             (() => {
-              const many = useEditorStore.getState().selections.track_clip?.ids;
+              const many =
+                useSelectionStore.getState().selections.track_clip?.ids;
               return many && many.length > 1 && many.includes(ctxMenu.clip.id)
                 ? [
                     {

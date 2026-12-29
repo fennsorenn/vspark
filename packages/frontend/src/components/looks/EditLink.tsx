@@ -4,7 +4,7 @@
  * trail leads back (ux-layout plan, LOOKS-3).
  */
 import { useTranslation } from 'react-i18next';
-import { useEditorStore, type LookEntry } from '../../store/editorStore';
+import { useLookEditStore, type LookEntry } from '../../store/lookEditStore';
 
 export function EditLink({
   target,
@@ -17,7 +17,7 @@ export function EditLink({
   tip: string;
 }) {
   const { t } = useTranslation('looks');
-  const push = useEditorStore((s) => s.pushLookEdit);
+  const push = useLookEditStore((s) => s.pushLookEdit);
   if (!target) return null;
   return (
     <button

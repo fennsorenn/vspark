@@ -20,7 +20,8 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import { ActionsPanel } from '../src/components/editor/actions/ActionsPanel';
 import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
 import type { ActionRecord } from '../src/mesh/actions';
-import { useEditorStore } from '../src/store/editorStore';
+import { useActionsViewStore } from '../src/store/actionsViewStore';
+import { useCatalogStore } from '../src/store/catalogStore';
 
 const P = 'proj-kinds';
 const actions = () => testPeer().collection<ActionRecord>('action');
@@ -75,9 +76,9 @@ const open = async (user: ReturnType<typeof userEvent.setup>, c: HTMLElement) =>
 const q = (c: HTMLElement, sel: string) => c.querySelector(sel)!;
 
 beforeEach(() => {
-  useEditorStore.setState({ activeActionId: null, actionDrawerMode: 'actions', actionGrouping: 'step' });
+  useActionsViewStore.setState({ activeActionId: null, actionDrawerMode: 'actions', actionGrouping: 'step' });
   seedEditor({ projectId: P, nodes: [] });
-  useEditorStore.setState({ overliveAccounts: [{ id: 'acc-2', label: 'Bot' }] as never });
+  useCatalogStore.setState({ overliveAccounts: [{ id: 'acc-2', label: 'Bot' }] as never });
 });
 
 describe('Chat command trigger', () => {

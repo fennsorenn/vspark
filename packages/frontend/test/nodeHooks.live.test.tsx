@@ -11,14 +11,16 @@ import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useSceneNode, useSceneNodes } from '../src/mesh/nodes';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useLiveViewStore } from '../src/store/liveViewStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
 );
 const col = () => testPeer().collection('scene_node');
 const seed = () => {
-  useEditorStore.setState({ projectId: 'p1', liveNodes: {} });
+  useProjectStore.setState({ projectId: 'p1' });
+  useLiveViewStore.setState({ liveNodes: {} });
   col().create({ id: 's1', kind: 'scene', projectId: 'p1', name: 'S' });
   col().create({
     id: 'n1',
@@ -58,7 +60,7 @@ describe('scene node hooks during a drag', () => {
     seed();
     const { result } = renderHook(() => useSceneNode('n1'), { wrapper });
     expect((result.current?.components?.transform as { x: number }).x).toBe(0);
-    act(() => useEditorStore.getState().setLiveNode('n1', { x: 4 }));
+    act(() => useLiveViewStore.getState().setLiveNode('n1', { x: 4 }));
     expect((result.current?.components?.transform as { x: number }).x).toBe(4);
   });
 });

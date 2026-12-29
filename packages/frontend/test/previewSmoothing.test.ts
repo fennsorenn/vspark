@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS } from '@vspark/shared/models';
 import { testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+
+import { useLiveViewStore } from '../src/store/liveViewStore';
 
 const node = {
   id: 'n1',
@@ -67,7 +68,7 @@ describe('preview smoothing', () => {
     // Tween state is module-level: a fresh module per test.
     vi.resetModules();
     vi.stubGlobal('requestAnimationFrame', () => 1); // tweens stay in flight
-    useEditorStore.setState({ liveNodes: {} });
+    useLiveViewStore.setState({ liveNodes: {} });
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -120,7 +121,8 @@ describe('preview smoothing', () => {
   it("this tab's committed transform clears what it showed for the gesture", async () => {
     const t = await twoTabs();
     // The smoother's own store instance (modules are reset per test).
-    const { useEditorStore: store } = await import('../src/store/editorStore');
+    const { useLiveViewStore: store } =
+      await import('../src/store/liveViewStore');
     store.getState().setLiveNode('n1', { x: 5 });
     testPeer().collection('scene_node').set('n1', 'components.transform.x', 5);
     await t.flush();

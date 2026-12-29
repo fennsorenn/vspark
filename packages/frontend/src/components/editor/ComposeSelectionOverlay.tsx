@@ -5,10 +5,9 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import {
   startResize,
   startRotate,
@@ -72,7 +71,7 @@ export function ComposeSelectionOverlay({
   layer,
   scale,
 }: ComposeSelectionOverlayProps) {
-  const setLiveLayer = useEditorStore((s) => s.setLiveLayer);
+  const setLiveLayer = useLiveViewStore((s) => s.setLiveLayer);
   // All layers where they are shown (clip and graph overrides applied, as
   // ComposeLayerStack renders them), so the chrome sits on the visible
   // layer and its frame is composed through this layer's ancestors (nested
@@ -81,7 +80,7 @@ export function ComposeSelectionOverlay({
   // The rest of a multi-selection: outlined, without handles, inside one
   // box around them all; a drag on the canvas moves them together
   // (multi-select step 7, composeLayerInteractions.startDragMany).
-  const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
+  const selectedIds = useSelectionStore((s) => s.selections.compose_layer?.ids);
   const snap = useSyncExternalStore(subscribeSnapGuides, getSnapGuides);
   const [viewportRect, setViewportRect] = useState<DOMRect | null>(null);
 

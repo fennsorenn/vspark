@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../../store/editorStore';
+import { useOverridesStore } from '../../../store/overridesStore';
 import { useTrackClipRecorder } from '../../../hooks/useTrackClipRecorder';
 import type { TrackClipTargetKind } from '../../../api/client';
 import { VecInput, kfBtnStyle } from '../numericInputs';
@@ -141,7 +141,7 @@ export function VectorRow({
           // value lands; cleared on the next clip event.
           const path = tracked?.paths[axis];
           if (tracked && path)
-            useEditorStore
+            useOverridesStore
               .getState()
               .suppressOverride(tracked.target.kind, tracked.target.id, path);
         }}

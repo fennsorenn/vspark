@@ -10,7 +10,7 @@ import { getMeshHandles, meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
 import { isCompositeRoot, markerPath, owningCompositeId } from './composites';
 import type { CompositeRootRtype } from '@vspark/shared/composites';
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 import { topmostIds } from '../store/listSelection';
 
 type Tree = { id: string; parentId?: string | null };

@@ -1,7 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 import { SafeEnvironment } from '../SafeEnvironment';
 import * as THREE from 'three';
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import {
   SceneNodes,
   CameraEffects,

@@ -29,7 +29,7 @@ import {
   unregisterCompositeDefs,
 } from '../src/components/editor/composites/compositeModel';
 import type { ActionRecord } from '../src/mesh/actions';
-import { useEditorStore } from '../src/store/editorStore';
+import { useActionsViewStore } from '../src/store/actionsViewStore';
 
 const P = 'proj-plugins';
 const actions = () => testPeer().collection<ActionRecord>('action');
@@ -139,7 +139,10 @@ beforeEach(() => {
       category: 'media', // joins the built-in category
     })
   );
-  useEditorStore.setState({ activeActionId: null, actionGrouping: 'step' });
+  useActionsViewStore.setState({
+    activeActionId: null,
+    actionGrouping: 'step',
+  });
   seedEditor({ projectId: P, nodes: [] });
 });
 

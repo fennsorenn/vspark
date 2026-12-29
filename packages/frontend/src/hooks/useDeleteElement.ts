@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore, type LeftDockTab } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
+import { type LeftDockTab } from '../store/layoutStore';
 import { hasOwnClipboardKeys } from '../clipboard';
 import { useConfirm, useChoose } from '../components/DialogProvider';
 import { commitNodeDelete, commitNodeDeleteKeepChildren } from '../mesh/writes';
@@ -244,7 +245,7 @@ export function useDeleteElement() {
    *  precedence over a scene node, matching the copy/paste precedence). Returns
    *  true if something was targeted. */
   const deleteSelected = useCallback(async (): Promise<boolean> => {
-    const state = useEditorStore.getState();
+    const state = useSelectionStore.getState();
     if (state.selectedComposeLayerId) {
       const many = state.selections.compose_layer?.ids ?? [];
       await (many.length > 1

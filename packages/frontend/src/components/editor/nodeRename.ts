@@ -7,7 +7,7 @@
  */
 import { updateFoldSet } from '../../lib/folds';
 import { renameKey, startRename } from '../../store/renameStore';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import {
   sceneIdsForContentRoot,
   sceneNodesNow,
@@ -28,7 +28,7 @@ export function startNodeRename(nodeId: string): void {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const node = byId.get(nodeId);
   if (!node) return;
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   const ancestors = new Set<string>();
   let cur = node.parentId ?? null;
   while (cur && !ancestors.has(cur)) {

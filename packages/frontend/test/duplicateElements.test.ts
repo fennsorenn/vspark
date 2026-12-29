@@ -32,7 +32,8 @@ import {
   duplicateElements,
   duplicateGroups,
 } from '../src/mesh/duplicateElements';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 
 const NODES = [
   { id: 'scene', kind: 'scene', parentId: null },
@@ -103,7 +104,7 @@ describe('duplicateElements', () => {
     docs.length = 0;
     docs.push(...NODES);
     vi.mocked(api.instantiatePreset).mockClear();
-    useEditorStore.setState({ projectId: 'p', activeSceneId: 's1' });
+    useProjectStore.setState({ projectId: 'p', activeSceneId: 's1' });
   });
 
   test('one instantiate per place, copies selected', async () => {
@@ -114,7 +115,7 @@ describe('duplicateElements', () => {
       ['p', 's1', null, null, null],
       ['p', 's1', null, 'a', 'head'],
     ]);
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     expect(s.selections.scene_node?.ids).toEqual(["b'", "h'"]);
     expect(s.selectedNodeId).toBe("h'");
   });

@@ -16,7 +16,7 @@ import { seedEditor, seedShare, testPeer } from './helpers/mesh';
 import { ConnectionsWindow } from '../src/components/ConnectionsWindow';
 import { DialogProvider } from '../src/components/DialogProvider';
 import type { SharedByMe } from '../src/api/client';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useConnectionsStore } from '../src/store/connectionsStore';
 
 const AUTHOR = 'author-peer';
@@ -96,7 +96,7 @@ describe('Connections — Shared with you', () => {
         remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S' },
       },
     });
-    expect(useEditorStore.getState().activeSceneId).toBe(mount!.id);
+    expect(useProjectStore.getState().activeSceneId).toBe(mount!.id);
   });
 
   it('places an object as a container and removes it again', async () => {

@@ -16,7 +16,7 @@
 import type { Theme, ThemePreset } from '@vspark/shared/looks';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { randomUUID } from '@fennsorenn/mesh';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import * as api from '../api/client';
 import type { AssetFile } from '../api/client';
 import { collectionOf } from './docs';
@@ -129,7 +129,7 @@ export async function copyAssets(
   assetIds: readonly string[],
   to: Place
 ): Promise<string[]> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
   const copies = assetIds.map((from) => ({ from, id: randomUUID() }));
   const ids = copies.map((c) => c.id);
@@ -158,7 +158,7 @@ export async function copyAsset(assetId: string, to: Place): Promise<string> {
 /** Delete files with their files on disk (a Live2D model's whole folder).
  *  Not undoable (user decision 2026-12-17: deleting asks first instead). */
 export async function deleteAssets(assetIds: readonly string[]): Promise<void> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
   const reply = await sendLibrary({
     action: 'delete_assets',
@@ -188,7 +188,7 @@ export async function placePreset(
   if (!preset) return;
   if (to) setThemeField(to, `presets.${randomUUID()}`, preset);
   else {
-    const projectId = useEditorStore.getState().projectId;
+    const projectId = useProjectStore.getState().projectId;
     if (!projectId) throw new Error('no project');
     const reply = await sendLibrary({
       action: 'create_preset',
@@ -302,7 +302,7 @@ export async function releaseThemeContents(
     for (const a of contents.assets) await api.deleteAsset(a.id);
     return;
   }
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) return;
   for (const [, p] of contents.presets) {
     const reply = await sendLibrary({

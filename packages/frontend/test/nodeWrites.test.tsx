@@ -20,7 +20,9 @@ import {
 } from '../src/mesh/writes';
 import { useMeshField } from '../src/hooks/useMeshField';
 import { useSceneNode } from '../src/mesh/nodes';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
@@ -72,7 +74,7 @@ describe('commitNodePath / commitNodePatch', () => {
 
   it('routes a node projected from a placed object to REST (Phase 6)', async () => {
     const { api } = await import('../src/api/client');
-    useEditorStore.setState({
+    useProjectedNodesStore.setState({
       projectedNodes: [{ ...node('r1'), remote: true }],
     });
     commitNodePath('r1', 'name', 'X');
@@ -81,7 +83,7 @@ describe('commitNodePath / commitNodePatch', () => {
 
   it('a nested patch to a projected node keeps its other fields (REST takes whole fields)', async () => {
     const { api } = await import('../src/api/client');
-    useEditorStore.setState({
+    useProjectedNodesStore.setState({
       projectedNodes: [
         {
           ...node('r2'),
@@ -107,7 +109,7 @@ describe('commitNodePath / commitNodePatch', () => {
 
 describe('creating and deleting', () => {
   it('a created node is in the store at once; one undo removes it', async () => {
-    useEditorStore.setState({ projectId: 'p1' });
+    useProjectStore.setState({ projectId: 'p1' });
     const made = await commitNodeCreate('s1', { name: 'New', kind: 'group' });
     expect(nodes().get(made.id)?.name).toBe('New');
     testPeer().undo();

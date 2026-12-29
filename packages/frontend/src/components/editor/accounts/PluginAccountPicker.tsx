@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import type { PluginAccountDoc } from '@vspark/shared/types';
-import { useEditorStore } from '../../../store/editorStore';
+import { useWindowsStore } from '../../../store/windowsStore';
 
 /** The project's accounts of one plugin provider. */
 export function usePluginAccounts(
@@ -29,7 +29,7 @@ export function AccountSetupLink({
   style?: CSSProperties;
 }) {
   const { t } = useTranslation('accounts');
-  const openAccounts = useEditorStore((s) => s.openAccounts);
+  const openAccounts = useWindowsStore((s) => s.openAccounts);
   return (
     <button
       type="button"

@@ -1,4 +1,4 @@
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 
 /**
  * Whether a scene node is shown: a graph's `visible` override wins over the

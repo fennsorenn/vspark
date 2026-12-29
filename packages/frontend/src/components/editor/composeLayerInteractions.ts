@@ -1,5 +1,7 @@
-import type { ComposeLayerRecord } from '../../store/editorStore';
-import { useEditorStore } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { useOverridesStore } from '../../store/overridesStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
@@ -240,7 +242,7 @@ export function snapResizeBox(
  *  gesture's value isn't masked by a paused/playing clip — same precedence the
  *  properties-panel edits use (manual edit overrules a paused clip). */
 function suppressLayerParams(layerId: string, params: string[]): void {
-  const store = useEditorStore.getState();
+  const store = useOverridesStore.getState();
   for (const p of params) store.suppressOverride('compose_layer', layerId, p);
 }
 
@@ -276,7 +278,7 @@ function revertGesture(layer: ComposeLayerRecord, paths: string[]): void {
   for (const p of paths)
     orig[p] = (layer as unknown as Record<string, unknown>)[p];
   previewLayerFields(layer.id, orig);
-  useEditorStore.getState().setLiveLayer(layer.id, null);
+  useLiveViewStore.getState().setLiveLayer(layer.id, null);
 }
 
 /** Shift while moving: keep only the larger of the two deltas, so the move
@@ -411,7 +413,8 @@ export function startDrag(
     // Snap the layer's edges/centre to the parent box's edges/centre (the
     // viewport, for a top-level layer) and to the layers next to it. Off when
     // the toggle is disabled or Alt is held.
-    const snapOn = useEditorStore.getState().composeSnapEnabled && !ev.altKey;
+    const snapOn =
+      useComposeViewStore.getState().composeSnapEnabled && !ev.altKey;
     const snapped = snapOn
       ? snapLayerMove(
           xVal,
@@ -439,7 +442,7 @@ export function startDrag(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();
@@ -488,7 +491,7 @@ export function startDragMany(
     moving.map((it) => [it.layer.id, makePreviewEmitter(it.layer.id)])
   );
   const last = new Map<string, { x: number; y: number }>();
-  const store = () => useEditorStore.getState();
+  const store = () => useLiveViewStore.getState();
 
   const move = (ev: PointerEvent) => {
     let dx = ev.clientX - start.x;
@@ -615,7 +618,7 @@ export function startResize(
 
       // Snap the moving edge(s) to the parent box's edges + centre and the
       // layers next to it. Off when the toggle is disabled or Alt held.
-      if (!ev.altKey && useEditorStore.getState().composeSnapEnabled) {
+      if (!ev.altKey && useComposeViewStore.getState().composeSnapEnabled) {
         const snapped = snapResizeBox(
           box,
           {
@@ -685,7 +688,7 @@ export function startResize(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();
@@ -735,7 +738,7 @@ export function startRotate(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();

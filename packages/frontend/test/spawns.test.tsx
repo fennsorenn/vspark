@@ -14,9 +14,10 @@ import { useSceneNodes } from '../src/mesh/nodes';
 import { useComposeLayers } from '../src/mesh/compose';
 import { SceneNodes, getNodeGroup } from '../src/components/editor/Viewport';
 import { SceneDefaultLights } from '../src/components/defaultLights';
-import type { StageObject } from '../src/store/editorStore';
+import type { StageObject } from '../src/store/editorTypes';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useOverridesStore } from '../src/store/overridesStore';
 
 const NOW = 1_700_000_000_000;
 const SEED = { v: { t: 1, c: 0, n: 'seed' } };
@@ -104,7 +105,7 @@ describe('useWithSpawns', () => {
       parentId: null,
       hidden: false,
       rootSceneNodeId: 'scene-1',
-      projectId: useEditorStore.getState().projectId,
+      projectId: useProjectStore.getState().projectId,
     });
     expect((copy?.components?.transform as Record<string, unknown>).x).toBe(5);
     // The plain list is untouched.
@@ -316,7 +317,7 @@ describe('the clip evaluator drives a spawn’s copy', () => {
     const { unmount } = renderHook(() => useTrackClipEvaluator());
     for (const f of frames.splice(0)) f(0);
     unmount();
-    const o = useEditorStore.getState().nodeTransformOverrides;
+    const o = useOverridesStore.getState().nodeTransformOverrides;
     expect(o['__spawn:a']?.position?.x).toBe(7);
     expect(o.card).toBeUndefined();
     // A lane aimed at another node still drives that node.
@@ -345,7 +346,7 @@ describe('the clip evaluator drives a spawn’s copy', () => {
     for (const f of frames.splice(0)) f(0);
     unmount();
     expect(
-      useEditorStore.getState().nodeTransformOverrides['__spawn:a']
+      useOverridesStore.getState().nodeTransformOverrides['__spawn:a']
     ).toBeUndefined();
     expect(testPeer().collection('clip_playback').all()).toHaveLength(0);
   });

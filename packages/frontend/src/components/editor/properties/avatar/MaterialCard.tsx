@@ -5,7 +5,7 @@ import { HelpButton } from '../../../../help/HelpButton';
 import { ColorPicker } from '../../../ColorPicker';
 import { SliderInput } from '../../numericInputs';
 import { MixedMark } from '../../mixedValues';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { previewNodePath } from '../../../../mesh/writes';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { useFold } from '../../../../lib/folds';

@@ -30,12 +30,15 @@ import {
   render,
   i18n,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useLayoutStore } from '../src/store/layoutStore';
+import { useViewportStore } from '../src/store/viewportStore';
 import type {
   SceneItem,
   StageObject,
   Behavior,
-} from '../src/store/editorStore';
+} from '../src/store/editorTypes';
 
 // ── Mocks (hoisted before panel imports) ─────────────────────────────────────
 
@@ -371,7 +374,7 @@ describe('SceneGraph', () => {
     renderWithProviders(<SceneGraph />);
     fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
     expect(screen.queryByLabelText('Scene name')).toBeNull();
-    expect(useEditorStore.getState().sceneSelected).toBe(true);
+    expect(useSelectionStore.getState().sceneSelected).toBe(true);
     fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
     expect(screen.getByLabelText('Scene name')).toBeTruthy();
   });
@@ -396,7 +399,7 @@ describe('SceneGraph', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(nameOf()).toBe('Hero'));
     // A click on the name of the selected row (the menu selected it).
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     fireEvent.click(screen.getByText('Hero'), { detail: 1 });
     field = screen.getByLabelText('Node name') as HTMLInputElement;
     fireEvent.keyDown(field, { key: 'Escape' });
@@ -413,7 +416,7 @@ describe('SceneGraph', () => {
     renderWithProviders(<SceneGraph />);
     fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
     expect(screen.queryByLabelText('Node name')).toBeNull();
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
   });
 
   it('marks a node with clips or logic by an icon that opens its section', () => {
@@ -456,7 +459,7 @@ describe('SceneGraph', () => {
     expect(row('node-1').querySelector('.vs-row-clips-badge')).toBeNull();
     expect(row('node-2').querySelector('.sg-badges')).toBeNull();
     fireEvent.click(badge);
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     expect(
       row('node-1')
         .querySelector('.vs-node-components-toggle')!
@@ -492,7 +495,7 @@ describe('SceneGraph', () => {
     expect(btn().className).toContain('sg-on');
     // Selecting it in the tree still works.
     fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
   });
 
   it('renders multiple seeded scenes', () => {
@@ -601,7 +604,7 @@ describe('SceneGraph', () => {
     await user.click(nodeRow!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+      expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     });
   });
 
@@ -628,9 +631,10 @@ describe('SceneGraph', () => {
     );
 
     await waitFor(() => {
-      const state = useEditorStore.getState();
+      const state = useProjectStore.getState();
+      const stateSel = useSelectionStore.getState();
       expect(state.activeSceneId).toBe('scene-2');
-      expect(state.sceneSelected).toBe(true);
+      expect(stateSel.sceneSelected).toBe(true);
     });
   });
 
@@ -690,7 +694,7 @@ describe('SceneGraph', () => {
       fireEvent.click(row.querySelector('.vs-node-more')!);
       expect(document.querySelector('.vs-node-ctx-delete')).toBeTruthy();
       expect(document.querySelector('.vs-node-ctx-components')).toBeTruthy();
-      expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+      expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     });
 
     it('a camera row’s actions are in its menu', () => {
@@ -705,7 +709,7 @@ describe('SceneGraph', () => {
       fireEvent.click(row.querySelector('.vs-node-more')!);
       expect(document.querySelector('.vs-node-ctx-open-viewer')).toBeTruthy();
       fireEvent.click(document.querySelector('.vs-node-ctx-preview-effects')!);
-      expect(useEditorStore.getState().previewEffectsCamera).toBe('cam-1');
+      expect(useViewportStore.getState().previewEffectsCamera).toBe('cam-1');
       // While on, the lit preview stays in the row's flow, not in the bar.
       const lit = row.querySelector('.vs-node-preview-effects')!;
       expect(lit.closest('.sg-flow')).toBeTruthy();
@@ -892,7 +896,7 @@ describe('SceneGraph', () => {
         ).toBe(false)
       );
       // Toggling doesn't select the behavior row.
-      expect(useEditorStore.getState().selectedBehaviorId).toBeNull();
+      expect(useSelectionStore.getState().selectedBehaviorId).toBeNull();
     });
 
     it('the scene ⋯ menu holds Delete scene', () => {
@@ -1075,7 +1079,7 @@ describe('AssetManager', () => {
     await user.click(animBtn!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().bottomTab).toBe('animations');
+      expect(useLayoutStore.getState().bottomTab).toBe('animations');
     });
   });
 
@@ -1114,7 +1118,7 @@ describe('AssetManager', () => {
     await user.click(imagesBtn!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().bottomTab).toBe('images');
+      expect(useLayoutStore.getState().bottomTab).toBe('images');
     });
   });
 
@@ -1373,7 +1377,7 @@ describe('AssetManager', () => {
     expect(
       container.querySelector('[data-testid="mock-create-palette"]')
     ).toBeTruthy();
-    expect(useEditorStore.getState().bottomTab).toBe('models');
+    expect(useLayoutStore.getState().bottomTab).toBe('models');
   });
 
   it('search names the tab on file tabs and is disabled elsewhere', () => {

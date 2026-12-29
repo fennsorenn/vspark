@@ -55,7 +55,7 @@ import { NodePalette } from '../src/components/editor/signal/NodePalette';
 import { StartPrompt } from '../src/components/editor/signal/StartPrompt';
 import { GraphLegend } from '../src/components/editor/signal/GraphLegend';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
 import { renameKey, useRenameStore } from '../src/store/renameStore';
 import type { LogicRecord } from '../src/api/client';
 
@@ -388,7 +388,7 @@ const META: NodeKindMeta[] = [
 
 describe('palette cards', () => {
   it('click or Enter asks the canvas to place the node; read-only does nothing', () => {
-    useEditorStore.setState({ placeSignalNodeRequest: null });
+    useLogicViewStore.setState({ placeSignalNodeRequest: null });
     const { container, unmount } = renderWithProviders(
       <NodePalette kindMeta={META} graphReadonly={false} />
     );
@@ -396,21 +396,21 @@ describe('palette cards', () => {
     expect(card.getAttribute('title')).toContain('Fires on a raid');
     expect(screen.getByText('Raider')).toBeTruthy();
     fireEvent.click(card);
-    expect(useEditorStore.getState().placeSignalNodeRequest?.kind).toBe(
+    expect(useLogicViewStore.getState().placeSignalNodeRequest?.kind).toBe(
       'overlive_raid'
     );
-    act(() => useEditorStore.getState().requestPlaceSignalNode(null));
+    act(() => useLogicViewStore.getState().requestPlaceSignalNode(null));
     fireEvent.keyDown(card, { key: 'Enter' });
-    expect(useEditorStore.getState().placeSignalNodeRequest?.kind).toBe(
+    expect(useLogicViewStore.getState().placeSignalNodeRequest?.kind).toBe(
       'overlive_raid'
     );
     unmount();
-    act(() => useEditorStore.getState().requestPlaceSignalNode(null));
+    act(() => useLogicViewStore.getState().requestPlaceSignalNode(null));
     const ro = renderWithProviders(
       <NodePalette kindMeta={META} graphReadonly />
     );
     fireEvent.click(ro.container.querySelector('.vs-palette-card')!);
-    expect(useEditorStore.getState().placeSignalNodeRequest).toBeNull();
+    expect(useLogicViewStore.getState().placeSignalNodeRequest).toBeNull();
   });
 });
 

@@ -31,7 +31,7 @@ import {
   variableRef,
   type VariableRef,
 } from '@vspark/shared/variables';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { Countdown, formatCountdown } from '../../../lib/feedTemplate';
 import { useVariable, writeVariable } from '../../../mesh/variables';
 import { collectionOf } from '../../../mesh/docs';
@@ -119,7 +119,7 @@ function useNodeVariable(
   def: CompositeTypeDef,
   setting: CompositeSetting
 ): NodeVar | null {
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const at = setting.node;
   const part = at ? partDoc(view, def, at.part) : undefined;
   if (!at || !part) return null;

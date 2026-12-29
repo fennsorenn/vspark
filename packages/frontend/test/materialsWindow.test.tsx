@@ -16,7 +16,9 @@ import {
   waitFor,
   i18n,
 } from './helpers/render';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useRigStore } from '../src/store/rigStore';
+import { type StageObject } from '../src/store/editorTypes';
 import { seedEditor, docsOf } from './helpers/mesh';
 import type {
   MaterialDefaults,
@@ -159,7 +161,7 @@ function seed(nodes: StageObject[], selected: string[] = [nodes[0]!.id]) {
     leftTab: 'scene',
     activeLogicId: null,
   });
-  useEditorStore.setState({
+  useRigStore.setState({
     vrmMaterialsByNode: Object.fromEntries(
       nodes.map((n) => [n.id, SLOTS.map((s) => s.key)])
     ) as never,
@@ -178,7 +180,7 @@ const overrides = (id: string) =>
 beforeEach(() => {
   localStorage.clear();
   uploadAsset.mockReset();
-  useEditorStore.setState({
+  useRigStore.setState({
     vrmExpressionsByNode: {},
     vrmMorphTargetsByNode: {},
   });
@@ -278,9 +280,9 @@ describe('Materials section and window', () => {
     renderWithProviders(<PropertiesPanel />);
     fireEvent.click(document.querySelector('.vs-materials-edit')!);
     expect(win()).not.toBeNull();
-    act(() => useEditorStore.getState().selectNode('av2'));
+    act(() => useSelectionStore.getState().selectNode('av2'));
     expect(win()).toBeNull();
-    act(() => useEditorStore.getState().selectNode('av1'));
+    act(() => useSelectionStore.getState().selectNode('av1'));
     expect(win()).toBeNull();
   });
 
@@ -316,7 +318,7 @@ describe('Materials section and window', () => {
     fireEvent.click(document.querySelector('.vs-materials-edit')!);
     expect(win()).not.toBeNull();
     act(() =>
-      useEditorStore.setState({
+      useSelectionStore.setState({
         selections: {
           scene_node: { ids: ['av2', 'av1'], anchor: null, primary: 'av1' },
         },

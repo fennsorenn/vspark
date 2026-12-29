@@ -17,8 +17,10 @@
 import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useClipboardStore } from '../../store/clipboardStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import type { ContextMenuItem } from './ContextMenu';
 import { api } from '../../api/client';
 import { notifyError } from '../../lib/notify';
@@ -123,7 +125,7 @@ export function startLayerRename(layerId: string): void {
   }
   if (ancestors.size)
     updateFoldSet(
-      composeLayerFoldSet(useEditorStore.getState().projectId),
+      composeLayerFoldSet(useProjectStore.getState().projectId),
       (s) => {
         for (const id of ancestors) s.delete(id);
         return s;
@@ -145,7 +147,7 @@ export async function copyLayers(
     );
     await copyToClipboard(
       { kind: 'compose-layer', preset: preset as never },
-      useEditorStore.getState().setClipboard
+      useClipboardStore.getState().setClipboard
     );
   } catch (e) {
     notifyError(t('compose:tree.errors.copyFailed'), e);
@@ -157,8 +159,8 @@ export async function pasteLayerAsChild(
   layer: ComposeLayerRecord,
   t: TFunction
 ): Promise<void> {
-  const { projectId, activeSceneId, clipboardPayload } =
-    useEditorStore.getState();
+  const { projectId, activeSceneId } = useProjectStore.getState();
+  const { clipboardPayload } = useClipboardStore.getState();
   if (!projectId || !activeSceneId) return;
   const payload = await pasteFromClipboard(clipboardPayload);
   if (!payload || payload.kind !== 'compose-layer') return;
@@ -182,7 +184,7 @@ export async function pasteLogicAtLayer(
   t: TFunction
 ): Promise<void> {
   const payload = await pasteFromClipboard(
-    useEditorStore.getState().clipboardPayload
+    useClipboardStore.getState().clipboardPayload
   );
   const items = clipboardItems(payload, 'graph');
   if (items.length === 0) return;
@@ -273,7 +275,8 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
       const all = composeLayersNow();
       const layer = all.find((l) => l.id === layerId);
       if (!layer) return [];
-      const state = useEditorStore.getState();
+      const state = useSelectionStore.getState();
+      const stateClipboard = useClipboardStore.getState();
 
       // Several selected: only what acts on all of them (user decision
       // 2026-12-17), plus Arrange and the lock / hide toggles (decision 38).
@@ -311,7 +314,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
         ];
       }
 
-      const clipboard = state.clipboardPayload;
+      const clipboard = stateClipboard.clipboardPayload;
       const items: ContextMenuItem[] = [
         {
           kind: 'item',

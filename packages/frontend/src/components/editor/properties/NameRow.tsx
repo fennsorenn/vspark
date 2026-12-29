@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
-import type { StageObject } from '../../../store/editorStore';
+import type { StageObject } from '../../../store/editorTypes';
 import { useMeshField } from '../../../hooks/useMeshField';
 import { NODE_KIND_ICON } from '../../icons';
 import { nodeKindI18nKey } from '../nodeKindDefs';

@@ -17,7 +17,7 @@ import {
   type AudioSettingsDoc,
   type ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useComposeScenes } from '../../mesh/compose';
 import { useServerStatus } from '../../mesh/runtime';
 import { HelpButton } from '../../help/HelpButton';
@@ -41,7 +41,7 @@ export function deviceLabels(
 
 export function AudioPanel() {
   const { t } = useTranslation('audio');
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   const settingsCol = useCollection<AudioSettingsDoc>('audio_settings');
   const saved = useMeshDoc(settingsCol, audioSettingsId(projectId));
   const settings = saved ?? defaultAudioSettings(projectId);

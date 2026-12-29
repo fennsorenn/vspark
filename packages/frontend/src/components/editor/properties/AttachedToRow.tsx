@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Link2 } from 'lucide-react';
-import type { StageObject } from '../../../store/editorStore';
+import type { StageObject } from '../../../store/editorTypes';
 import { useSceneNode } from '../../../mesh/nodes';
 import { HelpButton } from '../../../help/HelpButton';
 import { BoneBodyMap, boneLabel, useBoneLookup } from '../BoneBodyMap';

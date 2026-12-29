@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, renderWithProviders, screen } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useOverridesStore } from '../src/store/overridesStore';
 import { MixedValuesProvider } from '../src/components/editor/mixedValues';
 
 const recorder = vi.hoisted(() => ({
@@ -48,7 +48,7 @@ describe('VectorRow', () => {
 
   it('commits the edited component and suppresses its clip override', () => {
     const onCommit = vi.fn();
-    const suppress = vi.spyOn(useEditorStore.getState(), 'suppressOverride');
+    const suppress = vi.spyOn(useOverridesStore.getState(), 'suppressOverride');
     const { container } = renderWithProviders(
       <VectorRow
         className="vs-vec"

@@ -22,7 +22,7 @@
  * removeProjection); this module only ever projects the active set.
  */
 import { initMeshPeer, getMeshHandles } from '../mesh/peer';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { SHARE_RTYPE } from '@fennsorenn/mesh';
 import { shareOf } from '../mesh/shares';
 import {
@@ -131,8 +131,8 @@ export function startMeshProjection(): void {
 
   // Re-derive the active set when containers (scene_node documents, below),
   // the open project or the shares (below) change.
-  let lastProject = useEditorStore.getState().projectId;
-  useEditorStore.subscribe((s) => {
+  let lastProject = useProjectStore.getState().projectId;
+  useProjectStore.subscribe((s) => {
     if (s.projectId === lastProject) return;
     lastProject = s.projectId;
     refresh();

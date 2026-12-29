@@ -10,7 +10,7 @@ import {
 import type {
   AnimationClipMeta,
   ScheduledAnimation,
-} from '../store/editorStore';
+} from '../store/editorTypes';
 
 /** Imported animation clips, by id. */
 export function useAnimationClips(): Record<string, AnimationClipMeta> {

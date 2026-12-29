@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useSelectionStore } from '../../../../store/selectionStore';
+import { useRigStore } from '../../../../store/rigStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
 import { multiEditScope } from '../../../../mesh/multiEdit';
 import { getVrm } from '../../../../vrmRegistry';
@@ -14,7 +15,7 @@ import { MaterialsWindow, type MaterialFocus } from './MaterialsWindow';
 /** What the Materials window belongs to: it closes when any of it changes
  *  (another node, another model, another selection). */
 function useWindowOwnerKey(node: StageObject): string {
-  const selection = useEditorStore(
+  const selection = useSelectionStore(
     (s) =>
       `${s.selectedNodeId ?? ''}|${s.selections.scene_node?.ids.join(',') ?? ''}`
   );
@@ -30,7 +31,7 @@ export function MaterialSection({ node }: { node: StageObject }) {
   // Re-render when the VRM (re)loads. The materials slice is written LAST in the
   // Viewport load path (after registerVrm), so when this fires the registry
   // read below is guaranteed populated — the fix for the empty-until-reload bug.
-  const loadedMaterials = useEditorStore((s) => s.vrmMaterialsByNode[node.id]);
+  const loadedMaterials = useRigStore((s) => s.vrmMaterialsByNode[node.id]);
   const modelFailed = useLoadErrorStore((s) => !!s.errors[node.id]?.model);
   const ownerKey = useWindowOwnerKey(node);
   // The key the window was opened for; it shows only while that still holds,

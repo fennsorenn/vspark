@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { HolisticLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CameraCapture } from '../media/CameraCapture';
 import { editorWsRef } from '../hooks/useWsSync';
-import { useEditorStore } from '../store/editorStore';
+import { useWindowsStore } from '../store/windowsStore';
 import { FloatingWindow } from './FloatingWindow';
 import { useAllBehaviors, useTrackingStatuses } from '../mesh/behaviorReads';
 import {
@@ -15,7 +15,7 @@ import {
  * Floating camera preview of a Learned Tracking behavior: what the
  * motiontracker runtime's detector sees (its mirrored 320×240 frame) and/or the
  * landmarks it found, drawn like the Media Input window's overlay. Opened from
- * the behavior's properties (editorStore.learnedPreviewBehavior).
+ * the behavior's properties (windowsStore.learnedPreviewBehavior).
  *
  * The runtime holds the webcam, so the frames come from it: this window
  * subscribes over /ws (`learned_preview`, backend
@@ -82,7 +82,7 @@ function asResult(
 export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
   const { t } = useTranslation('properties');
   const { t: tm } = useTranslation('media');
-  const close = useEditorStore((s) => s.setLearnedPreviewBehavior);
+  const close = useWindowsStore((s) => s.setLearnedPreviewBehavior);
   const behaviors = useAllBehaviors();
   const exists = behaviors.some((b) => b.id === behaviorId);
   const status = useTrackingStatuses()[behaviorId]?.runtime;

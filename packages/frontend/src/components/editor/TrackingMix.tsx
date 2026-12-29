@@ -47,8 +47,9 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { previewNodePath } from '../../mesh/writes';
 import { commitNodePath } from '../../mesh/multiEdit';
-import { useEditorStore } from '../../store/editorStore';
-import type { Behavior, StageObject } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
+import { useCatalogStore } from '../../store/catalogStore';
+import type { Behavior, StageObject } from '../../store/editorTypes';
 import { SliderInput } from './numericInputs';
 import { useFoldMap } from '../../lib/folds';
 import { SubHeading } from './properties/SubHeading';
@@ -164,10 +165,10 @@ function useBehaviorMixOutputs(): Record<string, MixOutputs> {
 function useTrackingMix(node: StageObject) {
   const { t } = useTranslation('properties');
   const behaviors = useNodeBehaviors(node.id);
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const outputs = useBehaviorMixOutputs();
-  const expressions = useEditorStore((s) => s.vrmExpressionsByNode[node.id]);
-  const morphs = useEditorStore((s) => s.vrmMorphTargetsByNode[node.id]);
+  const expressions = useRigStore((s) => s.vrmExpressionsByNode[node.id]);
+  const morphs = useRigStore((s) => s.vrmMorphTargetsByNode[node.id]);
   const mix = node.properties?.trackingMix as TrackingMix | undefined;
 
   const sources = useMemo(

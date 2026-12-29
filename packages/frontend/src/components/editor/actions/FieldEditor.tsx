@@ -6,7 +6,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAllParamPaths } from '@vspark/shared/paramPaths';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
+import { useRigStore } from '../../../store/rigStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useAllBehaviors } from '../../../mesh/behaviorReads';
@@ -34,7 +36,7 @@ export function FieldEditor({
   const nodes = useSceneNodes();
   const composeLayers = useComposeLayers();
   const trackClips = useTrackClips();
-  const expressionsByNode = useEditorStore((s) => s.vrmExpressionsByNode);
+  const expressionsByNode = useRigStore((s) => s.vrmExpressionsByNode);
   const assets = useAssets();
   const behaviorOptions = useBehaviorOptions();
   const cls = `${className} ${className}-${field.key}`;
@@ -210,8 +212,8 @@ export function FieldEditor({
 export function useBehaviorOptions(): { value: string; label: string }[] {
   const behaviors = useAllBehaviors();
   const nodes = useSceneNodes();
-  const projectId = useEditorStore((s) => s.projectId);
-  const kinds = useEditorStore((s) => s.behaviorKinds);
+  const projectId = useProjectStore((s) => s.projectId);
+  const kinds = useCatalogStore((s) => s.behaviorKinds);
   const { t } = useTranslation('kinds');
   const out: { value: string; label: string }[] = [];
   for (const b of behaviors) {

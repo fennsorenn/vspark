@@ -8,7 +8,7 @@
  * index the front. A move writes one key, not a renumbering of the group.
  */
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 

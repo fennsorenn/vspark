@@ -21,18 +21,16 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { useSceneNode } from '../../mesh/nodes';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
-import type {
-  ComposeLayerRecord,
-  ComposeLayerOverride,
-  AssetFile,
-  RuntimeOverrideMap,
-} from '../../store/editorStore';
+import type { ComposeLayerOverride } from '../../store/overridesStore';
+import type { RuntimeOverrideMap } from '../../store/editorTypes';
+import type { ComposeLayerRecord, AssetFile } from '../../api/client';
 import { frameLookOf } from './composeFrame';
 import {
   FRAME_LOOK_IDS,
@@ -1005,7 +1003,9 @@ function LayerView({
   const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
   // Per-layer subscription to its track-clip override: this keeps re-renders
   // localized to layers being animated; idle layers don't re-render each rAF.
-  const clipOverride = useEditorStore((s) => s.composeLayerOverrides[layer.id]);
+  const clipOverride = useOverridesStore(
+    (s) => s.composeLayerOverrides[layer.id]
+  );
   const runtimeOverride = useRuntimeOverrides('compose_layer', layer.id);
   // Child layers are nested INSIDE this layer's box, so their CSS left/top/
   // width/height (and % units) resolve against this layer's content box and
@@ -1165,7 +1165,7 @@ export function ComposeLayerStack({
   // Editor-only: floor the opacity of the selected layer and its container
   // whole branch (top-level ancestor + its entire subtree) so a near-invisible
   // selection — and everything grouped with it — stays visible while editing.
-  const selectedId = useEditorStore((s) => s.selectedComposeLayerId);
+  const selectedId = useSelectionStore((s) => s.selectedComposeLayerId);
   const boostOpacityIds = useMemo(() => {
     const ids = new Set<string>();
     if (mode !== 'editor' || !selectedId) return ids;

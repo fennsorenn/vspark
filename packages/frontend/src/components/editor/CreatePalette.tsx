@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { notifyError } from '../../lib/notify';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import {
   NODE_KIND_DEFS,
   LAYER_KIND_DEFS,
@@ -148,18 +151,20 @@ function Tile({
  *  Replaces the old per-scene "+" dropdowns. */
 export function CreatePalette() {
   const { t } = useTranslation('sceneGraph');
-  const leftTab = useEditorStore((s) => s.leftTab);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const leftTab = useLayoutStore((s) => s.leftTab);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const scenes = useScenes();
   const composeScenes = useComposeScenes();
-  const selectNode = useEditorStore((s) => s.selectNode);
-  const setSceneSelected = useEditorStore((s) => s.setSceneSelected);
-  const requestFocusName = useEditorStore((s) => s.requestFocusName);
+  const selectNode = useSelectionStore((s) => s.selectNode);
+  const setSceneSelected = useSelectionStore((s) => s.setSceneSelected);
+  const requestFocusName = useLayoutStore((s) => s.requestFocusName);
 
   const composeMode = leftTab === 'compose';
-  const projectId = useEditorStore((s) => s.projectId);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
+  const projectId = useProjectStore((s) => s.projectId);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
 
   const handleAddComposite = async (def: CompositeDef) => {
     if (!projectId) return;

@@ -27,7 +27,7 @@ import {
   type LogicRecord,
   type RawLogic,
 } from '../api/client';
-import type { Behavior } from '../store/editorStore';
+import type { Behavior } from '../store/editorTypes';
 
 export interface BehaviorGraphStatus {
   /** No graph is stored (the behavior runs its template; Reset creates it). */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useUpdateStore } from '../../store/updateStore';
 import { api } from '../../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import { HelpButton } from '../../help/HelpButton';
@@ -18,7 +18,7 @@ interface Props {
  *  update download. */
 export function UpdatesPanel({ onBusyChange }: Props) {
   const { t } = useTranslation('update');
-  const { updateAvailable, updateInfo } = useEditorStore((s) => ({
+  const { updateAvailable, updateInfo } = useUpdateStore((s) => ({
     updateAvailable: s.updateAvailable,
     updateInfo: s.updateInfo,
   }));
@@ -54,7 +54,7 @@ export function UpdatesPanel({ onBusyChange }: Props) {
     try {
       await api.patchConfig({ channel: newChannel });
       const status = await api.getUpdateStatus();
-      useEditorStore.getState().setUpdateAvailable(
+      useUpdateStore.getState().setUpdateAvailable(
         status.updateAvailable,
         status.updateAvailable && status.latestVersion
           ? {

@@ -9,10 +9,10 @@ import {
 } from 'react';
 import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import {
   ComposeLayerStack,
   ComposeStageSizeContext,
@@ -177,16 +177,18 @@ export function ComposeStage({
 
 export function ComposeView() {
   const { t } = useTranslation('compose');
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const composeScenes = useComposeScenes();
   const composeLayers = useComposeLayers();
   const assets = useAssets();
-  const projectId = useEditorStore((s) => s.projectId);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectedComposeLayerId = useEditorStore(
+  const projectId = useProjectStore((s) => s.projectId);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
-  const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
+  const selectedIds = useSelectionStore((s) => s.selections.compose_layer?.ids);
 
   // The outer container holds the letterboxed, fixed-resolution stage. Layer
   // coordinates live in the stage's canonical pixel space; the stage is CSS

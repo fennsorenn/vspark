@@ -16,7 +16,7 @@
  * overrides), since saved values are what is written.
  */
 import type { TFunction } from 'i18next';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';

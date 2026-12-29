@@ -1,5 +1,5 @@
 import { compareByOrder } from '@fennsorenn/mesh';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';
 import { effectiveLayersNow, layerVisible } from './composeGeometry';

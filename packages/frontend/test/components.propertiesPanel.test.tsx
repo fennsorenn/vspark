@@ -7,7 +7,8 @@ import {
   act,
   i18n,
 } from './helpers/render';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 // PropertiesPanel pulls in network + media + 3D-adjacent modules; stub the ones
 // that aren't relevant to rendering a plain node's inspector.
@@ -159,7 +160,7 @@ describe('PropertiesPanel — selection branches', () => {
           edges: {},
         },
       });
-    useEditorStore.setState({ selectedSignalNodeId: 'a' });
+    useLogicViewStore.setState({ selectedSignalNodeId: 'a' });
     const { container } = renderWithProviders(<PropertiesPanel />);
     expect(container.querySelector('.vs-signal-inspector')).toBeTruthy();
     expect(screen.queryByText(tp('emptyState.graphsTab'))).toBeNull();
@@ -167,7 +168,7 @@ describe('PropertiesPanel — selection branches', () => {
 
   it('graphs tab: no single node selected (none, or several) keeps the hint', () => {
     seed({ leftTab: 'graphs', activeLogicId: 'g1' });
-    useEditorStore.setState({ selectedSignalNodeId: null });
+    useLogicViewStore.setState({ selectedSignalNodeId: null });
     renderWithProviders(<PropertiesPanel />);
     expect(screen.getByText(tp('emptyState.graphsTab'))).toBeTruthy();
   });

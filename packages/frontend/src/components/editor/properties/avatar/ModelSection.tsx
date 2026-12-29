@@ -1,8 +1,9 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useProjectStore } from '../../../../store/projectStore';
+import { useLayoutStore } from '../../../../store/layoutStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import type { AssetFile } from '../../../../api/client';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
 import { commitNodePath } from '../../../../mesh/multiEdit';
@@ -54,8 +55,8 @@ const MODEL_FILE = /\.(vrm|glb|gltf)$/i;
  *  PROP-5; plan D59 option b). */
 function ModelDropArea({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
-  const projectId = useEditorStore((s) => s.projectId);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
+  const projectId = useProjectStore((s) => s.projectId);
   const [over, setOver] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   /** Set synchronously while an upload runs, so a second drop that lands
@@ -172,7 +173,7 @@ function ModelDropArea({ node }: { node: StageObject }) {
  *  load errors, one chip per uploaded model) and its path. */
 export function ModelSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   const assets = useAssets();
   const modelAssets: AssetFile[] = assets.filter((a) => a.kind === 'model');
   return (

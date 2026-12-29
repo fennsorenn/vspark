@@ -16,11 +16,17 @@ import {
   commitLogicPatch,
   commitLogicPath,
 } from '../../mesh/logicWrites';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
+import { useSelectionStore } from '../../store/selectionStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
+import { useLayoutStore } from '../../store/layoutStore';
+import { useViewportStore } from '../../store/viewportStore';
+import { useCatalogStore } from '../../store/catalogStore';
+import { useClipboardStore } from '../../store/clipboardStore';
 import { api } from '../../api/client';
-import type { StageObject, Behavior } from '../../store/editorStore';
-import { newBehaviorId } from '../../store/editorStore';
-import { CAMERA_EFFECT_KINDS } from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
+import { newBehaviorId } from '../../store/editorTypes';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import {
   commitNodeDelete,
   commitNodeDeleteKeepChildren,
@@ -150,11 +156,11 @@ function MergedSections({
   const nodeBehaviors = useNodeBehaviors(nodeId);
   const nodeEffects = useCameraEffects(nodeId);
   const trackClips = useTrackClips();
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
-  const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setBottomTab = useEditorStore((s) => s.setBottomTab);
+  const selectTrackClip = useSelectionStore((s) => s.selectTrackClip);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setBottomTab = useLayoutStore((s) => s.setBottomTab);
 
   const [logicCount, setLogicCount] = useState(0);
   const [logicAddSignal, setLogicAddSignal] = useState(0);
@@ -503,9 +509,9 @@ function SceneNodeContextMenu({
 }) {
   const { t } = useTranslation(['sceneGraph', 'common']);
   const node = nodes.find((n) => n.id === menu.nodeId)!;
-  const projectId = useEditorStore((s) => s.projectId);
-  const previewEffectsCamera = useEditorStore((s) => s.previewEffectsCamera);
-  const setPreviewEffectsCamera = useEditorStore(
+  const projectId = useProjectStore((s) => s.projectId);
+  const previewEffectsCamera = useViewportStore((s) => s.previewEffectsCamera);
+  const setPreviewEffectsCamera = useViewportStore(
     (s) => s.setPreviewEffectsCamera
   );
   const moveTargets = useMemo(
@@ -711,11 +717,11 @@ function BehaviorsSection({
   } | null>(null);
   const nodeBehaviors = useNodeBehaviors(nodeId);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
-  const selectedBehaviorId = useEditorStore((s) => s.selectedBehaviorId);
-  const selectBehavior = useEditorStore((s) => s.selectBehavior);
+  const selectedBehaviorId = useSelectionStore((s) => s.selectedBehaviorId);
+  const selectBehavior = useSelectionStore((s) => s.selectBehavior);
   const receiverStatus = useTrackingStatuses();
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteBehavior =
     clipboardItems(clipboardPayload, 'node-component').length > 0;
   const components = nodeBehaviors.filter(
@@ -1013,10 +1019,10 @@ function CameraEffectsSection({
 }) {
   const { t } = useTranslation('sceneGraph');
   const effects = useCameraEffects(nodeId);
-  const selectedEffect = useEditorStore((s) => s.selectedEffect);
-  const selectEffect = useEditorStore((s) => s.selectEffect);
-  const clearSelectedEffect = useEditorStore((s) => s.clearSelectedEffect);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const selectedEffect = useSelectionStore((s) => s.selectedEffect);
+  const selectEffect = useSelectionStore((s) => s.selectEffect);
+  const clearSelectedEffect = useSelectionStore((s) => s.clearSelectedEffect);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteEffect =
     clipboardItems(clipboardPayload, 'camera-effect').length > 0;
   // Several effects, also across cameras (multi-select step 9).
@@ -1025,7 +1031,7 @@ function CameraEffectsSection({
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    effect: import('../../store/editorStore').CameraEffectRecord;
+    effect: import('../../api/client').CameraEffectRecord;
   } | null>(null);
 
   const handlePasteEffect = async () =>
@@ -1061,7 +1067,7 @@ function CameraEffectsSection({
   };
 
   const handleToggleEnabled = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
+    effect: import('../../api/client').CameraEffectRecord
   ) => {
     const next = !effect.enabled;
     commitEffectPatch(effect.id, { enabled: next });
@@ -1367,7 +1373,7 @@ function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
   const { projectId } = useParams<{ projectId: string }>();
   const prompt = usePrompt();
-  const { activeLogicId, setActiveLogic } = useEditorStore();
+  const { activeLogicId, setActiveLogic } = useLogicViewStore();
   const [behaviorLogic, setBehaviorLogic] = useState<GraphDescriptor[]>([]);
   const [scopedLogicOpen, setScopedLogicOpen] = useFold('logic.scoped', true);
   const [actionLogicOpen, setActionLogicOpen] = useFold('logic.actions', true);
@@ -1375,7 +1381,7 @@ function LogicListPanel() {
     'logic.behaviors',
     false
   );
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -2033,15 +2039,10 @@ export function SceneGraph() {
   const shares = useShares();
   const behaviors = useAllBehaviors();
   const allEffects = useAllCameraEffects();
-  const {
-    activeSceneId,
-    selectedNodeId,
-    selectNode,
-    previewEffectsCamera,
-    setPreviewEffectsCamera,
-    sceneSelected,
-    setSceneSelected,
-  } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
+  const { selectedNodeId, selectNode, sceneSelected, setSceneSelected } =
+    useSelectionStore();
+  const { previewEffectsCamera, setPreviewEffectsCamera } = useViewportStore();
   const scenes = useScenes();
   // The scene root the active scene's nodes hang off: for a mounted scene,
   // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
@@ -2059,7 +2060,9 @@ export function SceneGraph() {
   // Multi-selection (plan: dev-notes/plans/multi-select.md): the selected
   // nodes, the rows' visual order (read from the tree as rendered, so
   // collapsed branches are left out), and the nodes a drag carries.
-  const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
+  const selectedNodeIds = useSelectionStore(
+    (s) => s.selections.scene_node?.ids
+  );
   const renameTarget = useRenameStore((s) => s.target);
   // Clip and logic counts per node, for the icons on the rows.
   const ownedCounts = useOwnedCounts('scene_node');
@@ -2073,13 +2076,13 @@ export function SceneGraph() {
   const dragMany = useRef<string[] | null>(null);
   const { deleteSceneNodes } = useDeleteElement();
 
-  const dockTab = useEditorStore((s) => s.leftTab);
-  const setDockTab = useEditorStore((s) => s.setLeftTab);
-  const setActiveScene = useEditorStore((s) => s.setActiveScene);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
-  const requestFocusName = useEditorStore((s) => s.requestFocusName);
-  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
+  const dockTab = useLayoutStore((s) => s.leftTab);
+  const setDockTab = useLayoutStore((s) => s.setLeftTab);
+  const setActiveScene = useProjectStore((s) => s.setActiveScene);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
+  const requestFocusName = useLayoutStore((s) => s.requestFocusName);
+  const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
+  const setClipboard = useClipboardStore((s) => s.setClipboard);
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';
   const canPasteLogicClipboard =
     clipboardItems(clipboardPayload, 'graph').length > 0;
@@ -2132,9 +2135,9 @@ export function SceneGraph() {
   /** Open a node row's menu at (x, y): right-click, or its ⋯ button. A row
    *  outside the selection becomes the selection first. */
   const openNodeMenu = (node: StageObject, x: number, y: number) => {
-    const sel = useEditorStore.getState().selections.scene_node?.ids;
+    const sel = useSelectionStore.getState().selections.scene_node?.ids;
     if (!sel?.includes(node.id))
-      useEditorStore.getState().select('scene_node', node.id, 'replace');
+      useSelectionStore.getState().select('scene_node', node.id, 'replace');
     setCtxMenu({ nodeId: node.id, x, y });
   };
 
@@ -2143,7 +2146,7 @@ export function SceneGraph() {
   const openComponents = (node: StageObject) => {
     if (node.rootSceneNodeId !== activeRoot)
       setActiveScene(sceneIdOf(node.rootSceneNodeId));
-    useEditorStore.getState().select('scene_node', node.id, 'replace');
+    useSelectionStore.getState().select('scene_node', node.id, 'replace');
     setSceneSelected(false);
     setExpandedBehaviors((s) => new Set(s).add(node.id));
   };
@@ -2378,12 +2381,12 @@ export function SceneGraph() {
     // A selected row drags the selection (a plain drop moves it within the
     // scene; Ctrl or another scene copies / re-homes it); any other row is
     // selected alone first.
-    const sel = useEditorStore.getState().selections.scene_node?.ids ?? [];
+    const sel = useSelectionStore.getState().selections.scene_node?.ids ?? [];
     if (sel.length > 1 && sel.includes(nodeId)) dragMany.current = sel;
     else {
       dragMany.current = null;
       if (!sel.includes(nodeId))
-        useEditorStore.getState().select('scene_node', nodeId, 'replace');
+        useSelectionStore.getState().select('scene_node', nodeId, 'replace');
     }
     // Allow both so the cursor can switch to a copy affordance when Ctrl/⌘
     // is held over a drop target (see the row/scene onDragOver handlers).
@@ -2485,7 +2488,7 @@ export function SceneGraph() {
           : api.deleteNode(ids[0]!));
       setActiveScene(sceneIdOf(targetRoot));
       if (rootIds && rootIds.length > 1)
-        useEditorStore.getState().setSelection('scene_node', rootIds);
+        useSelectionStore.getState().setSelection('scene_node', rootIds);
       else selectNode(rootId);
       setSceneSelected(false);
     } catch (err) {
@@ -2737,7 +2740,7 @@ export function SceneGraph() {
               setActiveScene(sceneIdOf(node.rootSceneNodeId));
             // A plain click selects only this row (user decision
             // 2026-12-17: no more "click again to deselect").
-            useEditorStore
+            useSelectionStore
               .getState()
               .select('scene_node', node.id, selectModeOf(e), rowOrder());
             setSceneSelected(false);
@@ -3404,7 +3407,7 @@ export function SceneGraph() {
                 return;
               if (e.key === 'Escape' && (selectedNodeIds?.length ?? 0) > 0) {
                 e.stopPropagation();
-                useEditorStore.getState().clearSelection('scene_node');
+                useSelectionStore.getState().clearSelection('scene_node');
               } else if (
                 (e.ctrlKey || e.metaKey) &&
                 e.key.toLowerCase() === 'a'
@@ -3416,7 +3419,7 @@ export function SceneGraph() {
                     .filter((n) => n.rootSceneNodeId === activeRoot)
                     .map((n) => n.id)
                 );
-                useEditorStore.getState().setSelection(
+                useSelectionStore.getState().setSelection(
                   'scene_node',
                   rowOrder().filter((id) => inScene.has(id))
                 );

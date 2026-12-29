@@ -21,7 +21,9 @@ import {
   unmetInputs,
   type ActionSettings,
 } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
+import { useActionsViewStore } from '../../../store/actionsViewStore';
 import {
   commitActionDelete,
   commitActionPatch,
@@ -175,7 +177,7 @@ function ComposedForm({
   onSetting: OnSetting;
 }) {
   const { t } = useTranslation('actions');
-  const setDrawerMode = useEditorStore((s) => s.setActionDrawerMode);
+  const setDrawerMode = useActionsViewStore((s) => s.setActionDrawerMode);
   const s = action.settings as ActionSettings;
   const trigger = isObj(s.trigger) ? s.trigger : null;
   const tType = trigger ? String(trigger.type ?? '') : '';
@@ -452,8 +454,8 @@ function Editor({
 }) {
   const { t } = useTranslation('actions');
   const confirm = useConfirm();
-  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
-  const setActiveAction = useEditorStore((s) => s.setActiveAction);
+  const setActiveLogic = useLogicViewStore((s) => s.setActiveLogic);
+  const setActiveAction = useActionsViewStore((s) => s.setActiveAction);
   const def = actionKind(action.kind);
   const status = statusOf(action, graph);
   const setSetting = useSetSetting(action);
@@ -619,9 +621,9 @@ export function ActionEditor({
   projectId?: string;
 }) {
   const { t } = useTranslation('actions');
-  const storeProjectId = useEditorStore((s) => s.projectId);
+  const storeProjectId = useProjectStore((s) => s.projectId);
   const projectId = propProjectId ?? storeProjectId ?? undefined;
-  const activeId = useEditorStore((s) => s.activeActionId);
+  const activeId = useActionsViewStore((s) => s.activeActionId);
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();
   const action = actions.find((a) => a.id === activeId);

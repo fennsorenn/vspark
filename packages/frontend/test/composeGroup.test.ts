@@ -5,8 +5,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import {
   groupBlockedNow,
   groupLayers,
@@ -270,7 +270,7 @@ describe('groupLayers / ungroupLayers (documents)', () => {
         layer('c', null, { x: 900, y: 50, orderKey: 'a3' }),
       ],
     });
-    useEditorStore.getState().clearSelection('compose_layer');
+    useSelectionStore.getState().clearSelection('compose_layer');
   });
   const docs = () => docsOf<ComposeLayerRecord>('compose_layer');
   const doc = (id: string) => docs().find((l) => l.id === id)!;
@@ -289,7 +289,7 @@ describe('groupLayers / ungroupLayers (documents)', () => {
     expect(doc('a')).toMatchObject({ parentId: group.id, x: 0, y: 0 });
     expect(doc('b')).toMatchObject({ parentId: group.id, x: 300, y: 200 });
     expect(doc('c').parentId).toBeNull();
-    expect(useEditorStore.getState().selections.compose_layer?.ids).toEqual([
+    expect(useSelectionStore.getState().selections.compose_layer?.ids).toEqual([
       group.id,
     ]);
 
@@ -308,7 +308,7 @@ describe('groupLayers / ungroupLayers (documents)', () => {
     expect(doc('b')).toMatchObject({ parentId: null, x: 400, y: 300 });
     expect(
       [
-        ...(useEditorStore.getState().selections.compose_layer?.ids ?? []),
+        ...(useSelectionStore.getState().selections.compose_layer?.ids ?? []),
       ].sort()
     ).toEqual(['a', 'b']);
 

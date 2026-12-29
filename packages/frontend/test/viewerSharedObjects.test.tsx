@@ -15,7 +15,7 @@ import {
   testHandles,
   testPeer,
 } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
 import { ViewerPage } from '../src/pages/ViewerPage';
 
 const peerSubscribe = vi.fn(async () => ({ peerId: 'owner', objectId: 'obj' }));
@@ -94,7 +94,7 @@ function renderViewer() {
 }
 
 const projected = () =>
-  useEditorStore.getState().projectedNodes.some((n) => n.id === 'obj');
+  useProjectedNodesStore.getState().projectedNodes.some((n) => n.id === 'obj');
 
 describe('ViewerPage — placed shared objects', () => {
   // One case: the projection module starts once per module instance and

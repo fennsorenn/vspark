@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
-import { useEditorStore } from '../../../store/editorStore';
-import type { StageObject } from '../../../store/editorStore';
+import { useOverridesStore } from '../../../store/overridesStore';
+import type { StageObject } from '../../../store/editorTypes';
 import { previewNodeTransform } from '../../../mesh/writes';
 import { commitNodePatch } from '../../../mesh/multiEdit';
 import { useTrackClipRecorder } from '../../../hooks/useTrackClipRecorder';
@@ -186,7 +186,7 @@ export function TransformSection({
             // mesh preview channel so the 3D viewport and every watching tab
             // track the gesture. Committed on release by commitTransform.
             previewNodeTransform(node.id, { opacity: next });
-            useEditorStore
+            useOverridesStore
               .getState()
               .suppressOverride('scene_node', node.id, 'opacity');
           }}

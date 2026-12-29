@@ -40,13 +40,16 @@ import {
   partDeleteBlocked,
   partMoveBlocked,
 } from './composites';
-import { useEditorStore, type StageObject } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { useLiveViewStore } from '../store/liveViewStore';
+import { useProjectedNodesStore } from '../store/projectedNodesStore';
+import { type StageObject } from '../store/editorTypes';
 import { api } from '../api/client';
 
 const RTYPE = 'scene_node';
 
 const projected = (id: string): StageObject | undefined =>
-  useEditorStore.getState().projectedNodes.find((n) => n.id === id);
+  useProjectedNodesStore.getState().projectedNodes.find((n) => n.id === id);
 
 /** Phase 6: the whole top-level field a path lives in, for the REST write a
  *  projected node goes through (REST takes fields, not paths). */
@@ -85,7 +88,7 @@ export function previewNodeTransform(
   if (!col.get(nodeId)) return;
   // This tab shows its own gesture through `liveNodes` too: node lists skip
   // transform previews (mesh/nodes.ts). The commit clears it.
-  useEditorStore.getState().setLiveNode(nodeId, transform);
+  useLiveViewStore.getState().setLiveNode(nodeId, transform);
   for (const [f, v] of Object.entries(transform))
     col.set(nodeId, `components.transform.${f}`, v, { channel: 'preview' });
 }
@@ -212,7 +215,7 @@ export function commitNodeCreate(
   return createDoc<StageObject>(RTYPE, {
     id: randomUUID(),
     rootSceneNodeId: root,
-    projectId: rootDoc?.projectId ?? useEditorStore.getState().projectId ?? '',
+    projectId: rootDoc?.projectId ?? useProjectStore.getState().projectId ?? '',
     parentId: spec.parentId ?? null,
     boneAttachment: spec.boneAttachment ?? null,
     name: spec.name,
@@ -233,7 +236,7 @@ export async function commitSceneCreate(name: string): Promise<string> {
   await createDoc<StageObject>(RTYPE, {
     id,
     rootSceneNodeId: id,
-    projectId: useEditorStore.getState().projectId ?? '',
+    projectId: useProjectStore.getState().projectId ?? '',
     parentId: null,
     boneAttachment: null,
     name,
@@ -268,7 +271,7 @@ export function commitSceneMount(share: ShareDoc): string {
   createDoc<StageObject>(RTYPE, {
     id,
     rootSceneNodeId: id,
-    projectId: useEditorStore.getState().projectId ?? '',
+    projectId: useProjectStore.getState().projectId ?? '',
     parentId: null,
     boneAttachment: null,
     name,

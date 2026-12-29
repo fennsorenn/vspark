@@ -12,7 +12,7 @@ import {
   playbackDocId,
   playheadAt,
 } from '@vspark/shared/clipPlayback';
-import type { ClipPlayback } from '../src/store/editorStore';
+import type { ClipPlayback } from '../src/store/editorTypes';
 
 const NOW = 1_700_000_000_000;
 

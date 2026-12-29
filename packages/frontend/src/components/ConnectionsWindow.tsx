@@ -28,7 +28,9 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Users, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
+import { useSelectionStore } from '../store/selectionStore';
+import { useWindowsStore } from '../store/windowsStore';
 import { HelpButton } from '../help/HelpButton';
 import { FloatingWindow } from './FloatingWindow';
 import { FoldHeader, FoldSection } from './FoldHeader';
@@ -179,9 +181,9 @@ function ConnectedMember({
   const sharedId = useId();
   const offers = useOffers(peer.peerId);
   const setSubscribed = useConnectionsStore((s) => s.setSubscribed);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const projectId = useEditorStore((s) => s.projectId);
-  const setActiveScene = useEditorStore((s) => s.setActiveScene);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
+  const projectId = useProjectStore((s) => s.projectId);
+  const setActiveScene = useProjectStore((s) => s.setActiveScene);
   // A placed object's container is a mount of ours, so it goes into a scene
   // of ours: a mounted scene's content is its author's (*inferred*, phase 5).
   const scenes = useScenes();
@@ -604,9 +606,9 @@ function useShareTargets(): {
   reason: string | null;
 } {
   const { t } = useTranslation('connections');
-  const selection = useEditorStore((s) => s.selections.scene_node);
-  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const selection = useSelectionStore((s) => s.selections.scene_node);
+  const selectedNodeId = useSelectionStore((s) => s.selectedNodeId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const nodes = useSceneNodes();
   const scenes = useScenes();
   return useMemo(() => {
@@ -904,8 +906,8 @@ function OfflineContact({
 
 export function ConnectionsWindow({ visible }: { visible: boolean }) {
   const { t } = useTranslation('connections');
-  const projectId = useEditorStore((s) => s.projectId);
-  const setConnectionsModalOpen = useEditorStore(
+  const projectId = useProjectStore((s) => s.projectId);
+  const setConnectionsModalOpen = useWindowsStore(
     (s) => s.setConnectionsModalOpen
   );
 

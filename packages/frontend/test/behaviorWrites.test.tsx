@@ -16,7 +16,7 @@ import {
   useTrackingStatuses,
 } from '../src/mesh/behaviorReads';
 import { testPeer } from './helpers/mesh';
-import type { Behavior } from '../src/store/editorStore';
+import type { Behavior } from '../src/store/editorTypes';
 
 const behaviors = () => testPeer().collection<Behavior>('behavior');
 const wrapper = ({ children }: { children: ReactNode }) => (

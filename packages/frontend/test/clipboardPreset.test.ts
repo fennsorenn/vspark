@@ -38,7 +38,9 @@ import {
   type ClipboardPayload,
 } from '../src/clipboard';
 import { instantiatePresetAtSelection } from '../src/pastePreset';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
+import { useSelectionStore } from '../src/store/selectionStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 
 const scenePreset = {
   format: 'vspark.preset.v2',
@@ -92,13 +94,12 @@ describe('preset clipboard items', () => {
 describe('instantiatePresetAtSelection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useEditorStore.setState({
-      projectId: 'P',
-      activeSceneId: 'S',
-      activeComposeSceneId: 'CS1',
+    useProjectStore.setState({ projectId: 'P', activeSceneId: 'S' });
+    useSelectionStore.setState({
       selectedNodeId: 'N',
       selectedComposeLayerId: null,
     });
+    useComposeViewStore.setState({ activeComposeSceneId: 'CS1' });
   });
 
   it('puts a scene preset under the selected node of the active scene', async () => {
@@ -113,7 +114,7 @@ describe('instantiatePresetAtSelection', () => {
   });
 
   it('puts a layer preset into the active compose scene', async () => {
-    useEditorStore.setState({ selectedComposeLayerId: 'L1' });
+    useSelectionStore.setState({ selectedComposeLayerId: 'L1' });
     await instantiatePresetAtSelection(layerPreset);
     expect(api.instantiatePreset).toHaveBeenCalledWith(
       layerPreset,
@@ -125,7 +126,7 @@ describe('instantiatePresetAtSelection', () => {
   });
 
   it('does not nest a layer under a selected layer of another scene', async () => {
-    useEditorStore.setState({ selectedComposeLayerId: 'L2' });
+    useSelectionStore.setState({ selectedComposeLayerId: 'L2' });
     await instantiatePresetAtSelection(layerPreset);
     expect(api.instantiatePreset).toHaveBeenCalledWith(
       layerPreset,
