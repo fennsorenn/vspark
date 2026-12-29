@@ -43,7 +43,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@fennsorenn/mesh": "^0.2.0",
+    "@fennsorenn/mesh": "^0.3.0",
     "@asteasolutions/zod-to-openapi": "^8.5.0",
     "zod": "^4.4.3"
   },
