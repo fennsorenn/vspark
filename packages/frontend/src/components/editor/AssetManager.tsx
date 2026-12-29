@@ -5,7 +5,7 @@ import { pushToast } from '../../store/toastStore';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
@@ -115,7 +115,7 @@ const tabHelp: Partial<
 export function AssetManager() {
   const { t } = useTranslation('assets');
   const openHelp = useHelpStore((s) => s.openHelp);
-  const { activeSceneId, projectId } = useEditorStore();
+  const { activeSceneId, projectId } = useProjectStore();
   const { selectedNodeId } = useSelectionStore();
   const { behaviorKinds } = useCatalogStore();
   const assets = useAssets();

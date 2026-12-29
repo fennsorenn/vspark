@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { notifyError } from '../../lib/notify';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
@@ -152,7 +152,7 @@ function Tile({
 export function CreatePalette() {
   const { t } = useTranslation('sceneGraph');
   const leftTab = useLayoutStore((s) => s.leftTab);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const activeComposeSceneId = useComposeViewStore(
     (s) => s.activeComposeSceneId
   );
@@ -163,7 +163,7 @@ export function CreatePalette() {
   const requestFocusName = useLayoutStore((s) => s.requestFocusName);
 
   const composeMode = leftTab === 'compose';
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
 
   const handleAddComposite = async (def: CompositeDef) => {

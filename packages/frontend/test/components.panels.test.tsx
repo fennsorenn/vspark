@@ -30,7 +30,7 @@ import {
   render,
   i18n,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useViewportStore } from '../src/store/viewportStore';
@@ -631,7 +631,7 @@ describe('SceneGraph', () => {
     );
 
     await waitFor(() => {
-      const state = useEditorStore.getState();
+      const state = useProjectStore.getState();
       const stateSel = useSelectionStore.getState();
       expect(state.activeSceneId).toBe('scene-2');
       expect(stateSel.sceneSelected).toBe(true);

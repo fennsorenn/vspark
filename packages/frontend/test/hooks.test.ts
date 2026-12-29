@@ -3,7 +3,7 @@
  *
  * Covers:
  *   - useEscapeKey        (window keydown, topmost-overlay stack)
- *   - useWsSync           (WebSocket mock → editorStore + vmcPoseStore)
+ *   - useWsSync           (WebSocket mock → editor stores + vmcPoseStore)
  *   - useTrackClipEvaluator (rAF loop → nodeTransformOverrides)
  *
  * Uplink hooks (useLipsyncUplink / useTrackingUplink) deferred:
@@ -115,7 +115,7 @@ import { useOverridesStore } from '../src/store/overridesStore';
 import { setEditorState } from './helpers/stores';
 import { getVmcPose, getVmcBlendshapes } from '../src/vmcPoseStore';
 
-// ── Reset editorStore between tests ──────────────────────────────────────────
+// ── Reset the editor stores between tests ────────────────────────────────────
 
 const INITIAL_STATE = {
   projectId: null,

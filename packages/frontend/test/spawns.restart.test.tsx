@@ -19,7 +19,7 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
 import { useWithSpawns } from '../src/mesh/spawns';
 import { useSceneNodes } from '../src/mesh/nodes';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 
 const PROJECT = 'proj-restart';
 const ALL = { read: true, update: true, create: true, delete: true };
@@ -99,7 +99,7 @@ afterEach(() => {
 
 describe('spawned copies across a server restart', () => {
   it('a spawn disappears from an open tab when the server restarts', async () => {
-    useEditorStore.setState({ projectId: PROJECT });
+    useProjectStore.setState({ projectId: PROJECT });
     const before = createLoopbackPair('srv', 'srv#tab');
     const after = createLoopbackPair('srv', 'srv#tab'); // the new process's link
     const settle = async () => {

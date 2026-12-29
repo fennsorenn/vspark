@@ -21,7 +21,7 @@ import {
   unmetInputs,
   type ActionSettings,
 } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useActionsViewStore } from '../../../store/actionsViewStore';
 import {
@@ -621,7 +621,7 @@ export function ActionEditor({
   projectId?: string;
 }) {
   const { t } = useTranslation('actions');
-  const storeProjectId = useEditorStore((s) => s.projectId);
+  const storeProjectId = useProjectStore((s) => s.projectId);
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const activeId = useActionsViewStore((s) => s.activeActionId);
   const actions = useProjectActions(projectId);

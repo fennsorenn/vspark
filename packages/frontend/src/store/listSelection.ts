@@ -5,7 +5,7 @@
  * Ctrl/⌘-click adds or removes it, Shift-click selects the range from the
  * anchor (the last item clicked without Shift) in the list's visual order,
  * Ctrl+Shift adds that range. Pure functions; the store keeps one
- * `ListSelection` per kind (`editorStore` `selections`).
+ * `ListSelection` per kind (`selectionStore` `selections`).
  */
 
 /** What can be selected together. Scene nodes and compose layers are never

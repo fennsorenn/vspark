@@ -3,7 +3,7 @@ import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
@@ -360,8 +360,8 @@ function LayerRow({
     .filter(Boolean)
     .join(' · ');
 
-  const projectId = useEditorStore((s) => s.projectId);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const projectId = useProjectStore((s) => s.projectId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
 
   // The right-click menu: the same builder as the preview canvas's
   // (composeLayerMenu.ts), so the two menus can't drift.
@@ -836,7 +836,7 @@ function ComposeSceneRoot({
   const selectNode = useSelectionStore((s) => s.selectNode);
   const composeLayers = useComposeLayers();
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   // Remembered per compose scene (lib/folds.ts).
   const [open, setOpen] = useFold(composeSceneFoldKey(scene.id), true);
   const collapsed = !open;

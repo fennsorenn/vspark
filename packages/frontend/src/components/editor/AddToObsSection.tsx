@@ -7,7 +7,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ObsCommandReply } from '@vspark/shared/types';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useServerStatuses } from '../../mesh/runtime';
 import { sendObsCommand } from '../../mesh/obsCommands';
@@ -64,7 +64,7 @@ type AddToObsScene = {
  *  settings section and the compose toolbar's Add to OBS popover. */
 export function useAddToObs(scene: AddToObsScene) {
   const { t } = useTranslation('compose');
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const connected = useObsConnected(projectId);
   const windowMode = scene.config?.obsWindowCapture === true;
   const [target, setTarget] = useState<'current' | 'new'>('current');

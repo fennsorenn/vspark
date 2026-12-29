@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
@@ -43,7 +43,7 @@ export function ComposeToolbar({
   onFit: () => void;
 }) {
   const { t } = useTranslation('compose');
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const snapEnabled = useComposeViewStore((s) => s.composeSnapEnabled);
   const setSnapEnabled = useComposeViewStore((s) => s.setComposeSnapEnabled);
   const attachEnabled = useComposeViewStore((s) => s.composeAttachEnabled);

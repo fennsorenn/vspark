@@ -10,7 +10,7 @@
  */
 
 import { beforeEach, describe, expect, test } from 'vitest';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useLogicViewStore } from '../src/store/logicViewStore';
 import { useLayoutStore } from '../src/store/layoutStore';
@@ -145,8 +145,8 @@ beforeEach(() => {
 
 describe('setProject', () => {
   test('writes projectId and projectName', () => {
-    useEditorStore.getState().setProject('proj-42', 'My Project');
-    const { projectId, projectName } = useEditorStore.getState();
+    useProjectStore.getState().setProject('proj-42', 'My Project');
+    const { projectId, projectName } = useProjectStore.getState();
     expect(projectId).toBe('proj-42');
     expect(projectName).toBe('My Project');
   });
@@ -463,8 +463,8 @@ describe('setEditorAudioPreviewEnabled', () => {
 
 describe('scene and node selection', () => {
   test('setActiveScene sets activeSceneId', () => {
-    useEditorStore.getState().setActiveScene('scene-2');
-    expect(useEditorStore.getState().activeSceneId).toBe('scene-2');
+    useProjectStore.getState().setActiveScene('scene-2');
+    expect(useProjectStore.getState().activeSceneId).toBe('scene-2');
   });
 
   test('selectNode sets selectedNodeId and clears sceneSelected', () => {

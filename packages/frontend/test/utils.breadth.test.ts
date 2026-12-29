@@ -9,7 +9,7 @@
  *
  * Skipped (WebGL / store coupling):
  *   - previewSmoother.ts public API (smoothNodeTransform / smoothComposeLayer):
- *     tightly coupled to useEditorStore + requestAnimationFrame — mocking the entire Zustand
+ *     tightly coupled to useProjectStore + requestAnimationFrame — mocking the entire Zustand
  *     store would only exercise mock-wiring, not logic.
  *   - materialOverrides.ts VRM functions (getMaterialSlots, applyMaterialOverrides,
  *     disposeMaterialOverrides): require a real VRM scene graph.
@@ -415,7 +415,7 @@ describe('tickParticles', () => {
 
 // ─── previewSmoother.ts — private math extracted inline ──────────────────────
 // The public API (smoothNodeTransform / smoothComposeLayer) is tightly coupled
-// to useEditorStore + requestAnimationFrame and is not testable without full
+// to useProjectStore + requestAnimationFrame and is not testable without full
 // store + RAF mock wiring.  The private math is self-contained enough to verify.
 
 describe('previewSmoother — shortest-arc scalar angle normalisation (radians)', () => {

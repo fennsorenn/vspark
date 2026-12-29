@@ -15,7 +15,7 @@ import {
   useMeshSelector,
 } from '@fennsorenn/mesh-react';
 import { collectionOf } from './docs';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';
 import type { ComposeLayerRecord } from '../api/client';
 
@@ -42,7 +42,7 @@ export function useComposeAll(): ComposeLayerRecord[] {
     '**',
     (c) => c.all()
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const live = useLiveViewStore((s) => s.liveLayers);
   return useMemo(
     () => inProject(docs, projectId, live),
@@ -64,7 +64,7 @@ export function useComposeScenes(): ComposeLayerRecord[] {
 
 /** Imperative reads (event handlers, hit tests), live fields included. */
 export function composeAllNow(): ComposeLayerRecord[] {
-  const s = useEditorStore.getState();
+  const s = useProjectStore.getState();
   const sLive = useLiveViewStore.getState();
   return inProject(
     collectionOf<ComposeLayerRecord>(RTYPE).all(),

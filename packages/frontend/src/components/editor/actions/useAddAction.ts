@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ACTION_KIND, type ActionSettings } from '@vspark/shared/actions';
 import { commitActionCreate, useProjectActions } from '../../../mesh/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useActionsViewStore } from '../../../store/actionsViewStore';
 import { actionTitleKey } from './modelKeys';
 
@@ -13,7 +13,7 @@ export function useAddAction(
   projectIdOverride?: string
 ): (initial: ActionSettings, label?: string) => Promise<void> {
   const { t } = useTranslation('actions');
-  const storeProjectId = useEditorStore((s) => s.projectId);
+  const storeProjectId = useProjectStore((s) => s.projectId);
   const projectId = projectIdOverride ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const setActiveAction = useActionsViewStore((s) => s.setActiveAction);

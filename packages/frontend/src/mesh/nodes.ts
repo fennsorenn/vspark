@@ -30,7 +30,7 @@ import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type SceneItem, type StageObject } from '../store/editorTypes';
@@ -157,7 +157,7 @@ export function useSceneNodes(): StageObject[] {
     (c) => c.all(),
     LIST_OPTS
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const projected = useProjectedNodesStore((s) => s.projectedNodes);
   return useMemo(
     () => projectNodes(docs, projectId, NO_LIVE, projected),
@@ -173,7 +173,7 @@ export function useScenes(): SceneItem[] {
     (c) => c.all(),
     LIST_OPTS
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   return useMemo(() => scenesOf(docs, projectId), [docs, projectId]);
 }
 
@@ -200,7 +200,7 @@ export function useLiveTransform(
 
 /** Imperative reads (event handlers, frame loops). */
 export function sceneNodesNow(): StageObject[] {
-  const s = useEditorStore.getState();
+  const s = useProjectStore.getState();
   const sLive = useLiveViewStore.getState();
   const sProjected = useProjectedNodesStore.getState();
   return projectNodes(
@@ -214,7 +214,7 @@ export function sceneNodesNow(): StageObject[] {
 export function scenesNow(): SceneItem[] {
   return scenesOf(
     collectionOf<StageObject>(RTYPE).all(),
-    useEditorStore.getState().projectId
+    useProjectStore.getState().projectId
   );
 }
 

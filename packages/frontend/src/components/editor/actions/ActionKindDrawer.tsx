@@ -27,7 +27,7 @@ import {
   stepsOf,
   triggerDefaults,
 } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useLayoutStore } from '../../../store/layoutStore';
 import {
   useActionsViewStore,
@@ -67,7 +67,7 @@ export function ActionKindDrawer() {
   const { t } = useTranslation('actions');
   const categoryLabel = useCategoryLabel();
   const bottomDockHeight = useLayoutStore((s) => s.bottomDockHeight);
-  const projectId = useEditorStore((s) => s.projectId) ?? undefined;
+  const projectId = useProjectStore((s) => s.projectId) ?? undefined;
   const mode = useActionsViewStore((s) => s.actionDrawerMode);
   const setMode = useActionsViewStore((s) => s.setActionDrawerMode);
   const activeId = useActionsViewStore((s) => s.activeActionId);

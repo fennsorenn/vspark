@@ -3,7 +3,7 @@
  * field name: each key goes to the store that holds it.
  */
 import type { StoreApi } from 'zustand';
-import { useEditorStore } from '../../src/store/editorStore';
+import { useProjectStore } from '../../src/store/projectStore';
 import { useSelectionStore } from '../../src/store/selectionStore';
 import { useLogicViewStore } from '../../src/store/logicViewStore';
 import { useLayoutStore } from '../../src/store/layoutStore';
@@ -22,6 +22,7 @@ import { useClipboardStore } from '../../src/store/clipboardStore';
 import { useUpdateStore } from '../../src/store/updateStore';
 
 const STORES: StoreApi<object>[] = [
+  useProjectStore,
   useSelectionStore,
   useLogicViewStore,
   useLayoutStore,
@@ -41,20 +42,16 @@ const STORES: StoreApi<object>[] = [
 ];
 
 /** Merge `state` into the editor stores, each key into the store that has
- *  it; a key no store has goes to useEditorStore. */
+ *  it. A key no store has (a field older seeds still carry, e.g. one that is
+ *  a mesh document now) is ignored. */
 export function setEditorState(state: Record<string, unknown>): void {
-  const rest: Record<string, unknown> = {};
   const parts = new Map<StoreApi<object>, Record<string, unknown>>();
   for (const [k, v] of Object.entries(state)) {
     const store = STORES.find((s) => k in s.getState());
-    if (!store) {
-      rest[k] = v;
-      continue;
-    }
+    if (!store) continue;
     const part = parts.get(store) ?? {};
     part[k] = v;
     parts.set(store, part);
   }
   for (const [store, part] of parts) store.setState(part);
-  useEditorStore.setState(rest as never);
 }

@@ -91,7 +91,7 @@ import { tickCanvasSource } from '../../lib/canvasSources';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useViewportStore } from '../../store/viewportStore';
 import { useRigStore } from '../../store/rigStore';
@@ -5957,7 +5957,7 @@ export function SceneNodes({
    *  cameras). */
   viewCameraId?: string;
 } = {}) {
-  const { activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
   // Spawned copies are drawn like the nodes they copy (mesh/spawns.ts).
   const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
@@ -6492,7 +6492,7 @@ export function CameraEffects({
   /** Extra effects after tone mapping (the editor's selection outline). */
   children?: React.ReactNode;
 } = {}) {
-  const { activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
   const { previewEffectsCamera } = useViewportStore();
   const nodes = useSceneNodes();
   const effectiveRoot = useSceneContentRoot(sceneId ?? activeSceneId);
@@ -6825,7 +6825,7 @@ export function ViewportCapture() {
 function useEditorShadowQuality(): ShadowQuality | null {
   const nodes = useSceneNodes();
   const activeRoot = useSceneContentRoot(
-    useEditorStore((s) => s.activeSceneId)
+    useProjectStore((s) => s.activeSceneId)
   );
   return useMemo(() => {
     let best: ShadowQuality | null = null;
@@ -6852,7 +6852,7 @@ export function Viewport() {
   // pose frames settle, then fade in — avoids seeing models pop in one by one
   // and snap around when a scene is first opened.
   const fadeIn = useSceneFadeIn();
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const workLight = useViewportStore((s) => s.workLightEnabled);
 
   return (

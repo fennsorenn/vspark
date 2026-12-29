@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
@@ -172,7 +172,7 @@ describe('a selected behavior replaces the panel', () => {
     const back = container.querySelector('.vs-behavior-back')!;
     expect(back.textContent).toBe('← Stage');
     fireEvent.click(back);
-    const st = useEditorStore.getState();
+    const st = useProjectStore.getState();
     const stSel = useSelectionStore.getState();
     expect(stSel.selectedBehaviorId).toBeNull();
     expect(stSel.selectedNodeId).toBeNull();

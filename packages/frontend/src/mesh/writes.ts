@@ -40,7 +40,7 @@ import {
   partDeleteBlocked,
   partMoveBlocked,
 } from './composites';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type StageObject } from '../store/editorTypes';
@@ -215,7 +215,7 @@ export function commitNodeCreate(
   return createDoc<StageObject>(RTYPE, {
     id: randomUUID(),
     rootSceneNodeId: root,
-    projectId: rootDoc?.projectId ?? useEditorStore.getState().projectId ?? '',
+    projectId: rootDoc?.projectId ?? useProjectStore.getState().projectId ?? '',
     parentId: spec.parentId ?? null,
     boneAttachment: spec.boneAttachment ?? null,
     name: spec.name,
@@ -236,7 +236,7 @@ export async function commitSceneCreate(name: string): Promise<string> {
   await createDoc<StageObject>(RTYPE, {
     id,
     rootSceneNodeId: id,
-    projectId: useEditorStore.getState().projectId ?? '',
+    projectId: useProjectStore.getState().projectId ?? '',
     parentId: null,
     boneAttachment: null,
     name,
@@ -271,7 +271,7 @@ export function commitSceneMount(share: ShareDoc): string {
   createDoc<StageObject>(RTYPE, {
     id,
     rootSceneNodeId: id,
-    projectId: useEditorStore.getState().projectId ?? '',
+    projectId: useProjectStore.getState().projectId ?? '',
     parentId: null,
     boneAttachment: null,
     name,

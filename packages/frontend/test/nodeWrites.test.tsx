@@ -20,7 +20,7 @@ import {
 } from '../src/mesh/writes';
 import { useMeshField } from '../src/hooks/useMeshField';
 import { useSceneNode } from '../src/mesh/nodes';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
 import { type StageObject } from '../src/store/editorTypes';
 
@@ -109,7 +109,7 @@ describe('commitNodePath / commitNodePatch', () => {
 
 describe('creating and deleting', () => {
   it('a created node is in the store at once; one undo removes it', async () => {
-    useEditorStore.setState({ projectId: 'p1' });
+    useProjectStore.setState({ projectId: 'p1' });
     const made = await commitNodeCreate('s1', { name: 'New', kind: 'group' });
     expect(nodes().get(made.id)?.name).toBe('New');
     testPeer().undo();

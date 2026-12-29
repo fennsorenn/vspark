@@ -24,7 +24,7 @@ import {
   useRenameStore,
   useRenaming,
 } from '../../../store/renameStore';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { type Behavior } from '../../../store/editorTypes';
@@ -151,7 +151,7 @@ function useOwnerEntityName(
     layerId ?? ''
   );
   const local = nodeId ? node?.name : layerId ? layer?.name : undefined;
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const [fetched, setFetched] = useState<{ id: string; name: string } | null>(
     null
   );

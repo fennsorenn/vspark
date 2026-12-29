@@ -62,7 +62,7 @@ import {
   type RigMode,
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLogicViewStore } from '../../store/logicViewStore';
 import { useLayoutStore } from '../../store/layoutStore';
@@ -4925,7 +4925,7 @@ function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
       ? {
           name: ownerScene.name,
           onBack: () => {
-            const st = useEditorStore.getState();
+            const st = useProjectStore.getState();
             const stSel = useSelectionStore.getState();
             // As the scene row's click: selectNode(null) also drops the
             // behavior, so no node stays selected behind scene settings.
@@ -6274,7 +6274,7 @@ export function PropertiesPanel({
 }: { embeddedNodeId?: string } = {}) {
   const { t } = useTranslation('properties');
   const { projectId } = useParams<{ projectId: string }>();
-  const { activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
   const {
     selectedNodeId,
     selectedBehaviorId,

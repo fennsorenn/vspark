@@ -17,7 +17,7 @@ import {
   shareIdFor,
 } from '@fennsorenn/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
-import { useEditorStore } from '../../src/store/editorStore';
+import { useProjectStore } from '../../src/store/projectStore';
 import { setEditorState } from './stores';
 
 let current: MeshPeer | null = null;
@@ -82,7 +82,7 @@ export function seedEditor(state: Record<string, unknown>): void {
   const rest: Record<string, unknown> = { ...state };
   const projectId =
     (state.projectId as string | undefined) ??
-    useEditorStore.getState().projectId ??
+    useProjectStore.getState().projectId ??
     'proj-test';
   rest.projectId = projectId;
   for (const [key, rtype] of Object.entries(MESH_SLICES)) {

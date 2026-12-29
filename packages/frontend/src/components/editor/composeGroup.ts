@@ -23,7 +23,7 @@
  */
 import i18n from 'i18next';
 import { compareByOrder, keysBetween, randomUUID } from '@fennsorenn/mesh';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
@@ -328,7 +328,7 @@ export function groupLayers(ids: readonly string[]): boolean {
     (id) => !!owningCompositeId(RTYPE, id)
   );
   if ('blocked' in plan) return false;
-  const st = useEditorStore.getState();
+  const st = useProjectStore.getState();
   const stSel = useSelectionStore.getState();
   const taken = new Set(
     all.filter((l) => l.rootComposeSceneId === plan.sceneId).map((l) => l.name)

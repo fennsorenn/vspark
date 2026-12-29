@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { MediaInputWindow } from '../components/MediaInputWindow';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { HelpButton } from '../help/HelpButton';
 import { useScenes } from '../mesh/nodes';
 import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
@@ -17,7 +17,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 export function MediaInputPage() {
   const { t } = useTranslation('media');
   const { projectId } = useParams<{ projectId: string }>();
-  const { setProject, setActiveScene } = useEditorStore();
+  const { setProject, setActiveScene } = useProjectStore();
   const scenes = useScenes();
   const projectName = useProjectDoc(projectId)?.name;
   useDocumentTitle(t('common:titles.mediaInput'), projectName);

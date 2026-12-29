@@ -10,7 +10,7 @@ import {
   pruneSelection,
   selectModeOf,
 } from '../src/store/listSelection';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { dispatchUiAction } from '../src/store/uiActions';
 
@@ -213,7 +213,7 @@ describe('ui action select_entity scene', () => {
       entityKind: 'scene',
       id: 's1',
     });
-    const s = useEditorStore.getState();
+    const s = useProjectStore.getState();
     const sSel = useSelectionStore.getState();
     expect(sSel.selectedNodeId).toBeNull();
     expect(sSel.selectedBehaviorId).toBeNull();

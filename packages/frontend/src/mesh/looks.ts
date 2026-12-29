@@ -21,7 +21,7 @@ import {
   removeDoc,
   setField,
 } from './docs';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 
 export type LookDoc = Look & { projectId: string };
 
@@ -35,7 +35,7 @@ export function useThemes(): Theme[] {
   const docs = useMeshSelector(useCollection<Theme>(THEME), '**', (c) =>
     c.all()
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   return useMemo(
     () => sortThemes(docs.filter((t) => t.projectId === projectId)),
     [docs, projectId]
@@ -47,7 +47,7 @@ export function useLooks(): LookDoc[] {
   const docs = useMeshSelector(useCollection<LookDoc>(LOOK), '**', (c) =>
     c.all()
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   return useMemo(
     () => docs.filter((l) => l.projectId === projectId),
     [docs, projectId]
@@ -55,7 +55,7 @@ export function useLooks(): LookDoc[] {
 }
 
 export function themesNow(): Theme[] {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   return sortThemes(
     collectionOf<Theme>(THEME)
       .all()
@@ -64,7 +64,7 @@ export function themesNow(): Theme[] {
 }
 
 export function looksNow(): LookDoc[] {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   return collectionOf<LookDoc>(LOOK)
     .all()
     .filter((l) => l.projectId === projectId);
@@ -78,7 +78,7 @@ export async function createTheme(
   name: string,
   fields: Partial<Theme> = {}
 ): Promise<Theme> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
   const top = themesNow()[0];
   return createDoc<Theme>(THEME, {
@@ -138,7 +138,7 @@ export function removeTheme(id: string): Promise<boolean> {
 export async function createLook(
   look: Omit<LookDoc, 'id' | 'projectId' | 'order'> & { id?: string }
 ): Promise<LookDoc> {
-  const projectId = useEditorStore.getState().projectId;
+  const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
   const last = looksNow()
     .filter((l) => l.themeId === look.themeId)

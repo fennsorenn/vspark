@@ -86,7 +86,7 @@ vi.mock('../src/components/editor/AssetThumb', () => ({
   AssetThumb: () => null,
 }));
 
-const { useEditorStore } = await import('../src/store/editorStore');
+const { useProjectStore } = await import('../src/store/projectStore');
 const { PresetLibrary } =
   await import('../src/components/editor/PresetLibrary');
 const { AssetManager } = await import('../src/components/editor/AssetManager');

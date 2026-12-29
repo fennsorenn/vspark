@@ -38,7 +38,7 @@ import {
   type ClipboardPayload,
 } from '../src/clipboard';
 import { instantiatePresetAtSelection } from '../src/pastePreset';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 
@@ -94,7 +94,7 @@ describe('preset clipboard items', () => {
 describe('instantiatePresetAtSelection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useEditorStore.setState({ projectId: 'P', activeSceneId: 'S' });
+    useProjectStore.setState({ projectId: 'P', activeSceneId: 'S' });
     useSelectionStore.setState({
       selectedNodeId: 'N',
       selectedComposeLayerId: null,

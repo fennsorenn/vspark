@@ -6,7 +6,7 @@
  * the preset library's paste / import / instantiate actions.
  */
 import { instantiatePreset } from './api/client';
-import { useEditorStore } from './store/editorStore';
+import { useProjectStore } from './store/projectStore';
 import { useSelectionStore } from './store/selectionStore';
 import { useComposeViewStore } from './store/composeViewStore';
 import { composeLayersNow } from './mesh/compose';
@@ -17,7 +17,7 @@ import { PRESET_FORMATS } from './clipboard';
 export async function instantiatePresetAtSelection(
   rawPayload: unknown
 ): Promise<{ missingAssets: string[] } | null> {
-  const { projectId, activeSceneId } = useEditorStore.getState();
+  const { projectId, activeSceneId } = useProjectStore.getState();
   const { selectedNodeId, selectedComposeLayerId } =
     useSelectionStore.getState();
   const { activeComposeSceneId } = useComposeViewStore.getState();

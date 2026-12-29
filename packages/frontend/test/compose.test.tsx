@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useComposeLayers, useComposeScenes } from '../src/mesh/compose';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -29,7 +29,7 @@ const col = () => testPeer().collection('compose_layer');
 
 describe('compose hooks', () => {
   it('list the open project only, layers and scenes apart', () => {
-    useEditorStore.setState({ projectId: 'p1' });
+    useProjectStore.setState({ projectId: 'p1' });
     col().create(layerDoc('cs-1', 'p1', 'compose_scene'));
     col().create(layerDoc('l1', 'p1'));
     col().create(layerDoc('l2', 'other'));
@@ -41,14 +41,14 @@ describe('compose hooks', () => {
   });
 
   it('show nothing while the project is still unknown', () => {
-    useEditorStore.setState({ projectId: null });
+    useProjectStore.setState({ projectId: null });
     col().create(layerDoc('l1', 'p1'));
     const { result } = renderHook(() => useComposeLayers(), { wrapper });
     expect(result.current).toEqual([]);
   });
 
   it('follow edits live, and show a running gesture over the document', () => {
-    useEditorStore.setState({ projectId: 'p1' });
+    useProjectStore.setState({ projectId: 'p1' });
     useLiveViewStore.setState({ liveLayers: {} });
     col().create({ ...layerDoc('l1', 'p1'), x: 0 });
     const { result } = renderHook(() => useComposeLayers(), { wrapper });

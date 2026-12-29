@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useSceneNode, useSceneNodes } from '../src/mesh/nodes';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -19,7 +19,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 const col = () => testPeer().collection('scene_node');
 const seed = () => {
-  useEditorStore.setState({ projectId: 'p1' });
+  useProjectStore.setState({ projectId: 'p1' });
   useLiveViewStore.setState({ liveNodes: {} });
   col().create({ id: 's1', kind: 'scene', projectId: 'p1', name: 'S' });
   col().create({

@@ -12,7 +12,7 @@
  * `logic_id` node is wired in (see @vspark/shared/variables).
  */
 import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { collectionOf } from './docs';
 
 type Doc = Record<string, unknown>;
@@ -75,17 +75,17 @@ export function currentProjectDocs(): ProjectDocs {
 }
 
 export function useVariableNames(scope: string): string[] {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   return variableNames(projectId, scope, useProjectDocs());
 }
 
 export function useTriggerNames(): string[] {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   return triggerNames(projectId, useProjectDocs());
 }
 
 export function useScopeOptions(sharedLabel: string): ScopeOption[] {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   return scopeOptions(projectId, useProjectDocs(), sharedLabel);
 }
 
@@ -100,7 +100,7 @@ export type NameSpec =
 export function useNameSuggestions(
   spec: NameSpec | null
 ): (string | ScopeOption)[] | undefined {
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   const docs = useProjectDocs();
   if (!spec) return undefined;
   if (spec.kind === 'variable')

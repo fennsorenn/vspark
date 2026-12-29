@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAllParamPaths } from '@vspark/shared/paramPaths';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useRigStore } from '../../../store/rigStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { useSceneNodes } from '../../../mesh/nodes';
@@ -212,7 +212,7 @@ export function FieldEditor({
 export function useBehaviorOptions(): { value: string; label: string }[] {
   const behaviors = useAllBehaviors();
   const nodes = useSceneNodes();
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const kinds = useCatalogStore((s) => s.behaviorKinds);
   const { t } = useTranslation('kinds');
   const out: { value: string; label: string }[] = [];

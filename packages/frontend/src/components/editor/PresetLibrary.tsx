@@ -5,7 +5,7 @@ import { pushToast } from '../../store/toastStore';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
@@ -95,8 +95,8 @@ export function PresetLibrary() {
     rootKind === 'compose_layer'
       ? t(hasTarget ? 'card.useCompose' : 'card.needCompose')
       : t(hasTarget ? 'card.use3d' : 'card.need3d');
-  const projectId = useEditorStore((s) => s.projectId);
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const projectId = useProjectStore((s) => s.projectId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const activeComposeSceneId = useComposeViewStore(
     (s) => s.activeComposeSceneId
   );

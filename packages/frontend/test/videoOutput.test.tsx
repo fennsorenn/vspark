@@ -10,7 +10,7 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import type { ReactNode } from 'react';
 import { renderWithProviders, userEvent, act } from './helpers/render';
 import { testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import {
   videoRouteId,
   videoSettingsId,
@@ -36,7 +36,7 @@ const P = 'proj-video';
 
 describe('VideoPanel', () => {
   it('switches the off-air setting on, off the undo stack', async () => {
-    useEditorStore.setState({ projectId: P });
+    useProjectStore.setState({ projectId: P });
     renderWithProviders(<VideoPanel />);
     const box = document.querySelector<HTMLInputElement>('.vs-video-off-air')!;
     expect(box.checked).toBe(false);

@@ -2,7 +2,7 @@ import { useAudioOutput } from '../audio/output';
 import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useMediaStore } from '../store/mediaStore';
 import { useComposeViewStore } from '../store/composeViewStore';
 import { useSoundCues } from '../mesh/soundCues';
@@ -66,7 +66,7 @@ function ViewerContent() {
     nodeId?: string;
     composeSceneId?: string;
   }>();
-  const { setProject, setActiveScene } = useEditorStore();
+  const { setProject, setActiveScene } = useProjectStore();
   const { selectComposeScene } = useComposeViewStore();
   const assets = useAssets();
   // Slowed while OBS doesn't show it, if the project asks (Settings → Video).

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-export interface EditorState {
+/** The open project and its active scene. */
+export interface ProjectState {
   projectId: string | null;
   projectName: string;
   activeSceneId: string | null;
@@ -10,7 +11,7 @@ export interface EditorState {
   setActiveScene: (id: string | null) => void;
 }
 
-export const useEditorStore = create<EditorState>((set) => ({
+export const useProjectStore = create<ProjectState>((set) => ({
   projectId: null,
   projectName: '',
   activeSceneId: null,
@@ -23,6 +24,6 @@ export const useEditorStore = create<EditorState>((set) => ({
 // from the console or Playwright). Never present in production builds.
 if (import.meta.env.DEV) {
   (
-    globalThis as unknown as { __editorStore?: typeof useEditorStore }
-  ).__editorStore = useEditorStore;
+    globalThis as unknown as { __projectStore?: typeof useProjectStore }
+  ).__projectStore = useProjectStore;
 }

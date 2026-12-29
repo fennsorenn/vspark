@@ -11,7 +11,7 @@ import { useComposeViewStore } from './composeViewStore';
 import { useMediaStore } from './mediaStore';
 import { useWindowsStore, type SettingsTab } from './windowsStore';
 import { useLogicViewStore } from './logicViewStore';
-import { useEditorStore } from './editorStore';
+import { useProjectStore } from './projectStore';
 import { useSelectionStore } from './selectionStore';
 import {
   BOTTOM_TABS,
@@ -35,7 +35,7 @@ const SETTINGS_TAB_FOR_WINDOW = {
 export function dispatchUiAction(action: unknown): void {
   if (!action || typeof action !== 'object') return;
   const a = action as Record<string, unknown>;
-  const s = useEditorStore.getState();
+  const s = useProjectStore.getState();
   const layout = useLayoutStore.getState();
   const sel = useSelectionStore.getState();
   switch (a.type) {

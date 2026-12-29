@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
@@ -183,7 +183,7 @@ export function ComposeView() {
   const composeScenes = useComposeScenes();
   const composeLayers = useComposeLayers();
   const assets = useAssets();
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
   const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId

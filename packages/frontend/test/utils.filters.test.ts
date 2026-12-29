@@ -6,7 +6,7 @@
  *                             upperArmNormRotFromTarget, DEFAULT_* constants)
  *
  * src/previewSmoother.ts is excluded: its public functions are tightly coupled
- * to useEditorStore (Zustand) and requestAnimationFrame. All internal smoothing
+ * to useProjectStore (Zustand) and requestAnimationFrame. All internal smoothing
  * math is private.  Testing it without a full store + RAF environment would only
  * verify mock wiring, not logic.  Limitation noted in report.
  */

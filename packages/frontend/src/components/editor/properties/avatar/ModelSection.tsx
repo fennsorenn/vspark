@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
+import { useProjectStore } from '../../../../store/projectStore';
 import { useLayoutStore } from '../../../../store/layoutStore';
 import type { StageObject } from '../../../../store/editorTypes';
 import type { AssetFile } from '../../../../api/client';
@@ -56,7 +56,7 @@ const MODEL_FILE = /\.(vrm|glb|gltf)$/i;
 function ModelDropArea({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
   const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const [over, setOver] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   /** Set synchronously while an upload runs, so a second drop that lands

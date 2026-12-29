@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import type { AssetFile as AssetDoc } from '@vspark/shared';
 import { collectionOf } from './docs';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import type { AssetFile } from '../api/client';
 import { guessAssetKind } from '../assetKind';
 
@@ -55,7 +55,7 @@ export function useAssets(): AssetFile[] {
   const docs = useMeshSelector(useCollection<AssetDoc>(RTYPE), '**', (c) =>
     c.all()
   );
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   return useMemo(() => ofProject(docs, projectId), [docs, projectId]);
 }
 
@@ -63,7 +63,7 @@ export function useAssets(): AssetFile[] {
 export function assetsNow(): AssetFile[] {
   return ofProject(
     collectionOf<AssetDoc>(RTYPE).all(),
-    useEditorStore.getState().projectId
+    useProjectStore.getState().projectId
   );
 }
 

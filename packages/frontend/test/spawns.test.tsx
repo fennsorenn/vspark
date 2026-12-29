@@ -16,7 +16,7 @@ import { SceneNodes, getNodeGroup } from '../src/components/editor/Viewport';
 import { SceneDefaultLights } from '../src/components/defaultLights';
 import type { StageObject } from '../src/store/editorTypes';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useOverridesStore } from '../src/store/overridesStore';
 
 const NOW = 1_700_000_000_000;
@@ -105,7 +105,7 @@ describe('useWithSpawns', () => {
       parentId: null,
       hidden: false,
       rootSceneNodeId: 'scene-1',
-      projectId: useEditorStore.getState().projectId,
+      projectId: useProjectStore.getState().projectId,
     });
     expect((copy?.components?.transform as Record<string, unknown>).x).toBe(5);
     // The plain list is untouched.

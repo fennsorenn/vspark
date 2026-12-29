@@ -32,7 +32,7 @@ import {
   unmetInputs,
   type ActionSettings,
 } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useSelectionStore } from '../../../store/selectionStore';
 import {
   useActionsViewStore,
@@ -295,7 +295,7 @@ export function ActionsPanel({
   projectId?: string;
 }) {
   const { t } = useTranslation('actions');
-  const storeProjectId = useEditorStore((s) => s.projectId);
+  const storeProjectId = useProjectStore((s) => s.projectId);
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();

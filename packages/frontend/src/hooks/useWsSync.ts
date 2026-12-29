@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useUpdateStore } from '../store/updateStore';
 import { useAssistantStore } from '../store/assistantStore';
 import { setVmcPose, setVmcBlendshapes } from '../vmcPoseStore';
@@ -286,7 +286,7 @@ export function useWsSync() {
             const projectId =
               /\/(?:editor|viewer)\/([^/]+)/.exec(
                 window.location.pathname
-              )?.[1] ?? useEditorStore.getState().projectId;
+              )?.[1] ?? useProjectStore.getState().projectId;
             const sock = wsRef.current;
             if (sock && sock.readyState === WebSocket.OPEN)
               sock.send(JSON.stringify({ kind: 'ui_register', projectId }));

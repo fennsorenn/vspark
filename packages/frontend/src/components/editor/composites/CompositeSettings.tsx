@@ -28,7 +28,7 @@ import {
   type CompositeView,
   type TemplateValue,
 } from '@vspark/shared/composites';
-import { useEditorStore } from '../../../store/editorStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { HelpButton } from '../../../help/HelpButton';
 import { ColorPicker } from '../../ColorPicker';
@@ -358,7 +358,7 @@ function SettingRow({
   ctx: SettingCtx;
 }) {
   const { t } = useTranslation('composites');
-  const projectId = useEditorStore((st) => st.projectId);
+  const projectId = useProjectStore((st) => st.projectId);
   if (s.control === 'records')
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -452,7 +452,7 @@ function SettingControl({
         ? triggerBases(names as string[])
         : names;
   const accounts = useCatalogStore((st) => st.overliveAccounts);
-  const projectId = useEditorStore((st) => st.projectId);
+  const projectId = useProjectStore((st) => st.projectId);
   const str = typeof value === 'string' ? value : '';
 
   switch (s.control) {

@@ -17,7 +17,7 @@
 import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import type { ComposeLayerRecord } from '../../api/client';
@@ -125,7 +125,7 @@ export function startLayerRename(layerId: string): void {
   }
   if (ancestors.size)
     updateFoldSet(
-      composeLayerFoldSet(useEditorStore.getState().projectId),
+      composeLayerFoldSet(useProjectStore.getState().projectId),
       (s) => {
         for (const id of ancestors) s.delete(id);
         return s;
@@ -159,7 +159,7 @@ export async function pasteLayerAsChild(
   layer: ComposeLayerRecord,
   t: TFunction
 ): Promise<void> {
-  const { projectId, activeSceneId } = useEditorStore.getState();
+  const { projectId, activeSceneId } = useProjectStore.getState();
   const { clipboardPayload } = useClipboardStore.getState();
   if (!projectId || !activeSceneId) return;
   const payload = await pasteFromClipboard(clipboardPayload);

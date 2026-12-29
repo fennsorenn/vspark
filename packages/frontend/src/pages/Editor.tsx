@@ -13,7 +13,7 @@ import {
   presetClipboardItem,
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
-import { useEditorStore } from '../store/editorStore';
+import { useProjectStore } from '../store/projectStore';
 import { useSelectionStore } from '../store/selectionStore';
 import { useLogicViewStore } from '../store/logicViewStore';
 import { useLayoutStore } from '../store/layoutStore';
@@ -104,7 +104,7 @@ export function Editor() {
   // on, like video and audio entities.
   const audioPreview = useMediaStore((s) => s.editorAudioPreviewEnabled);
   useSoundCues(projectId, audioPreview);
-  const { setProject, setActiveScene } = useEditorStore();
+  const { setProject, setActiveScene } = useProjectStore();
   const { activeLogicId, activeLogicWritable } = useLogicViewStore();
   const { leftTab } = useLayoutStore();
   const { lookEditing } = useLookEditStore();
@@ -123,7 +123,7 @@ export function Editor() {
   // the first; one that isn't there YET (just mounted, its documents still on
   // the way) is left alone.
   const scenes = useScenes();
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeSceneId = useProjectStore((s) => s.activeSceneId);
   const seenScenes = useRef(new Set<string>());
   useEffect(() => {
     for (const sc of scenes) seenScenes.current.add(sc.id);
@@ -178,7 +178,7 @@ export function Editor() {
         target?.isContentEditable
       )
         return;
-      const state = useEditorStore.getState();
+      const state = useProjectStore.getState();
       const stateClipboard = useClipboardStore.getState();
       const stateLayout = useLayoutStore.getState();
       const stateLogicView = useLogicViewStore.getState();
@@ -388,7 +388,7 @@ export function Editor() {
           }}
           onDrop={(e) => {
             if (leftTab !== 'scene') return;
-            const sceneId = useEditorStore.getState().activeSceneId;
+            const sceneId = useProjectStore.getState().activeSceneId;
             if (isFileDrag(e)) {
               void handleSceneFileDrop(e, sceneId);
               return;

@@ -16,7 +16,7 @@ import {
   commitLogicPatch,
   commitLogicPath,
 } from '../../mesh/logicWrites';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLogicViewStore } from '../../store/logicViewStore';
 import { useLayoutStore } from '../../store/layoutStore';
@@ -509,7 +509,7 @@ function SceneNodeContextMenu({
 }) {
   const { t } = useTranslation(['sceneGraph', 'common']);
   const node = nodes.find((n) => n.id === menu.nodeId)!;
-  const projectId = useEditorStore((s) => s.projectId);
+  const projectId = useProjectStore((s) => s.projectId);
   const previewEffectsCamera = useViewportStore((s) => s.previewEffectsCamera);
   const setPreviewEffectsCamera = useViewportStore(
     (s) => s.setPreviewEffectsCamera
@@ -2039,7 +2039,7 @@ export function SceneGraph() {
   const shares = useShares();
   const behaviors = useAllBehaviors();
   const allEffects = useAllCameraEffects();
-  const { activeSceneId } = useEditorStore();
+  const { activeSceneId } = useProjectStore();
   const { selectedNodeId, selectNode, sceneSelected, setSceneSelected } =
     useSelectionStore();
   const { previewEffectsCamera, setPreviewEffectsCamera } = useViewportStore();
@@ -2078,7 +2078,7 @@ export function SceneGraph() {
 
   const dockTab = useLayoutStore((s) => s.leftTab);
   const setDockTab = useLayoutStore((s) => s.setLeftTab);
-  const setActiveScene = useEditorStore((s) => s.setActiveScene);
+  const setActiveScene = useProjectStore((s) => s.setActiveScene);
   const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   const requestFocusName = useLayoutStore((s) => s.requestFocusName);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);

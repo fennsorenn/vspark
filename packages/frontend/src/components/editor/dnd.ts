@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { api } from '../../api/client';
@@ -39,7 +39,7 @@ export async function handleSceneFileDrop(
   sceneId: string | null
 ): Promise<boolean> {
   if (!sceneId) return false;
-  const store = useEditorStore.getState();
+  const store = useProjectStore.getState();
   const storeSel = useSelectionStore.getState();
   const projectId = store.projectId;
   if (!projectId) return false;

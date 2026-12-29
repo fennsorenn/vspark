@@ -225,7 +225,7 @@ describe('write paths report their refusals', () => {
   it('surfaces a refused field edit', async () => {
     outcome = { status: 'rejected', reason: 'guard said no' } as WriteOutcome;
     const { commitNodePath } = await import('../src/mesh/writes');
-    const { useEditorStore } = await import('../src/store/editorStore');
+    const { useProjectStore } = await import('../src/store/projectStore');
 
     commitNodePath('n1', 'name', 'Renamed');
 
@@ -237,7 +237,7 @@ describe('write paths report their refusals', () => {
   it('stays silent when the field edit is accepted', async () => {
     // A toast per accepted keystroke-commit would be worse than none at all.
     const { commitNodePath } = await import('../src/mesh/writes');
-    const { useEditorStore } = await import('../src/store/editorStore');
+    const { useProjectStore } = await import('../src/store/projectStore');
 
     commitNodePath('n1', 'name', 'Renamed');
 

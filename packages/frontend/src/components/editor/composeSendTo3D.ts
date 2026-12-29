@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { type StageObject } from '../../store/editorTypes';
@@ -196,7 +196,7 @@ export function canSendTo3D(source: ComposeLayerRecord): boolean {
 export async function sendComposeLayerTo3D(
   source: ComposeLayerRecord
 ): Promise<void> {
-  const store = useEditorStore.getState();
+  const store = useProjectStore.getState();
   const storeSel = useSelectionStore.getState();
   const { w, h } = sceneResolution(source);
   const camView = findOverlappingCameraView(source, composeLayersNow(), w, h);
@@ -312,7 +312,7 @@ export async function sendComposeLayerTo3D(
         action: {
           label: i18n.t('compose:sendTo3d.show'),
           run: () => {
-            const st = useEditorStore.getState();
+            const st = useProjectStore.getState();
             const stSel = useSelectionStore.getState();
             const stLayout = useLayoutStore.getState();
             if (sceneItem) st.setActiveScene(sceneItem.id);

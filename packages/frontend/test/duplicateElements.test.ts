@@ -32,7 +32,7 @@ import {
   duplicateElements,
   duplicateGroups,
 } from '../src/mesh/duplicateElements';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 
 const NODES = [
@@ -104,7 +104,7 @@ describe('duplicateElements', () => {
     docs.length = 0;
     docs.push(...NODES);
     vi.mocked(api.instantiatePreset).mockClear();
-    useEditorStore.setState({ projectId: 'p', activeSceneId: 's1' });
+    useProjectStore.setState({ projectId: 'p', activeSceneId: 's1' });
   });
 
   test('one instantiate per place, copies selected', async () => {

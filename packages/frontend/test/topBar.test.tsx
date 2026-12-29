@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderWithProviders, screen, userEvent } from './helpers/render';
 import { testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useProjectStore } from '../src/store/projectStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
 import { useHelpStore } from '../src/help/helpStore';
@@ -46,7 +46,7 @@ beforeEach(() => {
     active: true,
   } as ProjectDoc);
   act(() => {
-    useEditorStore.setState({ projectId: 'p1' });
+    useProjectStore.setState({ projectId: 'p1' });
     useLayoutStore.setState({ leftTab: 'scene' });
     useHelpStore.setState({ open: false, topic: null, anchor: null });
   });

@@ -15,7 +15,7 @@ import {
  * Floating camera preview of a Learned Tracking behavior: what the
  * motiontracker runtime's detector sees (its mirrored 320×240 frame) and/or the
  * landmarks it found, drawn like the Media Input window's overlay. Opened from
- * the behavior's properties (editorStore.learnedPreviewBehavior).
+ * the behavior's properties (windowsStore.learnedPreviewBehavior).
  *
  * The runtime holds the webcam, so the frames come from it: this window
  * subscribes over /ws (`learned_preview`, backend

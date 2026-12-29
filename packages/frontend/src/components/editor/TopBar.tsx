@@ -11,7 +11,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useLayoutStore, type LeftDockTab } from '../../store/layoutStore';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useMediaStore } from '../../store/mediaStore';
@@ -75,7 +75,7 @@ export function TopBar() {
   const navigate = useNavigate();
   const { t } = useTranslation('topbar');
   const { canUndo, canRedo } = useMeshUndoStatus();
-  const { projectId } = useEditorStore();
+  const { projectId } = useProjectStore();
   const { updateAvailable, setUpdateAvailable } = useUpdateStore();
   // Store-driven open flags so the assistant can open these via a ui_action;
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).

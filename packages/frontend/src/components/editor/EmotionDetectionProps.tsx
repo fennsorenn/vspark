@@ -31,7 +31,7 @@ import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';
 import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useServerStatus } from '../../mesh/runtime';
-import { useEditorStore } from '../../store/editorStore';
+import { useProjectStore } from '../../store/projectStore';
 import { type Behavior } from '../../store/editorTypes';
 import { NumInput } from './numericInputs';
 
@@ -141,7 +141,7 @@ export function EmotionDetectionProps({
 }) {
   const { t } = useTranslation('properties');
   const confirm = useConfirm();
-  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  const projectId = useProjectStore((s) => s.projectId) ?? '';
   const config = (comp.config ?? {}) as {
     profileId?: string;
     emotions?: unknown;
