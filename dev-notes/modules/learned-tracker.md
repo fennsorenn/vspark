@@ -65,7 +65,7 @@ Everything below describes the current implementation.
 - Frontend: `LearnedTrackerProps` in `components/editor/PropertiesPanel.tsx` (incl. the Install
   row); `components/editor/learnedCamera.ts` (which camera a config means, see
   [Camera selection](#camera-selection));
-  `TrackingStatus.runtime` / `LearnedRuntimeStatus` in `mesh/hooks.ts`;
+  `TrackingStatus.runtime` / `LearnedRuntimeStatus` in `mesh/behaviorReads.ts`;
   `api.getLearnedTrackerCameras`, `getLearnedRuntime`, `downloadLearnedRuntime` in `api/client.ts`; icon `BrainCircuit` in
   `components/icons.tsx`; connection dot in `SceneGraph.tsx`; `Viewport.tsx` counts it as a
   pose-driving behavior (`vmcComp`) alongside `vmc_receiver` and `mediapipe_tracker`.

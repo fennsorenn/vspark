@@ -960,10 +960,16 @@ handlers); elsewhere non-React code reads through `mesh/docs.ts`
 
 | Module            | Reads                                                                                                                                                                                                                                                                                     |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mesh/hooks.ts`   | behaviors (`useNodeBehaviors`, `useAllBehaviors`), camera effects, `useComposeLayer`, clip playback, animation clips, schedules, logic records, track clips (+ the `logicRecordOf` / `trackClipRecordOf` doc→record mappers), tracking statuses; re-exports `useSceneNode`                |
-| `mesh/compose.ts` | `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow`                                                                                                                                                   |
+| `mesh/behaviorReads.ts` | `useNodeBehaviors`, `useAllBehaviors`, `useTrackingStatuses` (+ the `TrackingStatus` / `LipsyncCaptureStatus` / `LearnedRuntimeStatus` types) |
+| `mesh/effectReads.ts` | camera effects: `useCameraEffects`, `useAllCameraEffects` |
+| `mesh/playbackReads.ts` | clip transport state: `useClipPlaybacks`, `useClipPlayback` |
+| `mesh/animationReads.ts` | `useAnimationClips`, `useNodeSchedule` (`scheduled_animation`) |
+| `mesh/logicReads.ts` | `useLogicRecords`, `useLogicRecord`, `useLogicOwnerKind` (+ the `logicRecordOf` doc→record mapper) |
+| `mesh/clipReads.ts` | track clips: `useTrackClips`, `useTrackClip` (+ the `trackClipRecordOf` doc→record mapper) |
+| `mesh/ownedCounts.ts` | `useOwnedCounts` — clip / logic counts per element for the tree badges; reads both collections, so it sits beside `clipReads` / `logicReads` |
+| `mesh/compose.ts` | `useComposeLayer` / `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow`                                                                                                                                                   |
 | `mesh/nodes.ts`   | `useSceneNodes` / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow`                                                                                                                                                                                           |
-| `mesh/runtime.ts` | `useRuntimeOverrides`, `useVisibleOverrides(kind)` / `useSceneNodeVisibleOverrides` + `visibleOverrideNow(kind, id)` (graph-driven `visible`, see [runtime-overrides.md](runtime-overrides.md#visibility)), `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
+| `mesh/runtime.ts` | `useServerCapabilities`, `useRuntimeOverrides`, `useVisibleOverrides(kind)` / `useSceneNodeVisibleOverrides` + `visibleOverrideNow(kind, id)` (graph-driven `visible`, see [runtime-overrides.md](runtime-overrides.md#visibility)), `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
 
 `useMeshSelector(collection, selector, compute, opts?)`: a hook whose `compute`
 captures an argument passes it in `opts.deps`, which is part of the cache key.
@@ -979,7 +985,13 @@ see [Shares and mounts](#shares-and-mounts)).
 
 Granularity is why reads are per-document where they can be: `useMeshDoc(col,
 id)` re-renders when THAT document changes, a whole-collection hook on any
-change in it.
+change in it. (This rationale used to head the single `mesh/hooks.ts`, deleted
+when the read hooks were split per domain — hub split step 1, see
+[ARCHITECTURE.md](../ARCHITECTURE.md).)
+
+The read modules are named `<domain>Reads.ts` and sit next to the matching
+`<domain>Writes.ts`; there is no barrel, so callers import the domain module
+directly.
 
 **Primitives** — `mesh/docs.ts`, the imperative side: `collectionOf(rtype)`,
 `readDoc`, `setField` (one undo step), `previewField` (lossy `preview`
@@ -1090,8 +1102,9 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    for a changed parent, channel or document shape another peer relies on.
    `MESH_PROTOCOL` (`@fennsorenn/mesh`, `src/wire.ts`) is the mesh package's own
    version and is not bumped for an app type.
-8. **Read hooks** — a hook in `packages/frontend/src/mesh/hooks.ts`, or a module
-   of its own like `compose.ts` / `nodes.ts` / `runtime.ts`, built on
+8. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
+   (next to its `<domain>Writes.ts`; a new one for a new domain), or in
+   `compose.ts` / `nodes.ts` / `runtime.ts`, built on
    `@fennsorenn/mesh-react`. No `editorStore` slice: the replica is the store.
    If received `ephemeral` ops need smoothing for this rtype, that goes in
    `previewSmoother.ts`.
@@ -1167,7 +1180,7 @@ per-producer "send current state to each new client" handlers. Kinds:
 id; also a lipsync behavior's server-side PipeWire capture, see
 [lipsync.md](lipsync.md#capture-status)), `capabilities` (key `main`: what this
 server can do, published once at boot — currently `pipewireLipsync`; read with
-`useServerCapabilities` in `mesh/hooks.ts`), `obs_connection`,
+`useServerCapabilities` in `mesh/runtime.ts`), `obs_connection`,
 `overlive_account`, `output_window` (key `main`), `emotion` (an Emotion Detection
 behavior, keyed by behavior id: capture state, fit report, live strengths; released in
 v0.18.0, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
@@ -1178,7 +1191,7 @@ containment parent: it is visible wherever that document is, and
 `clearStatusOf(id)` — called from the persistence tap on every remove — drops it
 with the document. All of these no-op before the mesh is up. The frontend reads
 them straight from the replica: `useServerStatus` / `useServerStatuses` in
-`mesh/runtime.ts`, `useTrackingStatuses` in `mesh/hooks.ts`.
+`mesh/runtime.ts`, `useTrackingStatuses` in `mesh/behaviorReads.ts`.
 
 **One-shot sound cues are the counter-example.** They are events, so they stay on
 the unretained `control` channel (`sound_cue`). A project-wide cue hangs off its
@@ -1320,8 +1333,8 @@ Outside that plan:
   `meshBatch` / `meshRecordUndoStep`.
 - `packages/frontend/src/mesh/docs.ts` — imperative primitives over the tab's
   collections.
-- `packages/frontend/src/mesh/hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts` —
-  the per-type read hooks; the replica is the store.
+- `packages/frontend/src/mesh/*Reads.ts`, `ownedCounts.ts`, `compose.ts`,
+  `nodes.ts`, `runtime.ts` — the per-type read hooks; the replica is the store.
 - `packages/frontend/src/mesh/writes.ts`, `layerWrites.ts` and the other
   `*Writes.ts` — tab-authored writes.
 - `packages/frontend/src/hooks/useMeshField.ts` — binds one control to one field;

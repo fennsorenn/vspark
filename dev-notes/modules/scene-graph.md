@@ -233,7 +233,7 @@ Multi-select step 9 (`7faaa158`; model in
 `hooks/useComponentSelection.ts` (kinds `behavior`, `camera_effect`) is used by
 `BehaviorsSection` and `CameraEffectsSection`. **Decided** (user, 2026-12-19): one
 selection can span several nodes (e.g. disable breathing on all avatars at once); the
-effect side reads `mesh/hooks.useAllCameraEffects()`. Rows `vs-behavior-row` /
+effect side reads `useAllCameraEffects()` (`mesh/effectReads.ts`). Rows `vs-behavior-row` /
 `vs-effect-row`. Menu with several: **Copy N / Enable N / Disable N / Remove N** —
 Remove confirms only for several (a single remove never asked); removing closes the
 behavior / effect settings if they were open.
@@ -258,7 +258,7 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 
 In the row's flow, never in the bar (`.sg-flow`):
 
-- **Clip / logic icons** (`OwnedBadges` in `OwnedBadges.tsx`): on rows that are not the only selected one, a clapperboard and / or a workflow icon while the node (or layer) has track clips or logic graphs; the count is in the tooltip, a click opens where they are listed. The only selected row spells them out on a line of its own instead (`OwnedLinks`, "1 clip · no logic"). Counts come from one per-tree `useOwnedCounts` map (`mesh/hooks.ts`), not a subscription per row. Both trees.
+- **Clip / logic icons** (`OwnedBadges` in `OwnedBadges.tsx`): on rows that are not the only selected one, a clapperboard and / or a workflow icon while the node (or layer) has track clips or logic graphs; the count is in the tooltip, a click opens where they are listed. The only selected row spells them out on a line of its own instead (`OwnedLinks`, "1 clip · no logic"). Counts come from one per-tree `useOwnedCounts` map (`mesh/ownedCounts.ts`), not a subscription per row. Both trees.
 - **⚙ pill** (`vs-node-components-toggle`): shown only while the components section has something in it (N > 0) or is open; an empty section opens from the ⋯ menu's components entry (`vs-node-ctx-components`). *Change made in implementation, pending user confirmation (not a user decision):* plan decision 29 (accepted recommendation (b)) said an empty pill shows on hover or selection.
 - A camera's lit effect-preview button, only while the preview is on.
 

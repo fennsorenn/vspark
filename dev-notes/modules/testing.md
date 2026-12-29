@@ -147,7 +147,7 @@ test('my flow', async ({ page, request }) => {
 });
 ```
 
-The Playwright `webServer` block (in `e2e/playwright.config.ts`) boots a real backend + Vite frontend on ports `PW_BACKEND_PORT` / `PW_FRONTEND_PORT` (defaults 3031/5193) against a pid-stamped temp DB — override these env vars to run specs concurrently on different ports.
+The Playwright `webServer` block (in `e2e/playwright.config.ts`) boots a real backend + Vite frontend on ports `PW_BACKEND_PORT` / `PW_FRONTEND_PORT` (defaults 3001/5173, the dev stack's ports; outside CI Playwright reuses a server already listening there — `reuseExistingServer`) against a pid-stamped temp DB — override these env vars to run specs concurrently on different ports.
 
 ### Two-server suite (multiplayer)
 
@@ -209,6 +209,12 @@ the specs are grouped by app area in [e2e/areas.json](../../e2e/areas.json), and
   silently. With `--run` (the `e2e:affected` / `e2e:area` scripts pass it) it starts
   Playwright on the list; arguments after `--` go to Playwright. Pass
   `PW_FRONTEND_PORT` / `PW_BACKEND_PORT` as for any run.
+- **Busy default ports.** Before starting Playwright, `--run` refuses to start (exit
+  code 2, with a hint to set free ports) when 5173 or 3001 is in use and the matching
+  `PW_FRONTEND_PORT` / `PW_BACKEND_PORT` is not set, because Playwright would reuse
+  that server (a running dev stack) and seed its database (`defaultPortsBusy` in
+  `areas.mjs`; skipped under `CI`; commit `2c8210a5`). A plain
+  `pnpm --filter @vspark/e2e e2e` has no such check.
 - **`check`** fails when a spec in `e2e/tests/` is in no area, and warns about listed
   specs that don't exist. It is not wired into CI (no `.github` workflow calls it).
 
@@ -220,12 +226,16 @@ past its area's specs is caught only by a full run.
 
 ## Known e2e issues
 
-As of the `dev` merge `43a7666e` (2026-12-29):
+As of `dev` at `712452fc` (2026-12-29):
 
-- `e2e/tests/cov-logic-canvas.spec.ts:31` (the header rename step) fails consistently
-  on `dev`; under investigation.
 - `e2e/tests/cov-video-offair-frames.spec.ts:83` ("an off-air page draws at the set
   rate and recovers at once") is flaky.
+
+Fixed since `43a7666e`: `cov-logic-canvas.spec.ts:31` (the logic header rename step)
+failed consistently: the `SignalGraphCanvas` wrapper focused itself on every
+`mouseenter`, and opening the header rename (an input inside the wrapper) fires one, so
+the field lost focus and closed. The wrapper now takes focus only when focus is not
+already inside it and not in a text field (`bugfix/logic-header-rename`, `bc00462c`).
 
 ## UI control coverage signals
 
