@@ -17,70 +17,76 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 
 A project id that does not exist (a stale bookmark, a project deleted in another tab) also shows `NotFound` (`what="project"`): the Editor, viewer and media-input pages check `useProjectsLoaded()` ([projects.md](projects.md#frontend)) first, so a project that has not arrived yet in the replica is not mistaken for a missing one. Home creates a project and then navigates straight into its editor; the page itself is a scroll container.
 
-## State — `store/editorStore.ts`
+## State — `store/` (editor view stores)
 
-Zustand store for the editor session's **view and UI state**. Synced documents
-are not in it: since step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)
-the tab's mesh replica is the document store, read through the hooks in
-`src/mesh/` (the per-domain `*Reads.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written
-through `src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store).
-The slices that were removed are nodes, scenes, behaviors, camera effects,
-compose layers/scenes, track clips, logic, clip playback, schedules, animation
-clips, statuses, runtime overrides, data channels and project files
-(`assets` + `setAssets` / `addAsset` / `deleteAsset`, removed with
-`feature/assets-on-mesh`). View-only slices layered
-over the replica: `liveNodes` / `liveLayers` (gesture + preview tween overlay)
-and `projectedNodes` (placed remote objects, until W7). Key slices:
+The editor session's **view and UI state** lives in small Zustand stores, one per
+domain, in `src/store/`. Synced documents are not in them: since step 3 of
+[plans/mesh-store-surface.md](../plans/mesh-store-surface.md) the tab's mesh replica
+is the document store, read through the hooks in `src/mesh/` (the per-domain
+`*Reads.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written through
+`src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store). Document
+edits are not store actions; actions are plain Zustand setters.
 
-**Update state**
-- `updateAvailable: boolean`
-- `updateInfo: UpdateInfo | null` — version, release notes, download URL
-- `pendingReload: boolean` — set after an update is applied; triggers a page reload on the next WS reconnect
+**Decided** (user, 2026-12-29, hub-split step 4): separate stores, not slices of one
+store. The former single `store/editorStore.ts` (`useEditorStore`) is deleted; its
+slices moved into the stores below (branch `feature/split-editor-store`). Separate
+stores mean a component re-renders only for the store it reads.
 
-Actions: `setUpdateAvailable(info)`, `setPendingReload(value)`.
+| Store (`src/store/…`) | Holds |
+| --- | --- |
+| `projectStore.ts` (`useProjectStore`) | `projectId`, `projectName`, `activeSceneId`; `setProject`, `setActiveScene` |
+| `selectionStore.ts` (`useSelectionStore`) | `selectedNodeId`, `selections` (multi-select, see [below](#multi-selection--storelistselectionts)), `sceneSelected`, `selectedBehaviorId`, `selectedEffect`, `selectedComposeLayerId`, `selectedTrackClipId` and their setters |
+| `lookEditStore.ts` (`useLookEditStore`) | `lookEditing` (origin + trail) and `editLook` / `pushLookEdit` / `replaceLookEdit` / `lookEditBack` / `lookEditTo`; see [looks.md](looks.md#frontend) |
+| `layoutStore.ts` (`useLayoutStore`) | `leftTab`, `bottomTab`, `bottomTabFlash`, `focusNameNonce`, `bottomDockHeight`, `collapsedSections` |
+| `logicViewStore.ts` (`useLogicViewStore`) | `activeLogicId`, `activeLogicWritable`, `selectedSignalNodeId`, `logicCompact`, `placeSignalNodeRequest`, `selectedGraphWire` |
+| `actionsViewStore.ts` (`useActionsViewStore`) | `activeActionId`, `actionDrawerMode`, `actionGrouping` |
+| `windowsStore.ts` (`useWindowsStore`) | Settings window (`settingsOpen`, `settingsTab`, `openSettings`, `closeSettings`, `accountsFocus`, `openAccounts`), `learnedPreviewBehavior`, `connectionsModalOpen` |
+| `mediaStore.ts` (`useMediaStore`) | `editorAudioPreviewEnabled`, `outputAudio`, the media modal and capture (`mediaModalOpen`, `mediaCapture`, `mediaStopNonce`) |
+| `composeViewStore.ts` (`useComposeViewStore`) | `activeComposeSceneId`, `composeSnapEnabled`, `composeAttachEnabled` |
+| `viewportStore.ts` (`useViewportStore`) | `previewEffectsCamera`, `workLightEnabled` |
+| `rigStore.ts` (`useRigStore`) | per-avatar rig metadata (`vrmBonesByNode`, `skeletonByNode`, `vrmExpressionsByNode`, `vrmMorphTargetsByNode`, `vrmMaterialsByNode`), `hoveredBoneName` / `hoveredBoneNodeId`, `bodyMapNodeId`, `fbxDebugVisible` |
+| `overridesStore.ts` (`useOverridesStore`) | ephemeral `nodeTransformOverrides`, `composeLayerOverrides`, `suppressedOverrides` |
+| `liveViewStore.ts` (`useLiveViewStore`) | `liveNodes` / `liveLayers` (gesture + preview tween overlay over the replica) |
+| `projectedNodesStore.ts` (`useProjectedNodesStore`) | `projectedNodes` (placed remote objects, until W7) |
+| `catalogStore.ts` (`useCatalogStore`) | non-document lists loaded over REST: `behaviorKinds`, `signalKindMeta` (node catalog, loaded by `Editor.tsx`), `presets`, `overliveAccounts`, `obsConnections` |
+| `clipboardStore.ts` (`useClipboardStore`) | `clipboardPayload` (sync mirror of the OS clipboard for context-menu gating; see [clipboard.md](clipboard.md)) |
+| `updateStore.ts` (`useUpdateStore`) | `updateAvailable`, `updateInfo`, `pendingReload` (set after an update is applied; triggers a reload on the next WS reconnect) |
 
-**Scene state**
-- `projectId`, `projectName`, `activeSceneId`, `selectedNodeId`
-- scenes and nodes: replica (`useScenes` / `useSceneNodes` / `useSceneNode` in `mesh/nodes.ts`)
+Next to them:
 
-**Behavior state**
-- `selectedBehaviorId`
-- behaviors: replica (`useNodeBehaviors` / `useAllBehaviors` in `mesh/behaviorReads.ts`); receiver connected/tracking: `useTrackingStatuses` (`server_status` documents)
+- `uiActions.ts` — `dispatchUiAction(action)`, a plain function (not a store action)
+  that routes inbound `ui_action` messages across the stores; see
+  [mcp-assistant.md](mcp-assistant.md).
+- `editorTypes.ts` — the frontend model types formerly exported from the store
+  (`NodeProperties`, `StageObject`, `Behavior`, `SceneItem`, `ScheduledAnimation`,
+  `ClipPlayback`, …).
+- `prefs.ts` — the `localStorage` keys (`LS`) and guarded `lsGet` / set helpers for
+  the persisted view prefs (left / bottom tab, dock height, compose snap / attach,
+  work light, collapsed sections, logic view).
+- Stores that predate the split keep their own files: `assistantStore`,
+  `connectionsStore`, `toastStore`, `renameStore`, `loadErrorStore`; `dockTabs.ts`
+  and `listSelection.ts` are helpers, not stores.
 
-**Avatar animation** (synced clip playback; see [animation.md](animation.md))
-- schedules (`scheduled_animation`) and registered `animation_clip` rows: replica (`useNodeSchedule`, `useAnimationClips` in `mesh/animationReads.ts`)
-- Idle is content-addressed on the node itself: `node.properties.animation.idle = { clipId, speed }`
+**Cross-store calls** (as built): `uiActions` → many stores; `selectionStore` →
+`lookEditStore` (selecting something clears `editLook`); `logicViewStore` →
+`layoutStore` (`setActiveLogic` switches the left tab); `layoutStore` → `dockTabs`.
 
-**VRM skeleton**
-- `vrmBonesByNode: Record<nodeId, string[]>`
-- `vrmExpressionsByNode: Record<nodeId, string[]>`
-- `vrmMorphTargetsByNode: Record<nodeId, string[]>`
-- `vrmMaterialsByNode: Record<nodeId, string[]>` — VRM material (surface) names; written reactively after `vrmRegistry.set` so the Material section populates on first load (previously the materials list stayed empty until a reload — `MaterialSection` subscribes to this slice instead of reading the registry).
+**Tests and dev handles.** `test/helpers/stores.ts` `setEditorState({ field: … })`
+seeds or resets editor state by field name, routing each key to the store that holds
+it. In dev builds `globalThis.__projectStore` exposes `useProjectStore` (it replaced
+`__editorStore`).
 
-Default per-avatar expression weights are stored on the scene node itself, not in a dedicated slice: `node.properties.defaultExpressions` (`Record<expressionName, number>`, only non-zero weights kept). Mirrored on the store `NodeProperties` and the api-client `NodeProperties`; the shared field is `SceneNodeProperties.defaultExpressions`.
+Notes on what lives where:
 
-**Logic / signal graph**
-- `activeLogicId` (the active Logic; substrate canvas still `SignalGraphCanvas`), `selectedSignalNodeId` (the one node selected on the canvas, null for none or several; read by the node inspector in Properties)
-- `logicCompact` (Detailed / Compact cards, persisted in `localStorage` `vspark.logicView`) and `signalKindMeta` (the node catalog, loaded by `Editor.tsx`)
-- `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable} | null`) — the wire selected on the Logic canvas, written by `SignalGraphCanvas` (cleared on graph switch / unmount), read by `GraphWireProperties` in the properties panel; see [signal-graph.md](signal-graph.md)
-- `behaviorKinds`
-
-**Clipboard**
-- `clipboardPayload: ClipboardPayload | null` — sync mirror of the OS clipboard for context-menu gating; see [clipboard.md](clipboard.md).
-
-**Audio output**
-- `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md)
-
-**Project files** (`asset_file` documents; see [asset-management.md](asset-management.md#frontend--project-files-from-the-replica))
-- the open project's files: replica (`useAssets()`, `assetsNow()`, `assetNow(id)`, `useAssetUrl(id)` in `mesh/assets.ts`); no page loads them over REST
-
-**Camera effects**
-- `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/effectReads.ts`)
-- 16 effect kinds: ToneMapping, Bloom, Vignette, DOF, ChromaticAberration, SSAO, Outline, Noise, Scanline, Pixelation, ASCII, DotScreen, Glitch, SMAA, TiltShift, Water
-
-Actions are standard Zustand setters. Document edits are not store actions; they are mesh writes (`src/mesh/*Writes.ts`).
-
-**Multi-selection** — `selections`, see [below](#multi-selection--storelistselectionts).
+- Scenes and nodes: replica (`useScenes` / `useSceneNodes` / `useSceneNode` in `mesh/nodes.ts`).
+- Behaviors: replica (`useNodeBehaviors` / `useAllBehaviors` in `mesh/behaviorReads.ts`); receiver connected/tracking: `useTrackingStatuses` (`server_status` documents).
+- Avatar animation (see [animation.md](animation.md)): schedules (`scheduled_animation`) and registered `animation_clip` rows are replica reads (`useNodeSchedule`, `useAnimationClips` in `mesh/animationReads.ts`); Idle is content-addressed on the node itself: `node.properties.animation.idle = { clipId, speed }`.
+- `vrmMaterialsByNode` is written reactively after `vrmRegistry.set` so the Material section populates on first load (`MaterialSection` subscribes to it instead of reading the registry).
+- Default per-avatar expression weights are stored on the scene node: `node.properties.defaultExpressions` (`Record<expressionName, number>`, only non-zero weights kept), mirrored on `NodeProperties` in `editorTypes.ts` and in the api client; the shared field is `SceneNodeProperties.defaultExpressions`.
+- `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable} | null`) is written by `SignalGraphCanvas` (cleared on graph switch / unmount) and read by `GraphWireProperties`; see [signal-graph.md](signal-graph.md).
+- `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md).
+- Project files (`asset_file` documents): replica (`useAssets()`, `assetsNow()`, `assetNow(id)`, `useAssetUrl(id)` in `mesh/assets.ts`); see [asset-management.md](asset-management.md#frontend--project-files-from-the-replica).
+- Camera effects: replica (`useCameraEffects` in `mesh/effectReads.ts`); 16 effect kinds: ToneMapping, Bloom, Vignette, DOF, ChromaticAberration, SSAO, Outline, Noise, Scanline, Pixelation, ASCII, DotScreen, Glitch, SMAA, TiltShift, Water.
 
 ## Multi-selection — `store/listSelection.ts`
 
@@ -100,7 +106,7 @@ Steps 1–9 of [plans/multi-select.md](../plans/multi-select.md), all merged int
   layer selection if a layer is selected, else the scene node selection; all selected
   ids only when the primary is part of a multi-selection, else the primary alone; used
   by Preset Library Save / Copy and Editor Ctrl+C / Ctrl+D). Range selection works on the visual order the caller passes in.
-- **`editorStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
+- **`selectionStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
   actions `select(kind, id, mode, order)`, `setSelection`, `clearSelection`,
   `pruneSelection`. For `scene_node` and `compose_layer` the set's `primary` stays in step
   with the existing `selectedNodeId` / `selectedComposeLayerId`: the old setters
@@ -564,7 +570,7 @@ One modal window with tabs, mounted once in the editor (`vs-settings-window`; ta
 
 The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md). The **Video** tab (first tab) came with the off-air throttle; details in [video-output.md](video-output.md).
 
-Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'video' | 'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+Store (`windowsStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'video' | 'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
 
 Esc / backdrop / × close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted. While busy the × and the other tabs are disabled too (tooltip `settings.busy`), since leaving the Updates tab would also unmount the panel.
 
@@ -597,7 +603,7 @@ Keying, as built (implementation choices, not user decisions):
 - Per-item folds are keyed by id: scene graph sets per project (`sceneGraph.scenes|nodes|bones|components:<projectId>`), `material:<node>:<slot>`, `mapper:<behavior>:<mapper>`, `calibration:` / `rigBone:<behavior>:<bone>`, `compose.scene:<id>`, `connections.member:<peer>`, `plugin.setup:<provider>`, `colourSet.single:<element>`, `lookVars.group:<group>`, `trackingMix:<tab>:<group>`.
 - Content-dependent defaults (e.g. open when there is something to show) apply until the user toggles that fold.
 
-Not converted: SchemaForm `RecordsEditor` (keyed by array index, which is not stable). The two older persisted folds keep their own storage: `editorStore` `collapsedSections` (`vspark.collapsedSections`) and LooksLibrary (`vspark.looksDock.collapsed`).
+Not converted: SchemaForm `RecordsEditor` (keyed by array index, which is not stable). The two older persisted folds keep their own storage: `layoutStore` `collapsedSections` (`vspark.collapsedSections`) and LooksLibrary (`vspark.looksDock.collapsed`).
 
 *Extension point:* a new collapsible control uses `useFold` (or `useFoldMap` / `useFoldSet` for per-item lists) with a stable key instead of `useState`.
 

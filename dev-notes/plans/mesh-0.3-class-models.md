@@ -1,6 +1,8 @@
 # Plan: mesh 0.3.0, class models and generated autoloading
 
-> **Status:** in progress (built 2026-12-29; e2e pending, run by the user)
+> **Status:** implemented, merged into `dev` at `8e533b39` (2026-12-29). The
+> Playwright run (left to the user) is not recorded here; a live link with a v0.25.0
+> peer is not tested.
 
 > Branch: `feature/mesh-0.3-class-models` (from `dev`)
 > This plan is a starting point, not an airtight spec — ask before guessing.

@@ -53,11 +53,11 @@ the editor's buttons apply exactly what the nodes apply:
 ## Storage — `backend/src/variables/store.ts`
 
 One mesh document per variable, `{ id, projectId, scope, name, value }`, in exactly one
-of two collections (both declared in `packages/shared/src/models.ts`):
+of two collections (both declared in `packages/shared/src/models/variables.ts`):
 
 | rtype | channel | persisted | id |
 |---|---|---|---|
-| `variable` | `committed` | yes — `variables` table (migration 046) through the generic persistence tap (`BINDINGS` in `mesh/index.ts`, resource in `sync/resources.ts`) | `var:<projectId>:<enc(scope)>:<enc(name)>` |
+| `variable` | `committed` | yes — `variables` table (migration 046) through the generic persistence tap (`@stored` class in `variables/stored.ts`, resource in `sync/resources.ts`) | `var:<projectId>:<enc(scope)>:<enc(name)>` |
 | `runtime_variable` | `runtime` (retained, no ack) | no — gone on restart | `rvar:<projectId>:<enc(scope)>:<enc(name)>` |
 
 - Two collections because a mesh collection allows at most one retained channel, and
@@ -107,8 +107,8 @@ no-op unsubscribe.
   `onVariableChange`.
 - `variable` and `runtime_variable` are in `TAB_MODELS` (`packages/shared/src/models.ts`),
   so tabs open both collections.
-- `variable` binding (`mesh/index.ts`): `clients: TAB_AUTHORED`, with
-  `validate: guardVariable(data, 'var')` — the document's id must be the one its
+- `variable` stored class (`StoredVariable`, `variables/stored.ts`): `clients: TAB_AUTHORED`, with
+  `static check` = `guardVariable(data, 'var')` — the document's id must be the one its
   (project, scope, name) gives in that collection's scheme, and the project must
   exist; otherwise the write is rejected.
 - `runtime_variable` (`mesh/variables.ts`): the tab grant is read + create + update +

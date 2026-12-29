@@ -19,12 +19,12 @@ confirmed fixed 2026-12-14).
 type, and every writer goes through the mesh — chosen over a backend-published
 runtime projection of the table.
 
-- **Model** (`packages/shared/src/models.ts`): `asset_file`, parent = its
+- **Model** (`AssetFileModel` in `packages/shared/src/models/projects.ts`): `asset_file`, parent = its
   `project` document (removing the project removes its file documents); in
   `TAB_MODELS`. Document shape = the shared `AssetFile` type: `id`,
   `projectId`, `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
   `isDeduplicated`, `createdAt`, `metadata` (object or null).
-- **Binding** (`BINDINGS` in `packages/backend/src/mesh/index.ts`): table
+- **Stored class** (`StoredAssetFile`, `@stored` in `packages/backend/src/assets/stored.ts`): table
   `asset_files`, `clients: { read: true }` (tabs read; only the server writes),
   `persists` = the project row exists. Resource descriptor in
   `sync/resources.ts` (`assetRowToDoc` exported).
@@ -153,7 +153,7 @@ the server writes. Tests seed files with `seedEditor({ assets })`, which seeds
 
 ## Frontend — `AssetManager.tsx`
 
-Tabbed panel. Reads files with `useAssets()`; other state (`activeSceneId`, `selectedNodeId`, ...) from `useEditorStore` and the replica hooks.
+Tabbed panel. Reads files with `useAssets()`; other state (`activeSceneId`, `selectedNodeId`, ...) from the editor stores (`useProjectStore`, `useSelectionStore`, …) and the replica hooks.
 
 Upload `<input>`s (and the drop zone) accept **multiple** files: `handleUploadFiles(FileList | File[])` iterates and POSTs each, reporting any failures together. The same upload path backs OS image-file drag-and-drop onto the compose viewport (see [compose.md](compose.md)).
 

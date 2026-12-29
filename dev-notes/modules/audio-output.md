@@ -58,7 +58,7 @@ Registered in the four resolver configs plus `bundle.mjs` (see the
   the scenes of OBS sources reporting `obsActive`; else the picked scenes; else
   the scenes open in any viewer.
 
-## Mesh models — `packages/shared/src/models.ts`
+## Mesh models — `packages/shared/src/models/output.ts`
 
 All three are in `TAB_MODELS`.
 

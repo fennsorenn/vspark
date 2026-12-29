@@ -163,7 +163,7 @@ over a camera node's effects (`/api/scene-nodes/:id/effects`,
 `/api/camera-effects/:id`); `config` REPLACES on update.
 
 The effect catalog is a **single source of truth in shared**: it moved from the
-frontend store (`packages/frontend/src/store/editorStore.ts`) into the new
+frontend store (then `packages/frontend/src/store/editorStore.ts`) into the new
 `packages/shared/src/cameraEffects.ts` (exported via the
 `@vspark/shared/cameraEffects` subpath, added to `shared/package.json` exports,
 the frontend `tsconfig` paths, and the `vite.config` alias). The frontend now
@@ -528,8 +528,8 @@ client-rendered images reuse the same id-correlated round-trip:
 
 `hooks/useWsSync.ts` handles the inbound side: on **`session_hello`** it replies
 with **`ui_register`** carrying the open project id; on **`ui_action`** it calls
-`editorStore.dispatchUiAction(action)`. `dispatchUiAction` (`editorStore.ts`)
-switches on the action type:
+`dispatchUiAction(action)`. `dispatchUiAction` (`store/uiActions.ts`, a plain
+function that calls into the editor stores) switches on the action type:
 
 - `select_entity` — `selectNode` / `selectComposeLayer` / `setActiveScene` and
   `setLeftTab` to the matching tab; with more than one `ids`, `setSelection`.

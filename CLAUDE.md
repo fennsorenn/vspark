@@ -29,7 +29,7 @@ pnpm --filter @vspark/e2e e2e:area <name...>   # one or more areas (pnpm --filte
 pnpm --filter @vspark/e2e e2e:areas-check      # every spec must be in an area of e2e/areas.json
 
 # Coverage
-pnpm --filter @vspark/shared    test:coverage   # 98%+ (hard gate)
+pnpm --filter @vspark/shared    test:coverage   # gate 95/90/95/95 stmt/br/fn/ln (branches below 90% on dev, see testing.md)
 pnpm --filter @vspark/backend   test:coverage   # ~56% (hard gate)
 pnpm --filter @vspark/frontend  test:coverage   # ~11% (jsdom; R3F paths excluded)
 pnpm --filter @vspark/e2e       e2e:coverage    # Istanbul e2e code coverage
@@ -79,21 +79,21 @@ Key backend files:
 
 ### Frontend Data Flow
 
-1. `main.tsx` awaits `initMeshPeer()` ([mesh/peer.ts](packages/frontend/src/mesh/peer.ts)) before the first render: the tab's mesh peer subscribes to each document type over the `/mesh` WebSocket, and its replica is the document store. Projects, scenes and scene nodes are read from it through the typed hooks in `mesh/` (`useProjectDoc`, `useScenes`, `useSceneNodes`, …) and written through the `mesh/*Writes` modules; the Zustand store (`editorStore.ts`) holds editor state (open project and scene, selection, panels), not the documents. `Editor.tsx` also calls `startMeshProjection()` (projects a peer's placed objects from the replica) and `useSharedSubscriptions()` (keeps those objects subscribed to their owner); a few non-document lists (signal node kinds, behavior kinds, presets, Overlive accounts) still come over REST
+1. `main.tsx` awaits `initMeshPeer()` ([mesh/peer.ts](packages/frontend/src/mesh/peer.ts)) before the first render: the tab's mesh peer subscribes to each document type over the `/mesh` WebSocket, and its replica is the document store. Projects, scenes and scene nodes are read from it through the typed hooks in `mesh/` (`useProjectDoc`, `useScenes`, `useSceneNodes`, …) and written through the `mesh/*Writes` modules; editor view state (open project and scene, selection, panels, …) lives in small per-domain Zustand stores in `store/` (`projectStore`, `selectionStore`, `layoutStore`, …), not the documents. `Editor.tsx` also calls `startMeshProjection()` (projects a peer's placed objects from the replica) and `useSharedSubscriptions()` (keeps those objects subscribed to their owner); a few non-document lists (signal node kinds, behavior kinds, presets, Overlive accounts) still come over REST
 2. `useWsSync()` maintains the WebSocket connection and writes incoming `vmc_pose` / `vmc_blendshapes` (direct, or relayed for shared avatars as `mp_shared_stream`) into `vmcPoseStore.ts` — plain module-level maps keyed by scene node id, not React or Zustand state, so pose frames cause no re-renders
 3. `Viewport.tsx` renders a React Three Fiber canvas, loads the VRM, and in `useFrame` reads the latest pose from `vmcPoseStore` and applies it to the avatar's bones
 
 Key frontend files:
 
 - [packages/frontend/src/App.tsx](packages/frontend/src/App.tsx) — router (Home `/`, Editor `/editor/:projectId`, viewers, audio page, docs)
-- [packages/frontend/src/store/editorStore.ts](packages/frontend/src/store/editorStore.ts) — Zustand store (editor UI state: active project / scene, selection, projected nodes)
+- [packages/frontend/src/store/](packages/frontend/src/store/) — editor view stores, one per domain (`projectStore` active project / scene, `selectionStore`, `layoutStore`, `projectedNodesStore`, …); `uiActions.ts` (`dispatchUiAction`), `editorTypes.ts` (frontend model types)
 - [packages/frontend/src/components/editor/Viewport.tsx](packages/frontend/src/components/editor/Viewport.tsx) — Three.js canvas, VRM loader + per-frame pose application (`setNormalizedPose`)
 - [packages/frontend/src/hooks/useWsSync.ts](packages/frontend/src/hooks/useWsSync.ts) — WebSocket sync with auto-reconnect
 - [packages/frontend/src/vmcPoseStore.ts](packages/frontend/src/vmcPoseStore.ts) — live pose / blendshape frames per avatar node, written by `useWsSync`, polled per frame by `Viewport`
 
 ### Signal Graph
 
-Defined entirely in [packages/shared/src/signal.ts](packages/shared/src/signal.ts). Node classes are registered in the backend registry and serialized as `GraphDescriptor` objects. The 147 built-in node kinds live under [packages/backend/src/signal/nodes/](packages/backend/src/signal/nodes/).
+Defined in [packages/shared/src/signal.ts](packages/shared/src/signal.ts) (a barrel over `signal/`). Node classes are registered in the backend registry and serialized as `GraphDescriptor` objects. The 147 built-in node kinds live under [packages/backend/src/signal/nodes/](packages/backend/src/signal/nodes/).
 
 The VMC pipeline graph shape is hardcoded in [packages/backend/src/behaviors/vmc_receiver/graph.ts](packages/backend/src/behaviors/vmc_receiver/graph.ts) — it wires source → mapper → calibration → broadcast nodes. Other behaviors follow the same `behaviors/<kind>/graph.ts` + `manager.ts` pattern.
 
@@ -103,9 +103,10 @@ node-sqlite3-wasm (synchronous, WASM — no native addon). Migrations in [packag
 
 ### Shared Types
 
-- [packages/shared/src/types.ts](packages/shared/src/types.ts) — `SceneNode`, `Scene`, `Project`, `Component` (the ECS component union — transform/light/camera/etc.), `AnimationState`
+- [packages/shared/src/types.ts](packages/shared/src/types.ts) — barrel over `types/`; `types/scene.ts` has `StageObject` (the scene node), `Scene`, `Project`, `Component` (the ECS component union — transform/light/camera/etc.), `AnimationState`
 - [packages/shared/src/schema.ts](packages/shared/src/schema.ts) — Zod request validation schemas
-- [packages/shared/src/signal.ts](packages/shared/src/signal.ts) — `Quaternion`, `BoneRotations`, `VRM_BONE_NAMES`, `SignalNodeClass`, graph type system
+- [packages/shared/src/signal.ts](packages/shared/src/signal.ts) — barrel over `signal/`: `Quaternion`, `BoneRotations`, `VRM_BONE_NAMES`, `SignalNodeClass`, graph type system
+- [packages/shared/src/models.ts](packages/shared/src/models.ts) — mesh document types: `@model` classes in `models/<domain>.ts`, `MODELS` generated into `models.autoload.generated.ts` by `scripts/autoload.mjs` (backend `@stored` classes likewise); run `pnpm autoload` after adding a type, lint/test/build fail while the generated lists are stale (see [dev-notes/modules/mesh.md](dev-notes/modules/mesh.md))
 
 # Project Documentation
 

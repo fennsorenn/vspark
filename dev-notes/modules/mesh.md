@@ -280,7 +280,7 @@ list `scripts/autoload.mjs` generates from the annotations
 (`models.autoload.generated.ts`); `modelDecl(rtype)` gives a compiled
 declaration. Plan: [mesh-0.3-class-models.md](../plans/mesh-0.3-class-models.md).
 
-**Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
+**Where each model hangs** (classes in `packages/shared/src/models/`, `MODELS_VERSION` in `models.ts`
 6 since phase 6 put writer-tree patches (`spawn` and scoped `data_field`
 with `home`) under the writer's home; 5 when phase 5 added `mountOf` to
 `scene_node`; 4 when phase 4 dropped the `presence` flag; test
@@ -376,7 +376,7 @@ inside a mounted scene) stores no `mesh_tombstones` row, and a dropped
 document's stored tombstone is deleted. Backend test:
 `packages/backend/test/mesh.cacheRule.test.ts`.
 
-Inventory of vspark's runtime collections (`packages/shared/src/models.ts`;
+Inventory of vspark's runtime collections (`packages/shared/src/models/`;
 plugins add none: `packages/plugin-sdk` declares no collections or channels),
 as assessed for the 2026-12-22 rule (inferred, 2026-12-23), not a user decision.
 After a server restart the behaviour is the same for each row: the restarted
@@ -412,7 +412,7 @@ How it is built (_inferred_, the spec's choices, refinable):
 
 - **Parent.** A patch carries `home` = the writer's peer id, and its model's
   parent is `either(homeOf('home'), …)` with `home` checked first (`spawn` and
-  `data_field` in `models.ts`). Not the mount document (one share can be
+  `data_field` in `models/runtime.ts`). Not the mount document (one share can be
   mounted several times, and `spawn_clip` / `set_data` have no project
   context) and not the share document (its children resolve to the author's
   home).
@@ -955,7 +955,7 @@ token — see [Tab authentication](#tab-authentication).
 
 Done in step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md).
 The tab's replica _is_ the document store: there is no mirror. The store feeder
-(`sync/meshStoreFeeder.ts`) is deleted, and `editorStore` no longer holds the
+(`sync/meshStoreFeeder.ts`) is deleted, and the editor's view stores (`src/store/`, formerly one `editorStore`) do not hold the
 synced slices (nodes, scenes, behaviors, camera effects, compose layers/scenes,
 track clips, logic, clip playback, schedules, animation clips, statuses,
 runtime overrides, data channels). The editor no longer loads documents from
@@ -1026,7 +1026,7 @@ on `compose_layer`, `useBehaviorField(behaviorId, path, fallback, opts)` on
 one undo step per commit. `livePreview: false` (browser URL, feed
 template/CSS) keeps the edit local until blur.
 
-**View-only store slices** that remain in `editorStore`:
+**View-only stores** layered over the replica (`store/liveViewStore.ts`, `store/projectedNodesStore.ts`):
 
 - `liveLayers` / `liveNodes` — what a local gesture or a received preview's
   tween shows on top of the committed document. Written by
@@ -1094,7 +1094,8 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    document of every write, after the shared declaration's), `persists`
    (which gates SQLite only — a doc that fails it still fans out to every
    replica), `beforeSave`, `onSaved`, `onRemoving`, `onRemoved`. Then
-   `pnpm autoload` (also run by `pnpm dev`; lint, test and build fail while
+   `pnpm autoload` (also run by `pnpm dev`, but only when it starts: restart it
+   or run `pnpm autoload` after adding a type; lint, test and build fail while
    the generated list is stale). Parent, channels and clock fields come from
    the shared model.
 
@@ -1109,9 +1110,9 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    project (`inProject()`), else the home of the peer it belongs to
    (`homeOf(field)`) — see [Homes and the tree](#homes-and-the-tree). No
    declared type is left without one except `node_stream`.
-6. **`TAB_MODELS`** in the same file, if tabs should open and subscribe to the
+6. **`TAB_MODELS`** in `packages/shared/src/models.ts`, if tabs should open and subscribe to the
    type.
-7. **Bump `MODELS_VERSION`** in the same file. A peer on the previous version
+7. **Bump `MODELS_VERSION`** in `packages/shared/src/models.ts`. A peer on the previous version
    doesn't know the new type (it drops its ops unacked), so peers on different
    versions refuse to link instead — see
    [Compatibility check](#compatibility-check-version-message). The same goes
@@ -1121,7 +1122,7 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
 8. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
    (next to its `<domain>Writes.ts`; a new one for a new domain), or in
    `compose.ts` / `nodes.ts` / `runtime.ts`, built on
-   `@fennsorenn/mesh-react`. No `editorStore` slice: the replica is the store.
+   `@fennsorenn/mesh-react`. No editor-store field: the replica is the store.
    If received `ephemeral` ops need smoothing for this rtype, that goes in
    `previewSmoother.ts`.
 9. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`

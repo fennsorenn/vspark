@@ -33,6 +33,8 @@ pnpm --filter @vspark/e2e       e2e:areas            # list areas and spec count
 pnpm --filter @vspark/e2e       e2e:areas-check      # every spec is in an area (exit 1 if not)
 ```
 
+**Generated-list check.** Each package's `prelint`, `pretest` and `prebuild` (and the backend's `prebundle`) run `node scripts/autoload.mjs check`, which fails when `packages/shared/src/models.autoload.generated.ts` or `packages/backend/src/mesh/stored.autoload.generated.ts` no longer matches the `@model` / `@stored` annotations. Fix with `pnpm autoload` (root). `predev` regenerates the files, but only when `pnpm dev` starts: after adding, moving or removing a document type while dev is running, restart it or run `pnpm autoload`. See [mesh.md](mesh.md).
+
 ## Test layout
 
 | Package | Runner | Location | Count |
@@ -96,10 +98,11 @@ Each `beforeEach` call gets a completely isolated DB — no state leaks between 
 
 **Harness:** `renderWithProviders` from `packages/frontend/test/helpers/render.tsx` — wraps the component with `<MeshProvider>` (the test mesh peer), real i18n (EN) + a `MemoryRouter`.
 
-**Seeding state — the mesh replica is the store.** Documents (nodes, scenes, behaviors, camera effects, compose layers/scenes, clips, …) are no longer `editorStore` slices; components read them from the tab's mesh peer (see [mesh.md](mesh.md#the-replica-is-the-store)). `packages/frontend/test/helpers/mesh.ts` provides a local, network-free peer:
+**Seeding state — the mesh replica is the store.** Documents (nodes, scenes, behaviors, camera effects, compose layers/scenes, clips, …) are not in the editor stores (`src/store/`); components read them from the tab's mesh peer (see [mesh.md](mesh.md#the-replica-is-the-store)). `packages/frontend/test/helpers/mesh.ts` provides a local, network-free peer:
 
 - `testPeer()` / `testHandles()` — one fresh peer per test, opened with the shared models; `test/setup.ts` resets it after each test and mocks `src/mesh/peer` so `getMeshHandles()` / `meshBatch` use it.
-- `seedEditor(state)` — keys that are mesh documents (`nodes`, `scenes`, `behaviors`, `cameraEffects`, `composeLayers`, `composeScenes`) go into the test peer (hydrated, so not on the undo stack; project-scoped docs get the open project's id), everything else into zustand via `setState`.
+- `seedEditor(state)` — keys that are mesh documents (`nodes`, `scenes`, `behaviors`, `cameraEffects`, `composeLayers`, `composeScenes`) go into the test peer (hydrated, so not on the undo stack; project-scoped docs get the open project's id), everything else into the editor stores via `setEditorState` (`test/helpers/stores.ts`).
+- `setEditorState(state)` (`test/helpers/stores.ts`) — seeds or resets editor view state by field name; each key goes to the store that holds it (the editor state is split over separate stores, see [frontend.md](frontend.md#state--store-editor-view-stores)). Use it instead of a single store's `setState` when a test does not care which store a field lives in.
 - `seedClip(clip)` / `clipDoc(clip)` — a track clip in record form → its keyed-by-id document form, into the peer.
 - `docsOf(rtype)` — read back a collection's documents to assert a write.
 
@@ -196,7 +199,7 @@ the specs are grouped by app area in [e2e/areas.json](../../e2e/areas.json), and
   `actions`, `looks`, `clips`, `assets`, `media`, `shell`, `mesh` (`e2e:areas` prints
   them with counts). `core` lists files every spec depends on (root and package
   manifests, the lockfile, Vite config, `main.tsx`, `App.tsx`, `pages/Editor.tsx`,
-  `editorStore.ts`, the frontend mesh core, backend entry / mesh / db / projects,
+  the shared editor stores (`projectStore`, `selectionStore`, `layoutStore`, `catalogStore`, `clipboardStore`, `liveViewStore`, plus `editorTypes.ts`, `prefs.ts`, `listSelection.ts`), the frontend mesh core, backend entry / mesh / db / projects,
   `packages/shared/src/**`, `e2e/fixtures/**`, the Playwright config). `ignore` lists
   files that select nothing (`**/*.md`, `dev-notes/**`, unit tests under
   `packages/*/test/**`, `plugin-sdk`, `rendezvous`, `output-window`, the map and the
@@ -285,7 +288,7 @@ Thresholds are enforced only when collecting coverage (`test:coverage` / CI), no
 | `backend` | 50/38/48/50 stmt/br/fn/ln | 56.1%/42.4%/53.0%/56.5% |
 | `frontend` | 10/9/11/10 stmt/br/fn/ln | ~11.7%/~10.2%/~12.6%/~11.7% |
 
-**Known issue** (measured 2026-12-29 on `dev`): the `shared` coverage gate fails on branches, 87.39% against the 90% threshold (statements 95.53%, functions 96.18%, lines 96.84%, all above their gates). The "Achieved baseline" row above is older than that measurement.
+**Known issue** (measured 2026-12-29 on `dev`): the `shared` coverage gate fails on branches, 87.39% against the 90% threshold (statements 95.53%, functions 96.18%, lines 96.84%, all above their gates). The "Achieved baseline" row above is older than that measurement. After the mesh 0.3 class-model merge the caller reported branches at 87.6% (still failing; not re-measured for this note).
 
 Frontend thresholds are low because R3F/WebGL paths (`Viewport.tsx`, `Avatar.tsx`, etc.) are excluded from jsdom coverage and exercised by the e2e tier instead. Raise the ratchet as non-visual coverage grows.
 

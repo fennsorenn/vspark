@@ -32,7 +32,7 @@ Compose-layer roots followed the same pattern at the same time — see [compose.
 | file_path | TEXT | asset path (avatars, models) |
 | bone_attachment | TEXT | VRM bone name; child is parented to this bone on an ancestor avatar |
 | hidden | INTEGER | 0/1; added in migration 005 |
-| properties | TEXT | Migration 007 (implemented): JSON blob of per-node properties. First use: `blendTransitionTime` on VRM avatar nodes (default 0.5s). Plumbed through shared types/schema, scene-nodes routes, API client `mapNode`, editorStore `NodeRecord`. `PUT /scene-nodes/:nodeId` shallow-merges incoming `properties` into the stored blob (mirrors the scene `runtime_settings` pattern). |
+| properties | TEXT | Migration 007 (implemented): JSON blob of per-node properties. First use: `blendTransitionTime` on VRM avatar nodes (default 0.5s). Plumbed through shared types/schema, scene-nodes routes, API client `mapNode`, the frontend `NodeProperties` (`store/editorTypes.ts`). `PUT /scene-nodes/:nodeId` shallow-merges incoming `properties` into the stored blob (mirrors the scene `runtime_settings` pattern). |
 | components | TEXT | JSON blob of per-kind config (transform, light, camera, etc.) |
 | created_at, updated_at | TEXT | |
 
@@ -133,7 +133,7 @@ A figure with a dot per main humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's
 
 **All bones** (`BoneTree`). The whole skeleton as an indented list in rig order, each row with the rig's own name and, for a humanoid bone, its humanoid name (`vs-bone-all-row`). In pick mode it sits behind a collapsed "All bones (N)" toggle (`vs-bone-all-toggle`) under the map; a rig with no humanoid mapping gets the list only, already open. In drop mode it is shown only for a rig with no humanoid mapping (a drag can't open the toggle), and rows are drop targets. A non-humanoid bone whose name another bone of the rig shares can't be picked (greyed, with a tooltip), because `raw:<name>` could not tell them apart. The list needs the loaded rig (`skeletonByNode`, see [Bone list source](#bone-list-source-live-bones-then-asset-metadata)); from asset metadata alone there is no list.
 
-While a map is open, `editorStore.bodyMapNodeId` names its avatar and the viewport shows that avatar's skeleton helper (this replaced `boneListExpanded`, which the bones toggle set). Hovering a dot sets `setHoveredBone(bone, avatarId)`; the viewport's bone highlight now only lights that avatar (`hoveredBoneNodeId`; null still means every avatar). The map's ? is the `scene#attach-bone` HelpButton that used to sit next to the bones toggle.
+While a map is open, `rigStore.bodyMapNodeId` names its avatar and the viewport shows that avatar's skeleton helper (this replaced `boneListExpanded`, which the bones toggle set). Hovering a dot sets `setHoveredBone(bone, avatarId)`; the viewport's bone highlight now only lights that avatar (`hoveredBoneNodeId`; null still means every avatar). The map's ? is the `scene#attach-bone` HelpButton that used to sit next to the bones toggle.
 
 **Attached to** (`properties/AttachedToRow.tsx`, at the top of the Transform section for a node with `boneAttachment`): opens the parent's map in pick mode; picking re-attaches through `reattachToBone`, **Detach** through `detachFromBoneKeepPlace` (`boneReattach.ts`). Both keep the node's world placement (**Decided** by the user 2026-12-28, bone-workflow decision 11), re-expressing the drawn group's world transform under the bone's raw node, or at the scene's top level, the way Compose attach-on-drop does; when the node or the avatar isn't drawn only `parentId`/`boneAttachment` change. `boneReattach.ts` loads `Viewport.tsx` lazily so the Properties tree doesn't import the renderer.
 
@@ -275,7 +275,7 @@ In the row's flow, never in the bar (`.sg-flow`):
 ### Bone list source (live bones, then asset metadata)
 
 The body map (`useBoneLookup` in `BoneBodyMap.tsx`) takes an avatar/model's bones
-first from the loaded rig, `editorStore.skeletonByNode[nodeId]` (`SkeletonBone[]`: own
+first from the loaded rig, `rigStore.skeletonByNode[nodeId]` (`SkeletonBone[]`: own
 name, parent index, humanoid name; set by `Viewport.tsx` when an avatar or model loads,
 VRM or not, and cleared when no canvas has it loaded), then from the live
 `vrmBonesByNode` entry (VRM humanoid names), and otherwise from the **persistent asset metadata**

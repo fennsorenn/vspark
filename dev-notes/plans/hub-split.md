@@ -1,6 +1,9 @@
 # Plan: Split the hub files
 
-> **Status:** design-only
+> **Status:** in progress — steps 1, 2 and 4 implemented and merged into `dev`
+> (`e7682f95`, `4b4da539`, `4a9b1b74`); step 3 superseded by
+> [mesh-0.3-class-models.md](mesh-0.3-class-models.md) (merged at `8e533b39`); step 5
+> not started. Step 4 decision (user, 2026-12-29): separate stores, not slices.
 
 > Branch: one per step, `feature/split-<step>` (e.g. `feature/split-mesh-hooks`),
 > each from `dev`.

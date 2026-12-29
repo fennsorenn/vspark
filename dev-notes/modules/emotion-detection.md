@@ -24,7 +24,7 @@ emotion list changes.
 | Maths (pure) | `packages/shared/src/emotionDetection.ts`, subpath `@vspark/shared/emotionDetection` |
 | Nodes | `packages/backend/src/signal/nodes/emotion_{profile,detect,capture,apply}.ts` |
 | Behavior | `packages/backend/src/behaviors/emotion_detection/{graph,manager,source}.ts` |
-| Profile document | migration `051_emotion_profiles.sql`, `shared/src/models.ts`, `backend/src/mesh/index.ts` (`guardEmotionProfile`), `backend/src/sync/resources.ts` |
+| Profile document | migration `051_emotion_profiles.sql`, `shared/src/models/emotion.ts`, `backend/src/behaviors/emotion_detection/stored.ts` (`@stored`, `guardEmotionProfile`), `backend/src/sync/resources.ts` |
 | Status | `backend/src/mesh/status.ts` (kind `emotion`) |
 | Editor | `packages/frontend/src/components/editor/EmotionDetectionProps.tsx`, hosted by `EmotionDetectionHost` in `PropertiesPanel.tsx` |
 | Help | `#emotion-detection` in `help/content/{en,de}/behaviors.md`; locale keys `emotionDetection.*`, `help.emotionDetection` |
