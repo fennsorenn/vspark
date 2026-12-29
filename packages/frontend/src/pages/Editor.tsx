@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useLookEditStore } from '../store/lookEditStore';
 import { useMediaStore } from '../store/mediaStore';
 import { useComposeViewStore } from '../store/composeViewStore';
 import { useCatalogStore } from '../store/catalogStore';
@@ -106,8 +107,8 @@ export function Editor() {
     activeLogicId,
     leftTab,
     activeLogicWritable,
-    lookEditing,
   } = useEditorStore();
+  const { lookEditing } = useLookEditStore();
   const { selectComposeScene } = useComposeViewStore();
   const { setBehaviorKinds, setOverliveAccounts, setPresets } =
     useCatalogStore();

@@ -31,10 +31,10 @@ import { useLooks, useThemes } from '../../mesh/looks';
 import { useComposeAll } from '../../mesh/compose';
 import { newColourSetAssigned } from '../../mesh/lookActions';
 import {
-  useEditorStore,
+  useLookEditStore,
   type LookEntry,
   type LookOrigin,
-} from '../../store/editorStore';
+} from '../../store/lookEditStore';
 import { useKindLabel } from './LookPicker';
 import {
   colourChoiceOf,
@@ -91,8 +91,8 @@ export function useNewColourSetAction(): (opts: {
 }) => ChooserAction {
   const { t } = useTranslation('looks');
   const kindLabel = useKindLabel();
-  const editLook = useEditorStore((s) => s.editLook);
-  const push = useEditorStore((s) => s.pushLookEdit);
+  const editLook = useLookEditStore((s) => s.editLook);
+  const push = useLookEditStore((s) => s.pushLookEdit);
   return ({ themeId, assign, origin }) => ({
     key: '__new-set',
     label: t('colourSet.newSet'),

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Look, Theme } from '@vspark/shared/looks';
 import { renderWithProviders, userEvent, within } from './helpers/render';
 import { resetFoldsForTests } from '../src/lib/folds';
+import { useLookEditStore } from '../src/store/lookEditStore';
 
 const THEME: Theme = {
   id: 't1',
@@ -116,14 +117,13 @@ vi.mock('../src/mesh/lookActions', async (orig) => ({
   },
 }));
 
-const { useEditorStore } = await import('../src/store/editorStore');
 const { LookEditorPanel } =
   await import('../src/components/looks/LookEditorPanel');
 const { ColourSetSection } =
   await import('../src/components/looks/ColourSetSection');
 const { setLookField } = await import('../src/mesh/looks');
 
-const store = () => useEditorStore.getState();
+const store = () => useLookEditStore.getState();
 const look = (id: string) => ({ kind: 'look' as const, id });
 const theme = (id: string) => ({ kind: 'theme' as const, id });
 
@@ -133,7 +133,7 @@ beforeEach(() => {
   newSet.mockClear();
   confirm.mockClear();
   vi.mocked(setLookField).mockClear();
-  useEditorStore.setState({ lookEditing: null });
+  useLookEditStore.setState({ lookEditing: null });
 });
 
 describe('theme standard colours (U111)', () => {

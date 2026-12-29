@@ -13,7 +13,7 @@ import {
 } from '@vspark/shared/composites';
 import { widgetLookSite, type LookRef } from '@vspark/shared/looks';
 import { LookSection } from '../../looks/LookSection';
-import type { LookOrigin } from '../../../store/editorStore';
+import type { LookOrigin } from '../../../store/lookEditStore';
 import { useLooks } from '../../../mesh/looks';
 import { saveAsLook } from '../../../mesh/lookActions';
 import { pickedLook } from '../composeFrame';

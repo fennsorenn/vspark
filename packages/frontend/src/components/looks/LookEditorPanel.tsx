@@ -42,12 +42,13 @@ import {
   type VarValue,
   type VarDecls,
 } from '@vspark/shared/looks';
+import { useEditorStore } from '../../store/editorStore';
 import {
+  useLookEditStore,
   currentLookEntry,
-  useEditorStore,
   type LookEntry,
   type LookOrigin,
-} from '../../store/editorStore';
+} from '../../store/lookEditStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useHelpStore } from '../../help/helpStore';
 import { useChoose, useConfirm } from '../DialogProvider';
@@ -362,10 +363,10 @@ function useOriginName(origin: LookOrigin | null): string | null {
  *  hint and ×. */
 function TrailHeader() {
   const { t } = useTranslation('looks');
-  const editing = useEditorStore((s) => s.lookEditing);
-  const editLook = useEditorStore((s) => s.editLook);
-  const back = useEditorStore((s) => s.lookEditBack);
-  const goTo = useEditorStore((s) => s.lookEditTo);
+  const editing = useLookEditStore((s) => s.lookEditing);
+  const editLook = useLookEditStore((s) => s.editLook);
+  const back = useLookEditStore((s) => s.lookEditBack);
+  const goTo = useLookEditStore((s) => s.lookEditTo);
   const themes = useThemes();
   const looks = useLooks();
   const lookName = useLookName();
@@ -656,7 +657,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
   const themes = useThemes();
-  const editLook = useEditorStore((s) => s.editLook);
+  const editLook = useLookEditStore((s) => s.editLook);
   const removeChooser = useRemoveChooser();
   const chooseRelease = useReleaseChooser();
   const assets = useAssets();
@@ -1185,7 +1186,7 @@ function LookColoursEditor({ look }: { look: Look }) {
   const looks = useLooks();
   const themes = useThemes();
   const all = useComposeAll();
-  const origin = useEditorStore((s) => s.lookEditing?.origin ?? null);
+  const origin = useLookEditStore((s) => s.lookEditing?.origin ?? null);
   const inheritedItem = useInheritedItem();
   const newSet = useNewColourSetAction();
   // What Inherited gives now: the set of the group or scene around the
@@ -1259,8 +1260,8 @@ function LookEditor({ look }: { look: Look }) {
   const looks = useLooks();
   const layers = useComposeLayers();
   const all = useComposeAll();
-  const editLook = useEditorStore((s) => s.editLook);
-  const replaceLookEdit = useEditorStore((s) => s.replaceLookEdit);
+  const editLook = useLookEditStore((s) => s.editLook);
+  const replaceLookEdit = useLookEditStore((s) => s.replaceLookEdit);
   const lookName = useLookName();
   const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
@@ -1541,8 +1542,8 @@ function LookEditor({ look }: { look: Look }) {
  *  it is gone), under the trail header. */
 export function LookEditorPanel() {
   const { t } = useTranslation('looks');
-  const editing = useEditorStore((s) => s.lookEditing);
-  const editLook = useEditorStore((s) => s.editLook);
+  const editing = useLookEditStore((s) => s.lookEditing);
+  const editLook = useLookEditStore((s) => s.editLook);
   const themes = useThemes();
   const looks = useLooks();
   const lookName = useLookName();

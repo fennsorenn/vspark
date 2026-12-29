@@ -5,7 +5,8 @@ import { pushToast } from '../../store/toastStore';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore, type PresetSummary } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
@@ -126,7 +127,7 @@ export function PresetLibrary() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const themes = useThemes();
   const looks = useLooks();
-  const lookEditing = useEditorStore((s) => currentLookEntry(s.lookEditing));
+  const lookEditing = useLookEditStore((s) => currentLookEntry(s.lookEditing));
   // The theme open in the look editor: its section shows even when empty,
   // as a drop target (theme assets plan).
   const editedThemeId =

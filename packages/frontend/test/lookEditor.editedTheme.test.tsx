@@ -9,6 +9,7 @@ import type { Look, Theme } from '@vspark/shared/looks';
 import { act, renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 import type { Section } from '../src/mesh/themeAssets';
+import { useLookEditStore } from '../src/store/lookEditStore';
 
 const theme = (id: string, name: string, order: string): Theme => ({
   id,
@@ -98,7 +99,7 @@ const shown = (container: HTMLElement) =>
 beforeEach(() => {
   seedEditor({ projectId: 'proj-1', presets: [], bottomTab: 'images' });
   // A look of theme A, then theme B opened from it.
-  useEditorStore.setState({
+  useLookEditStore.setState({
     lookEditing: {
       origin: null,
       trail: [
@@ -116,7 +117,7 @@ describe.each([
   it("keeps the current trail entry's theme, then the look's after ←", () => {
     const { container } = renderWithProviders(render());
     expect(shown(container)).toEqual(['B']);
-    act(() => useEditorStore.getState().lookEditBack());
+    act(() => useLookEditStore.getState().lookEditBack());
     expect(shown(container)).toEqual(['A']);
   });
 });

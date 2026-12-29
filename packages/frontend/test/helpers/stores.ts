@@ -4,6 +4,7 @@
  */
 import type { StoreApi } from 'zustand';
 import { useEditorStore } from '../../src/store/editorStore';
+import { useLookEditStore } from '../../src/store/lookEditStore';
 import { useActionsViewStore } from '../../src/store/actionsViewStore';
 import { useWindowsStore } from '../../src/store/windowsStore';
 import { useMediaStore } from '../../src/store/mediaStore';
@@ -18,6 +19,7 @@ import { useClipboardStore } from '../../src/store/clipboardStore';
 import { useUpdateStore } from '../../src/store/updateStore';
 
 const STORES: StoreApi<object>[] = [
+  useLookEditStore,
   useActionsViewStore,
   useWindowsStore,
   useMediaStore,

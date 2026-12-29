@@ -7,7 +7,7 @@ import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
-import { useEditorStore } from '../../store/editorStore';
+import { useLookEditStore } from '../../store/lookEditStore';
 import { useLooks } from '../../mesh/looks';
 import { useKindLabel } from './LookPicker';
 import {
@@ -31,7 +31,7 @@ export function ThemeFromElementsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
   const kindLabel = useKindLabel();
-  const editLook = useEditorStore((s) => s.editLook);
+  const editLook = useLookEditStore((s) => s.editLook);
   // Scanned once when the dialog opens: what the user sees is what is made.
   const [elements] = useState(() => customizedElements(looks));
   const [picked, setPicked] = useState<Set<string>>(

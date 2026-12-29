@@ -18,7 +18,7 @@ import { useEffectiveLook } from './LookView';
 import { HelpButton } from '../../help/HelpButton';
 import { useFold } from '../../lib/folds';
 import { useConfirm } from '../DialogProvider';
-import { useEditorStore, type LookOrigin } from '../../store/editorStore';
+import { useLookEditStore, type LookOrigin } from '../../store/lookEditStore';
 
 const area: React.CSSProperties = {
   width: '100%',
@@ -115,7 +115,7 @@ export function LookSection({
   const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
   const confirm = useConfirm();
   const lookName = useLookName();
-  const editLook = useEditorStore((s) => s.editLook);
+  const editLook = useLookEditStore((s) => s.editLook);
   /** Switch to own code (Custom) and open it. Leaving a look asks first:
    *  the element stops following it. */
   const detach = async () => {

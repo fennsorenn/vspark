@@ -5,7 +5,8 @@ import { pushToast } from '../../store/toastStore';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
-import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { api } from '../../api/client';
@@ -119,7 +120,7 @@ export function AssetManager() {
   // look editor (its section shows even when empty, as a drop target).
   const themes = useThemes();
   const looks = useLooks();
-  const lookEditing = useEditorStore((s) => currentLookEntry(s.lookEditing));
+  const lookEditing = useLookEditStore((s) => currentLookEntry(s.lookEditing));
   const editedThemeId =
     lookEditing?.kind === 'theme'
       ? lookEditing.id

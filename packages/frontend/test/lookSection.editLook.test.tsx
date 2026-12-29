@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, userEvent } from './helpers/render';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { useLookEditStore } from '../src/store/lookEditStore';
 
 let effLook: Record<string, unknown> | null = null;
 vi.mock('../src/components/looks/LookView', () => ({
@@ -50,10 +51,8 @@ const renderSection = (none = false) =>
 describe('Edit look (LOOKS-1)', () => {
   beforeEach(() => {
     effLook = { id: 'outline', themeId: 't1', kind: 'text', name: 'Outline' };
-    useEditorStore.setState({
-      lookEditing: null,
-      selectedComposeLayerId: 'title1',
-    });
+    useEditorStore.setState({ selectedComposeLayerId: 'title1' });
+    useLookEditStore.setState({ lookEditing: null });
   });
 
   it('opens the look with the element as origin, keeping the selection', async () => {
@@ -61,7 +60,7 @@ describe('Edit look (LOOKS-1)', () => {
     const btn = container.querySelector('.vs-text-edit-look')!;
     expect(btn.textContent).toBe('Edit look');
     await userEvent.setup().click(btn);
-    expect(useEditorStore.getState().lookEditing).toEqual({
+    expect(useLookEditStore.getState().lookEditing).toEqual({
       origin: { kind: 'compose_layer', id: 'title1' },
       trail: [{ kind: 'look', id: 'outline' }],
     });

@@ -16,6 +16,7 @@ import {
 } from './helpers/render';
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useEscapeKey } from '../src/hooks/useEscapeKey';
+import { currentLookEntry, useLookEditStore } from '../src/store/lookEditStore';
 
 const THEME: Theme = {
   id: 't1',
@@ -110,12 +111,11 @@ vi.mock('../src/mesh/lookActions', async (orig) => ({
   duplicateLook: async () => LOOKS[0],
 }));
 
-const { useEditorStore, currentLookEntry } =
-  await import('../src/store/editorStore');
+const { useEditorStore } = await import('../src/store/editorStore');
 const { LookEditorPanel } =
   await import('../src/components/looks/LookEditorPanel');
 
-const store = () => useEditorStore.getState();
+const store = () => useLookEditStore.getState();
 const look = (id: string) => ({ kind: 'look' as const, id });
 const theme = (id: string) => ({ kind: 'theme' as const, id });
 
@@ -124,10 +124,10 @@ beforeEach(() => {
   localStorage.clear();
   resetFoldsForTests();
   useEditorStore.setState({
-    lookEditing: null,
     selectedComposeLayerId: 'title1',
     selectedNodeId: null,
   });
+  useLookEditStore.setState({ lookEditing: null });
 });
 
 describe('look editor trail in the store', () => {
@@ -203,7 +203,7 @@ describe('trail header', () => {
       .setup()
       .click(container.querySelector('.vs-look-trail-origin')!);
     expect(store().lookEditing).toBeNull();
-    expect(store().selectedComposeLayerId).toBe('title1');
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('title1');
   });
 
   it('the element crumb of a removed element closes without selecting', async () => {
@@ -213,7 +213,7 @@ describe('trail header', () => {
     expect(crumb.textContent).toBe('(removed)');
     await userEvent.setup().click(crumb);
     expect(store().lookEditing).toBeNull();
-    expect(store().selectedComposeLayerId).toBe('title1');
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('title1');
   });
 
   it('← steps back, and closes from the first entry; × closes', async () => {
