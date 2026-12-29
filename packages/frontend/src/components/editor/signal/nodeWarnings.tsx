@@ -10,7 +10,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
-import { useTrackClip } from '../../../mesh/hooks';
+import { useTrackClip } from '../../../mesh/clipReads';
 import type { SignalNodeData } from './SignalNodeCard';
 
 export interface NodeWarning {

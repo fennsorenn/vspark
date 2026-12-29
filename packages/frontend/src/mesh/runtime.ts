@@ -300,3 +300,17 @@ export function withLiveStatus<
     ...(doc.message !== undefined ? { statusMessage: doc.message } : {}),
   };
 }
+
+/** What the server can do (`server_status` doc `capabilities:main`, published
+ *  at boot). Undefined until it arrives. */
+export interface ServerCapabilities {
+  /** The lipsync behavior can capture a PipeWire source server-side. */
+  pipewireLipsync?: boolean;
+}
+
+export function useServerCapabilities(): ServerCapabilities | undefined {
+  return useMeshDoc(
+    useCollection<{ id: string } & ServerCapabilities>('server_status'),
+    'capabilities:main'
+  );
+}

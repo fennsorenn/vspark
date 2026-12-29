@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { ActionPreview, PreviewToken } from '@vspark/shared/actions';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
-import { useTrackClips } from '../../../mesh/hooks';
+import { useTrackClips } from '../../../mesh/clipReads';
 import {
   commitActionPatch,
   statusOf,

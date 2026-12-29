@@ -9,7 +9,7 @@
  */
 import { Clapperboard, Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { OwnedCounts } from '../../mesh/hooks';
+import type { OwnedCounts } from '../../mesh/ownedCounts';
 
 export type OwnedSection = 'clips' | 'logic';
 

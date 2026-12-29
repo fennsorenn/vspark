@@ -16,7 +16,7 @@ import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
 import { useEditorStore } from '../store/editorStore';
-import { useLogicRecords } from '../mesh/hooks';
+import { useLogicRecords } from '../mesh/logicReads';
 import { commitLogicDelete, commitLogicPatch } from '../mesh/logicWrites';
 import { meshBatch } from '../mesh/peer';
 import { useConfirm } from '../components/DialogProvider';

@@ -22,7 +22,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
-import { useSceneNode } from '../../mesh/hooks';
+import { useSceneNode } from '../../mesh/nodes';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';

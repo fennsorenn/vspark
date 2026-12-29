@@ -8,11 +8,8 @@ import type {
   TrackClipTargetKind,
 } from '../api/client';
 import { defaultBezierHandles } from '../components/editor/TrackClipTimeline';
-import {
-  trackClipRecordOf,
-  useClipPlaybacks,
-  useTrackClip,
-} from '../mesh/hooks';
+import { trackClipRecordOf, useTrackClip } from '../mesh/clipReads';
+import { useClipPlaybacks } from '../mesh/playbackReads';
 import { collectionOf } from '../mesh/docs';
 
 const KF_TIME_EPSILON = 1e-3;

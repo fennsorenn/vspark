@@ -63,7 +63,7 @@ import {
 } from '../components/editor/dnd';
 import { useComposeScenes } from '../mesh/compose';
 import { useScenes } from '../mesh/nodes';
-import { useLogicOwnerKind } from '../mesh/hooks';
+import { useLogicOwnerKind } from '../mesh/logicReads';
 
 export function Editor() {
   useWsSync();

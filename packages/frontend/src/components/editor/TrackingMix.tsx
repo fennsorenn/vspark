@@ -44,7 +44,7 @@ import type { MixFaceGroup, MixOutputs } from '@vspark/shared/trackingMix';
 import type { RawLogic } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { useNodeBehaviors } from '../../mesh/hooks';
+import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { previewNodePath } from '../../mesh/writes';
 import { commitNodePath } from '../../mesh/multiEdit';
 import { useEditorStore } from '../../store/editorStore';

@@ -1332,14 +1332,13 @@ import {
 } from '../../hooks/useComponentSelection';
 import {
   useAllBehaviors,
-  useAllCameraEffects,
-  useCameraEffects,
-  useLogicRecords,
   useNodeBehaviors,
-  useOwnedCounts,
-  useTrackClips,
   useTrackingStatuses,
-} from '../../mesh/hooks';
+} from '../../mesh/behaviorReads';
+import { useAllCameraEffects, useCameraEffects } from '../../mesh/effectReads';
+import { useLogicRecords } from '../../mesh/logicReads';
+import { useOwnedCounts } from '../../mesh/ownedCounts';
+import { useTrackClips } from '../../mesh/clipReads';
 import { OwnedBadges, OwnedLinks } from './OwnedBadges';
 import { LockIcon } from './LockIcon';
 import {

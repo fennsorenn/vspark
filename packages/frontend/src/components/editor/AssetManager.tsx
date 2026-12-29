@@ -67,7 +67,8 @@ import {
   ZipError,
 } from '../../lib/live2dBundle';
 import type { Relocation, AmbiguousRelocation } from '../../lib/live2dBundle';
-import { useCameraEffects, useNodeBehaviors } from '../../mesh/hooks';
+import { useCameraEffects } from '../../mesh/effectReads';
+import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useAssets } from '../../mesh/assets';

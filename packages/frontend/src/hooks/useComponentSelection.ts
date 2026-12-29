@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
 import { useEditorStore, type Behavior } from '../store/editorStore';
 import type { CameraEffectRecord } from '../store/editorStore';
-import { useAllBehaviors, useAllCameraEffects } from '../mesh/hooks';
+import { useAllBehaviors } from '../mesh/behaviorReads';
+import { useAllCameraEffects } from '../mesh/effectReads';
 import {
   commitBehaviorCreate,
   commitBehaviorDelete,

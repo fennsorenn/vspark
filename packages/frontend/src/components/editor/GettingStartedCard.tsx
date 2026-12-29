@@ -20,7 +20,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore, type BottomDockTab } from '../../store/editorStore';
 import { useSceneNodes } from '../../mesh/nodes';
-import { useAllBehaviors } from '../../mesh/hooks';
+import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useProjectDoc } from '../../mesh/projects';
 import { useHelpStore } from '../../help/helpStore';
 import { HelpButton } from '../../help/HelpButton';

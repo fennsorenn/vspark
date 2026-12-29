@@ -43,11 +43,8 @@ import type {
   TrackClipMode,
   TrackClipEasing,
 } from '../../api/client';
-import {
-  useClipPlayback,
-  useClipPlaybacks,
-  useTrackClip,
-} from '../../mesh/hooks';
+import { useClipPlayback, useClipPlaybacks } from '../../mesh/playbackReads';
+import { useTrackClip } from '../../mesh/clipReads';
 import { useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
 

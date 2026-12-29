@@ -106,12 +106,10 @@ import { GazeSection } from './EyeRangeSettings';
 import { CAMERA_EFFECT_ICON, CAMERA_EFFECT_FALLBACK } from '../icons';
 import { Check, Clapperboard } from 'lucide-react';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
-import {
-  useCameraEffects,
-  useLogicRecord,
-  useServerCapabilities,
-  useTrackingStatuses,
-} from '../../mesh/hooks';
+import { useCameraEffects } from '../../mesh/effectReads';
+import { useLogicRecord } from '../../mesh/logicReads';
+import { useServerCapabilities } from '../../mesh/runtime';
+import { useTrackingStatuses } from '../../mesh/behaviorReads';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import { useSceneNode, useSceneNodes, useScenes } from '../../mesh/nodes';
 import {

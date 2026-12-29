@@ -17,7 +17,7 @@ import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import type { NodePortMeta } from '@vspark/shared/signal';
 import type { LogicOwnerKind } from '@vspark/shared/types';
 import { useEditorStore, type Behavior } from '../../../store/editorStore';
-import { useLogicRecord } from '../../../mesh/hooks';
+import { useLogicRecord } from '../../../mesh/logicReads';
 import { commitNodeSetting } from '../../../mesh/logicWrites';
 import { meshBatch } from '../../../mesh/peer';
 import { HelpButton } from '../../../help/HelpButton';

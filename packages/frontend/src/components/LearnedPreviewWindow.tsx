@@ -5,7 +5,7 @@ import { CameraCapture } from '../media/CameraCapture';
 import { editorWsRef } from '../hooks/useWsSync';
 import { useEditorStore } from '../store/editorStore';
 import { FloatingWindow } from './FloatingWindow';
-import { useAllBehaviors, useTrackingStatuses } from '../mesh/hooks';
+import { useAllBehaviors, useTrackingStatuses } from '../mesh/behaviorReads';
 import {
   onLearnedPreview,
   type LearnedPreviewFrame,
