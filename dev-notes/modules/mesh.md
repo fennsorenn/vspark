@@ -270,10 +270,15 @@ the mesh doc,
 Neither the backend nor the tab passes a `displayName`, so homes have no display
 name yet (open question in the plan).
 
-**Declaring parents in vspark.** Shared code doesn't import the mesh, so
-`packages/shared/src/models.ts` spells the rtype out (`const HOME = 'home'`)
-with the helpers `homeOf(field)`, `inProject(field = 'projectId')` and
-`either(...)`.
+**Declaring parents in vspark.** Each type is a `@model` class (mesh 0.3) in
+`packages/shared/src/models/<domain>.ts`. A parent that is "the id in this field,
+if non-empty" is a `@parent(rtype) @field(kind)` field; one that depends on the
+document, or that accepts an empty string, is a static `parent(doc)` built from
+the helpers in `models/parents.ts` (`homeOf(field)`, `inProject(field =
+'projectId')`, `either(...)`, `stringRef`, `scopedTo`). `MODELS` is the class
+list `scripts/autoload.mjs` generates from the annotations
+(`models.autoload.generated.ts`); `modelDecl(rtype)` gives a compiled
+declaration. Plan: [mesh-0.3-class-models.md](../plans/mesh-0.3-class-models.md).
 
 **Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
 6 since phase 6 put writer-tree patches (`spawn` and scoped `data_field`
@@ -863,7 +868,10 @@ measured yet. Test: `packages/backend/test/mesh.projectTree.test.ts`.
 
 Location: `packages/backend/src/mesh/index.ts` (`initBackendMesh`).
 
-**Collection definitions (BINDINGS)**, among them:
+**Stored types** (`@stored` classes, `mesh/stored.ts`; each a backend subclass of
+its shared model in its domain folder, e.g. `scene/stored.ts`,
+`audio_output/stored.ts`; listed in `mesh/stored.autoload.generated.ts` by
+`pnpm autoload`), among them:
 
 - `scene_node` (parent: owning scene)
 - `behavior` (parent: owning node)
@@ -886,8 +894,10 @@ phase 4 only documents of this server's own home get a row there.
 
 **Shares and mounts (phase 5).** The built-in `share` type is persisted
 like any other binding: table `mesh_shares` (migration 076; `holder` is not
-stored, it is this server's peer id), hydrated before `scene_node` so mounts
-find their share, and readable by tabs. Mounted caches persist (**Decided**,
+stored, it is this server's peer id; `StoredShare` in `mesh/shares.ts`), and
+readable by tabs. Hydration order doesn't matter: a mount counts for its share
+whether or not the share is held yet, and the share reconciles when it
+arrives (verified 2026-12-29, mesh 0.3 `noteMount` / `shareHeld`). Mounted caches persist (**Decided**,
 user, 2026-12-23): the domain tables hold only documents of this server's
 home, and the tap writes a cached document (one whose tree ends at a share
 document, `cacheShareOf`) to the generic `mesh_cache` table with its root and
@@ -1075,20 +1085,26 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    row ⇄ DTO mapping lives (snake_case ⇄ camelCase). Persistence, hydration and
    tombstone rehydration are all driven from it; `bindCollection` returns early
    without one, leaving a replicate-only collection.
-4. **Binding** — a row in `BINDINGS` in `packages/backend/src/mesh/index.ts`:
-   `rtype`, `table`, `clients` (the tab rights — `TAB_AUTHORED`,
-   `TAB_READ_DELETE`, or narrower; required by the type, and without a read
-   right the tab's subscription is denied), optional `validate` (checks that
-   need this server's data; it sees the composed document of every write), and
-   `persists` (which gates SQLite only — a doc that fails it still fans out to
-   every replica). Parent, channels and clock fields come from the shared
-   declaration (step 5).
+4. **Stored class** — in the domain's `packages/backend/src/<domain>/stored.ts`,
+   a subclass of the shared model class (step 5) decorated with
+   `@stored({ table, clients, withPrev? })` (`mesh/stored.ts`): `clients` is
+   the tab rights — `TAB_AUTHORED`, `TAB_READ_DELETE`, or narrower; required,
+   and without a read right the tab's subscription is denied. Optional
+   statics: `check` (checks that need this server's data; it sees the composed
+   document of every write, after the shared declaration's), `persists`
+   (which gates SQLite only — a doc that fails it still fans out to every
+   replica), `beforeSave`, `onSaved`, `onRemoving`, `onRemoved`. Then
+   `pnpm autoload` (also run by `pnpm dev`; lint, test and build fail while
+   the generated list is stale). Parent, channels and clock fields come from
+   the shared model.
 
 ### Frontend
 
-5. **Declaration** in `@vspark/shared/models` (`packages/shared/src/models.ts`):
-   `parent`, `channels` if not the default pair, `clockFields`. Backend and
-   frontend both read it, so the two containment indexes can't diverge.
+5. **Model class** — an exported `@model(rtype, { channels })` class in
+   `packages/shared/src/models/<domain>.ts` with its parent (`@parent` field or
+   static `parent`), `@clockField()` fields, a static `mountOf` if it is a
+   mount, then `pnpm autoload`. Backend and frontend both read it, so the two
+   containment indexes can't diverge.
    Declare a `parent` for every type: the entity it describes, else its
    project (`inProject()`), else the home of the peer it belongs to
    (`homeOf(field)`) — see [Homes and the tree](#homes-and-the-tree). No
@@ -1127,7 +1143,7 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
   by id alone, so a doc must not reuse its parent's id — carry the parent as a
   field instead. `clip_playback` has its own uuid plus a `clipId`, precisely
   for this.
-- **Only the declaration in `packages/shared/src/models.ts` changes in
+- **Only the model class (`packages/shared/src/models/`) changes in
   shared.** `SyncEnvelope.rtype` is a free-form string; there is no rtype union
   or zod schema to extend. Nor is `backend/src/sync/containmentIndex.ts` a
   registration point — that index serves the legacy object-share code, and
@@ -1301,13 +1317,19 @@ Outside that plan:
 - `@fennsorenn/mesh`, `@fennsorenn/mesh-react`, `@fennsorenn/mesh-transports` —
   external; source and design doc in github.com/fennsorenn/mesh (see the mesh
   doc's Key files).
-- `packages/shared/src/models.ts` — vspark's model declarations (`MODELS`,
-  `TAB_MODELS`, `MODELS_VERSION`, `SCENE_TREE_TYPES`, `remoteRefOf`, parent
-  helpers).
+- `packages/shared/src/models.ts` — vspark's model entry point (`MODELS`,
+  `modelDecl`, `TAB_MODELS`, `MODELS_VERSION`, `SCENE_TREE_TYPES`,
+  `remoteRefOf`, the model classes by name); the classes are in
+  `packages/shared/src/models/`, listed in `models.autoload.generated.ts`.
+- `scripts/autoload.mjs` — writes / checks the generated class lists from the
+  `@model` and `@stored` annotations.
 - `packages/shared/src/sync.ts` — legacy envelope bus plus a copy of mesh model
   types (open question above); `containment.ts`, `fracIndex.ts`.
-- `packages/backend/src/mesh/index.ts` — backend bindings, hydration,
+- `packages/backend/src/mesh/index.ts` — binding the stored types, hydration,
   persistence, tab grants, `commitSet`.
+- `packages/backend/src/mesh/stored.ts` — `@stored`, `TAB_AUTHORED` /
+  `TAB_READ_DELETE`, the helpers stored classes share (`rowExists`,
+  `homeHere`, `getMeshCollection`).
 - `packages/backend/src/mesh/docGuards.ts` — the checks the backend makes on tab
   writes it decides (`ctx.decides`), reading the mesh store (`ctx.store`).
 - `packages/backend/src/mesh/collab.ts`, `shares.ts`, `mounts.ts` — collab-scene

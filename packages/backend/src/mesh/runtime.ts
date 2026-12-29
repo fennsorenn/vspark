@@ -46,7 +46,7 @@
  */
 import type { Collection, MeshBlobs, MeshPeer } from '@fennsorenn/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
-import { MODELS } from '@vspark/shared/models';
+import { modelDecl } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';
 import { soundCueId } from '@vspark/shared';
 
@@ -96,7 +96,7 @@ export function parseOverrideKey(key: string): {
 /** Containment: an override hangs off the entity it overrides, so a grant
  *  rooted at a scene whose types list `runtime_override` (SCENE_TREE_TYPES)
  *  covers every override inside it. Declared in `@vspark/shared/models`. */
-export const overrideParent = MODELS.runtime_override.parent;
+export const overrideParent = modelDecl('runtime_override').parent!;
 
 // --- data channels -----------------------------------------------------------
 
@@ -160,7 +160,7 @@ export function parseDataFieldKey(
  *  and hangs off the writing server's home (its `home` field); so does a
  *  writer-tree patch (a field scoped to another home's entity). Both reach
  *  our tabs through the grant rooted at that home. Declared in `@vspark/shared/models`. */
-export const dataFieldParent = MODELS.data_field.parent;
+export const dataFieldParent = modelDecl('data_field').parent!;
 
 // --- sound cues ----------------------------------------------------------------
 

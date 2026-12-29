@@ -6,7 +6,7 @@
  * kept — while cycleMs, a length, arrives unchanged.
  */
 import { describe, expect, it } from 'vitest';
-import { MODELS as VSPARK_MODELS } from '@vspark/shared/models';
+import { modelDecl } from '@vspark/shared/models';
 import {
   createLoopbackPair,
   createMeshPeer,
@@ -29,7 +29,7 @@ interface Entry {
 }
 
 const MODELS: Record<string, ModelDecl<any>> = {
-  scheduled_animation: VSPARK_MODELS.scheduled_animation as ModelDecl<any>,
+  scheduled_animation: modelDecl('scheduled_animation'),
 };
 
 const RUCD = { read: true, update: true, create: true, delete: true };
@@ -71,7 +71,7 @@ async function pair(skewB: number) {
 
 describe('scheduled_animation clock fields', () => {
   it('declares startEpoch and cycleStart, not cycleMs', () => {
-    expect(VSPARK_MODELS.scheduled_animation.clockFields).toEqual([
+    expect(modelDecl('scheduled_animation').clockFields).toEqual([
       'startEpoch',
       'cycleStart',
     ]);

@@ -4,9 +4,11 @@
  * the parent the placement table gives it.
  */
 import { describe, expect, it } from 'vitest';
+import { modelOf } from '@fennsorenn/mesh';
 import {
   MODELS,
   MODELS_VERSION,
+  modelDecl,
   remoteRefOf,
   type ModelName,
 } from '../src/models.js';
@@ -172,8 +174,10 @@ const CASES: Record<
   ],
 };
 
+const NAMES = MODELS.map((c) => modelOf(c).rtype as ModelName);
+
 const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
-  const model = MODELS[name] as {
+  const model = modelDecl(name) as {
     parent?: (d: Record<string, unknown>) => Ref;
   };
   return model.parent ? model.parent(doc) : null;
@@ -186,9 +190,7 @@ describe('document parents (models.ts)', () => {
 
   it('covers every type but node_stream', () => {
     expect(Object.keys(CASES).sort()).toEqual(
-      Object.keys(MODELS)
-        .filter((k) => k !== 'node_stream')
-        .sort()
+      NAMES.filter((k) => k !== 'node_stream').sort()
     );
   });
 
@@ -201,8 +203,8 @@ describe('document parents (models.ts)', () => {
     });
 
   it('every type but node_stream declares a parent', () => {
-    for (const name of Object.keys(MODELS) as ModelName[])
-      expect('parent' in MODELS[name], name).toBe(name !== 'node_stream');
+    for (const name of NAMES)
+      expect('parent' in modelDecl(name), name).toBe(name !== 'node_stream');
   });
 
   it('a stream frame has no parent: it is keyed by its subject node', () => {
@@ -225,7 +227,7 @@ describe('document parents (models.ts)', () => {
   });
 
   it('a scene node with a remoteRef mounts the remote node it names', () => {
-    const mountOf = MODELS.scene_node.mountOf;
+    const mountOf = modelDecl('scene_node').mountOf!;
     const mount = {
       id: 'm',
       kind: 'scene',

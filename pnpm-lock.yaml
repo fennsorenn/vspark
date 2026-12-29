@@ -36,11 +36,11 @@ importers:
         specifier: ^8.5.0
         version: 8.5.0(zod@4.4.3)
       '@fennsorenn/mesh':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       '@fennsorenn/mesh-transports':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.29.0
         version: 1.29.0(zod@4.4.3)
@@ -145,14 +145,14 @@ importers:
   packages/frontend:
     dependencies:
       '@fennsorenn/mesh':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       '@fennsorenn/mesh-react':
-        specifier: ^0.2.0
-        version: 0.2.0(react@18.3.1)
+        specifier: ^0.3.0
+        version: 0.3.0(react@18.3.1)
       '@fennsorenn/mesh-transports':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       '@mediapipe/tasks-vision':
         specifier: ^0.10.35
         version: 0.10.35
@@ -315,8 +315,8 @@ importers:
         specifier: ^8.5.0
         version: 8.5.0(zod@4.4.3)
       '@fennsorenn/mesh':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -947,16 +947,16 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fennsorenn/mesh-react@0.2.0':
-    resolution: {integrity: sha512-vuxgCi94SeWGWrYeXvsKIhuqXd3gU2p0+Rpu62UK+tlXUXqikjvFl6aSV8tFJNcmuBzQBeW3/Z718GaQfRGOWg==}
+  '@fennsorenn/mesh-react@0.3.0':
+    resolution: {integrity: sha512-XsKb2jZg09zU5Oh0ylZK8T4lf9OnebHbYJDjUpNgMQOYpfT3yBHEr+EbcBG+6ZI3r2qRQNX1pH5ycIwIAv6abA==}
     peerDependencies:
       react: '>=18'
 
-  '@fennsorenn/mesh-transports@0.2.0':
-    resolution: {integrity: sha512-7Rdf+EX1wjYDnPlLgc5N/NDAL34aAfug64z4UGToX8Jnq7ka+Ig7HL0WxOc2uD/DsNZf77cuJLgw+H98NthHvg==}
+  '@fennsorenn/mesh-transports@0.3.0':
+    resolution: {integrity: sha512-ymyczedu5ejO/MYC6rVDP0/hC1UDDaNx9KE4xKAdsZud0Xa3AgcUnLZ63gfodnrnMuKaXIixINseUIvBzsncoQ==}
 
-  '@fennsorenn/mesh@0.2.0':
-    resolution: {integrity: sha512-uC0r9xj1aGEU3areBZphH5/N1Z4qrdIartAXBE3sDDAIQ0GHWY2Y5jbrKsja4OVX6fashOzEUq6zmbe9kcFGCQ==}
+  '@fennsorenn/mesh@0.3.0':
+    resolution: {integrity: sha512-RPvVVL686vBMqBSxmXKwHLiB8qkEoehHkGDH+oGtzvN9ON9VTioDq+VXIBGRyyfgoZmzXeawnScKJJQgzh/eRg==}
 
   '@fidm/asn1@1.0.4':
     resolution: {integrity: sha512-esd1jyNvRb2HVaQGq2Gg8Z0kbQPXzV9Tq5Z14KNIov6KfFD6PTaRIO8UpcsYiTNzOqJpmyzWgVTrUwFV3UF4TQ==}
@@ -4658,20 +4658,20 @@ snapshots:
   '@esbuild/win32-x64@0.28.0':
     optional: true
 
-  '@fennsorenn/mesh-react@0.2.0(react@18.3.1)':
+  '@fennsorenn/mesh-react@0.3.0(react@18.3.1)':
     dependencies:
-      '@fennsorenn/mesh': 0.2.0
+      '@fennsorenn/mesh': 0.3.0
       react: 18.3.1
 
-  '@fennsorenn/mesh-transports@0.2.0':
+  '@fennsorenn/mesh-transports@0.3.0':
     dependencies:
-      '@fennsorenn/mesh': 0.2.0
+      '@fennsorenn/mesh': 0.3.0
       ws: 8.20.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@fennsorenn/mesh@0.2.0':
+  '@fennsorenn/mesh@0.3.0':
     dependencies:
       '@noble/hashes': 2.5.0
 
