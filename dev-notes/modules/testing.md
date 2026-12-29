@@ -25,6 +25,12 @@ pnpm --filter @vspark/e2e       e2e
 
 # E2e with Istanbul frontend instrumentation (emits .nyc_output/)
 pnpm --filter @vspark/e2e       e2e:coverage
+
+# E2e by area (see "E2e areas" below)
+pnpm --filter @vspark/e2e       e2e:affected [ref]   # specs the diff vs ref (default origin/dev) touches
+pnpm --filter @vspark/e2e       e2e:area <name...>   # the specs of one or more areas
+pnpm --filter @vspark/e2e       e2e:areas            # list areas and spec counts
+pnpm --filter @vspark/e2e       e2e:areas-check      # every spec is in an area (exit 1 if not)
 ```
 
 ## Test layout
@@ -177,6 +183,50 @@ reads it. Example: `e2e/tests/cov-scene-multiselect.spec.ts`.
 
 Checkbox / select values driven by server state must be clicked, not `.check()`-ed — `.check()` requires the checkbox to flip synchronously, but the state only updates after the PATCH round-trip. Use `.click()` and verify via REST poll.
 
+## E2e areas (running only the affected specs)
+
+`feature/e2e-areas`, 2026-12-29. A full e2e run (83 specs) takes 10+ minutes, and
+Playwright's own `--only-changed` doesn't help because specs don't import app code. So
+the specs are grouped by app area in [e2e/areas.json](../../e2e/areas.json), and
+[e2e/scripts/areas.mjs](../../e2e/scripts/areas.mjs) maps a diff onto them.
+
+- **The map.** `areas.<name>` has a `description`, `specs` (file names in `e2e/tests/`)
+  and `sources` (repo-relative globs, `*` within one path segment, `**` any depth). A
+  spec may sit in several areas. Areas today: `stage`, `compose`, `logic`, `behaviors`,
+  `actions`, `looks`, `clips`, `assets`, `media`, `shell`, `mesh` (`e2e:areas` prints
+  them with counts). `core` lists files every spec depends on (root and package
+  manifests, the lockfile, Vite config, `main.tsx`, `App.tsx`, `pages/Editor.tsx`,
+  `editorStore.ts`, the frontend mesh core, backend entry / mesh / db / projects,
+  `packages/shared/src/**`, `e2e/fixtures/**`, the Playwright config). `ignore` lists
+  files that select nothing (`**/*.md`, `dev-notes/**`, unit tests under
+  `packages/*/test/**`, `plugin-sdk`, `rendezvous`, `output-window`, the map and the
+  scripts themselves, `.github/**`, …).
+- **`affected [ref]`** diffs the working tree (committed, staged, unstaged and
+  untracked files) against the merge base with `ref` (default `origin/dev`). Per file:
+  a changed spec selects itself; an ignored file nothing; a core file every spec; a file
+  in one or more areas' `sources` those areas' specs; **a file in no area and not
+  ignored selects every spec** and is printed, so an unmapped file is never skipped
+  silently. With `--run` (the `e2e:affected` / `e2e:area` scripts pass it) it starts
+  Playwright on the list; arguments after `--` go to Playwright. Pass
+  `PW_FRONTEND_PORT` / `PW_BACKEND_PORT` as for any run.
+- **`check`** fails when a spec in `e2e/tests/` is in no area, and warns about listed
+  specs that don't exist. It is not wired into CI (no `.github` workflow calls it).
+
+*Keeping it up to date:* a new spec goes into at least one area's `specs` (run
+`e2e:areas-check`); a new source folder or file goes into the `sources` of the areas it
+affects (or `core` / `ignore`). An `affected` run that reports unmapped files is the cue
+to extend the map. The map is a hand-kept approximation: a change whose effect reaches
+past its area's specs is caught only by a full run.
+
+## Known e2e issues
+
+As of the `dev` merge `43a7666e` (2026-12-29):
+
+- `e2e/tests/cov-logic-canvas.spec.ts:31` (the header rename step) fails consistently
+  on `dev`; under investigation.
+- `e2e/tests/cov-video-offair-frames.spec.ts:83` ("an off-air page draws at the set
+  rate and recovers at once") is flaky.
+
 ## UI control coverage signals
 
 Two complementary metrics share an honest denominator: every interactive control enumerated from the TS AST by `e2e/scripts/controls.mjs`.
@@ -246,6 +296,7 @@ When a new feature touches a module that already has a `dev-notes/modules/<name>
 | `packages/frontend/test/helpers/render.tsx` | `renderWithProviders` (i18n + Router) |
 | `packages/frontend/test/setup.ts` | `afterEach(cleanup)` global; clears `localStorage` + resets folds |
 | `e2e/fixtures/seed.ts` | `seedProjectScene` / `seedNode` / etc. |
+| `e2e/areas.json` / `e2e/scripts/areas.mjs` | E2e areas: spec groups + source map, `affected` / `area` / `list` / `check` |
 | `e2e/fixtures/controlCoverage.ts` | Playwright fixture with coverage recorder |
 | `e2e/fixtures/layout.ts` | `sidewaysOverflow(locator)` (px the scrolling panel around the element overflows sideways) / `isTruncated(locator)` (text cut off) |
 | `e2e/scripts/controls.mjs` | AST enumeration + bless/check/report |

@@ -109,15 +109,13 @@ Request body validation for all REST routes. All schemas are strict (no extra ke
 
 **`Event<T>`**: `{ payload: T, timestamp: number }` — push signal wrapper for event edges.
 
-**`logicKindRefusal(kind, ownerKind)`** → `'behavior_context' | 'settings' | 'scene_entity' | null` — why a logic graph of that owner kind cannot hold a node kind (`behavior_id` never outside behavior graphs; `settings` only in action logic; `scene_entity` only in scene-node / compose-layer logic; owner kind `'behavior'` allows all). Shared by the backend `validateDescriptor` and the frontend node palette; see [project-graphs.md](project-graphs.md).
-
-> **WIP** (branch `feature/logic-kind-owners`, not merged): allowed owners move into node-kind metadata (all when omitted) — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text above describes `dev` as it is.
+**`NodeDisplay.owners`** (optional `readonly LogicOwnerKind[]`) — which logic owners a graph holding this kind may have; absent = every owner (**Decided**, user 2026-12-29). **`logicKindAllowed(display, ownerKind)`** → `boolean` — whether a graph of that owner kind may hold a node with that display metadata (no metadata, e.g. an uninstalled plugin kind, fits every owner; no owner is exempt, behaviour graphs included). Used by the backend `checkNodeOwners` (logic and behaviour graph writes) and the frontend node palette; see [project-graphs.md](project-graphs.md). Replaced `logicKindRefusal` (`feature/logic-kind-owners`, 2026-12-29). `NodeDisplay.internal` hides a kind from the palette.
 
 ### VRM bone names
 
 `VRM_BONE_NAMES`: array of 55 strings covering the full VRM humanoid skeleton — hips through all finger distal bones. These are the canonical keys for `NormalizedPose`.
 
-> **WIP** (branch `feature/bone-picker-skeletons`, not merged): non-VRM skeletons mapped heuristically from common rigs — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text above describes `dev` as it is.
+A node's `boneAttachment` is one of these names, or `raw:<name>` for a non-humanoid bone of a non-VRM rig by its own name. The mapping of non-VRM rigs onto these names is a frontend heuristic (`packages/frontend/src/rig/humanoidRigMap.ts`), not shared code; see [scene-graph.md § Bone attachment](scene-graph.md#bone-attachment).
 
 ### Port system (Phase 2 — transport folded into the type)
 
