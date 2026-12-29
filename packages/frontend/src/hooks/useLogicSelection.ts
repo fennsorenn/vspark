@@ -16,6 +16,7 @@ import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
 import { useEditorStore } from '../store/editorStore';
+import { useLogicViewStore } from '../store/logicViewStore';
 import { useClipboardStore } from '../store/clipboardStore';
 import { useLogicRecords } from '../mesh/logicReads';
 import { commitLogicDelete, commitLogicPatch } from '../mesh/logicWrites';
@@ -95,7 +96,7 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
     });
     if (!ok) return;
     const ids = list.map((g) => g.id);
-    const st = useEditorStore.getState();
+    const st = useLogicViewStore.getState();
     if (st.activeLogicId && ids.includes(st.activeLogicId))
       st.setActiveLogic(null);
     sel.clear();

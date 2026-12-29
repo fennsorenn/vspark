@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import type { NodePortMeta } from '@vspark/shared/signal';
 import type { LogicOwnerKind } from '@vspark/shared/types';
-import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { type Behavior } from '../../../store/editorTypes';
 import { useLogicRecord } from '../../../mesh/logicReads';
@@ -63,7 +63,7 @@ export function SignalNodeProperties({
   const { t: tn } = useTranslation('signalNodes');
   const lt = tn as unknown as LabelT;
   const kindMeta = useCatalogStore((s) => s.signalKindMeta);
-  const writable = useEditorStore((s) => s.activeLogicWritable);
+  const writable = useLogicViewStore((s) => s.activeLogicWritable);
   const record = useLogicRecord(graphId);
   const behaviorId = behaviorIdOfGraph(graphId, record);
   const behavior = useMeshDoc(

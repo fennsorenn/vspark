@@ -17,6 +17,7 @@ import {
   commitLogicPath,
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useViewportStore } from '../../store/viewportStore';
 import { useCatalogStore } from '../../store/catalogStore';
@@ -1371,7 +1372,7 @@ function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
   const { projectId } = useParams<{ projectId: string }>();
   const prompt = usePrompt();
-  const { activeLogicId, setActiveLogic } = useEditorStore();
+  const { activeLogicId, setActiveLogic } = useLogicViewStore();
   const [behaviorLogic, setBehaviorLogic] = useState<GraphDescriptor[]>([]);
   const [scopedLogicOpen, setScopedLogicOpen] = useFold('logic.scoped', true);
   const [actionLogicOpen, setActionLogicOpen] = useFold('logic.actions', true);

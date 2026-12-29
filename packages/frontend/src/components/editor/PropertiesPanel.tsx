@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
@@ -6278,10 +6279,9 @@ export function PropertiesPanel({
     activeSceneId,
     sceneSelected,
     selectedComposeLayerId,
-    activeLogicId,
-    selectedGraphWire,
-    selectedSignalNodeId,
   } = useEditorStore();
+  const { activeLogicId, selectedGraphWire, selectedSignalNodeId } =
+    useLogicViewStore();
   const { leftTab } = useLayoutStore();
   const { activeComposeSceneId } = useComposeViewStore();
   const assets = useAssets();

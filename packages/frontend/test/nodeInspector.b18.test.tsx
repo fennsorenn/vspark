@@ -31,7 +31,7 @@ import {
   NODE_HELP_ANCHORS,
   nodeHelpAnchor,
 } from '../src/components/editor/signal/nodeHelp';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
 import { type Behavior } from '../src/store/editorTypes';
 import type { LogicRecord } from '../src/api/client';
@@ -154,7 +154,10 @@ const defaultConfigOf = (logicId: string, nodeId: string) =>
 
 beforeEach(() => {
   seedEditor({ projectId: 'p1' });
-  useEditorStore.setState({ activeLogicWritable: true, logicCompact: false });
+  useLogicViewStore.setState({
+    activeLogicWritable: true,
+    logicCompact: false,
+  });
   useCatalogStore.setState({ signalKindMeta: META });
 });
 afterEach(() => {
@@ -302,7 +305,7 @@ describe('node inspector', () => {
 
   it('a read-only graph disables the fields', () => {
     seedGraph();
-    useEditorStore.setState({ activeLogicWritable: false });
+    useLogicViewStore.setState({ activeLogicWritable: false });
     const { container } = renderWithProviders(
       <SignalNodeProperties graphId="g1" nodeId="tc" />
     );
@@ -484,13 +487,13 @@ describe('Detailed / Compact', () => {
       '.vs-logic-view-compact'
     )!;
     fireEvent.click(compact);
-    expect(useEditorStore.getState().logicCompact).toBe(true);
+    expect(useLogicViewStore.getState().logicCompact).toBe(true);
     expect(localStorage.getItem('vspark.logicView')).toBe('compact');
     expect(compact.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(
       document.querySelector<HTMLButtonElement>('.vs-logic-view-detailed')!
     );
-    expect(useEditorStore.getState().logicCompact).toBe(false);
+    expect(useLogicViewStore.getState().logicCompact).toBe(false);
     expect(localStorage.getItem('vspark.logicView')).toBe('detailed');
   });
 
@@ -501,7 +504,7 @@ describe('Detailed / Compact', () => {
   });
 
   it('Compact keeps wired ports and sums up the rest; selected shows all', () => {
-    act(() => useEditorStore.getState().setLogicCompact(true));
+    act(() => useLogicViewStore.getState().setLogicCompact(true));
     const { container, unmount } = renderCard(false);
     // Only the wired input stays.
     expect(container.querySelectorAll('.vs-signal-port').length).toBe(1);

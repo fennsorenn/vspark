@@ -7,7 +7,7 @@ import {
   commitLogicPatch,
 } from '../../mesh/logicWrites';
 import { useLogicSelection } from '../../hooks/useLogicSelection';
-import { useEditorStore } from '../../store/editorStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type LogicRecord } from '../../api/client';
 import { pasteFromClipboard, clipboardItems } from '../../clipboard';
@@ -40,8 +40,8 @@ export function LogicSection({
 }) {
   const { t } = useTranslation('signalGraph');
   const prompt = usePrompt();
-  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
-  const activeLogicId = useEditorStore((s) => s.activeLogicId);
+  const setActiveLogic = useLogicViewStore((s) => s.setActiveLogic);
+  const activeLogicId = useLogicViewStore((s) => s.activeLogicId);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
 

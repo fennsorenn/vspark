@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SIGNAL_TYPE_COLORS, logicKindAllowed } from '@vspark/shared/signal';
 import type { NodeKindMeta, NodePortMeta } from '@vspark/shared/signal';
-import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useLayoutStore } from '../../../store/layoutStore';
 import { BottomDockResizeHandle } from '../AssetManager';
 import { PALETTE_DRAG_KIND } from './SignalGraphCanvas';
@@ -72,7 +72,7 @@ function PaletteCard({
 }) {
   const { display, kind, inputPorts, outputPorts } = meta;
   const headerColor = display?.color ?? '#2a2a3a';
-  const requestPlace = useEditorStore((s) => s.requestPlaceSignalNode);
+  const requestPlace = useLogicViewStore((s) => s.requestPlaceSignalNode);
 
   const handleDragStart = (e: React.DragEvent) => {
     if (readonly) return;

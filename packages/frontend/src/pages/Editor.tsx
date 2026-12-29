@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useLogicViewStore } from '../store/logicViewStore';
 import { useLayoutStore } from '../store/layoutStore';
 import { useLookEditStore } from '../store/lookEditStore';
 import { useMediaStore } from '../store/mediaStore';
@@ -102,8 +103,8 @@ export function Editor() {
   // on, like video and audio entities.
   const audioPreview = useMediaStore((s) => s.editorAudioPreviewEnabled);
   useSoundCues(projectId, audioPreview);
-  const { setProject, setActiveScene, activeLogicId, activeLogicWritable } =
-    useEditorStore();
+  const { setProject, setActiveScene } = useEditorStore();
+  const { activeLogicId, activeLogicWritable } = useLogicViewStore();
   const { leftTab } = useLayoutStore();
   const { lookEditing } = useLookEditStore();
   const { selectComposeScene } = useComposeViewStore();
@@ -179,6 +180,7 @@ export function Editor() {
       const state = useEditorStore.getState();
       const stateClipboard = useClipboardStore.getState();
       const stateLayout = useLayoutStore.getState();
+      const stateLogicView = useLogicViewStore.getState();
       if (!state.projectId || !state.activeSceneId) return;
       const panelState = {
         leftTab: stateLayout.leftTab,
@@ -213,9 +215,9 @@ export function Editor() {
         !e.altKey &&
         !e.shiftKey
       ) {
-        if (stateLayout.leftTab === 'graphs' && state.activeLogicId) {
+        if (stateLayout.leftTab === 'graphs' && stateLogicView.activeLogicId) {
           e.preventDefault();
-          startRename(renameKey.logic(state.activeLogicId));
+          startRename(renameKey.logic(stateLogicView.activeLogicId));
         } else if (stateLayout.leftTab === 'scene' && state.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));

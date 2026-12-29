@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
 import { useRigStore } from '../src/store/rigStore';
@@ -216,8 +217,8 @@ describe('VRM bones / expressions / morph targets', () => {
 
 describe('setActiveLogic / setActiveLogicWritable / setSelectedSignalNode', () => {
   test('setActiveLogic sets id and switches leftTab to graphs', () => {
-    useEditorStore.getState().setActiveLogic('graph-1');
-    const st = useEditorStore.getState();
+    useLogicViewStore.getState().setActiveLogic('graph-1');
+    const st = useLogicViewStore.getState();
     const stLayout = useLayoutStore.getState();
     expect(st.activeLogicId).toBe('graph-1');
     expect(stLayout.leftTab).toBe('graphs');
@@ -227,25 +228,25 @@ describe('setActiveLogic / setActiveLogicWritable / setSelectedSignalNode', () =
 
   test('setActiveLogic(null) clears id but preserves leftTab', () => {
     useLayoutStore.getState().setLeftTab('compose');
-    useEditorStore.getState().setActiveLogic(null);
-    const st = useEditorStore.getState();
+    useLogicViewStore.getState().setActiveLogic(null);
+    const st = useLogicViewStore.getState();
     const stLayout = useLayoutStore.getState();
     expect(st.activeLogicId).toBeNull();
     expect(stLayout.leftTab).toBe('compose');
   });
 
   test('setActiveLogicWritable toggles writable flag', () => {
-    useEditorStore.getState().setActiveLogicWritable(true);
-    expect(useEditorStore.getState().activeLogicWritable).toBe(true);
-    useEditorStore.getState().setActiveLogicWritable(false);
-    expect(useEditorStore.getState().activeLogicWritable).toBe(false);
+    useLogicViewStore.getState().setActiveLogicWritable(true);
+    expect(useLogicViewStore.getState().activeLogicWritable).toBe(true);
+    useLogicViewStore.getState().setActiveLogicWritable(false);
+    expect(useLogicViewStore.getState().activeLogicWritable).toBe(false);
   });
 
   test('setSelectedSignalNode sets the signal node id', () => {
-    useEditorStore.getState().setSelectedSignalNode('sn-42');
-    expect(useEditorStore.getState().selectedSignalNodeId).toBe('sn-42');
-    useEditorStore.getState().setSelectedSignalNode(null);
-    expect(useEditorStore.getState().selectedSignalNodeId).toBeNull();
+    useLogicViewStore.getState().setSelectedSignalNode('sn-42');
+    expect(useLogicViewStore.getState().selectedSignalNodeId).toBe('sn-42');
+    useLogicViewStore.getState().setSelectedSignalNode(null);
+    expect(useLogicViewStore.getState().selectedSignalNodeId).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ import { fireEvent } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
 import {
   SignalNodeCard,
   type SignalNodeData,
@@ -39,7 +39,7 @@ const { GraphWireProperties } =
   await import('../src/components/editor/signal/GraphWireProperties');
 
 afterEach(() => {
-  useEditorStore.setState({ selectedGraphWire: null });
+  useLogicViewStore.setState({ selectedGraphWire: null });
   deleteEdge.mockClear();
 });
 
@@ -52,7 +52,7 @@ const edge = {
 
 describe('the selected wire in the side panel', () => {
   it('names both ends and removes the wire', () => {
-    useEditorStore.setState({
+    useLogicViewStore.setState({
       selectedGraphWire: {
         graphId: 'g',
         edge,
@@ -68,11 +68,11 @@ describe('the selected wire in the side panel', () => {
     expect(getByText('Combo')).toBeTruthy();
     fireEvent.click(container.querySelector('.vs-graph-wire-remove')!);
     expect(deleteEdge).toHaveBeenCalledWith('g', edge);
-    expect(useEditorStore.getState().selectedGraphWire).toBeNull();
+    expect(useLogicViewStore.getState().selectedGraphWire).toBeNull();
   });
 
   it('a read-only graph offers no Remove', () => {
-    useEditorStore.setState({
+    useLogicViewStore.setState({
       selectedGraphWire: {
         graphId: 'g',
         edge,

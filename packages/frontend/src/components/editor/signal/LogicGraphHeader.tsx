@@ -25,6 +25,7 @@ import {
   useRenaming,
 } from '../../../store/renameStore';
 import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { type Behavior } from '../../../store/editorTypes';
 import { commitLogicPatch } from '../../../mesh/logicWrites';
@@ -85,8 +86,8 @@ const viewButtonStyle = (on: boolean): React.CSSProperties => ({
 /** Detailed | Compact: how the canvas draws the nodes that are not selected. */
 function ViewSwitch() {
   const { t } = useTranslation('signalGraph');
-  const compact = useEditorStore((s) => s.logicCompact);
-  const setCompact = useEditorStore((s) => s.setLogicCompact);
+  const compact = useLogicViewStore((s) => s.logicCompact);
+  const setCompact = useLogicViewStore((s) => s.setLogicCompact);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       <span

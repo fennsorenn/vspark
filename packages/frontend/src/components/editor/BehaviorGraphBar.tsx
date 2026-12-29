@@ -8,7 +8,7 @@
 import { useTranslation } from 'react-i18next';
 import { useConfirm } from '../DialogProvider';
 import { HelpButton } from '../../help/HelpButton';
-import { useEditorStore } from '../../store/editorStore';
+import { useLogicViewStore } from '../../store/logicViewStore';
 import { type Behavior } from '../../store/editorTypes';
 import {
   behaviorGraphStatus,
@@ -132,7 +132,7 @@ export function BehaviorGraphBar({
   label: string;
 }) {
   const { t } = useTranslation('properties');
-  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
+  const setActiveLogic = useLogicViewStore((s) => s.setActiveLogic);
   const { graph, status, canReset, onReset } = useBehaviorGraphControls(
     behavior,
     label

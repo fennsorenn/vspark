@@ -22,6 +22,7 @@ import {
   type ActionSettings,
 } from '@vspark/shared/actions';
 import { useEditorStore } from '../../../store/editorStore';
+import { useLogicViewStore } from '../../../store/logicViewStore';
 import { useActionsViewStore } from '../../../store/actionsViewStore';
 import {
   commitActionDelete,
@@ -453,7 +454,7 @@ function Editor({
 }) {
   const { t } = useTranslation('actions');
   const confirm = useConfirm();
-  const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
+  const setActiveLogic = useLogicViewStore((s) => s.setActiveLogic);
   const setActiveAction = useActionsViewStore((s) => s.setActiveAction);
   const def = actionKind(action.kind);
   const status = statusOf(action, graph);

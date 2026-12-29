@@ -22,7 +22,7 @@ import {
   type SignalNodeData,
 } from '../src/components/editor/signal/SignalNodeCard';
 import { GraphWireProperties } from '../src/components/editor/signal/GraphWireProperties';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLogicViewStore } from '../src/store/logicViewStore';
 
 const t = ((keys: string[], opts: { defaultValue: string; n?: number }) =>
   i18n.t(keys, { ns: 'signalNodes', ...opts })) as LabelT;
@@ -182,7 +182,7 @@ describe('where the names show', () => {
   });
 
   it('the wire panel', () => {
-    useEditorStore.setState({
+    useLogicViewStore.setState({
       selectedGraphWire: {
         graphId: 'g',
         edge: {
@@ -201,6 +201,6 @@ describe('where the names show', () => {
     renderWithProviders(<GraphWireProperties />);
     expect(screen.getByText('Blocked').getAttribute('title')).toBe('blocked');
     expect(screen.getByText('Run').getAttribute('title')).toBe('fire');
-    useEditorStore.setState({ selectedGraphWire: null });
+    useLogicViewStore.setState({ selectedGraphWire: null });
   });
 });
