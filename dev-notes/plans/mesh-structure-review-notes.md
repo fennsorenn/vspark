@@ -109,10 +109,44 @@ Notes for the follow-up (descriptive, not decided):
 - The two apps store differently: vspark has one typed table per rtype with a row mapping
   each, rpg_manager one generic JSON table.
 
-Open: Q2–Q6 below.
+**Decided** (user, 2026-12-29), follow-ups:
 
-- **Q2 — one shape declaration.** Should the model class be the document type, with the
-  row mapping and `persists` derived from it?
+- The core states on every change what an adapter needs, so an adapter never reads the
+  replica or works facts out itself. Missing today: the share a cached document belongs
+  to, and its field stamps.
+- Both storage shapes, as separate adapters: a generic JSON table (rpg_manager's shape)
+  and typed tables with a mapping per rtype (vspark's shape).
+
+Suggested, not decided: one package (e.g. `mesh-storage`) holding the shared rules —
+own versus cached, tombstones with ancestors, a set written whole, hydration versus
+loading on demand — with the two adapters as subpaths, as `mesh-transports` does. The
+shared part would serve two write modes: synchronous inside the set (vspark: a refused
+set rolls its rows back, nothing is lost on a crash) and asynchronous after the set is in
+(rpg_manager: the ack goes out first, a crash in between loses the write, accepted there
+for v1).
+
+### Q2 — one shape declaration
+
+Today a vspark document type is described twice in TypeScript, and nothing ties the two
+together. Example `scene_node`: the model class `SceneNodeModel`
+(`shared/src/models/scene.ts`) gives the mesh its rules (rtype, channels, `parent`,
+`mountOf`) and declares 5 of the document's 12 fields; its rules take an untyped `Dto`.
+The doc type `StageObject` (`shared/src/types/scene.ts`) has all 12 fields with their
+types; the mesh never sees it, and app code attaches it per call site
+(`collectionOf<StageObject>('scene_node')`). A renamed field compiles and leaves the parent
+rule reading the old name; a wrong generic compiles too.
+
+**Decided** (user, 2026-12-29): the model class declares the whole document, and the doc
+type comes from it (collections typed by the class, no per-call-site generic). Deep
+shapes (`Component`, `properties`) can stay `json` fields with a TypeScript type.
+
+Open: whether the row mapping (`sync/resources.ts`) and `persists` are derived from the
+model class. Some documents span several tables (a track clip: clips, lanes, keyframes,
+events), so a derived mapping needs storage hints for nested maps, or such types keep a
+hand-written mapping.
+
+Open: Q3–Q6 below.
+
 - **Q3 — tab rights.** A declaration on the model / stored class instead of `grantTabs` in
   app code?
 - **Q4 — containment index.** Key by (rtype, id), removing the unique-id rule?
