@@ -1,4 +1,3 @@
-import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
 import { useEditorStore } from '../../../store/editorStore';
@@ -6,11 +5,12 @@ import type { StageObject } from '../../../store/editorStore';
 import { previewNodeTransform } from '../../../mesh/writes';
 import { commitNodePatch } from '../../../mesh/multiEdit';
 import { useTrackClipRecorder } from '../../../hooks/useTrackClipRecorder';
-import { VecInput, SliderInput } from '../numericInputs';
+import { SliderInput } from '../numericInputs';
 import { MixedMark } from '../mixedValues';
 import { LiveMark } from '../liveMark';
 import { PropSection } from './PropSection';
-import { LABEL_COL, LabelRow, UnderControl } from './LabelRow';
+import { LabelRow, UnderControl } from './LabelRow';
+import { VectorRow } from './VectorRow';
 import { AttachedToRow } from './AttachedToRow';
 
 export interface Transform {
@@ -52,12 +52,37 @@ export function getTransform(node: StageObject): Transform {
   };
 }
 
+/** The transform vectors: their transform fields, param paths and the
+ *  factor from the shown value to the stored one (rotation is stored in
+ *  radians and edited in degrees). */
+const VECTORS = [
+  {
+    key: 'position',
+    className: 'vs-transform-position',
+    fields: ['x', 'y', 'z'],
+    factor: 1,
+  },
+  {
+    key: 'rotation',
+    className: 'vs-transform-rotation',
+    fields: ['rx', 'ry', 'rz'],
+    factor: RAD,
+    step: 1,
+    precision: 2,
+  },
+  {
+    key: 'scale',
+    className: 'vs-transform-scale',
+    fields: ['sx', 'sy', 'sz'],
+    factor: 1,
+  },
+] as const;
+
 /** The Transform section: position / rotation / scale with keyframes and
- *  live marks, opacity and the shadow flags of a scene node. Embedded in the
- *  multi-selection panel (which has its own position / rotation / scale) it
- *  holds only opacity and the shadow flags. Avatars and models use the label
- *  column (decided 2026-12-28: label column for the avatar and behavior
- *  panels only). */
+ *  live marks, opacity and the shadow flags of a scene node, laid out the
+ *  same for every kind. Embedded in the multi-selection panel (which has its
+ *  own position / rotation / scale) it holds only opacity and the shadow
+ *  flags. */
 export function TransformSection({
   node,
   embedded,
@@ -66,7 +91,7 @@ export function TransformSection({
   embedded: boolean;
 }) {
   const { t } = useTranslation('properties');
-  const { canRecord, recordKeyframe, recordKeyframes } = useTrackClipRecorder();
+  const { canRecord, recordKeyframe } = useTrackClipRecorder();
   // The transform fields show the node as it is drawn: the document with a
   // running gesture or tween laid over it (useSceneNode). A drag previews its
   // fields; the commit writes only those fields.
@@ -75,11 +100,6 @@ export function TransformSection({
     commitNodePatch(node.id, {
       components: { transform: fields },
     } as Partial<StageObject>);
-  // Avatars and models line their labels up in one column.
-  const labelCol =
-    node.kind === 'avatar' || node.kind === 'model' ? LABEL_COL : undefined;
-  const under = (el: React.ReactNode) =>
-    labelCol ? <UnderControl>{el}</UnderControl> : el;
   const shadowKinds =
     node.kind === 'avatar' ||
     node.kind === 'model' ||
@@ -114,7 +134,6 @@ export function TransformSection({
       fold="transform"
       title={t('transform.header')}
       help={<HelpButton topic="transform" tip={t('help.transform')} />}
-      bodyStyle={labelCol ? undefined : { display: 'block' }}
     >
       {/* Position / rotation / scale — the multi-selection panel has its own. */}
       {!embedded && (
@@ -122,275 +141,42 @@ export function TransformSection({
           {/* A node on a bone: which bone, re-attach and detach. Its
               position below is measured from that bone. */}
           <AttachedToRow node={node} />
-          <VecInput
-            className="vs-transform-position"
-            groupLabel={t('transform.position')}
-            labelColumn={labelCol}
-            labels={['X', 'Y', 'Z']}
-            values={[transform.x, transform.y, transform.z]}
-            onChange={(next, axis) => {
-              // Live feedback while dragging: fan the in-flight value out on the
-              // mesh preview channel so the 3D viewport and every watching tab
-              // track the gesture. Committed on release by commitTransform.
-              // Only the axis being edited: the others keep following the
-              // document.
-              previewNodeTransform(node.id, {
-                [(['x', 'y', 'z'] as const)[axis]!]: next[axis]!,
-              });
-              // Suppress any active clip override for this axis so the user sees
-              // their typed value land; cleared on the next clip event.
-              const path =
-                axis === 0
-                  ? 'position.x'
-                  : axis === 1
-                    ? 'position.y'
-                    : 'position.z';
-              useEditorStore
-                .getState()
-                .suppressOverride('scene_node', node.id, path);
-            }}
-            onCommit={(next, axis) =>
-              commitTransform({
-                [(['x', 'y', 'z'] as const)[axis]!]: next[axis],
-              })
-            }
-            canRecord={canRecord}
-            onSetAxisKeyframe={(axis, value) => {
-              const path =
-                axis === 0
-                  ? 'position.x'
-                  : axis === 1
-                    ? 'position.y'
-                    : 'position.z';
-              return recordKeyframe({
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: path,
-                value,
-              });
-            }}
-            onSetGroupKeyframe={() =>
-              recordKeyframes([
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'position.x',
-                  value: transform.x,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'position.y',
-                  value: transform.y,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'position.z',
-                  value: transform.z,
-                },
-              ])
-            }
-            style={{ marginBottom: 8 }}
-          />
-          {under(
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['position.x', 'position.y', 'position.z']}
-              labels={['X', 'Y', 'Z']}
+          {VECTORS.map((vec, i) => (
+            <VectorRow
+              key={vec.key}
+              className={vec.className}
+              label={t(`transform.${vec.key}`)}
+              values={vec.fields.map((f) => transform[f] / vec.factor)}
+              target={{ kind: 'scene_node', id: node.id }}
+              paths={['x', 'y', 'z'].map((a) => `${vec.key}.${a}`)}
+              toStored={(v) => v * vec.factor}
+              step={'step' in vec ? vec.step : undefined}
+              precision={'precision' in vec ? vec.precision : undefined}
+              onChange={(next, axis) =>
+                // Live feedback while dragging: fan the in-flight value out
+                // on the mesh preview channel so the 3D viewport and every
+                // watching tab track the gesture. Only the axis being edited:
+                // the others keep following the document.
+                previewNodeTransform(node.id, {
+                  [vec.fields[axis]!]: next[axis]! * vec.factor,
+                })
+              }
+              onCommit={(next, axis) =>
+                commitTransform({
+                  [vec.fields[axis]!]: next[axis]! * vec.factor,
+                })
+              }
+              style={i < VECTORS.length - 1 ? { marginBottom: 4 } : undefined}
             />
-          )}
-
-          {/* Rotation is stored in radians on the transform component but edited in degrees;
-            convert at the UI boundary so VecInput stays unit-agnostic. */}
-          <VecInput
-            className="vs-transform-rotation"
-            groupLabel={t('transform.rotation')}
-            labelColumn={labelCol}
-            labels={['X', 'Y', 'Z']}
-            values={[
-              transform.rx / RAD,
-              transform.ry / RAD,
-              transform.rz / RAD,
-            ]}
-            step={1}
-            precision={2}
-            onChange={(next, axis) => {
-              // Live feedback while dragging: fan the in-flight value out on the
-              // mesh preview channel so the 3D viewport and every watching tab
-              // track the gesture. Committed on release by commitTransform.
-              previewNodeTransform(node.id, {
-                [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
-              });
-              const path =
-                axis === 0
-                  ? 'rotation.x'
-                  : axis === 1
-                    ? 'rotation.y'
-                    : 'rotation.z';
-              useEditorStore
-                .getState()
-                .suppressOverride('scene_node', node.id, path);
-            }}
-            onCommit={(next, axis) =>
-              commitTransform({
-                [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
-              })
-            }
-            canRecord={canRecord}
-            onSetAxisKeyframe={(axis) => {
-              const [path, rad] =
-                axis === 0
-                  ? (['rotation.x', transform.rx] as const)
-                  : axis === 1
-                    ? (['rotation.y', transform.ry] as const)
-                    : (['rotation.z', transform.rz] as const);
-              return recordKeyframe({
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: path,
-                value: rad,
-              });
-            }}
-            onSetGroupKeyframe={() =>
-              recordKeyframes([
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'rotation.x',
-                  value: transform.rx,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'rotation.y',
-                  value: transform.ry,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'rotation.z',
-                  value: transform.rz,
-                },
-              ])
-            }
-            style={{ marginBottom: 8 }}
-          />
-          {under(
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['rotation.x', 'rotation.y', 'rotation.z']}
-              labels={['X', 'Y', 'Z']}
-            />
-          )}
-
-          <VecInput
-            className="vs-transform-scale"
-            groupLabel={t('transform.scale')}
-            labelColumn={labelCol}
-            labels={['X', 'Y', 'Z']}
-            values={[transform.sx, transform.sy, transform.sz]}
-            onChange={(next, axis) => {
-              // Live feedback while dragging: fan the in-flight value out on the
-              // mesh preview channel so the 3D viewport and every watching tab
-              // track the gesture. Committed on release by commitTransform.
-              previewNodeTransform(node.id, {
-                [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis]!,
-              });
-              const path =
-                axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-              useEditorStore
-                .getState()
-                .suppressOverride('scene_node', node.id, path);
-            }}
-            onCommit={(next, axis) =>
-              commitTransform({
-                [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis],
-              })
-            }
-            canRecord={canRecord}
-            onSetAxisKeyframe={(axis, value) => {
-              const path =
-                axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-              return recordKeyframe({
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: path,
-                value,
-              });
-            }}
-            onSetGroupKeyframe={() =>
-              recordKeyframes([
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'scale.x',
-                  value: transform.sx,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'scale.y',
-                  value: transform.sy,
-                },
-                {
-                  targetKind: 'scene_node',
-                  targetId: node.id,
-                  paramPath: 'scale.z',
-                  value: transform.sz,
-                },
-              ])
-            }
-          />
-          {under(
-            <LiveMark
-              kind="scene_node"
-              id={node.id}
-              paths={['scale.x', 'scale.y', 'scale.z']}
-              labels={['X', 'Y', 'Z']}
-            />
-          )}
+          ))}
         </>
       )}
 
       {/* Opacity — walked across descendant materials by the viewport. */}
       <MixedMark path="components.transform.opacity" />
-      {labelCol ? (
-        <LabelRow label={t('transform.opacity')}>
-          <SliderInput
-            className="vs-transform-opacity"
-            value={transform.opacity}
-            min={0}
-            max={1}
-            step={0.01}
-            onChange={(next) => {
-              // Live feedback while dragging: fan the in-flight value out on the
-              // mesh preview channel so the 3D viewport and every watching tab
-              // track the gesture. Committed on release by commitTransform.
-              previewNodeTransform(node.id, { opacity: next });
-              useEditorStore
-                .getState()
-                .suppressOverride('scene_node', node.id, 'opacity');
-            }}
-            onCommit={(v) => commitTransform({ opacity: v })}
-            canRecord={canRecord}
-            style={{ flex: 1, minWidth: 0 }}
-            onSetKeyframe={(value) =>
-              recordKeyframe({
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'opacity',
-                value,
-              })
-            }
-          />
-        </LabelRow>
-      ) : (
+      <LabelRow label={t('transform.opacity')}>
         <SliderInput
           className="vs-transform-opacity"
-          label={t('transform.opacity')}
           value={transform.opacity}
           min={0}
           max={1}
@@ -406,6 +192,7 @@ export function TransformSection({
           }}
           onCommit={(v) => commitTransform({ opacity: v })}
           canRecord={canRecord}
+          style={{ flex: 1, minWidth: 0 }}
           onSetKeyframe={(value) =>
             recordKeyframe({
               targetKind: 'scene_node',
@@ -415,35 +202,23 @@ export function TransformSection({
             })
           }
         />
-      )}
-      {under(<LiveMark kind="scene_node" id={node.id} paths={['opacity']} />)}
+      </LabelRow>
+      <UnderControl>
+        <LiveMark kind="scene_node" id={node.id} paths={['opacity']} />
+      </UnderControl>
 
       {/* Shadow flags — only meaningful for mesh-bearing kinds. Visible only
           when some camera has shadows enabled. */}
-      {shadowKinds &&
-        (labelCol ? (
-          <LabelRow label={t('transform.shadows')}>
-            <div
-              style={{ display: 'flex', gap: 12, fontSize: 12, color: '#aaa' }}
-            >
-              {shadowBox('castShadow', t('transform.cast'))}
-              {shadowBox('receiveShadow', t('transform.receive'))}
-            </div>
-          </LabelRow>
-        ) : (
+      {shadowKinds && (
+        <LabelRow label={t('transform.shadows')}>
           <div
-            style={{
-              display: 'flex',
-              gap: 16,
-              marginTop: 8,
-              fontSize: 12,
-              color: '#aaa',
-            }}
+            style={{ display: 'flex', gap: 12, fontSize: 12, color: '#aaa' }}
           >
-            {shadowBox('castShadow', t('transform.castShadow'))}
-            {shadowBox('receiveShadow', t('transform.receiveShadow'))}
+            {shadowBox('castShadow', t('transform.cast'))}
+            {shadowBox('receiveShadow', t('transform.receive'))}
           </div>
-        ))}
+        </LabelRow>
+      )}
     </PropSection>
   );
 }

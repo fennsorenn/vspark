@@ -10,7 +10,6 @@
   "numericInputs": {
     "setKeyframe": "Set keyframe at playhead",
     "setKeyframeAll": "Set keyframe at playhead (all components)",
-    "setGroupBtn": "◆ set group",
     "clickEdit": "Click to type a value"
   },
   "toast": {

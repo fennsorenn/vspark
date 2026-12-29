@@ -90,7 +90,8 @@ import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
 import { compositeOf } from '../../mesh/composites';
 
-import { NumInput, VecInput, SliderInput } from './numericInputs';
+import { NumInput, SliderInput } from './numericInputs';
+import { VectorRow } from './properties/VectorRow';
 import {
   EmotionDetectionProps,
   EmotionOverrideNote,
@@ -3317,11 +3318,10 @@ function BoneCalibRow({
             padding: '2px 2px 8px 16px',
           }}
         >
-          <VecInput
+          <VectorRow
+            label="Multiplier"
             values={m as number[]}
-            labels={['X', 'Y', 'Z']}
             step={0.1}
-            groupLabel="Multiplier"
             onChange={(next) =>
               onChange({ multiplier: next as [number, number, number] })
             }
@@ -3330,12 +3330,11 @@ function BoneCalibRow({
             }
             style={{ minWidth: 0 }}
           />
-          <VecInput
+          <VectorRow
+            label="Offset (°)"
             values={o as number[]}
-            labels={['X', 'Y', 'Z']}
             step={1}
             suffix="°"
-            groupLabel="Offset (°)"
             onChange={(next) =>
               onChange({ offset: next as [number, number, number] })
             }
@@ -4437,14 +4436,13 @@ function RigBoneRow({
             />
           </div>
           {used.map((driver) => (
-            <VecInput
+            <VectorRow
               key={driver}
               className={`vs-stylize-drv-${bone}-${driver}`}
+              label={t(`stylizedTracking.driver.${driver}`)}
               values={(entry.drivers[driver] ?? [0, 0, 0]) as number[]}
-              labels={['X', 'Y', 'Z']}
               step={1}
               suffix="°"
-              groupLabel={t(`stylizedTracking.driver.${driver}`)}
               onChange={(next) => setDriver(driver, next as DriverResponse)}
               onCommit={(next) => setDriver(driver, next as DriverResponse)}
               style={{ minWidth: 0 }}
@@ -8958,26 +8956,20 @@ export function PropertiesPanel({
                   <div
                     style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <EffectRow
-                      label={t('particle.dirX')}
-                      cfg={pc}
-                      field="directionX"
+                    <VectorRow
+                      className="vs-particle-direction"
+                      label={t('particle.direction')}
+                      values={['directionX', 'directionY', 'directionZ'].map(
+                        (f) => (pc[f] as number) ?? 0
+                      )}
                       step={0.1}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.dirY')}
-                      cfg={pc}
-                      field="directionY"
-                      step={0.1}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.dirZ')}
-                      cfg={pc}
-                      field="directionZ"
-                      step={0.1}
-                      onSave={savePc}
+                      onCommit={(next, axis) =>
+                        savePc({
+                          [(
+                            ['directionX', 'directionY', 'directionZ'] as const
+                          )[axis]!]: next[axis],
+                        })
+                      }
                     />
                     <EffectRow
                       label={t('particle.spread')}
@@ -9067,26 +9059,20 @@ export function PropertiesPanel({
                   <div
                     style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                   >
-                    <EffectRow
-                      label={t('particle.gravityX')}
-                      cfg={pc}
-                      field="gravityX"
+                    <VectorRow
+                      className="vs-particle-gravity"
+                      label={t('particle.gravity')}
+                      values={['gravityX', 'gravityY', 'gravityZ'].map(
+                        (f) => (pc[f] as number) ?? 0
+                      )}
                       step={0.05}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.gravityY')}
-                      cfg={pc}
-                      field="gravityY"
-                      step={0.05}
-                      onSave={savePc}
-                    />
-                    <EffectRow
-                      label={t('particle.gravityZ')}
-                      cfg={pc}
-                      field="gravityZ"
-                      step={0.05}
-                      onSave={savePc}
+                      onCommit={(next, axis) =>
+                        savePc({
+                          [(['gravityX', 'gravityY', 'gravityZ'] as const)[
+                            axis
+                          ]!]: next[axis],
+                        })
+                      }
                     />
                     <EffectRow
                       label={t('particle.turbulence')}
