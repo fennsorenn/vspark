@@ -1,7 +1,8 @@
 /**
  * Clip and logic icons on tree rows: a stage node and a compose layer with a
  * track clip or a logic graph show vs-row-clips-badge / vs-row-logic-badge
- * after their name, selected or not. A click selects the row: on the Stage
+ * after their name while unselected; the selected row spells them out as
+ * links (vs-node-clips-link, vs-node-logic-link). A click selects the row: on the Stage
  * tab it opens the section under the node, on the Compose tab Properties
  * scrolls to the layer's section. Seeded over REST.
  */
@@ -50,6 +51,11 @@ test('cov-row-badges: clip and logic icons on stage and compose rows', async ({
   );
   await clipBadge.click();
   await expect(nodeRow).toHaveAttribute('aria-selected', 'true');
+  // Selected, the row spells the counts out instead (vs-node-clips-link).
+  await expect(nodeRow.locator('.sg-badges')).toHaveCount(0);
+  await expect(page.locator('.vs-node-clips-link')).toHaveText('1 clip');
+  await expect(page.locator('.vs-node-logic-link')).toHaveText('1 logic graph');
+  await page.locator('.vs-node-logic-link').click();
   await expect(nodeRow.locator('.vs-node-components-toggle')).toHaveAttribute(
     'aria-pressed',
     'true'

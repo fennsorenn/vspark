@@ -109,7 +109,8 @@
     "openInProperties": "In den Eigenschaften zeigen",
     "more": "Mehr",
     "nameLabel": "Name der Ebene",
-    "renameHint": "Zum Umbenennen klicken (oder F2)"
+    "renameHint": "Zum Umbenennen klicken (oder F2)",
+    "layerMore": "Weitere Aktionen"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",

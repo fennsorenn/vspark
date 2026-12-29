@@ -91,7 +91,7 @@ import {
   Eye,
   EyeOff,
   Clapperboard,
-  ExternalLink,
+  MoreHorizontal,
   TriangleAlert,
 } from 'lucide-react';
 import { useLoadErrorStore } from '../../store/loadErrorStore';
@@ -477,6 +477,8 @@ function SceneNodeContextMenu({
   canPasteNode,
   canPasteOntoBone,
   canPasteLogic,
+  componentsOpen,
+  onToggleComponents,
 }: {
   menu: CtxMenu;
   nodes: StageObject[];
@@ -494,9 +496,18 @@ function SceneNodeContextMenu({
   /** The node is an avatar or model with bones (and a node is copied). */
   canPasteOntoBone: boolean;
   canPasteLogic: boolean;
+  /** The section under the node's row (behaviors, effects, clips, logic) is
+   *  open. */
+  componentsOpen: boolean;
+  onToggleComponents: (nodeId: string) => void;
 }) {
   const { t } = useTranslation(['sceneGraph', 'common']);
   const node = nodes.find((n) => n.id === menu.nodeId)!;
+  const projectId = useEditorStore((s) => s.projectId);
+  const previewEffectsCamera = useEditorStore((s) => s.previewEffectsCamera);
+  const setPreviewEffectsCamera = useEditorStore(
+    (s) => s.setPreviewEffectsCamera
+  );
   const moveTargets = useMemo(
     () => moveIntoTargets(nodes, menu.nodeId),
     [nodes, menu.nodeId]
@@ -579,6 +590,37 @@ function SceneNodeContextMenu({
             })),
     },
   ];
+  // The row's section and a camera's actions (they were row buttons).
+  items.push({ kind: 'divider' });
+  items.push({
+    kind: 'item',
+    className: 'vs-node-ctx-components',
+    label: componentsOpen ? t('components.hide') : t('components.show'),
+    onClick: () => onToggleComponents(id),
+  });
+  if (node.kind === 'camera') {
+    items.push({
+      kind: 'item',
+      className: 'vs-node-ctx-preview-effects',
+      label:
+        previewEffectsCamera === id
+          ? t('camera.previewDisable')
+          : t('camera.previewEnable'),
+      onClick: () => setPreviewEffectsCamera(id),
+    });
+    if (projectId)
+      items.push({
+        kind: 'item',
+        className: 'vs-node-ctx-open-viewer',
+        label: t('camera.openViewer'),
+        onClick: () =>
+          void window.open(
+            `/viewer/${projectId}/${id}`,
+            '_blank',
+            'noreferrer'
+          ),
+      });
+  }
   if (canShare) items.push(shareItem);
   if (node.parentId)
     items.push({
@@ -634,6 +676,7 @@ function SceneNodeContextMenu({
     {
       kind: 'item',
       danger: true,
+      className: 'vs-node-ctx-delete',
       label: t('context.delete'),
       shortcut: t('common:shortcuts.delete'),
       onClick: () => onDelete(id),
@@ -1297,7 +1340,7 @@ import {
   useTrackClips,
   useTrackingStatuses,
 } from '../../mesh/hooks';
-import { OwnedBadges } from './OwnedBadges';
+import { OwnedBadges, OwnedLinks } from './OwnedBadges';
 import { LockIcon } from './LockIcon';
 import {
   isNodeLocked,
@@ -2086,6 +2129,25 @@ export function SceneGraph() {
       return n;
     });
 
+  /** Open a node row's menu at (x, y): right-click, or its ⋯ button. A row
+   *  outside the selection becomes the selection first. */
+  const openNodeMenu = (node: StageObject, x: number, y: number) => {
+    const sel = useEditorStore.getState().selections.scene_node?.ids;
+    if (!sel?.includes(node.id))
+      useEditorStore.getState().select('scene_node', node.id, 'replace');
+    setCtxMenu({ nodeId: node.id, x, y });
+  };
+
+  /** Select the node and open the section under its row (its behaviors,
+   *  effects, clips and logic): the clip / logic icons and links. */
+  const openComponents = (node: StageObject) => {
+    if (node.rootSceneNodeId !== activeRoot)
+      setActiveScene(sceneIdOf(node.rootSceneNodeId));
+    useEditorStore.getState().select('scene_node', node.id, 'replace');
+    setSceneSelected(false);
+    setExpandedBehaviors((s) => new Set(s).add(node.id));
+  };
+
   const toggleBehaviors = (id: string) =>
     setExpandedBehaviors((s) => {
       const n = new Set(s);
@@ -2587,6 +2649,21 @@ export function SceneGraph() {
           c.nodeId === node.id &&
           !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
       ).length + allEffects.filter((fx) => fx.nodeId === node.id).length;
+    const showBadges = !isOnlySelected;
+    const showPill = sectionCount > 0 || showBehaviors;
+    const showPreview =
+      node.kind === 'camera' && previewEffectsCamera === node.id;
+    // The width of the indicators after the name (.sg-flow, sceneGraph.css),
+    // so the name leaves them room: icons 16px + 1px, the pill about
+    // 28px + 7px a digit, the preview 22px; 4px gaps.
+    const flowParts = [
+      showBadges && owned ? (owned.clips ? 17 : 0) + (owned.logic ? 17 : 0) : 0,
+      showPill ? 28 + 7 * String(sectionCount).length : 0,
+      showPreview ? 22 : 0,
+    ].filter((w) => w > 0);
+    const flowWidth = flowParts.length
+      ? flowParts.reduce((a, b) => a + b + 4, 0)
+      : 0;
     const NodeIco = NODE_KIND_ICON[node.kind] ?? NODE_KIND_FALLBACK;
     const isDragOver = dragOverNodeId === node.id;
     const dropZone = isDragOver ? dragOverZone : null;
@@ -2667,12 +2744,7 @@ export function SceneGraph() {
           }}
           onContextMenu={(e) => {
             e.preventDefault();
-            const sel = useEditorStore.getState().selections.scene_node?.ids;
-            if (!sel?.includes(node.id))
-              useEditorStore
-                .getState()
-                .select('scene_node', node.id, 'replace');
-            setCtxMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
+            openNodeMenu(node, e.clientX, e.clientY);
           }}
         >
           {/* Collapse chevron (or spacer) */}
@@ -2710,14 +2782,17 @@ export function SceneGraph() {
               marked sg-reveal show on hover, focus or selection
               (sceneGraph.css). */}
           <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              overflow: 'hidden',
-            }}
+            style={
+              {
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                overflow: 'hidden',
+                '--sg-flow-w': `${flowWidth}px`,
+              } as React.CSSProperties
+            }
           >
             <NodeRowName
               id={node.id}
@@ -2731,6 +2806,52 @@ export function SceneGraph() {
                 color: isHidden ? '#6a6a6a' : undefined,
               }}
             />
+            {/* In the row's flow, never in the floating bar: the compact
+                clip / logic icons (not on the selected row, which spells
+                them out below), the "⚙ N" components pill (with nothing in
+                the section, only on hover, focus or selection, decision
+                29), and a camera's lit effect preview while it is on. */}
+            <span className="sg-flow">
+              {showBadges && (
+                <OwnedBadges
+                  counts={owned}
+                  onOpen={() => openComponents(node)}
+                />
+              )}
+              <button
+                className={`vs-node-components-toggle sg-pill${
+                  showPill ? '' : ' sg-reveal'
+                }`}
+                aria-pressed={showBehaviors}
+                title={
+                  showBehaviors ? t('components.hide') : t('components.show')
+                }
+                aria-label={`${
+                  showBehaviors ? t('components.hide') : t('components.show')
+                } (${sectionCount})`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleBehaviors(node.id);
+                }}
+              >
+                <Settings2 size={11} aria-hidden />
+                {sectionCount}
+              </button>
+              {showPreview && (
+                <button
+                  className="vs-node-preview-effects sg-ib sg-lit"
+                  title={t('camera.previewDisable')}
+                  aria-label={t('camera.previewDisable')}
+                  aria-pressed
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPreviewEffectsCamera(node.id);
+                  }}
+                >
+                  <Sparkle size={13} />
+                </button>
+              )}
+            </span>
             {/* Attached to a bone of the parent: "· on Head" (the kind
                 icon stays; the chain sits in the note). */}
             {node.boneAttachment && (
@@ -2793,85 +2914,13 @@ export function SceneGraph() {
               </span>
             )}
           </span>
-          {/* The row buttons. Hidden ones take no room until the row is
-              hovered, focused or selected; then the group floats over the
-              row's end (sceneGraph.css), so the name keeps its width. */}
+          {/* The row buttons: visibility, lock and ⋯ (the row's menu, with
+              everything else: camera actions, the components section,
+              delete). Hidden ones take no room until the row is hovered,
+              focused or selected; then the group floats over the row's end
+              (sceneGraph.css), so the name keeps its width. Only these three
+              float, so the bar stays short in the narrow tree. */}
           <span className="sg-actions">
-            {/* Its clips and logic graphs, always in view and leftmost: idle
-                they sit at the row's end, on hover they float with the
-                buttons, so they stay clickable. A click opens the section
-                under the node, where they are listed. */}
-            <OwnedBadges
-              counts={owned}
-              onOpen={() => {
-                if (node.rootSceneNodeId !== activeRoot)
-                  setActiveScene(sceneIdOf(node.rootSceneNodeId));
-                useEditorStore
-                  .getState()
-                  .select('scene_node', node.id, 'replace');
-                setSceneSelected(false);
-                setExpandedBehaviors((s) => new Set(s).add(node.id));
-              }}
-            />
-            {/* Camera-only controls: the effect preview stays in view while it
-              is on; Open viewer only on hover, focus or selection. */}
-            {node.kind === 'camera' && (
-              <>
-                <button
-                  className={`sg-ib sg-reveal${
-                    previewEffectsCamera === node.id ? ' sg-on sg-lit' : ''
-                  }`}
-                  title={
-                    previewEffectsCamera === node.id
-                      ? t('camera.previewDisable')
-                      : t('camera.previewEnable')
-                  }
-                  aria-pressed={previewEffectsCamera === node.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPreviewEffectsCamera(node.id);
-                  }}
-                >
-                  <Sparkle size={13} />
-                </button>
-                {projectId && (
-                  <a
-                    className="sg-ib sg-reveal"
-                    href={`/viewer/${projectId}/${node.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={t('camera.openViewer')}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <ExternalLink size={12} />
-                  </a>
-                )}
-              </>
-            )}
-
-            {/* "⚙ N" opens the section under the object (behaviors, effects,
-              clips, logic and + Add…). With nothing in it, the pill only
-              shows on hover, focus or selection (decision 29). */}
-            <button
-              className={`vs-node-components-toggle sg-pill${
-                sectionCount === 0 && !showBehaviors ? ' sg-reveal' : ''
-              }`}
-              aria-pressed={showBehaviors}
-              title={
-                showBehaviors ? t('components.hide') : t('components.show')
-              }
-              aria-label={`${
-                showBehaviors ? t('components.hide') : t('components.show')
-              } (${sectionCount})`}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleBehaviors(node.id);
-              }}
-            >
-              <Settings2 size={11} aria-hidden />
-              {sectionCount}
-            </button>
-
             {/* Lock (like a compose layer's): a locked node keeps its grey
                 lock in view. */}
             <button
@@ -2908,21 +2957,34 @@ export function SceneGraph() {
               {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
 
-            {/* Delete button: rightmost, apart from the toggles. */}
+            {/* ⋯ opens the row's menu (the right-click one) under itself. */}
             <button
-              className="vs-node-delete sg-ib sg-reveal"
-              style={{ marginLeft: 2 }}
+              className="vs-node-more sg-ib sg-reveal"
+              title={t('nodes.more')}
+              aria-label={t('nodes.more')}
+              aria-haspopup="menu"
               onClick={(e) => {
                 e.stopPropagation();
-                handleDelete(node.id);
+                const r = e.currentTarget.getBoundingClientRect();
+                openNodeMenu(node, r.left, r.bottom);
               }}
-              title={t('nodes.deleteTitle')}
-              aria-label={t('nodes.deleteTitle')}
             >
-              <Trash2 size={14} />
+              <MoreHorizontal size={14} />
             </button>
           </span>
         </div>
+
+        {/* The selected row spells out its clips and logic; a click opens
+            the section under it, where they are listed. */}
+        {isOnlySelected && (
+          <OwnedLinks
+            counts={owned}
+            onOpen={() => openComponents(node)}
+            classPrefix="vs-node"
+            title={t('components.show')}
+            style={{ padding: `0 4px 2px ${8 + depth * 16 + 37}px` }}
+          />
+        )}
 
         {/* Body map: drop on a dot (drag) or click one (paste). */}
         {mapOpen && bones && (
@@ -3414,6 +3476,7 @@ export function SceneGraph() {
                   }),
                   shortcut: t('common:shortcuts.delete'),
                   danger: true,
+                  className: 'vs-node-ctx-delete',
                   onClick: () => void deleteSceneNodes(selectedNodeIds!),
                 },
               ]}
@@ -3445,6 +3508,8 @@ export function SceneGraph() {
                   return !!n && !!bonesOf(n);
                 })()}
                 canPasteLogic={canPasteLogicClipboard}
+                componentsOpen={expandedBehaviors.has(ctxMenu.nodeId)}
+                onToggleComponents={toggleBehaviors}
               />
             )
           )}

@@ -85,10 +85,11 @@ keeps the new name, **Esc** the old one.
 
 Each layer row shows its name and, below it, its kind — with the camera of a
 camera view, the scene a scene include shows, or how many layers a group holds.
-The lock, eye and **trash** buttons show when you point at the row, move to it
+The lock, eye and **⋯** buttons show when you point at the row, move to it
 with **Tab**, or select it (also when several are selected): the lock keeps the
-layer from being moved in the preview, the eye hides or shows it, and the trash
-deletes it. When idle, a locked layer keeps a grey lock, and a hidden layer
+layer from being moved in the preview, the eye hides or shows it, and **⋯**
+opens the [layer menu](#layer-menu), the same one a right-click opens, with
+**Delete** and everything else. When idle, a locked layer keeps a grey lock, and a hidden layer
 its red crossed eye and a dimmed name. On a camera view, the **3D** lock stays
 in view: gold while 3D objects in it can't be clicked. A layer with layers
 inside has an arrow to fold them away; the tree remembers it. Shift-click and
@@ -97,10 +98,10 @@ folded group unfolds it.
 
 The selected row also reads, for example, **1 clip · no logic**: click either
 to jump to the layer's **Clips** or **Logic** section at the bottom of its
-Properties, where you add, paste and open its clips and logic graphs. Every
-layer that has clips or logic graphs shows a small clapperboard (clips) or
-flow-chart icon (logic) after its name, selected or not: point at it for how
-many, click it to select the layer and jump to that section.
+Properties, where you add, paste and open its clips and logic graphs. Any
+other layer that has clips or logic graphs shows a small clapperboard (clips)
+or flow-chart icon (logic) after its name instead: point at it for how many,
+click it to select the layer and jump to that section.
 
 A hidden layer can't be clicked in the preview, and neither can a layer inside a
 hidden group or a hidden included scene — select it in the tree instead. A

@@ -4,7 +4,10 @@
  * float over the row's end while shown, so the name neither truncates early
  * nor moves. On an attached row the "on Head" note gives way before the name.
  *
- * Controls exercised: vs-node-delete and vs-layer-delete (shown on hover).
+ * Only visibility, lock and ⋯ float (delete and the camera actions are in
+ * the ⋯ menu), so the bar stays clear of a camera row's name.
+ *
+ * Controls exercised: vs-node-more and vs-layer-more (shown on hover).
  */
 import { test, expect } from '../fixtures/controlCoverage';
 import { isTruncated } from '../fixtures/layout';
@@ -43,12 +46,22 @@ test('stage tree: names keep their room; hover buttons float over the end', asyn
   // Hover: the buttons appear inside the row, the name stays put.
   const before = (await camName.boundingBox())!;
   await camRow.hover();
-  const del = camRow.locator('.vs-node-delete');
-  await expect(del).toBeVisible();
+  const more = camRow.locator('.vs-node-more');
+  await expect(more).toBeVisible();
   const row = (await camRow.boundingBox())!;
-  const btn = (await del.boundingBox())!;
+  const btn = (await more.boundingBox())!;
   expect(btn.x + btn.width).toBeLessThanOrEqual(row.x + row.width + 1);
-  expect((await camName.boundingBox())!.x).toBeCloseTo(before.x, 0);
+  const name = (await camName.boundingBox())!;
+  expect(name.x).toBeCloseTo(before.x, 0);
+  // The bar doesn't cover the name.
+  const bar = (await camRow.locator('.sg-actions').boundingBox())!;
+  expect(bar.x).toBeGreaterThanOrEqual(name.x + name.width);
+  // ⋯ opens the row's menu, which holds delete and the camera actions.
+  await more.click();
+  await expect(page.locator('.vs-node-ctx-delete')).toBeVisible();
+  await expect(page.locator('.vs-node-ctx-open-viewer')).toBeVisible();
+  await expect(page.locator('.vs-node-ctx-preview-effects')).toBeVisible();
+  await page.keyboard.press('Escape');
 });
 
 test('compose tree: a layer name keeps its room while idle', async ({
@@ -86,5 +99,7 @@ test('compose tree: a layer name keeps its room while idle', async ({
   expect(await isTruncated(row.locator('.vs-layer-name-label'))).toBe(false);
 
   await row.hover();
-  await expect(row.locator('.vs-layer-delete')).toBeVisible();
+  await row.locator('.vs-layer-more').click();
+  await expect(page.locator('.vs-layer-menu-delete')).toBeVisible();
+  await page.keyboard.press('Escape');
 });

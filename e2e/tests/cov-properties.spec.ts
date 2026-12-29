@@ -380,9 +380,7 @@ test('cov-properties: camera controls (projection/fov/near/far/shadows) persist 
   await page.goto(`/editor/${projectId}`);
   const row = page.getByText('PropCamera', { exact: true });
   await expect(row).toBeVisible({ timeout: 30_000 });
-  // Click the name's start: on hover, a camera row's buttons float over the
-  // row's end, which can cover the middle of a long name.
-  await row.click({ position: { x: 4, y: 4 } });
+  await row.click();
 
   // FOV (perspective is default) — set first while projection is perspective.
   const fov = page.locator('.vs-camera-fov input');

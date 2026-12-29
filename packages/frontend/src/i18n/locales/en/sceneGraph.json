@@ -72,7 +72,8 @@
       "failDelete": "Failed to delete the nodes"
     },
     "nameLabel": "Node name",
-    "renameHint": "Click to rename (or F2)"
+    "renameHint": "Click to rename (or F2)",
+    "more": "More actions"
   },
   "bones": {
     "help": "How to attach an object to a bone",

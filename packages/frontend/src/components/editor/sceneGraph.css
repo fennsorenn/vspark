@@ -69,10 +69,23 @@
   height: 22px;
 }
 /* The name keeps its room ahead of the "on Head" note, which gives way
- * first (the full bone is in its tooltip). */
+ * first (the full bone is in its tooltip). It leaves room for the
+ * indicators after it (.sg-flow): the row sets --sg-flow-w to their width. */
 .sg-name {
   flex-shrink: 0;
-  max-width: 100%;
+  max-width: calc(100% - var(--sg-flow-w, 0px));
+}
+/* Indicators in a stage row's flow, right after the name: the clip / logic
+ * icons, the "⚙ N" pill, a camera's lit effect preview. Never in the
+ * floating bar, which would cover them. */
+.sg-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sg-flow:empty {
+  display: none;
 }
 .sg-bone-note {
   flex-shrink: 100;
@@ -197,8 +210,8 @@
   outline-offset: 1px;
 }
 
-/* Clip and logic icons, first in a row's .sg-actions (OwnedBadges.tsx):
- * always in view, like the buttons marked .sg-on. */
+/* Clip and logic icons after an unselected row's name (OwnedBadges.tsx):
+ * always in view, in the row's flow. */
 .sg-badges {
   display: inline-flex;
   align-items: center;

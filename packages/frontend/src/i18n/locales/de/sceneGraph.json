@@ -72,7 +72,8 @@
       "failDelete": "Die Knoten konnten nicht gelöscht werden"
     },
     "nameLabel": "Knotenname",
-    "renameHint": "Zum Umbenennen klicken (oder F2)"
+    "renameHint": "Zum Umbenennen klicken (oder F2)",
+    "more": "Weitere Aktionen"
   },
   "bones": {
     "help": "So befestigst du ein Objekt an einem Knochen",
