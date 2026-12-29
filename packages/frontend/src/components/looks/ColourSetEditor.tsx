@@ -64,6 +64,14 @@ const row: CSSProperties = {
   marginBottom: 6,
 };
 const lbl: CSSProperties = { width: 86, flexShrink: 0, color: '#aaa' };
+const modeButtons: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 4,
+  flex: 1,
+  minWidth: 0,
+};
 const sel: CSSProperties = {
   background: '#1e1e1e',
   border: '1px solid #444',
@@ -285,23 +293,27 @@ export function ColourSetEditor({ look }: { look: Look }) {
       </div>
       <div style={row}>
         <span style={lbl}>{t('colourSet.mode')}</span>
-        {COLOUR_SET_MODES.map((m) => (
-          <button
-            key={m}
-            type="button"
-            className={`vs-colour-set-mode vs-colour-set-mode-${m}`}
-            title={t(`colourSet.modeTips.${m}`)}
-            onClick={() => setMode(m)}
-            style={s.mode === m ? on : btn}
-          >
-            {t(`colourSet.modes.${m}`)}
-          </button>
-        ))}
-        <HelpButton
-          topic="looks"
-          anchor="colour-sets"
-          tip={t('colourSet.help')}
-        />
+        {/* The buttons wrap onto a second line in the narrow panel rather
+            than widening it. */}
+        <div style={modeButtons}>
+          {COLOUR_SET_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`vs-colour-set-mode vs-colour-set-mode-${m}`}
+              title={t(`colourSet.modeTips.${m}`)}
+              onClick={() => setMode(m)}
+              style={{ ...(s.mode === m ? on : btn), whiteSpace: 'nowrap' }}
+            >
+              {t(`colourSet.modes.${m}`)}
+            </button>
+          ))}
+          <HelpButton
+            topic="looks"
+            anchor="colour-sets"
+            tip={t('colourSet.help')}
+          />
+        </div>
       </div>
 
       {s.mode === 'explicit' ? (

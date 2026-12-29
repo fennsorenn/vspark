@@ -31,6 +31,7 @@ import { Clock } from '../signal/nodes/clock.js';
 import { getDb } from '../db/index.js';
 import { isProjectActive } from '../projects/activation.js';
 import { toGraphDescriptor } from '@vspark/shared/signal';
+import { logicKindRefusal } from '@vspark/shared/signal';
 import { actionRunnable } from '@vspark/shared/actions';
 import type {
   GraphDescriptor,
@@ -39,16 +40,9 @@ import type {
 } from '@vspark/shared/signal';
 import type { LogicOwnerKind } from '@vspark/shared/types';
 
-/** Node kinds that depend on the behavior-context system. Always rejected
- *  in logic because there's no behavior to read an id from. */
-const ALWAYS_FORBIDDEN_CONTEXT_KINDS = new Set(['behavior_id']);
-
 /** The shared settings node (formerly `behavior_config`): it reads the owner's
- *  settings, so it is only allowed where the owner has some — an Action. */
+ *  settings. Which logic may hold it: `logicKindRefusal` (@vspark/shared). */
 const SETTINGS_KIND = 'settings';
-
-/** Owner kinds whose graphs have settings for the settings node to read. */
-const OWNERS_WITH_SETTINGS = new Set(['action']);
 
 export interface LogicRow {
   id: string;
@@ -450,26 +444,23 @@ export function validateDescriptor(
   d: GraphDescriptor,
   ownerKind: string
 ): void {
-  const sceneEntityAllowed =
-    ownerKind === 'scene_node' || ownerKind === 'compose_layer';
   for (const n of d.nodes) {
-    if (ALWAYS_FORBIDDEN_CONTEXT_KINDS.has(n.kind)) {
-      throw new Error(
-        `Logic cannot use behavior-context node "${n.kind}". ` +
-          `These nodes are only valid inside behavior graphs.`
-      );
-    }
-    if (n.kind === SETTINGS_KIND && !OWNERS_WITH_SETTINGS.has(ownerKind)) {
-      throw new Error(
-        `The settings node reads its owner's settings, so it is only valid ` +
-          `in Behavior and Action graphs, not '${ownerKind}' logic.`
-      );
-    }
-    if (n.kind === 'scene_entity' && !sceneEntityAllowed) {
-      throw new Error(
-        `scene_entity can only be used in scene-node- or compose-layer-scoped ` +
-          `graphs, not '${ownerKind}'.`
-      );
+    switch (logicKindRefusal(n.kind, ownerKind)) {
+      case 'behavior_context':
+        throw new Error(
+          `Logic cannot use behavior-context node "${n.kind}". ` +
+            `These nodes are only valid inside behavior graphs.`
+        );
+      case 'settings':
+        throw new Error(
+          `The settings node reads its owner's settings, so it is only valid ` +
+            `in Behavior and Action graphs, not '${ownerKind}' logic.`
+        );
+      case 'scene_entity':
+        throw new Error(
+          `scene_entity can only be used in scene-node- or compose-layer-scoped ` +
+            `graphs, not '${ownerKind}'.`
+        );
     }
   }
 }

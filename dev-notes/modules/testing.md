@@ -247,6 +247,7 @@ When a new feature touches a module that already has a `dev-notes/modules/<name>
 | `packages/frontend/test/setup.ts` | `afterEach(cleanup)` global; clears `localStorage` + resets folds |
 | `e2e/fixtures/seed.ts` | `seedProjectScene` / `seedNode` / etc. |
 | `e2e/fixtures/controlCoverage.ts` | Playwright fixture with coverage recorder |
+| `e2e/fixtures/layout.ts` | `sidewaysOverflow(locator)` (px the scrolling panel around the element overflows sideways) / `isTruncated(locator)` (text cut off) |
 | `e2e/scripts/controls.mjs` | AST enumeration + bless/check/report |
 | `e2e/scripts/coverage-trend.mjs` | Delta check vs `coverage-baseline.json` |
 | `e2e/coverage-ignore.json` | Opt-out config (no test-only markup in src/) |

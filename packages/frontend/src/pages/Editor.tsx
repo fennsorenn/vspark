@@ -62,6 +62,7 @@ import {
 } from '../components/editor/dnd';
 import { useComposeScenes } from '../mesh/compose';
 import { useScenes } from '../mesh/nodes';
+import { useLogicOwnerKind } from '../mesh/hooks';
 
 export function Editor() {
   useWsSync();
@@ -109,6 +110,8 @@ export function Editor() {
   // The node catalog lives in the store: the node inspector in Properties
   // needs it too.
   const kindMeta = useEditorStore((s) => s.signalKindMeta);
+  // The palette leaves out the nodes the open graph's owner can't hold.
+  const activeLogicOwner = useLogicOwnerKind(activeLogicId);
   const setKindMeta = useEditorStore((s) => s.setSignalKindMeta);
 
   // Scenes and compose scenes come from the replica: once there are some,
@@ -409,7 +412,11 @@ export function Editor() {
         {lookEditing ? <LookEditorPanel /> : <PropertiesPanel />}
       </div>
       {leftTab === 'graphs' ? (
-        <NodePalette kindMeta={kindMeta} graphReadonly={!activeLogicWritable} />
+        <NodePalette
+          kindMeta={kindMeta}
+          graphReadonly={!activeLogicWritable}
+          ownerKind={activeLogicOwner}
+        />
       ) : leftTab === 'actions' ? (
         <ActionKindDrawer />
       ) : (

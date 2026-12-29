@@ -388,6 +388,9 @@ scene's visual order (depth-first, front-first, `visualOrder`). Click / Ctrl / S
 follow the shared rules; selected rows carry `aria-selected` on `.vs-layer-row`. Each
 scene root is focusable (`tabIndex -1`): Esc clears the selection, Ctrl+A selects all
 layers of that scene. `ClipsSection` / `LogicSection` show only under the primary row.
+Row buttons use the Stage tree's floating `.sg-actions` layout (see
+[scene-graph.md § Node row controls](scene-graph.md#node-row-controls)); the selected
+row's clips/logic line (`.cl-links-line`) does not wrap (`bugfix/ux-b-layout-fixes`).
 With several selected, the row context menu shows only entries that act on all:
 "Copy N layers" (step 5), "Duplicate N layers" (step 6) and "Delete N layers".
 

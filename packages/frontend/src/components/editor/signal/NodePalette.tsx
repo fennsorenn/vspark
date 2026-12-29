@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
+import { SIGNAL_TYPE_COLORS, logicKindRefusal } from '@vspark/shared/signal';
 import type { NodeKindMeta, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore } from '../../../store/editorStore';
 import { BottomDockResizeHandle } from '../AssetManager';
@@ -158,6 +158,9 @@ function PaletteCard({
 interface Props {
   kindMeta: NodeKindMeta[];
   graphReadonly: boolean;
+  /** Owner kind of the open graph. Nodes it cannot hold
+   *  (`logicKindRefusal`) are left out; unknown → all are listed. */
+  ownerKind?: string;
 }
 
 // Canonical category order so the tab strip reads consistently regardless of
@@ -174,8 +177,19 @@ const TAG_ORDER = [
   'utility',
 ];
 
-export function NodePalette({ kindMeta, graphReadonly }: Props) {
+export function NodePalette({
+  kindMeta: allKindMeta,
+  graphReadonly,
+  ownerKind,
+}: Props) {
   const { t } = useTranslation('signalGraph');
+  const kindMeta = useMemo(
+    () =>
+      ownerKind
+        ? allKindMeta.filter((m) => !logicKindRefusal(m.kind, ownerKind))
+        : allKindMeta,
+    [allKindMeta, ownerKind]
+  );
   const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
   // Collect unique tags and order them canonically. "all" tab is always first.
   const present = new Set(kindMeta.flatMap((m) => m.display?.tags ?? []));

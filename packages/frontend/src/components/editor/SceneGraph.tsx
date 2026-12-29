@@ -2680,6 +2680,7 @@ export function SceneGraph() {
             }}
           >
             <span
+              className="sg-name"
               style={{
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -2751,91 +2752,100 @@ export function SceneGraph() {
               </span>
             )}
           </span>
-          {/* Camera-only controls: the effect preview stays in view while it
+          {/* The row buttons. Hidden ones take no room until the row is
+              hovered, focused or selected; then the group floats over the
+              row's end (sceneGraph.css), so the name keeps its width. */}
+          <span className="sg-actions">
+            {/* Camera-only controls: the effect preview stays in view while it
               is on; Open viewer only on hover, focus or selection. */}
-          {node.kind === 'camera' && (
-            <>
-              <button
-                className={`sg-ib sg-reveal${
-                  previewEffectsCamera === node.id ? ' sg-on sg-lit' : ''
-                }`}
-                title={
-                  previewEffectsCamera === node.id
-                    ? t('camera.previewDisable')
-                    : t('camera.previewEnable')
-                }
-                aria-pressed={previewEffectsCamera === node.id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPreviewEffectsCamera(node.id);
-                }}
-              >
-                <Sparkle size={13} />
-              </button>
-              {projectId && (
-                <a
-                  className="sg-ib sg-reveal"
-                  href={`/viewer/${projectId}/${node.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t('camera.openViewer')}
-                  onClick={(e) => e.stopPropagation()}
+            {node.kind === 'camera' && (
+              <>
+                <button
+                  className={`sg-ib sg-reveal${
+                    previewEffectsCamera === node.id ? ' sg-on sg-lit' : ''
+                  }`}
+                  title={
+                    previewEffectsCamera === node.id
+                      ? t('camera.previewDisable')
+                      : t('camera.previewEnable')
+                  }
+                  aria-pressed={previewEffectsCamera === node.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPreviewEffectsCamera(node.id);
+                  }}
                 >
-                  <ExternalLink size={12} />
-                </a>
-              )}
-            </>
-          )}
+                  <Sparkle size={13} />
+                </button>
+                {projectId && (
+                  <a
+                    className="sg-ib sg-reveal"
+                    href={`/viewer/${projectId}/${node.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={t('camera.openViewer')}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ExternalLink size={12} />
+                  </a>
+                )}
+              </>
+            )}
 
-          {/* "⚙ N" opens the section under the object (behaviors, effects,
+            {/* "⚙ N" opens the section under the object (behaviors, effects,
               clips, logic and + Add…). With nothing in it, the pill only
               shows on hover, focus or selection (decision 29). */}
-          <button
-            className={`vs-node-components-toggle sg-pill${
-              sectionCount === 0 && !showBehaviors ? ' sg-reveal' : ''
-            }`}
-            aria-pressed={showBehaviors}
-            title={showBehaviors ? t('components.hide') : t('components.show')}
-            aria-label={`${
-              showBehaviors ? t('components.hide') : t('components.show')
-            } (${sectionCount})`}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleBehaviors(node.id);
-            }}
-          >
-            <Settings2 size={11} aria-hidden />
-            {sectionCount}
-          </button>
+            <button
+              className={`vs-node-components-toggle sg-pill${
+                sectionCount === 0 && !showBehaviors ? ' sg-reveal' : ''
+              }`}
+              aria-pressed={showBehaviors}
+              title={
+                showBehaviors ? t('components.hide') : t('components.show')
+              }
+              aria-label={`${
+                showBehaviors ? t('components.hide') : t('components.show')
+              } (${sectionCount})`}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleBehaviors(node.id);
+              }}
+            >
+              <Settings2 size={11} aria-hidden />
+              {sectionCount}
+            </button>
 
-          {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
-          <button
-            className={`vs-node-visibility sg-ib sg-reveal${
-              isHidden ? ' sg-on sg-eye-off' : ''
-            }`}
-            title={isHidden ? t('visibility.show') : t('visibility.hide')}
-            aria-label={isHidden ? t('visibility.show') : t('visibility.hide')}
-            onClick={(e) => {
-              e.stopPropagation();
-              commitNodePatch(node.id, { hidden: !isHidden });
-            }}
-          >
-            {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
+            {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
+            <button
+              className={`vs-node-visibility sg-ib sg-reveal${
+                isHidden ? ' sg-on sg-eye-off' : ''
+              }`}
+              title={isHidden ? t('visibility.show') : t('visibility.hide')}
+              aria-label={
+                isHidden ? t('visibility.show') : t('visibility.hide')
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                commitNodePatch(node.id, { hidden: !isHidden });
+              }}
+            >
+              {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
 
-          {/* Delete button: rightmost, apart from the toggles. */}
-          <button
-            className="vs-node-delete sg-ib sg-reveal"
-            style={{ marginLeft: 2 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDelete(node.id);
-            }}
-            title={t('nodes.deleteTitle')}
-            aria-label={t('nodes.deleteTitle')}
-          >
-            <Trash2 size={14} />
-          </button>
+            {/* Delete button: rightmost, apart from the toggles. */}
+            <button
+              className="vs-node-delete sg-ib sg-reveal"
+              style={{ marginLeft: 2 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDelete(node.id);
+              }}
+              title={t('nodes.deleteTitle')}
+              aria-label={t('nodes.deleteTitle')}
+            >
+              <Trash2 size={14} />
+            </button>
+          </span>
         </div>
 
         {/* Body map: drop on a dot (drag) or click one (paste). */}
