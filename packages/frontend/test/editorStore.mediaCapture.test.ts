@@ -5,8 +5,8 @@
  * hidden opens the window instead.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useEditorStore } from '../src/store/editorStore';
 import { useMediaStore } from '../src/store/mediaStore';
+import { dispatchUiAction } from '../src/store/uiActions';
 
 // jsdom has no CSS.escape; the handles used here need no escaping.
 globalThis.CSS ??= { escape: (s: string) => s } as typeof CSS;
@@ -48,7 +48,7 @@ describe('mediaCapture', () => {
 
 describe('highlight_control on the Media button', () => {
   it('opens the Media window while the button is not on screen', () => {
-    useEditorStore.getState().dispatchUiAction({
+    dispatchUiAction({
       type: 'highlight_control',
       handle: 'topbar-media',
     });
@@ -60,7 +60,7 @@ describe('highlight_control on the Media button', () => {
     btn.className = 'vs-topbar-media';
     document.body.appendChild(btn);
     btn.scrollIntoView = () => {};
-    useEditorStore.getState().dispatchUiAction({
+    dispatchUiAction({
       type: 'highlight_control',
       handle: 'vs-topbar-media',
     });
@@ -69,7 +69,7 @@ describe('highlight_control on the Media button', () => {
   });
 
   it('leaves other missing handles alone', () => {
-    useEditorStore.getState().dispatchUiAction({
+    dispatchUiAction({
       type: 'highlight_control',
       handle: 'vs-topbar-media-newtab',
     });

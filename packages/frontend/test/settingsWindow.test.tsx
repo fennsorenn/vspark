@@ -7,9 +7,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { i18n, renderWithProviders, userEvent } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
 import { useWindowsStore } from '../src/store/windowsStore';
 import { useUpdateStore } from '../src/store/updateStore';
+import { dispatchUiAction } from '../src/store/uiActions';
 
 // The panels talk to the backend; only the window's frame is under test here.
 vi.mock('../src/components/editor/AccountsPanel', () => ({
@@ -133,9 +133,7 @@ describe('open_window opens Settings tabs', () => {
     ['update', 'updates'],
     ['plugins', 'plugins'],
   ] as const)('%s → the %s tab', (window, tab) => {
-    useEditorStore
-      .getState()
-      .dispatchUiAction({ type: 'open_window', window, open: true });
+    dispatchUiAction({ type: 'open_window', window, open: true });
     expect(useWindowsStore.getState()).toMatchObject({
       settingsOpen: true,
       settingsTab: tab,
@@ -143,15 +141,14 @@ describe('open_window opens Settings tabs', () => {
   });
 
   it('closing a window closes Settings only while its tab shows', () => {
-    const s = () => useEditorStore.getState();
     useWindowsStore.getState().openSettings('plugins');
-    s().dispatchUiAction({
+    dispatchUiAction({
       type: 'open_window',
       window: 'accounts',
       open: false,
     });
     expect(useWindowsStore.getState().settingsOpen).toBe(true);
-    s().dispatchUiAction({
+    dispatchUiAction({
       type: 'open_window',
       window: 'plugins',
       open: false,

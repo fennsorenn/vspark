@@ -39,6 +39,7 @@ import { isServedDirect, relayDuplicatesDirect } from '../sync/shareDirect';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { clientMesh } from '../mesh/clientMesh';
 import { startObsBridge } from '../obs/bridge';
+import { dispatchUiAction } from '../store/uiActions';
 
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`;
 const RECONNECT_MS = 3000;
@@ -290,7 +291,7 @@ export function useWsSync() {
             if (sock && sock.readyState === WebSocket.OPEN)
               sock.send(JSON.stringify({ kind: 'ui_register', projectId }));
           } else if (msg.kind === 'ui_action') {
-            useEditorStore.getState().dispatchUiAction(msg.payload);
+            dispatchUiAction(msg.payload);
           } else if (msg.kind === 'feed_preview_request') {
             // The assistant's render_feed_template tool asks THIS editor to
             // rasterize a hypothetical feed offscreen (real renderer + browser

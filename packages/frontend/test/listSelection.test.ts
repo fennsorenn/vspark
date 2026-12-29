@@ -12,6 +12,7 @@ import {
 } from '../src/store/listSelection';
 import { useEditorStore } from '../src/store/editorStore';
 import { useSelectionStore } from '../src/store/selectionStore';
+import { dispatchUiAction } from '../src/store/uiActions';
 
 const ORDER = ['a', 'b', 'c', 'd', 'e'];
 
@@ -189,7 +190,7 @@ describe('elementRoots', () => {
 
 describe('ui action select_entity with ids', () => {
   test('selects several layers, the last one shown', () => {
-    useEditorStore.getState().dispatchUiAction({
+    dispatchUiAction({
       type: 'select_entity',
       entityKind: 'compose_layer',
       ids: ['l1', 'l2', 7],
@@ -207,7 +208,7 @@ describe('ui action select_entity scene', () => {
       selectedBehaviorId: 'b1',
       sceneSelected: false,
     } as never);
-    useEditorStore.getState().dispatchUiAction({
+    dispatchUiAction({
       type: 'select_entity',
       entityKind: 'scene',
       id: 's1',
