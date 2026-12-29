@@ -1,6 +1,6 @@
 # Plan: mesh 0.3.0, class models and generated autoloading
 
-> **Status:** in progress
+> **Status:** in progress (built 2026-12-29; e2e pending, run by the user)
 
 > Branch: `feature/mesh-0.3-class-models` (from `dev`)
 > This plan is a starting point, not an airtight spec — ask before guessing.
@@ -55,8 +55,8 @@ Where each part of a document type is declared today:
 
 | What | Where | Types |
 | --- | --- | --- |
-| Mesh declaration: parent, channels, clock fields, mount | `shared/src/models.ts` (`MODELS` record, `MODELS_VERSION` 6) | 40 vspark types (+ built-ins `home`, `share` in the mesh) |
-| Which types a tab opens | `shared/src/models.ts` `TAB_MODELS`; `frontend/src/mesh/peer.ts` adds `share` | 40 |
+| Mesh declaration: parent, channels, clock fields, mount | `shared/src/models.ts` (`MODELS` record, `MODELS_VERSION` 6) | 41 vspark types (+ built-ins `home`, `share` in the mesh) |
+| Which types a tab opens | `shared/src/models.ts` `TAB_MODELS`; `frontend/src/mesh/peer.ts` adds `share` | 40 (all but `node_stream`) |
 | Scene grant/subscription type list | `shared/src/models.ts` `SCENE_TREE_TYPES` | 16 |
 | Server storage: table, tab rights, server checks, `persists`, `beforeSave`, `onSaved`, `onRemoving`, `onRemoved`, `withPrev` | `backend/src/mesh/index.ts` `BINDINGS` (one array) | 22 vspark types + `share` |
 | Row ⇄ document mapping (load / save / remove) | `backend/src/sync/resources.ts` `defineResource` (a runtime registry, filled on import) | the same 23 |
@@ -185,3 +185,38 @@ model, or `rtype` for the built-in `share`) and the hooks.
 ## Output
 
 Pushed branch `feature/mesh-0.3-class-models`; not merged.
+
+## As built (2026-12-29)
+
+Where it differs from or adds to the approach above (inferred while building, not
+decided by the user):
+
+- **Upgrade:** no code change was needed; the record form kept working.
+- **Classes:** 41 `@model` classes in `packages/shared/src/models/` (clips,
+  commands, compose, emotion, logic, looks, output, plugins, projects, runtime,
+  scene, variables; helpers in `parents.ts`). `test/models.classes.test.ts` compares
+  every compiled declaration with the frozen version 6 records
+  (`test/fixtures/models.v6.records.ts`) on ~4,400 probe documents, so
+  `MODELS_VERSION` stays 6. `@parent` is used only where the record used
+  `nonEmpty` (`@parent` treats `''` as no parent); `typeof … === 'string'` parents
+  stay statics (`stringRef`).
+- **Exports:** the generator re-exports the classes (`reexport`), so
+  `@vspark/shared/models` exports them by name (`export *` of the generated file)
+  for the backend subclasses; `modelDecl(rtype)` replaces `MODELS.<type>.parent`
+  lookups (`backend/src/mesh/runtime.ts`, tests).
+- **Stored classes:** one `<domain>/stored.ts` per backend domain — new folders
+  `scene/` (scene_node, camera_effect, animation_clip, scheduled_animation),
+  `compose/`, `looks/`; existing `behaviors/`, `behaviors/emotion_detection/`,
+  `track_clips/`, `media_control/`, `logic/`, `actions/`, `variables/`,
+  `plugins/accounts/`, `audio_output/`, `video_output/`, `assets/`, `projects/`;
+  `StoredShare` in `mesh/shares.ts`. The guards defined in `mesh/index.ts` moved
+  with their type (`guardProject` → `projects/stored.ts`, `guardAudioSettings`,
+  `guardVideoSettings`, `guardEmotionProfile`, `guardVariable`).
+- **Import cycle:** the stored classes' modules import modules that import
+  `mesh/index.ts`, so `mesh/index.ts` reads the generated list on first use
+  (`storedTypes()`), not at module evaluation.
+- **e2e areas:** `backend/src/scene/**` is in `core` (scene node persistence and
+  its checks were in `mesh/**`, which is core); `compose/**` and `looks/**` in
+  their areas; `scripts/autoload.mjs` ignored like `e2e/scripts/**`.
+- **Wiring:** generator tests in `packages/backend/test/autoload.test.ts`.
+  `pnpm dev` regenerates once at start (`tsx watch` does not rerun it).
