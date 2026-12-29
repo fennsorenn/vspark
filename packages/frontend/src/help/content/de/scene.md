@@ -31,7 +31,8 @@ dasselbe.
 
 Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
 auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
-mehreren ausgewählten): Das **Auge** blendet den Knoten aus oder ein, das
+mehreren ausgewählten): Das **Schloss** [sperrt](#lock) den Knoten, das
+**Auge** blendet ihn aus oder ein, das
 **Papierkorb**-Symbol löscht ihn. Ein ausgeblendeter Knoten behält sein
 durchgestrichenes Auge und einen abgedunkelten Namen. Die **⚙**-Plakette mit
 einer Zahl öffnet den Bereich unter dem Knoten: seine Verhalten,
@@ -48,6 +49,26 @@ In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
 Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,
 die jemand anderes mit dir teilt). Alles andere findest du per Rechtsklick auf
 die Zeile.
+
+## Knoten sperren {#lock}
+
+Sperre einen Knoten, damit du ihn nicht aus Versehen verschiebst: Zeig auf
+seine Zeile und klick auf das **Schloss**, setz in den Eigenschaften unter
+seinem Namen den Haken bei **Knoten sperren** oder wähle im Rechtsklick-Menü
+**Sperren**. Ein gesperrter Knoten behält ein graues Schloss in seiner Zeile.
+
+- In einer **Kameraansicht** in Compose lässt sich ein gesperrter Knoten nicht
+  anklicken oder ziehen: Ein Klick trifft, was dahinter liegt.
+- In der Bühnenansicht hat er keine Verschiebe-Griffe. Sind mehrere Knoten
+  ausgewählt, bewegen die Griffe nur die nicht gesperrten.
+- Im Baum kannst du ihn weiter auswählen und ziehen, und in seinen
+  Eigenschaften alles ändern.
+
+Eine Sperre gilt nur für den Knoten selbst: Seine Kinder werden nicht mit
+gesperrt. Per Rechtsklick auf einen Knoten mit Kindern gibt es **Mit Kindern
+sperren** und **Mit Kindern entsperren**, auf eine Szenenzeile **Alle Knoten
+sperren** und **Alle Knoten entsperren**. Jeder dieser Schritte lässt sich in
+einem Schritt rückgängig machen.
 
 ## Hierarchie {#hierarchy}
 

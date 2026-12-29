@@ -27,6 +27,7 @@ import { useComposeLayerMenu } from './composeLayerMenu';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
 import { useComposeKeys } from './composeKeys';
+import { nodeLockedNow } from './nodeLock';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -171,6 +172,8 @@ export function ComposeEventCapture({
       if (ev.altKey) return;
       const store = useEditorStore.getState();
       if (!store.selectedNodeId) return;
+      // A locked node isn't moved, so the wheel is left alone.
+      if (nodeLockedNow(store.selectedNodeId)) return;
       // Don't dolly through a camera_view whose 3D interaction is locked.
       const topId = layerUnderCursor(ev.clientX, ev.clientY);
       const topLayer = topId

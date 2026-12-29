@@ -374,6 +374,12 @@ OBS sehen es nie.
 Solange ein 3D-Objekt ausgewählt ist (und keine Ebene), zeigt das
 Eigenschaften-Panel rechts seine Einstellungen, genau wie im Bühnen-Tab.
 
+Ein [gesperrtes](topic:scene#lock) 3D-Objekt lässt sich hier nicht anklicken,
+ziehen oder per Mausrad bewegen: Ein Klick trifft, was dahinter liegt. Sperre
+und entsperre es im Bühnen-Baum oder in seinen Eigenschaften. Um alle
+3D-Objekte einer Kameraansicht festzuhalten, nimm stattdessen das
+**3D**-Schloss der Kameraansicht-Ebene.
+
 - **Ziehen** — bewegt es auf der zur Kamera zeigenden Ebene.
 - **Strg + Ziehen** — dreht es um seine eigenen Achsen: nach links/rechts ziehen
   dreht um die senkrechte Achse des Objekts, nach oben/unten kippt es um seine

@@ -156,7 +156,13 @@
     "duplicateNode": "Duplicate node",
     "renameScene": "Rename…",
     "pasteOntoBone": "Paste onto bone…",
-    "renameNode": "Rename…"
+    "renameNode": "Rename…",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "lockWithChildren": "Lock with children",
+    "unlockWithChildren": "Unlock with children",
+    "lockAll": "Lock all nodes",
+    "unlockAll": "Unlock all nodes"
   },
   "remote": {
     "tip": "Shared object from a connected peer. You can move and place this container; its contents are owned and updated live by their server.",
@@ -289,5 +295,9 @@
     "clips_other": "{{count}} clips",
     "logic_one": "{{count}} logic graph",
     "logic_other": "{{count}} logic graphs"
+  },
+  "lock": {
+    "lockTitle": "Lock node (it can't be picked or moved in the viewports)",
+    "unlockTitle": "Unlock node"
   }
 }

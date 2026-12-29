@@ -94,6 +94,8 @@ export const sceneNodePropertiesSchema = z
     // on bones / blendshapes plus the tracking-source order. Only deviations
     // from weight 1 are stored.
     trackingMix: trackingMixSchema.optional(),
+    // Locked against picking / dragging in the viewports (any node kind).
+    locked: z.boolean().optional(),
     // Animation clip slots (content-addressed). `idle` is the resting loop shown
     // when no tracking is active; `base` is the layer live tracking stacks onto
     // while a source is connected (falls back to `idle` when unset). `.loose`

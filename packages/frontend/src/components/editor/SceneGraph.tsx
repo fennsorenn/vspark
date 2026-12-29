@@ -434,6 +434,8 @@ function SceneContextMenu({
       label: t('context.pasteLogicHere'),
       onClick: onPasteLogic,
     });
+  const lockAll = sceneLockItems(t, sceneId);
+  if (lockAll.length) items.push({ kind: 'divider' }, ...lockAll);
   items.push({ kind: 'divider' });
   items.push(
     mpEnabled
@@ -626,6 +628,7 @@ function SceneNodeContextMenu({
       label: t('context.pasteLogicHere'),
       onClick: () => onPasteLogic(id),
     });
+  items.push({ kind: 'divider' }, ...nodeLockItems(t, id));
   items.push(
     { kind: 'divider' },
     {
@@ -1295,6 +1298,14 @@ import {
   useTrackingStatuses,
 } from '../../mesh/hooks';
 import { OwnedBadges, ownedBadgesWidth } from './OwnedBadges';
+import { LockIcon } from './LockIcon';
+import {
+  isNodeLocked,
+  nodeLockItems,
+  sceneLockItems,
+  selectionLockItem,
+  toggleNodesLocked,
+} from './nodeLock';
 import {
   sceneContentRoot,
   sceneIdsForContentRoot,
@@ -2544,6 +2555,7 @@ export function SceneGraph() {
       selectedNodeId === node.id && (selectedNodeIds?.length ?? 0) <= 1;
     const owned = ownedCounts.get(node.id);
     const isHidden = node.hidden ?? false;
+    const isLocked = isNodeLocked(node);
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
     // (Phase 6): a projected subtree the local user has *edit* rights on is shown
@@ -2859,6 +2871,25 @@ export function SceneGraph() {
             >
               <Settings2 size={11} aria-hidden />
               {sectionCount}
+            </button>
+
+            {/* Lock (like a compose layer's): a locked node keeps its grey
+                lock in view. */}
+            <button
+              className={`vs-node-lock sg-ib sg-reveal${
+                isLocked ? ' sg-on cl-locked' : ''
+              }`}
+              title={isLocked ? t('lock.unlockTitle') : t('lock.lockTitle')}
+              aria-label={
+                isLocked ? t('lock.unlockTitle') : t('lock.lockTitle')
+              }
+              aria-pressed={isLocked}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleNodesLocked([node.id]);
+              }}
+            >
+              <LockIcon locked={isLocked} size={13} />
             </button>
 
             {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
@@ -3374,6 +3405,8 @@ export function SceneGraph() {
                   onClick: () =>
                     void duplicateElements('scene_node', selectedNodeIds!),
                 },
+                { kind: 'divider' },
+                selectionLockItem(t, selectedNodeIds!),
                 { kind: 'divider' },
                 {
                   kind: 'item',

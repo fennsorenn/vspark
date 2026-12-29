@@ -156,7 +156,13 @@
     "duplicateNode": "Knoten duplizieren",
     "renameScene": "Umbenennen…",
     "pasteOntoBone": "An Knochen einfügen…",
-    "renameNode": "Umbenennen…"
+    "renameNode": "Umbenennen…",
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "lockWithChildren": "Mit Kindern sperren",
+    "unlockWithChildren": "Mit Kindern entsperren",
+    "lockAll": "Alle Knoten sperren",
+    "unlockAll": "Alle Knoten entsperren"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",
@@ -289,5 +295,9 @@
     "clips_other": "{{count}} Clips",
     "logic_one": "{{count}} Logikgraph",
     "logic_other": "{{count}} Logikgraphen"
+  },
+  "lock": {
+    "lockTitle": "Knoten sperren (er lässt sich in den Ansichten nicht anklicken oder verschieben)",
+    "unlockTitle": "Knoten entsperren"
   }
 }

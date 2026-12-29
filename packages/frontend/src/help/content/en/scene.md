@@ -28,7 +28,8 @@ of its Properties does the same.
 
 Each node is one line in the tree. Its buttons show when you point at the
 row, move to it with **Tab**, or select it (also when several are selected):
-the **eye** hides or shows the node, and the **trash** icon deletes it. A
+the **lock** [locks](#lock) the node, the **eye** hides or shows it, and the
+**trash** icon deletes it. A
 hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
 number opens the section under the node: its behaviors, camera effects, clips
 and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
@@ -41,6 +42,24 @@ click it to select the node and open the section under it.
 On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
 holds **Delete scene** (**Remove** for a scene shared with you by someone
 else). Right-click a row for everything else.
+
+## Locking nodes {#lock}
+
+Lock a node so you can't move it by accident: point at its row and click the
+**lock**, tick **Lock node** under its name in Properties, or right-click it
+and choose **Lock**. A locked node keeps a grey lock on its row.
+
+- In a compose **camera view** a locked node can't be clicked or dragged: a
+  click goes to whatever is behind it.
+- In the Stage view it gets no move handles. With several nodes selected, the
+  handles move only the unlocked ones.
+- You can still select it in the tree, drag it in the tree, and change
+  anything in its Properties.
+
+A lock belongs to the node alone: its children are not locked with it.
+Right-click a node with children for **Lock with children** and **Unlock with
+children**, and a scene row for **Lock all nodes** and **Unlock all nodes**.
+Each of these is undone in one step.
 
 ## Hierarchy {#hierarchy}
 

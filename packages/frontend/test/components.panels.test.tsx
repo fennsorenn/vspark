@@ -464,6 +464,29 @@ describe('SceneGraph', () => {
     ).toBe('true');
   });
 
+  it('locks a node from its row and keeps the lock in view', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    const { container } = renderWithProviders(<SceneGraph />);
+    const btn = () =>
+      container.querySelector<HTMLButtonElement>('.vs-node-lock')!;
+    expect(btn().getAttribute('aria-pressed')).toBe('false');
+    expect(btn().className).not.toContain('sg-on');
+    fireEvent.click(btn());
+    const doc = docsOf<{ id: string; properties?: { locked?: boolean } }>(
+      'scene_node'
+    ).find((d) => d.id === 'node-1');
+    expect(doc?.properties?.locked).toBe(true);
+    expect(btn().getAttribute('aria-pressed')).toBe('true');
+    expect(btn().className).toContain('sg-on');
+    // Selecting it in the tree still works.
+    fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+  });
+
   it('renders multiple seeded scenes', () => {
     seedEditor({
       scenes: [

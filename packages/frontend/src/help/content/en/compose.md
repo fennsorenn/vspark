@@ -333,6 +333,11 @@ see them.
 While a 3D object is selected (and no layer), the Properties panel on the right
 shows its settings, the same as on the Stage tab.
 
+A [locked](topic:scene#lock) 3D object can't be clicked, dragged or scrolled
+here: a click goes to whatever is behind it. Lock and unlock it in the Stage
+tree or in its Properties. To keep every 3D object of a camera view still, use
+the camera view layer's **3D** lock instead.
+
 - **Drag** — move it on the plane facing the camera.
 - **Ctrl + drag** — rotate it around its own axes: drag left/right to spin around
   the object's vertical axis, up/down to tip it around its side-to-side axis.
