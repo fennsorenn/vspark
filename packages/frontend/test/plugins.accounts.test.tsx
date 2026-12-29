@@ -257,7 +257,6 @@ describe('api_key providers', () => {
 describe('account picker and setup link', () => {
   it('without accounts, shows a link that opens the Accounts window at the provider', async () => {
     const { PluginAccountSelect } = await import('../src/components/editor/accounts/PluginAccountPicker');
-    const { useProjectStore } = await import('../src/store/projectStore');
     const user = userEvent.setup();
     const { container } = renderWithProviders(
       <PluginAccountSelect className="pick" provider="demo:none" projectId={P} value="" onChange={() => {}} />

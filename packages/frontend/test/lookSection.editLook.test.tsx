@@ -28,7 +28,6 @@ vi.mock('../src/mesh/looks', async (orig) => ({
 const { LookSection } = await import('../src/components/looks/LookSection');
 const { ColourSetSection } =
   await import('../src/components/looks/ColourSetSection');
-const { useProjectStore } = await import('../src/store/projectStore');
 const { resetFoldsForTests } = await import('../src/lib/folds');
 
 const renderSection = (none = false) =>

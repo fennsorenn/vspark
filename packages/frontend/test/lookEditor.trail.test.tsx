@@ -112,7 +112,6 @@ vi.mock('../src/mesh/lookActions', async (orig) => ({
   duplicateLook: async () => LOOKS[0],
 }));
 
-const { useProjectStore } = await import('../src/store/projectStore');
 const { LookEditorPanel } =
   await import('../src/components/looks/LookEditorPanel');
 
