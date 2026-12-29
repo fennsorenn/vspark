@@ -546,6 +546,18 @@ state)`; in the editor a selected layer is floored at `SELECTED_MIN_OPACITY`
 
 See also [frontend.md](frontend.md) for general editor structure and store conventions.
 
+## Selected 3D model in camera views (B24 / COMP-13)
+
+In the editor, a `camera_view` layer marks the primary selected scene node (`selectedNodeId`) inside its camera picture. Code: [components/editor/composeModelGlow.tsx](../../packages/frontend/src/components/editor/composeModelGlow.tsx), mounted by `CameraCanvas`.
+
+**Decided** (user, 2026-12-29): the selected model is outlined along its silhouette, with postprocessing's `OutlineEffect` in the camera's own effect composer. This replaces plan decision 40's option (c), a glow behind the model's 2D bounding box, because that glow lit up the camera background rather than the model.
+
+- **Outline.** `ModelOutline` creates the `OutlineEffect` and each frame hands the primary selected node's visible meshes to `effect.selection`, writing only when that set changes. `CameraCanvas` passes `<ModelOutline />` as a child of `<CameraEffects>`, which renders its children inside its `EffectComposer` after `ToneMapping` (see [camera-effects.md](camera-effects.md)). It is mounted only when `selectionGlow` is set, which is the editor; viewers and output windows never get it. Current settings (implementation choices, not decisions): warm visible edge `0xf5a524`, dimmer hidden (x-ray) edge `0x7a5212` where scenery covers the model, blur on with `KernelSize.SMALL`, `edgeStrength` 4, `SCREEN` blend.
+- **Name tag.** `ModelGlowTracker` positions `ModelGlowTag` at the projected top of the model's box (`projectedRect` over `visibleMeshBox`), or just inside the top edge when there is no room above. The tracker now only positions the tag; the earlier gradient glow and box ring are gone.
+- No new dependency: `postprocessing` and `@react-three/postprocessing` were already dependencies (decision 40 said option (a) would need one, which was wrong).
+- Only the primary selected node is outlined, not a multi-selection of 3D nodes. A skinned mesh's box (used for the tag only) is measured once, at its first pose, and does not follow animation.
+- Help: `compose.md#camera-view-editing` (en/de).
+
 ## Cross-References
 
 - [mesh.md](mesh.md) — the replicated document store the compose writes above run on: collections, channels, grants, undo, and the backend bindings/`onCommitted` tap.

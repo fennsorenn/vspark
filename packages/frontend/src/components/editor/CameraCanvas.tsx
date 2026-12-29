@@ -15,9 +15,8 @@ import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 import { FrameBudget } from '../frameBudget';
 import { SceneDefaultLights } from '../defaultLights';
 import {
-  ModelGlow,
-  ModelGlowRing,
   ModelGlowTag,
+  ModelOutline,
   ModelGlowTracker,
   useModelGlowRefs,
 } from './composeModelGlow';
@@ -39,8 +38,8 @@ import {
  * input; in-layer 3D interaction is wired through ComposeSceneInteractions,
  * keyed by composeLayerId.
  *
- * In the editor (`selectionGlow` set) the selected 3D model gets a warm glow
- * behind it and a name tag (composeModelGlow.tsx); viewers and the output
+ * In the editor (`selectionGlow` set) the selected 3D model gets a warm
+ * outline and a name tag (composeModelGlow.tsx); viewers and the output
  * never pass it.
  *
  * NOTE: this is the per-camera-Canvas implementation. A future change will swap
@@ -103,7 +102,6 @@ export function CameraCanvas({
           alt=""
         />
       )}
-      {selectionGlow && <ModelGlow refs={glowRefs} />}
       <Canvas
         // Rendered by the page's shared, budgeted loop (see frameBudget.tsx).
         frameloop="never"
@@ -137,9 +135,10 @@ export function CameraCanvas({
         {shadowsEnabled && <ShadowCatcher />}
         <ShadowMaterialSync enabled={shadowsEnabled} />
         <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
-        <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId} />
+        <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId}>
+          {selectionGlow && <ModelOutline />}
+        </CameraEffects>
       </Canvas>
-      {selectionGlow && <ModelGlowRing refs={glowRefs} />}
       {selectionGlow && (
         <ModelGlowTag refs={glowRefs} viewName={selectionGlow.viewName} />
       )}
