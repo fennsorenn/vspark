@@ -367,6 +367,9 @@ ein Raum oder ein Boden dahinter, können das Leuchten verdecken; Rahmen und
 Schild bleiben sichtbar. Das alles gibt es nur im Editor; deine Zuschauer und
 OBS sehen es nie.
 
+Solange ein 3D-Objekt ausgewählt ist (und keine Ebene), zeigt das
+Eigenschaften-Panel rechts seine Einstellungen, genau wie im Bühnen-Tab.
+
 - **Ziehen** — bewegt es auf der zur Kamera zeigenden Ebene.
 - **Strg + Ziehen** — dreht es um seine eigenen Achsen: nach links/rechts ziehen
   dreht um die senkrechte Achse des Objekts, nach oben/unten kippt es um seine

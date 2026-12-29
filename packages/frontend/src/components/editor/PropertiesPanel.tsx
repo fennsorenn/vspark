@@ -6358,13 +6358,17 @@ export function PropertiesPanel({
   );
 
   if (!embedded) {
-    // Compose tab: the inspector targets compose layers only.
-    if (leftTab === 'compose') {
+    // Compose tab: the inspector targets compose layers — or, with no layer
+    // selected, a 3D model picked in a camera view (composePickCycle selects
+    // the scene node), whose node panel then shows as on the Stage tab.
+    const selectedComposeLayer = selectedComposeLayerId
+      ? composeLayers.find((l) => l.id === selectedComposeLayerId)
+      : null;
+    const composeShowsNode =
+      leftTab === 'compose' && !multiLayers && !selectedComposeLayer && !!node;
+    if (leftTab === 'compose' && !composeShowsNode) {
       if (multiLayers)
         return panelShell(<MultiSelectionProperties rtype="compose_layer" />);
-      const selectedComposeLayer = selectedComposeLayerId
-        ? composeLayers.find((l) => l.id === selectedComposeLayerId)
-        : null;
       if (selectedComposeLayer) {
         return panelShell(
           // Keyed per layer: another layer gets fresh fields, so an open
@@ -6409,7 +6413,8 @@ export function PropertiesPanel({
       );
     }
 
-    // Scene tab (everything below): the inspector targets 3D scene nodes only.
+    // Scene tab (everything below), or a 3D node picked on the Compose tab:
+    // the inspector targets 3D scene nodes only.
 
     // Effect selected — show focused effect panel.
     if (
