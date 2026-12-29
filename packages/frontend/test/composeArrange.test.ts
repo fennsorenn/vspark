@@ -4,7 +4,7 @@ import {
   arrangeLayers,
   canArrange,
 } from '../src/components/editor/composeArrange';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 const FW = 1000;
 const FH = 500;

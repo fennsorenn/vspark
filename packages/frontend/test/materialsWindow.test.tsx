@@ -16,7 +16,8 @@ import {
   waitFor,
   i18n,
 } from './helpers/render';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 import { seedEditor, docsOf } from './helpers/mesh';
 import type {
   MaterialDefaults,

@@ -13,7 +13,7 @@ import {
   commitSceneDelete,
   commitSceneMount,
 } from '../src/mesh/writes';
-import type { StageObject } from '../src/store/editorStore';
+import type { StageObject } from '../src/store/editorTypes';
 
 type Node = StageObject & Record<string, unknown>;
 const nodes = () => testPeer().collection<Node>('scene_node');

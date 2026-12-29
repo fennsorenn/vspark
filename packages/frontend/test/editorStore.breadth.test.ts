@@ -23,7 +23,7 @@ import type {
   TrackClipLaneRecord,
   TrackClipKeyframeRecord,
   TrackClipEventRecord,
-} from '../src/store/editorStore';
+} from '../src/api/client';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 

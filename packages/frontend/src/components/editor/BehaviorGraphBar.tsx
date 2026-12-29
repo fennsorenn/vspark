@@ -8,7 +8,8 @@
 import { useTranslation } from 'react-i18next';
 import { useConfirm } from '../DialogProvider';
 import { HelpButton } from '../../help/HelpButton';
-import { useEditorStore, type Behavior } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type Behavior } from '../../store/editorTypes';
 import {
   behaviorGraphStatus,
   commitBehaviorGraphReset,

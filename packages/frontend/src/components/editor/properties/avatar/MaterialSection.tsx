@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
 import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
 import { multiEditScope } from '../../../../mesh/multiEdit';
 import { getVrm } from '../../../../vrmRegistry';

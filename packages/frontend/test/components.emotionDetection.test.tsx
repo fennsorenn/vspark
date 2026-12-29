@@ -15,7 +15,7 @@ import {
   i18n,
 } from './helpers/render';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { type Behavior } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 import {
   EmotionDetectionProps,
   EmotionOverrideNote,

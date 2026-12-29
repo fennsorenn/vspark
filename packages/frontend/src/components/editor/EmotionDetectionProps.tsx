@@ -31,7 +31,8 @@ import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';
 import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useServerStatus } from '../../mesh/runtime';
-import { useEditorStore, type Behavior } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type Behavior } from '../../store/editorTypes';
 import { NumInput } from './numericInputs';
 
 /** Seconds a capture records, and the countdown before it starts. */

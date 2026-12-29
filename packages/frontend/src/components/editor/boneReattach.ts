@@ -1,4 +1,4 @@
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { commitNodePatch } from '../../mesh/writes';
 import { worldToBoneLocalTransform, worldTransform } from './boneAttachPick';
 import { boneOnGroup } from '../../rig/rigSkeleton';

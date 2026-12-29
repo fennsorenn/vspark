@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderWithProviders, fireEvent, act } from './helpers/render';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { type Behavior } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 import { EmotionDetectionProps } from '../src/components/editor/EmotionDetectionProps';
 import { resetTestPeer, seedEditor, testPeer } from './helpers/mesh';
 

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
 import { useEditorStore } from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import type { AssetFile } from '../../../../api/client';
 import { commitNodePatch, commitNodePath } from '../../../../mesh/multiEdit';
 import { useAssets } from '../../../../mesh/assets';

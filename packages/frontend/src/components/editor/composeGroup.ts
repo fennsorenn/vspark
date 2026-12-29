@@ -23,10 +23,8 @@
  */
 import i18n from 'i18next';
 import { compareByOrder, keysBetween, randomUUID } from '@fennsorenn/mesh';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
 import { commitGroupLayers, commitUngroupLayer } from '../../mesh/layerWrites';
 import { isCompositeRoot, owningCompositeId } from '../../mesh/composites';

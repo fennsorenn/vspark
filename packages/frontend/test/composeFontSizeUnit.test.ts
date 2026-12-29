@@ -9,7 +9,7 @@ import {
   convertFontSize,
   layerPxSize,
 } from '../src/components/editor/composeHitTest';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 const L = (
   id: string,

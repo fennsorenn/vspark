@@ -48,7 +48,7 @@ import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { previewNodePath } from '../../mesh/writes';
 import { commitNodePath } from '../../mesh/multiEdit';
 import { useEditorStore } from '../../store/editorStore';
-import type { Behavior, StageObject } from '../../store/editorStore';
+import type { Behavior, StageObject } from '../../store/editorTypes';
 import { SliderInput } from './numericInputs';
 import { useFoldMap } from '../../lib/folds';
 import { SubHeading } from './properties/SubHeading';

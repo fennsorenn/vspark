@@ -27,11 +27,9 @@ import { useTranslation } from 'react-i18next';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import type { ComposeLayerRecord } from '../api/client';
-import {
-  useEditorStore,
-  type AssetFile,
-  type StageObject,
-} from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type StageObject } from '../store/editorTypes';
+import { type AssetFile } from '../api/client';
 import {
   useMediaFollower,
   useMediaPlayback,

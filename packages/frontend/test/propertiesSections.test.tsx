@@ -7,7 +7,8 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 import { foldOpen } from '../src/lib/folds';
 
 vi.mock('../src/api/client', async (importOriginal) => ({

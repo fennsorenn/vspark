@@ -32,7 +32,8 @@ import {
   composeSceneStartDrag,
 } from '../src/components/editor/ComposeSceneInteractions';
 import { docsOf, seedEditor } from './helpers/mesh';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 beforeEach(() => {
   const canvas = document.createElement('canvas');

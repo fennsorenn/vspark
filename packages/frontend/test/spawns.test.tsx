@@ -14,7 +14,7 @@ import { useSceneNodes } from '../src/mesh/nodes';
 import { useComposeLayers } from '../src/mesh/compose';
 import { SceneNodes, getNodeGroup } from '../src/components/editor/Viewport';
 import { SceneDefaultLights } from '../src/components/defaultLights';
-import type { StageObject } from '../src/store/editorStore';
+import type { StageObject } from '../src/store/editorTypes';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
 import { useEditorStore } from '../src/store/editorStore';
 

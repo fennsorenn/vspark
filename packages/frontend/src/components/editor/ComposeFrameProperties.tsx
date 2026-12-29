@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { LookSection } from '../looks/LookSection';
 import { useLooks } from '../../mesh/looks';

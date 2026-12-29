@@ -3,10 +3,8 @@ import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
 import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import {

@@ -64,8 +64,8 @@ import {
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
 import { api, fireSignalEvent, updateScene } from '../../api/client';
-import type { StageObject, Behavior } from '../../store/editorStore';
-import { CAMERA_EFFECT_KINDS } from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import {
   ComposeLayerProperties,
   ComposeSceneProperties,

@@ -92,7 +92,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
-import type { StageObject, Behavior } from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
 import { editorWsRef } from '../../hooks/useWsSync';
 import {
   resolveAvatarAnimation,

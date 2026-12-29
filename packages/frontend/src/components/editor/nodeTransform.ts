@@ -8,11 +8,8 @@
  */
 import * as THREE from 'three';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
-import type {
-  NodeTransformOverride,
-  RuntimeOverrideMap,
-  StageObject,
-} from '../../store/editorStore';
+import type { NodeTransformOverride } from '../../store/editorStore';
+import type { RuntimeOverrideMap, StageObject } from '../../store/editorTypes';
 import { useEditorStore } from '../../store/editorStore';
 import { sceneNodesNow } from '../../mesh/nodes';
 import { runtimeOverridesNow } from '../../mesh/runtime';

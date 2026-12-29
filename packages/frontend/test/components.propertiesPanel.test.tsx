@@ -7,7 +7,8 @@ import {
   act,
   i18n,
 } from './helpers/render';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 // PropertiesPanel pulls in network + media + 3D-adjacent modules; stub the ones
 // that aren't relevant to rendering a plain node's inspector.

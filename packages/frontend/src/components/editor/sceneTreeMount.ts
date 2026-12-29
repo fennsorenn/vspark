@@ -10,7 +10,7 @@
  * chain hits one of those, or a parent missing from the canvas' node set, isn't
  * mounted by the tree.
  */
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { sceneContentRoot } from '../../mesh/nodes';
 
 /** Kinds that render no child nodes (renderNodeElement's leaf branches). */

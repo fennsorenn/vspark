@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
-import { useEditorStore, type Behavior } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 import { defaultBlendshapeLimits } from '@vspark/shared/blendshapeLimits';
 
 vi.mock('../src/api/client', () => ({

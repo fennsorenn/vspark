@@ -12,8 +12,9 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
-import { useEditorStore, type Behavior } from '../store/editorStore';
-import type { CameraEffectRecord } from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type Behavior } from '../store/editorTypes';
+import type { CameraEffectRecord } from '../api/client';
 import { useAllBehaviors } from '../mesh/behaviorReads';
 import { useAllCameraEffects } from '../mesh/effectReads';
 import {

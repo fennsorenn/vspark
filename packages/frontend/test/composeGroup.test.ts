@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import {
   groupBlockedNow,
   groupLayers,

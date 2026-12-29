@@ -19,7 +19,8 @@ import { render } from '@testing-library/react';
 import { renderWithProviders } from './helpers/render';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 import {
   getTransform,
   nodeWorldMatrix,

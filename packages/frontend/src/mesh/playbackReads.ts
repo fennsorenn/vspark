@@ -6,7 +6,7 @@ import {
   useMeshDoc,
   useMeshSelector,
 } from '@fennsorenn/mesh-react';
-import type { ClipPlayback } from '../store/editorStore';
+import type { ClipPlayback } from '../store/editorTypes';
 import { playbackDocId } from '@vspark/shared/clipPlayback';
 
 /** Clip transport state, by clip id (the documents are keyed `pb:<clipId>`). */

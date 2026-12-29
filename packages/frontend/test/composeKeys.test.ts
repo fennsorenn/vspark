@@ -35,10 +35,8 @@ import {
   createNudger,
   NUDGE_COMMIT_MS,
 } from '../src/components/editor/composeKeys';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type ComposeLayerRecord } from '../src/api/client';
 
 const layer = (
   id: string,

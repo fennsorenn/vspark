@@ -5,7 +5,7 @@ import {
   fromLookFrame,
   lookFrameOf,
 } from '@vspark/shared/looks';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { LookSection } from '../looks/LookSection';
 import { useLooks } from '../../mesh/looks';

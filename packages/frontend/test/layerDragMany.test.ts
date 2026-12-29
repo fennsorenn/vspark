@@ -22,7 +22,7 @@ import {
   movedLayerPosition,
   startDragMany,
 } from '../src/components/editor/composeLayerInteractions';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 const layer = (
   id: string,

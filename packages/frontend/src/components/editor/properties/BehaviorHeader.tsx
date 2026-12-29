@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
 import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
 import { useTrackingStatuses } from '../../../mesh/behaviorReads';
-import type { Behavior } from '../../../store/editorStore';
+import type { Behavior } from '../../../store/editorTypes';
 import { BEHAVIOR_FALLBACK, BEHAVIOR_ICON } from '../../icons';
 import {
   BehaviorStatusDots,

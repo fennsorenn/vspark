@@ -20,7 +20,8 @@ import {
 } from '../src/mesh/writes';
 import { useMeshField } from '../src/hooks/useMeshField';
 import { useSceneNode } from '../src/mesh/nodes';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),

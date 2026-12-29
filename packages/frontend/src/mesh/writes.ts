@@ -40,7 +40,8 @@ import {
   partDeleteBlocked,
   partMoveBlocked,
 } from './composites';
-import { useEditorStore, type StageObject } from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type StageObject } from '../store/editorTypes';
 import { api } from '../api/client';
 
 const RTYPE = 'scene_node';

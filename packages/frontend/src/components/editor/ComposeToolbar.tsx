@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import {
   ComposeToolbarPopover,
   blurPopoverFocus,

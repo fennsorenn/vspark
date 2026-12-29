@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useEditorStore, type ClipPlayback } from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type ClipPlayback } from '../store/editorTypes';
 import type {
   ComposeLayerOverride,
   NodeTransformOverride,

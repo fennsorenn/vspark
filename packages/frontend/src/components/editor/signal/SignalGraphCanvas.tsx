@@ -55,7 +55,8 @@ import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
-import { useEditorStore, type Behavior } from '../../../store/editorStore';
+import { useEditorStore } from '../../../store/editorStore';
+import { type Behavior } from '../../../store/editorTypes';
 import { api, getSignalGraphStates } from '../../../api/client';
 import {
   OWN_CLIPBOARD_KEYS_CLASS,

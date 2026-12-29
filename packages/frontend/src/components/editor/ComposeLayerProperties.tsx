@@ -1,10 +1,8 @@
 import { useLayerField } from '../../hooks/useMeshField';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-  type OutputWindowStatus,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type OutputWindowStatus } from '../../store/editorTypes';
+import { type ComposeLayerRecord } from '../../api/client';
 import type { ComposeAnchorH, ComposeAnchorV } from '../../api/client';
 import { LAYER_KIND_ICON } from '../icons';
 import { Globe } from 'lucide-react';

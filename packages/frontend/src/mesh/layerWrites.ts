@@ -38,7 +38,8 @@ import {
   partMoveBlocked,
   refusePartMove,
 } from './composites';
-import { useEditorStore, type StageObject } from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type StageObject } from '../store/editorTypes';
 import type { ComposeLayerRecord } from '../api/client';
 
 const RTYPE = 'compose_layer';

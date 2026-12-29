@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { Behavior } from '../../store/editorStore';
+import type { Behavior } from '../../store/editorTypes';
 import type { TrackingStatus } from '../../mesh/behaviorReads';
 
 /** What a behavior can report live, and what it reports right now. */

@@ -12,7 +12,7 @@ import {
   act,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
-import type { StageObject } from '../src/store/editorStore';
+import type { StageObject } from '../src/store/editorTypes';
 import { seedEditor } from './helpers/mesh';
 
 const viewportMock = vi.hoisted(() => ({

@@ -31,7 +31,8 @@ import {
   NODE_HELP_ANCHORS,
   nodeHelpAnchor,
 } from '../src/components/editor/signal/nodeHelp';
-import { useEditorStore, type Behavior } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 import type { LogicRecord } from '../src/api/client';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import { useLogicRecord } from '../src/mesh/logicReads';

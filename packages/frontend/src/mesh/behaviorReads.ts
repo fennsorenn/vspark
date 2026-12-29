@@ -7,7 +7,7 @@ import {
   useMeshAll,
   useMeshChildren,
 } from '@fennsorenn/mesh-react';
-import type { Behavior } from '../store/editorStore';
+import type { Behavior } from '../store/editorTypes';
 
 /** The behaviors on a node, live from the replica. */
 export function useNodeBehaviors(

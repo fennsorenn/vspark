@@ -10,7 +10,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, screen, i18n } from './helpers/render';
-import { type Behavior } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 
 vi.mock('../src/api/client', () => ({
   api: new Proxy({}, { get: () => () => Promise.resolve({}) }),

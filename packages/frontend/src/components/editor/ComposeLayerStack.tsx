@@ -27,12 +27,9 @@ import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
-import type {
-  ComposeLayerRecord,
-  ComposeLayerOverride,
-  AssetFile,
-  RuntimeOverrideMap,
-} from '../../store/editorStore';
+import type { ComposeLayerOverride } from '../../store/editorStore';
+import type { RuntimeOverrideMap } from '../../store/editorTypes';
+import type { ComposeLayerRecord, AssetFile } from '../../api/client';
 import { frameLookOf } from './composeFrame';
 import {
   FRAME_LOOK_IDS,

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useEditorStore, type StageObject } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type StageObject } from '../../store/editorTypes';
 import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
 import {
   getNodeGroupForScene,

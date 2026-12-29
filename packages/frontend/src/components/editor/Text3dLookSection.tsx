@@ -5,7 +5,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import { textLookPath, textLookRef, type LookRef } from '@vspark/shared/looks';
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { LookSection } from '../looks/LookSection';
 import { useLooks } from '../../mesh/looks';
 import { saveAsLook } from '../../mesh/lookActions';

@@ -879,7 +879,7 @@ function ScrubRuler({
   onScrub,
 }: {
   clip: TrackClipRecord;
-  playback: import('../../store/editorStore').ClipPlayback | null;
+  playback: import('../../store/editorTypes').ClipPlayback | null;
   onSeek: (t: number) => void;
   onScrub: (t: number) => void;
 }) {

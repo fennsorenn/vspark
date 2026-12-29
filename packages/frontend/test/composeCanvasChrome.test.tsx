@@ -8,7 +8,7 @@ import { createRef } from 'react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import { hoverLayerAt } from '../src/components/editor/composeHitTest';
 import { ComposeSelectionOverlay } from '../src/components/editor/ComposeSelectionOverlay';
 

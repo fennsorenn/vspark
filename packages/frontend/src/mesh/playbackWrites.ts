@@ -18,7 +18,7 @@ import {
   playbackDocId,
   playheadAt,
 } from '@vspark/shared/clipPlayback';
-import type { ClipPlayback } from '../store/editorStore';
+import type { ClipPlayback } from '../store/editorTypes';
 
 /** Transport never lands on the undo stack. */
 const OPTS = { undo: false } as const;

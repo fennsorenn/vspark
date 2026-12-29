@@ -8,10 +8,8 @@
  * nothing is being dragged.
  */
 import { useEffect } from 'react';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';

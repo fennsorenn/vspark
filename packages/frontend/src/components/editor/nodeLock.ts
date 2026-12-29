@@ -8,7 +8,7 @@
  */
 import { useMemo } from 'react';
 import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { useEditorStore } from '../../store/editorStore';
 import { collectionOf } from '../../mesh/docs';
 import { commitNodePath } from '../../mesh/writes';

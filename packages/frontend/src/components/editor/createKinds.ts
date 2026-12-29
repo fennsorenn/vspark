@@ -1,5 +1,6 @@
 import i18n from 'i18next';
-import { useEditorStore, type StageObject } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type StageObject } from '../../store/editorTypes';
 import { notifyError } from '../../lib/notify';
 import { commitNodeCreate } from '../../mesh/writes';
 import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';

@@ -18,7 +18,7 @@ import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import type { ContextMenuItem } from './ContextMenu';
 import { api } from '../../api/client';
 import { notifyError } from '../../lib/notify';

@@ -13,7 +13,7 @@ import {
 import type {
   AnimationClipMeta,
   ScheduledAnimation,
-} from '../src/store/editorStore';
+} from '../src/store/editorTypes';
 
 const T0 = 1_700_000_000_000;
 const clip = (id: string, duration: number): AnimationClipMeta => ({

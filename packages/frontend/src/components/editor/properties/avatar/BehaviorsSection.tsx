@@ -4,11 +4,9 @@ import {
   useNodeBehaviors,
   useTrackingStatuses,
 } from '../../../../mesh/behaviorReads';
-import {
-  CAMERA_EFFECT_KINDS,
-  useEditorStore,
-} from '../../../../store/editorStore';
-import type { StageObject } from '../../../../store/editorStore';
+import { useEditorStore } from '../../../../store/editorStore';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
+import type { StageObject } from '../../../../store/editorTypes';
 import { BEHAVIOR_FALLBACK, BEHAVIOR_ICON } from '../../../icons';
 import { BehaviorStatusDots, behaviorLiveStatus } from '../../BehaviorStatus';
 import { PropSection } from '../PropSection';

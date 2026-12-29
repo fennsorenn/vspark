@@ -14,7 +14,7 @@ import {
 } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import { ComposeToolbar } from '../src/components/editor/ComposeToolbar';
 
 const tc = (key: string, opts?: Record<string, unknown>) =>

@@ -9,7 +9,7 @@ import { createRef } from 'react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import { effectiveGeometry } from '../src/components/editor/composeGeometry';
 import { layersAtClientPoint } from '../src/components/editor/composeHitTest';
 import { findOverlappingCameraView } from '../src/components/editor/composeSendTo3D';

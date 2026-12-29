@@ -9,10 +9,8 @@ import {
 } from 'react';
 import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import {
   ComposeLayerStack,
   ComposeStageSizeContext,

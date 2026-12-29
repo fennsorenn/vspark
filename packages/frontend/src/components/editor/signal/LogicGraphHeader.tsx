@@ -24,7 +24,8 @@ import {
   useRenameStore,
   useRenaming,
 } from '../../../store/renameStore';
-import { useEditorStore, type Behavior } from '../../../store/editorStore';
+import { useEditorStore } from '../../../store/editorStore';
+import { type Behavior } from '../../../store/editorTypes';
 import { commitLogicPatch } from '../../../mesh/logicWrites';
 import { commitActionPatch, type ActionRecord } from '../../../mesh/actions';
 import { api, type LogicRecord } from '../../../api/client';

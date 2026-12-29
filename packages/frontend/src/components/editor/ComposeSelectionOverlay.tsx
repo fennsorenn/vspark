@@ -5,10 +5,8 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import {
   startResize,
   startRotate,

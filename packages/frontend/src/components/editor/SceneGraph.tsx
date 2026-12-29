@@ -18,9 +18,9 @@ import {
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
-import type { StageObject, Behavior } from '../../store/editorStore';
-import { newBehaviorId } from '../../store/editorStore';
-import { CAMERA_EFFECT_KINDS } from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorTypes';
+import { newBehaviorId } from '../../store/editorTypes';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import {
   commitNodeDelete,
   commitNodeDeleteKeepChildren,
@@ -1025,7 +1025,7 @@ function CameraEffectsSection({
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    effect: import('../../store/editorStore').CameraEffectRecord;
+    effect: import('../../api/client').CameraEffectRecord;
   } | null>(null);
 
   const handlePasteEffect = async () =>
@@ -1061,7 +1061,7 @@ function CameraEffectsSection({
   };
 
   const handleToggleEnabled = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
+    effect: import('../../api/client').CameraEffectRecord
   ) => {
     const next = !effect.enabled;
     commitEffectPatch(effect.id, { enabled: next });

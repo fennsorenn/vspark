@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import type { StageObject } from '../../../../store/editorStore';
+import type { StageObject } from '../../../../store/editorTypes';
 import { TrackingMixSection } from '../../TrackingMix';
 import { PropSection } from '../PropSection';
 import { PoseFilterSection } from './PoseFilterSection';

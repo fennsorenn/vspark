@@ -13,9 +13,9 @@ import { compositeScalars, type ScalarLayer } from '../../compositor';
 import {
   useEditorStore,
   type ComposeLayerOverride,
-  type ComposeLayerRecord,
-  type RuntimeOverrideMap,
 } from '../../store/editorStore';
+import { type RuntimeOverrideMap } from '../../store/editorTypes';
+import { type ComposeLayerRecord } from '../../api/client';
 import { numericOverridesNow, useNumericOverrides } from '../../mesh/runtime';
 
 /** The param paths that place and size a layer (and its opacity). */

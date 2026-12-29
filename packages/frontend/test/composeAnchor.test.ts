@@ -23,7 +23,7 @@ import {
 } from '../src/components/editor/composeHitTest';
 import { startResize } from '../src/components/editor/composeLayerInteractions';
 import { useEditorStore } from '../src/store/editorStore';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 const L = (
   o: Partial<ComposeLayerRecord> & { id: string }

@@ -14,7 +14,7 @@ import { VRM_BONE_NAMES } from '@vspark/shared/signal';
 import { HelpButton } from '../../help/HelpButton';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useEditorStore } from '../../store/editorStore';
-import type { StageObject } from '../../store/editorStore';
+import type { StageObject } from '../../store/editorTypes';
 import { useAssets } from '../../mesh/assets';
 import {
   rawBoneName,

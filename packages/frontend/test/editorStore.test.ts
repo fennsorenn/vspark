@@ -11,7 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
-import type { StageObject, SceneItem } from '../src/store/editorStore';
+import type { StageObject, SceneItem } from '../src/store/editorTypes';
 import type { CameraEffectRecord, TrackClipRecord } from '../src/api/client';
 
 // ── helpers ───────────────────────────────────────────────────────────────────

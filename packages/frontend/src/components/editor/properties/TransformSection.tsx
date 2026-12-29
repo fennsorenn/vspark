@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../help/HelpButton';
 import { useEditorStore } from '../../../store/editorStore';
-import type { StageObject } from '../../../store/editorStore';
+import type { StageObject } from '../../../store/editorTypes';
 import { previewNodeTransform } from '../../../mesh/writes';
 import { commitNodePatch } from '../../../mesh/multiEdit';
 import { useTrackClipRecorder } from '../../../hooks/useTrackClipRecorder';

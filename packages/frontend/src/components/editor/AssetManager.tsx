@@ -18,8 +18,10 @@ import type {
   BundleFileInput,
   Live2dBundleReport,
 } from '../../api/client';
-import type { BottomDockTab, Behavior } from '../../store/editorStore';
-import { newBehaviorId, CAMERA_EFFECT_KINDS } from '../../store/editorStore';
+import type { BottomDockTab } from '../../store/editorStore';
+import type { Behavior } from '../../store/editorTypes';
+import { newBehaviorId } from '../../store/editorTypes';
+import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import {
   BEHAVIOR_ICON,
   BEHAVIOR_FALLBACK,

@@ -18,7 +18,7 @@
  * See dev-notes/plans/multiplayer-phase5.md.
  */
 import { useEditorStore } from '../store/editorStore';
-import type { StageObject } from '../store/editorStore';
+import type { StageObject } from '../store/editorTypes';
 import { compareHLC, type HLC } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import { sceneNodesNow } from '../mesh/nodes';

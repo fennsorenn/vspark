@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { testPeer } from './helpers/mesh';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 import {
   layerShownNow,
   layersAtClientPoint,

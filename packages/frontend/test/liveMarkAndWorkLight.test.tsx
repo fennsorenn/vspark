@@ -9,7 +9,8 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { LiveMark } from '../src/components/editor/liveMark';
 import { sceneHasLights } from '../src/components/defaultLights';
-import { useEditorStore, type StageObject } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type StageObject } from '../src/store/editorTypes';
 
 const runtime = { channel: 'runtime' } as const;
 const wrap = (ui: ReactNode) => (

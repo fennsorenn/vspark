@@ -23,7 +23,8 @@ import {
   behaviorGraphStatus,
   commitBehaviorGraphReset,
 } from '../src/mesh/behaviorGraphs';
-import { useEditorStore, type Behavior } from '../src/store/editorStore';
+import { useEditorStore } from '../src/store/editorStore';
+import { type Behavior } from '../src/store/editorTypes';
 import type { BehaviorTemplate } from '../src/api/client';
 
 const TEMPLATE_GRAPH: GraphDescriptor = {

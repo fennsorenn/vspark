@@ -9,7 +9,7 @@ import {
   snapLayerMove,
   snapResizeBox,
 } from '../src/components/editor/composeLayerInteractions';
-import type { ComposeLayerRecord } from '../src/store/editorStore';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 // Parent box (e.g. the 1920×1080 viewport for a top-level layer).
 const FW = 1920;

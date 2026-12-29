@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-  type StageObject,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type StageObject } from '../../store/editorTypes';
+import { type ComposeLayerRecord } from '../../api/client';
 import { layerFrame } from './composeHitTest';
 import { effectiveLayersNow } from './composeGeometry';
 import { commitPromoteLayerToNode } from '../../mesh/layerWrites';

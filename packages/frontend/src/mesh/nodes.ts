@@ -30,11 +30,8 @@ import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
-import {
-  useEditorStore,
-  type SceneItem,
-  type StageObject,
-} from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type SceneItem, type StageObject } from '../store/editorTypes';
 import { remoteRefOf } from '@vspark/shared/models';
 import { shareIdFor } from '@fennsorenn/mesh';
 

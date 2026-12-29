@@ -35,7 +35,7 @@ import type {
   SceneItem,
   StageObject,
   Behavior,
-} from '../src/store/editorStore';
+} from '../src/store/editorTypes';
 
 // ── Mocks (hoisted before panel imports) ─────────────────────────────────────
 

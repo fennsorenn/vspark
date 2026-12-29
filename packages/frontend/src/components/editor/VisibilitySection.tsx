@@ -4,7 +4,7 @@
  * after a change (elementVisibility).
  */
 import { useTranslation } from 'react-i18next';
-import type { ComposeLayerRecord } from '../../store/editorStore';
+import type { ComposeLayerRecord } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { SliderInput } from './numericInputs';
 import { label, row, sectionHeader } from './composePropStyles';

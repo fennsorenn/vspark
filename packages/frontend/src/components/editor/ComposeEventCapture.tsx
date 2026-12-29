@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  useEditorStore,
-  type ComposeLayerRecord,
-} from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { type ComposeLayerRecord } from '../../api/client';
 import { startDrag, startDragMany } from './composeLayerInteractions';
 import { topmostIds } from '../../store/listSelection';
 import { cyclePickAt } from './composePickCycle';
