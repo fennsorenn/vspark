@@ -113,6 +113,17 @@ describe('class models = models version 6 records', () => {
       }
     });
 
+  it('every class constructs, with its declared fields unset', () => {
+    // vspark reads plain documents; this only keeps a class usable should a
+    // peer turn instances on (mesh 0.3 \`instances\`).
+    for (const C of MODELS) {
+      const doc = new C() as unknown as Dto;
+      expect(doc).toBeInstanceOf(C);
+      for (const f of modelOf(C).decl.fields ?? [])
+        expect(doc[f.name], f.name).toBeUndefined();
+    }
+  });
+
   it('every type is plain: no instances, no lazy loading', () => {
     for (const { decl } of COMPILED.values()) {
       expect(decl.instances).toBeUndefined();
