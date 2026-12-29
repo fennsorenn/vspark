@@ -2,8 +2,9 @@
 
 > **Status:** design-only
 
-> Branch: `feature/mesh-review` (from `bugfix/audit-r3`: dev plus the audit round-3 mesh
-> changes, which are not merged into dev yet)
+> Branch: `feature/mesh-review-2` (from dev at 33c2568d: vspark on `@fennsorenn/mesh`
+> 0.3.0 with class models; the audit rounds are merged). The first branch,
+> `feature/mesh-review`, was from `bugfix/audit-r3` before those merges.
 > This plan is the seed for an interactive review session. It is a starting point, not a
 > spec: the user drives the review and the session asks before guessing.
 
