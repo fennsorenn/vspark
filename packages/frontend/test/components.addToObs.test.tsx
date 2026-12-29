@@ -25,7 +25,7 @@ vi.mock('../src/mesh/obsCommands', () => ({
 
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { AddToObsSection } from '../src/components/editor/AddToObsSection';
-import { useEditorStore } from '../src/store/editorStore';
+import { useWindowsStore } from '../src/store/windowsStore';
 
 const tc = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'compose', ...opts });
@@ -72,7 +72,7 @@ describe('AddToObsSection', () => {
   it('links to the OBS connections in Settings → Accounts while not connected', () => {
     renderWithProviders(<AddToObsSection scene={scene()} headerStyle={{}} />);
     fireEvent.click(screen.getByText(tc('addToObs.setupLink')));
-    const s = useEditorStore.getState();
+    const s = useWindowsStore.getState();
     expect(s.settingsOpen).toBe(true);
     expect(s.settingsTab).toBe('accounts');
     obsStatus('p1', 'connected');

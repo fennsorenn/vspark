@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { HolisticLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CameraCapture } from '../media/CameraCapture';
 import { editorWsRef } from '../hooks/useWsSync';
-import { useEditorStore } from '../store/editorStore';
+import { useWindowsStore } from '../store/windowsStore';
 import { FloatingWindow } from './FloatingWindow';
 import { useAllBehaviors, useTrackingStatuses } from '../mesh/behaviorReads';
 import {
@@ -82,7 +82,7 @@ function asResult(
 export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
   const { t } = useTranslation('properties');
   const { t: tm } = useTranslation('media');
-  const close = useEditorStore((s) => s.setLearnedPreviewBehavior);
+  const close = useWindowsStore((s) => s.setLearnedPreviewBehavior);
   const behaviors = useAllBehaviors();
   const exists = behaviors.some((b) => b.id === behaviorId);
   const status = useTrackingStatuses()[behaviorId]?.runtime;

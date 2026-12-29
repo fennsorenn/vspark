@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Users, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
+import { useWindowsStore } from '../store/windowsStore';
 import { HelpButton } from '../help/HelpButton';
 import { FloatingWindow } from './FloatingWindow';
 import { FoldHeader, FoldSection } from './FoldHeader';
@@ -905,7 +906,7 @@ function OfflineContact({
 export function ConnectionsWindow({ visible }: { visible: boolean }) {
   const { t } = useTranslation('connections');
   const projectId = useEditorStore((s) => s.projectId);
-  const setConnectionsModalOpen = useEditorStore(
+  const setConnectionsModalOpen = useWindowsStore(
     (s) => s.setConnectionsModalOpen
   );
 

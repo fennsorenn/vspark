@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { i18n, renderWithProviders, userEvent } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useWindowsStore } from '../src/store/windowsStore';
 import { useUpdateStore } from '../src/store/updateStore';
 
 // The panels talk to the backend; only the window's frame is under test here.
@@ -31,7 +32,7 @@ const { SettingsWindow } =
 
 beforeEach(() => {
   act(() => {
-    useEditorStore.setState({
+    useWindowsStore.setState({
       settingsOpen: false,
       settingsTab: 'accounts',
       accountsFocus: null,
@@ -42,19 +43,19 @@ beforeEach(() => {
 
 describe('Settings window', () => {
   it('switches tabs and reopens on the last tab', async () => {
-    act(() => useEditorStore.getState().openSettings());
+    act(() => useWindowsStore.getState().openSettings());
     const { unmount } = renderWithProviders(<SettingsWindow />);
     expect(screen.getByText('accounts-panel')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Plugins' }));
     expect(screen.getByText('plugins-panel')).toBeTruthy();
-    act(() => useEditorStore.getState().closeSettings());
+    act(() => useWindowsStore.getState().closeSettings());
     unmount();
-    act(() => useEditorStore.getState().openSettings());
-    expect(useEditorStore.getState().settingsTab).toBe('plugins');
+    act(() => useWindowsStore.getState().openSettings());
+    expect(useWindowsStore.getState().settingsTab).toBe('plugins');
   });
 
   it('opens on Accounts; General comes first and holds the language', async () => {
-    act(() => useEditorStore.getState().openSettings());
+    act(() => useWindowsStore.getState().openSettings());
     const { container } = renderWithProviders(<SettingsWindow />);
     expect(screen.getByText('accounts-panel')).toBeTruthy();
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
@@ -72,7 +73,7 @@ describe('Settings window', () => {
   });
 
   it('shows the Updating pill while an update downloads', async () => {
-    act(() => useEditorStore.getState().openSettings('updates'));
+    act(() => useWindowsStore.getState().openSettings('updates'));
     renderWithProviders(<SettingsWindow />);
     expect(screen.queryByText(/^Updating/)).toBeNull();
     await userEvent.click(screen.getByText('updates-panel')); // busy
@@ -84,29 +85,29 @@ describe('Settings window', () => {
   it('marks the Updates tab when an update is offered', () => {
     act(() => {
       useUpdateStore.setState({ updateAvailable: true });
-      useEditorStore.getState().openSettings('updates');
+      useWindowsStore.getState().openSettings('updates');
     });
     renderWithProviders(<SettingsWindow />);
     expect(screen.getByLabelText('An update is available')).toBeTruthy();
   });
 
   it('closes on Escape, but not while an update downloads', async () => {
-    act(() => useEditorStore.getState().openSettings('updates'));
+    act(() => useWindowsStore.getState().openSettings('updates'));
     renderWithProviders(<SettingsWindow />);
     await userEvent.click(screen.getByText('updates-panel')); // busy
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(useEditorStore.getState().settingsOpen).toBe(true);
+    expect(useWindowsStore.getState().settingsOpen).toBe(true);
   });
 
   it('keeps × and the other tabs off while an update downloads (U3)', async () => {
-    act(() => useEditorStore.getState().openSettings('updates'));
+    act(() => useWindowsStore.getState().openSettings('updates'));
     renderWithProviders(<SettingsWindow />);
     await userEvent.click(screen.getByText('updates-panel')); // busy
     await userEvent.click(
       screen.getByRole('button', { name: 'Close settings' })
     );
     await userEvent.click(screen.getByRole('tab', { name: 'Plugins' }));
-    expect(useEditorStore.getState()).toMatchObject({
+    expect(useWindowsStore.getState()).toMatchObject({
       settingsOpen: true,
       settingsTab: 'updates',
     });
@@ -114,10 +115,10 @@ describe('Settings window', () => {
   });
 
   it('closes on Escape and clears the accounts focus', () => {
-    act(() => useEditorStore.getState().openAccounts('demo:none'));
+    act(() => useWindowsStore.getState().openAccounts('demo:none'));
     renderWithProviders(<SettingsWindow />);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(useEditorStore.getState()).toMatchObject({
+    expect(useWindowsStore.getState()).toMatchObject({
       settingsOpen: false,
       accountsFocus: null,
     });
@@ -135,7 +136,7 @@ describe('open_window opens Settings tabs', () => {
     useEditorStore
       .getState()
       .dispatchUiAction({ type: 'open_window', window, open: true });
-    expect(useEditorStore.getState()).toMatchObject({
+    expect(useWindowsStore.getState()).toMatchObject({
       settingsOpen: true,
       settingsTab: tab,
     });
@@ -143,18 +144,18 @@ describe('open_window opens Settings tabs', () => {
 
   it('closing a window closes Settings only while its tab shows', () => {
     const s = () => useEditorStore.getState();
-    s().openSettings('plugins');
+    useWindowsStore.getState().openSettings('plugins');
     s().dispatchUiAction({
       type: 'open_window',
       window: 'accounts',
       open: false,
     });
-    expect(s().settingsOpen).toBe(true);
+    expect(useWindowsStore.getState().settingsOpen).toBe(true);
     s().dispatchUiAction({
       type: 'open_window',
       window: 'plugins',
       open: false,
     });
-    expect(s().settingsOpen).toBe(false);
+    expect(useWindowsStore.getState().settingsOpen).toBe(false);
   });
 });

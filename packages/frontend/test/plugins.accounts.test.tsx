@@ -8,6 +8,7 @@ import type { PluginDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { useWindowsStore } from '../src/store/windowsStore';
 const sent: unknown[] = [];
 vi.mock('../src/mesh/pluginCommands', () => ({
   sendPluginCommand: vi.fn(async (cmd: unknown) => {
@@ -263,9 +264,9 @@ describe('account picker and setup link', () => {
     );
     expect(container.querySelector('select')).toBeNull();
     await user.click(container.querySelector('.vs-account-setup-link')!);
-    expect(useEditorStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'accounts', accountsFocus: 'demo:none' });
-    useEditorStore.getState().closeSettings();
-    expect(useEditorStore.getState().accountsFocus).toBeNull();
+    expect(useWindowsStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'accounts', accountsFocus: 'demo:none' });
+    useWindowsStore.getState().closeSettings();
+    expect(useWindowsStore.getState().accountsFocus).toBeNull();
   });
 
   it('with accounts, lists them after the default entry', async () => {

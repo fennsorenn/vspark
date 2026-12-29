@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore, type LeftDockTab } from '../../store/editorStore';
+import { useWindowsStore } from '../../store/windowsStore';
 import { useMediaStore } from '../../store/mediaStore';
 import { useUpdateStore } from '../../store/updateStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
@@ -78,10 +79,10 @@ export function TopBar() {
   // Store-driven open flags so the assistant can open these via a ui_action;
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).
   const mediaOpen = useMediaStore((s) => s.mediaModalOpen);
-  const learnedPreview = useEditorStore((s) => s.learnedPreviewBehavior);
+  const learnedPreview = useWindowsStore((s) => s.learnedPreviewBehavior);
   const [mediaMounted, setMediaMounted] = useState(false);
-  const connectionsOpen = useEditorStore((s) => s.connectionsModalOpen);
-  const setConnectionsOpen = useEditorStore((s) => s.setConnectionsModalOpen);
+  const connectionsOpen = useWindowsStore((s) => s.connectionsModalOpen);
+  const setConnectionsOpen = useWindowsStore((s) => s.setConnectionsModalOpen);
   const [connectionsMounted, setConnectionsMounted] = useState(false);
   useEffect(() => {
     if (mediaOpen) setMediaMounted(true);
@@ -96,8 +97,8 @@ export function TopBar() {
   // Seed multiplayer state so the button reflects connections without opening
   // the window (WS mp_* events keep it live afterwards).
   useConnectionsSeed();
-  const settingsOpen = useEditorStore((s) => s.settingsOpen);
-  const openSettings = useEditorStore((s) => s.openSettings);
+  const settingsOpen = useWindowsStore((s) => s.settingsOpen);
+  const openSettings = useWindowsStore((s) => s.openSettings);
   // Badge on the settings button: plugin updates or a pending restart.
   const pluginBadge = usePluginBadge();
 

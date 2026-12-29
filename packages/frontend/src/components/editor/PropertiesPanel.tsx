@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useWindowsStore } from '../../store/windowsStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useRigStore } from '../../store/rigStore';
 import { useCatalogStore } from '../../store/catalogStore';
@@ -1363,10 +1364,10 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const fps = cfg.fps ?? 10;
   const historyShift = cfg.historyShift ?? 'none';
   const tracker = cfg.tracker ?? 'mg3';
-  const previewOpen = useEditorStore(
+  const previewOpen = useWindowsStore(
     (s) => s.learnedPreviewBehavior === comp.id
   );
-  const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
+  const setPreview = useWindowsStore((s) => s.setLearnedPreviewBehavior);
   const port = cfg.port ?? LEARNED_TRACKER_PORT;
   const refineFx = cfg.refineFx ?? 1;
   const [cameras, setCameras] = useState<LearnedCamera[]>([]);

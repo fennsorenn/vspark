@@ -12,7 +12,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { ExternalLink, MonitorPlay } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useWindowsStore } from '../../store/windowsStore';
 import { useServerStatuses } from '../../mesh/runtime';
 import { useComposeScenes } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
@@ -208,7 +208,7 @@ function OutputPopover({
   onClose: () => void;
 }) {
   const { t } = useTranslation('topbar');
-  const openAccounts = useEditorStore((s) => s.openAccounts);
+  const openAccounts = useWindowsStore((s) => s.openAccounts);
   const composeScenes = useComposeScenes();
   const nodes = useSceneNodes();
   // This project's own cameras: a placed object from a peer belongs to

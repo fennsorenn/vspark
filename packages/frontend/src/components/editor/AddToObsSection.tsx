@@ -8,6 +8,7 @@ import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ObsCommandReply } from '@vspark/shared/types';
 import { useEditorStore } from '../../store/editorStore';
+import { useWindowsStore } from '../../store/windowsStore';
 import { useServerStatuses } from '../../mesh/runtime';
 import { sendObsCommand } from '../../mesh/obsCommands';
 import { HelpButton } from '../../help/HelpButton';
@@ -128,7 +129,7 @@ export function AddToObsSection({
   headerStyle: CSSProperties;
 }) {
   const { t } = useTranslation('compose');
-  const openAccounts = useEditorStore((s) => s.openAccounts);
+  const openAccounts = useWindowsStore((s) => s.openAccounts);
   const {
     connected,
     windowMode,
