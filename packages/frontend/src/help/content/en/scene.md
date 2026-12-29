@@ -34,6 +34,9 @@ number opens the section under the node: its behaviors, camera effects, clips
 and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
 node with none shows the pill only when you point at it or select it. On a
 camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
+A node (or scene) with clips or logic graphs shows a small clapperboard
+(clips) or flow-chart icon (logic) after its name: point at it for how many,
+click it to select the node and open the section under it.
 
 On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
 holds **Delete scene** (**Remove** for a scene shared with you by someone

@@ -45,6 +45,7 @@
   "components/editor/MediaButton.tsx": "7c5da0f21f15",
   "components/editor/MultiSelectionProperties.tsx": "03370c895265",
   "components/editor/OutputPopover.tsx": "11436e642891",
+  "components/editor/OwnedBadges.tsx": "e234c36c0eb7",
   "components/editor/PluginAccountsSection.tsx": "ec7e75f26309",
   "components/editor/PluginFieldExtras.tsx": "8e5a05844e9d",
   "components/editor/PluginsPanel.tsx": "dffb75d9f153",

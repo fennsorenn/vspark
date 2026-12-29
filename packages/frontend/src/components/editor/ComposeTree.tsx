@@ -21,9 +21,15 @@ import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { MenuButton } from '../MenuButton';
-import { useLogicRecords, useTrackClips } from '../../mesh/hooks';
+import {
+  useLogicRecords,
+  useOwnedCounts,
+  useTrackClips,
+  type OwnedCounts,
+} from '../../mesh/hooks';
 import './sceneGraph.css';
 import { scrollToLayerSection } from './composeLayerSections';
+import { OwnedBadges } from './OwnedBadges';
 import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
@@ -368,6 +374,7 @@ function LayerRow({
   order,
   folded,
   setFolded,
+  owned,
 }: {
   layer: ComposeLayerRecord;
   layersByParent: Map<string | null, ComposeLayerRecord[]>;
@@ -377,6 +384,9 @@ function LayerRow({
   /** Layers whose children are folded away. */
   folded: ReadonlySet<string>;
   setFolded: (id: string, folded: boolean) => void;
+  /** Clip and logic counts per layer, for the row icons (one map per
+   *  compose scene, not a subscription per row). */
+  owned: ReadonlyMap<string, OwnedCounts>;
 }) {
   const { t } = useTranslation('compose');
   const { t: tk } = useTranslation('kinds');
@@ -701,18 +711,39 @@ function LayerRow({
             lineHeight: 1.3,
           }}
         >
-          <ComposeLayerRowName
-            id={layer.id}
-            name={layer.name}
-            open={primary && !many}
-            className="vs-layer-name-label"
+          {/* The name, then its clip and logic icons. */}
+          <span
             style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              opacity: layer.visible ? 1 : 0.5,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              minWidth: 0,
             }}
-          />
+          >
+            <ComposeLayerRowName
+              id={layer.id}
+              name={layer.name}
+              open={primary && !many}
+              className="vs-layer-name-label"
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                opacity: layer.visible ? 1 : 0.5,
+              }}
+            />
+            <OwnedBadges
+              counts={owned.get(layer.id)}
+              onOpen={(section) => {
+                useEditorStore
+                  .getState()
+                  .select('compose_layer', layer.id, 'replace');
+                selectNode(null);
+                scrollToLayerSection(section);
+              }}
+            />
+          </span>
           <span
             className="cl-kind-line"
             style={{
@@ -837,6 +868,7 @@ function LayerRow({
               order={order}
               folded={folded}
               setFolded={setFolded}
+              owned={owned}
             />
           ))}
       {ctxMenu && (
@@ -875,6 +907,7 @@ function ComposeSceneRoot({
     setOpen((o) => !(typeof next === 'function' ? next(!o) : next));
   // Folded layers, remembered per project (lib/folds.ts); groups start open.
   const [folded, setFoldedSet] = useFoldSet(composeLayerFoldSet(projectId));
+  const owned = useOwnedCounts('compose_layer');
   const setFolded = (id: string, fold: boolean) =>
     setFoldedSet((s) => {
       const n = new Set(s);
@@ -1240,6 +1273,7 @@ function ComposeSceneRoot({
               order={order}
               folded={folded}
               setFolded={setFolded}
+              owned={owned}
             />
           ))
         ))}

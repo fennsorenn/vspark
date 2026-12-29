@@ -283,5 +283,11 @@
     "rightLittleProximal": "Rechter kleiner Finger (Grundglied)",
     "rightLittleIntermediate": "Rechter kleiner Finger (Mittelglied)",
     "rightLittleDistal": "Rechter kleiner Finger (Endglied)"
+  },
+  "owned": {
+    "clips_one": "{{count}} Clip",
+    "clips_other": "{{count}} Clips",
+    "logic_one": "{{count}} Logikgraph",
+    "logic_other": "{{count}} Logikgraphen"
   }
 }

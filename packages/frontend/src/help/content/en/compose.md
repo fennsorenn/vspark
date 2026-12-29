@@ -97,7 +97,10 @@ folded group unfolds it.
 
 The selected row also reads, for example, **1 clip · no logic**: click either
 to jump to the layer's **Clips** or **Logic** section at the bottom of its
-Properties, where you add, paste and open its clips and logic graphs.
+Properties, where you add, paste and open its clips and logic graphs. Every
+layer that has clips or logic graphs shows a small clapperboard (clips) or
+flow-chart icon (logic) after its name, selected or not: point at it for how
+many, click it to select the layer and jump to that section.
 
 A hidden layer can't be clicked in the preview, and neither can a layer inside a
 hidden group or a hidden included scene — select it in the tree instead. A

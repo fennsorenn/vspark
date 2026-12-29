@@ -1290,9 +1290,11 @@ import {
   useCameraEffects,
   useLogicRecords,
   useNodeBehaviors,
+  useOwnedCounts,
   useTrackClips,
   useTrackingStatuses,
 } from '../../mesh/hooks';
+import { OwnedBadges, ownedBadgesWidth } from './OwnedBadges';
 import {
   sceneContentRoot,
   sceneIdsForContentRoot,
@@ -2006,6 +2008,8 @@ export function SceneGraph() {
   // collapsed branches are left out), and the nodes a drag carries.
   const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
   const renameTarget = useRenameStore((s) => s.target);
+  // Clip and logic counts per node, for the icons on the rows.
+  const ownedCounts = useOwnedCounts('scene_node');
   const treeRef = useRef<HTMLDivElement>(null);
   const rowOrder = () =>
     Array.from(
@@ -2538,6 +2542,7 @@ export function SceneGraph() {
     // A click on the name of the only selected row renames it.
     const isOnlySelected =
       selectedNodeId === node.id && (selectedNodeIds?.length ?? 0) <= 1;
+    const owned = ownedCounts.get(node.id);
     const isHidden = node.hidden ?? false;
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
@@ -2693,14 +2698,17 @@ export function SceneGraph() {
               marked sg-reveal show on hover, focus or selection
               (sceneGraph.css). */}
           <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              overflow: 'hidden',
-            }}
+            style={
+              {
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                overflow: 'hidden',
+                '--sg-badges-w': ownedBadgesWidth(owned),
+              } as React.CSSProperties
+            }
           >
             <NodeRowName
               id={node.id}
@@ -2712,6 +2720,20 @@ export function SceneGraph() {
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
                 color: isHidden ? '#6a6a6a' : undefined,
+              }}
+            />
+            {/* Its clips and logic graphs: a click opens the section
+                under the node, where they are listed. */}
+            <OwnedBadges
+              counts={owned}
+              onOpen={() => {
+                if (node.rootSceneNodeId !== activeRoot)
+                  setActiveScene(sceneIdOf(node.rootSceneNodeId));
+                useEditorStore
+                  .getState()
+                  .select('scene_node', node.id, 'replace');
+                setSceneSelected(false);
+                setExpandedBehaviors((s) => new Set(s).add(node.id));
               }}
             />
             {/* Attached to a bone of the parent: "· on Head" (the kind
@@ -3014,6 +3036,16 @@ export function SceneGraph() {
               whiteSpace: 'nowrap',
               fontWeight: 600,
               marginLeft: 4,
+            }}
+          />
+          {/* The scene's own clips and logic graphs: a click selects the
+              scene, which shows them under its row. */}
+          <OwnedBadges
+            counts={ownedCounts.get(scene.id)}
+            onOpen={() => {
+              setActiveScene(scene.id);
+              setSceneSelected(true);
+              selectNode(null);
             }}
           />
           {/* Collab-scene chain badge: blue = I'm sharing it; a mount is green

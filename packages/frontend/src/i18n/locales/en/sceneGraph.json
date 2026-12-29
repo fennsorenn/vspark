@@ -283,5 +283,11 @@
     "rightLittleProximal": "Right little finger (base)",
     "rightLittleIntermediate": "Right little finger (middle)",
     "rightLittleDistal": "Right little finger (tip)"
+  },
+  "owned": {
+    "clips_one": "{{count}} clip",
+    "clips_other": "{{count}} clips",
+    "logic_one": "{{count}} logic graph",
+    "logic_other": "{{count}} logic graphs"
   }
 }

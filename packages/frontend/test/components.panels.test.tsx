@@ -416,6 +416,54 @@ describe('SceneGraph', () => {
     expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
   });
 
+  it('marks a node with clips or logic by an icon that opens its section', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [
+        makeNode({ id: 'node-1', name: 'My Avatar' }),
+        makeNode({ id: 'node-2', name: 'Plain' }),
+      ],
+    });
+    testPeer()
+      .collection<{ id: string }>('logic')
+      .put(
+        {
+          id: 'g1',
+          ownerKind: 'scene_node',
+          ownerId: 'node-1',
+          name: 'g1',
+          enabled: true,
+          descriptor: {
+            id: 'g1',
+            label: 'g1',
+            readonly: false,
+            nodes: {},
+            edges: {},
+          },
+        } as { id: string },
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
+    const { container } = renderWithProviders(<SceneGraph />);
+    const row = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `.vs-node-row[data-attach-id="${id}"]`
+      )!;
+    const badge = row('node-1').querySelector<HTMLElement>(
+      '.vs-row-logic-badge'
+    )!;
+    expect(badge.title).toBe('1 logic graph');
+    expect(row('node-1').querySelector('.vs-row-clips-badge')).toBeNull();
+    expect(row('node-2').querySelector('.sg-badges')).toBeNull();
+    fireEvent.click(badge);
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(
+      row('node-1')
+        .querySelector('.vs-node-components-toggle')!
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
   it('renders multiple seeded scenes', () => {
     seedEditor({
       scenes: [

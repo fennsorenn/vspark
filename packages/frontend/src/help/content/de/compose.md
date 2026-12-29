@@ -111,7 +111,11 @@ ziehst, klappt sie auf.
 Die ausgewählte Zeile zeigt außerdem zum Beispiel **1 Clip · keine Logik**:
 Ein Klick darauf springt zum Abschnitt **Clips** oder **Logik** unten in den
 Eigenschaften der Ebene, wo du ihre Clips und Logikgraphen hinzufügst,
-einfügst und öffnest.
+einfügst und öffnest. Jede Ebene mit Clips oder Logikgraphen zeigt hinter
+ihrem Namen eine kleine Filmklappe (Clips) oder ein Ablaufdiagramm-Symbol
+(Logik), ob ausgewählt oder nicht: Zeig darauf, um zu sehen, wie viele es
+sind, und klick darauf, um die Ebene auszuwählen und zu diesem Abschnitt zu
+springen.
 
 Eine ausgeblendete Ebene lässt sich in der Vorschau nicht anklicken, ebenso wenig
 eine Ebene in einer ausgeblendeten Gruppe oder einer ausgeblendeten eingebetteten

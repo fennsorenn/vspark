@@ -39,6 +39,10 @@ Kameraeffekte, Clips und Logikgraphen sowie **+ Hinzufügen…**. Die Zahl zähl
 Verhalten und Effekte; bei einem Knoten ohne beides erscheint die Plakette nur,
 wenn du auf ihn zeigst oder ihn auswählst. Bei einer Kamera leuchtet **✦**,
 solange die Effektvorschau an ist, und **↗** öffnet ihren Viewer.
+Ein Knoten (oder eine Szene) mit Clips oder Logikgraphen zeigt hinter seinem
+Namen eine kleine Filmklappe (Clips) oder ein Ablaufdiagramm-Symbol (Logik):
+Zeig darauf, um zu sehen, wie viele es sind, und klick darauf, um den Knoten
+auszuwählen und den Bereich darunter zu öffnen.
 
 In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
 Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,
