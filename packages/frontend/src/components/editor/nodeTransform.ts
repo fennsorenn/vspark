@@ -8,9 +8,9 @@
  */
 import * as THREE from 'three';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
-import type { NodeTransformOverride } from '../../store/editorStore';
+import type { NodeTransformOverride } from '../../store/overridesStore';
 import type { RuntimeOverrideMap, StageObject } from '../../store/editorTypes';
-import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { sceneNodesNow } from '../../mesh/nodes';
 import { runtimeOverridesNow } from '../../mesh/runtime';
 
@@ -163,7 +163,7 @@ export function nodeWorldMatrixNow(
   nodeId: string,
   opts?: { ownScale?: boolean }
 ): THREE.Matrix4 {
-  const clips = useEditorStore.getState().nodeTransformOverrides;
+  const clips = useOverridesStore.getState().nodeTransformOverrides;
   return nodeWorldMatrix(
     nodeId,
     sceneNodesNow(),

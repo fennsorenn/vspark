@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { useEditorStore } from '../store/editorStore';
+import { useOverridesStore } from '../store/overridesStore';
 import { type ClipPlayback } from '../store/editorTypes';
 import type {
   ComposeLayerOverride,
   NodeTransformOverride,
-} from '../store/editorStore';
+} from '../store/overridesStore';
 import type {
   TrackClipLaneRecord,
   TrackClipMode,
@@ -60,7 +60,7 @@ export function useTrackClipEvaluator(): void {
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const s = useEditorStore.getState();
+      const s = useOverridesStore.getState();
       // The synced documents ARE the transport state — the parallel run is
       // over. A clip with no document is not playing anywhere.
       const playbackEntries = collectionOf<ClipPlayback>('clip_playback')

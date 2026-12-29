@@ -1,5 +1,6 @@
 import type { ComposeLayerRecord } from '../../api/client';
 import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { previewLayerFields } from '../../mesh/layerWrites';
@@ -241,7 +242,7 @@ export function snapResizeBox(
  *  gesture's value isn't masked by a paused/playing clip — same precedence the
  *  properties-panel edits use (manual edit overrules a paused clip). */
 function suppressLayerParams(layerId: string, params: string[]): void {
-  const store = useEditorStore.getState();
+  const store = useOverridesStore.getState();
   for (const p of params) store.suppressOverride('compose_layer', layerId, p);
 }
 

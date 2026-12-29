@@ -9,6 +9,7 @@
  */
 import { useEffect } from 'react';
 import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
@@ -119,7 +120,7 @@ export function createNudger(
   const nudge = (dx: number, dy: number): boolean => {
     const layers = nudgeTargets();
     if (!layers.length) return false;
-    const st = useEditorStore.getState();
+    const st = useOverridesStore.getState();
     const stLive = useLiveViewStore.getState();
     for (const layer of layers) {
       const base = pending.get(layer.id) ?? { x: layer.x, y: layer.y };

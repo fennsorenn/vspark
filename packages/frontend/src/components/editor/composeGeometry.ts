@@ -11,9 +11,9 @@
 import { useMemo } from 'react';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
 import {
-  useEditorStore,
+  useOverridesStore,
   type ComposeLayerOverride,
-} from '../../store/editorStore';
+} from '../../store/overridesStore';
 import { type RuntimeOverrideMap } from '../../store/editorTypes';
 import { type ComposeLayerRecord } from '../../api/client';
 import { numericOverridesNow, useNumericOverrides } from '../../mesh/runtime';
@@ -106,7 +106,7 @@ export function effectiveLayer(
 export function effectiveLayersNow(
   layers: readonly ComposeLayerRecord[]
 ): ComposeLayerRecord[] {
-  const clips = useEditorStore.getState().composeLayerOverrides;
+  const clips = useOverridesStore.getState().composeLayerOverrides;
   return layers.map((l) =>
     effectiveLayer(
       l,
@@ -121,7 +121,7 @@ export function effectiveLayersNow(
 export function useEffectiveLayers(
   layers: readonly ComposeLayerRecord[]
 ): ComposeLayerRecord[] {
-  const clips = useEditorStore((s) => s.composeLayerOverrides);
+  const clips = useOverridesStore((s) => s.composeLayerOverrides);
   const runtime = useNumericOverrides('compose_layer', LAYER_GEOMETRY_PATHS);
   return useMemo(
     () => layers.map((l) => effectiveLayer(l, clips[l.id], runtime[l.id])),

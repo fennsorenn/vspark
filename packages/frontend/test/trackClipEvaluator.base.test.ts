@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useOverridesStore } from '../src/store/overridesStore';
 
 vi.mock('../src/mesh/nodes', () => ({
   sceneNodesNow: () => [
@@ -112,7 +112,7 @@ describe('track clip evaluator base values', () => {
     const { unmount } = renderHook(() => useTrackClipEvaluator());
     runFrame();
     unmount();
-    const s = useEditorStore.getState();
+    const s = useOverridesStore.getState();
     expect(s.nodeTransformOverrides.n1?.scale?.x).toBeCloseTo(2.5);
     expect(s.nodeTransformOverrides.n2?.scale?.y).toBeCloseTo(1.25);
     expect(s.composeLayerOverrides.l1).toMatchObject({ x: 50 });

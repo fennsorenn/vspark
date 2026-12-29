@@ -22,12 +22,13 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { useSceneNode } from '../../mesh/nodes';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
-import type { ComposeLayerOverride } from '../../store/editorStore';
+import type { ComposeLayerOverride } from '../../store/overridesStore';
 import type { RuntimeOverrideMap } from '../../store/editorTypes';
 import type { ComposeLayerRecord, AssetFile } from '../../api/client';
 import { frameLookOf } from './composeFrame';
@@ -1002,7 +1003,9 @@ function LayerView({
   const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
   // Per-layer subscription to its track-clip override: this keeps re-renders
   // localized to layers being animated; idle layers don't re-render each rAF.
-  const clipOverride = useEditorStore((s) => s.composeLayerOverrides[layer.id]);
+  const clipOverride = useOverridesStore(
+    (s) => s.composeLayerOverrides[layer.id]
+  );
   const runtimeOverride = useRuntimeOverrides('compose_layer', layer.id);
   // Child layers are nested INSIDE this layer's box, so their CSS left/top/
   // width/height (and % units) resolve against this layer's content box and

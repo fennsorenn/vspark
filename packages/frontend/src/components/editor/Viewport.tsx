@@ -92,6 +92,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import type { StageObject, Behavior } from '../../store/editorTypes';
 import { editorWsRef } from '../../hooks/useWsSync';
 import {
@@ -1043,7 +1044,9 @@ void addBoneAxes; // retained for debugging — re-enable calls above when neede
  *  Resolution order per field: track-clip override > runtime override > base
  *  ({@link resolveTransform}). See dev-notes/plans/unified-sync-layer.md. */
 function useTransformWithOverride(node: StageObject): Transform {
-  const clipOverride = useEditorStore((s) => s.nodeTransformOverrides[node.id]);
+  const clipOverride = useOverridesStore(
+    (s) => s.nodeTransformOverrides[node.id]
+  );
   const runtimeOverride = useRuntimeOverrides('scene_node', node.id);
   // A running gesture or another tab's drag tween (liveNodes), per node.
   const base = getTransform(node, useLiveTransform(node));

@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useOverridesStore } from '../src/store/overridesStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
 import { setEditorState } from './helpers/stores';
@@ -292,31 +293,35 @@ describe('setBottomDockHeight', () => {
 
 describe('setNodeTransformOverride', () => {
   test('sets and clears a transform override', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .setNodeTransformOverride('node-1', { position: { x: 1 } });
-    expect(useEditorStore.getState().nodeTransformOverrides['node-1']).toEqual({
+    expect(
+      useOverridesStore.getState().nodeTransformOverrides['node-1']
+    ).toEqual({
       position: { x: 1 },
     });
-    useEditorStore.getState().setNodeTransformOverride('node-1', null);
+    useOverridesStore.getState().setNodeTransformOverride('node-1', null);
     expect(
-      useEditorStore.getState().nodeTransformOverrides['node-1']
+      useOverridesStore.getState().nodeTransformOverrides['node-1']
     ).toBeUndefined();
   });
 });
 
 describe('setComposeLayerOverride', () => {
   test('sets and clears a compose-layer override', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .setComposeLayerOverride('layer-1', { opacity: 0.5, x: 10 });
-    expect(useEditorStore.getState().composeLayerOverrides['layer-1']).toEqual({
+    expect(
+      useOverridesStore.getState().composeLayerOverrides['layer-1']
+    ).toEqual({
       opacity: 0.5,
       x: 10,
     });
-    useEditorStore.getState().setComposeLayerOverride('layer-1', null);
+    useOverridesStore.getState().setComposeLayerOverride('layer-1', null);
     expect(
-      useEditorStore.getState().composeLayerOverrides['layer-1']
+      useOverridesStore.getState().composeLayerOverrides['layer-1']
     ).toBeUndefined();
   });
 });
@@ -325,41 +330,43 @@ describe('setComposeLayerOverride', () => {
 
 describe('suppressOverride / clearOverrideSuppressions', () => {
   test('suppressOverride adds a key to the set', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .suppressOverride('scene_node', 'node-1', 'opacity');
     expect(
-      useEditorStore
+      useOverridesStore
         .getState()
         .suppressedOverrides.has('scene_node:node-1:opacity')
     ).toBe(true);
   });
 
   test('suppressOverride is idempotent', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .suppressOverride('scene_node', 'node-1', 'opacity');
-    const before = useEditorStore.getState().suppressedOverrides;
-    useEditorStore
+    const before = useOverridesStore.getState().suppressedOverrides;
+    useOverridesStore
       .getState()
       .suppressOverride('scene_node', 'node-1', 'opacity');
     // Same Set reference returned (no-op branch)
-    expect(useEditorStore.getState().suppressedOverrides).toBe(before);
+    expect(useOverridesStore.getState().suppressedOverrides).toBe(before);
   });
 
   test('clearOverrideSuppressions empties the set', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .suppressOverride('scene_node', 'node-1', 'opacity');
-    useEditorStore.getState().suppressOverride('compose_layer', 'layer-1', 'x');
-    useEditorStore.getState().clearOverrideSuppressions();
-    expect(useEditorStore.getState().suppressedOverrides.size).toBe(0);
+    useOverridesStore
+      .getState()
+      .suppressOverride('compose_layer', 'layer-1', 'x');
+    useOverridesStore.getState().clearOverrideSuppressions();
+    expect(useOverridesStore.getState().suppressedOverrides.size).toBe(0);
   });
 
   test('clearOverrideSuppressions is a no-op when set is already empty', () => {
-    const before = useEditorStore.getState().suppressedOverrides;
-    useEditorStore.getState().clearOverrideSuppressions();
-    expect(useEditorStore.getState().suppressedOverrides).toBe(before);
+    const before = useOverridesStore.getState().suppressedOverrides;
+    useOverridesStore.getState().clearOverrideSuppressions();
+    expect(useOverridesStore.getState().suppressedOverrides).toBe(before);
   });
 });
 

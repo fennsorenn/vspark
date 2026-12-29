@@ -111,7 +111,7 @@ vi.mock('../src/api/client', async (importOriginal) => ({
 // ── Now import real modules ──
 
 import { renderHook, act } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useOverridesStore } from '../src/store/overridesStore';
 import { setEditorState } from './helpers/stores';
 import { getVmcPose, getVmcBlendshapes } from '../src/vmcPoseStore';
 
@@ -547,7 +547,7 @@ describe('useTrackClipEvaluator', () => {
   });
 
   it('clears stale nodeTransformOverrides when nothing is playing', () => {
-    useEditorStore
+    useOverridesStore
       .getState()
       .setNodeTransformOverride('stale-node', { position: { x: 5 } });
 
@@ -558,7 +558,7 @@ describe('useTrackClipEvaluator', () => {
     });
 
     expect(
-      useEditorStore.getState().nodeTransformOverrides['stale-node']
+      useOverridesStore.getState().nodeTransformOverrides['stale-node']
     ).toBeUndefined();
     unmount();
   });
@@ -656,7 +656,7 @@ describe('useTrackClipEvaluator', () => {
     });
 
     const override =
-      useEditorStore.getState().nodeTransformOverrides['node-eval'];
+      useOverridesStore.getState().nodeTransformOverrides['node-eval'];
     expect(override).toBeDefined();
     expect(override?.position?.x).toBeDefined();
     // At t≈0.5 the interpolated value is ≈5 (allow ±2 for timing jitter)
@@ -801,7 +801,7 @@ describe('useTrackClipEvaluator', () => {
     });
 
     const override1 =
-      useEditorStore.getState().nodeTransformOverrides['node-paused'];
+      useOverridesStore.getState().nodeTransformOverrides['node-paused'];
     expect(override1?.position?.x).toBeCloseTo(50, 0);
 
     // Second tick — must not advance
@@ -810,7 +810,7 @@ describe('useTrackClipEvaluator', () => {
     });
 
     const override2 =
-      useEditorStore.getState().nodeTransformOverrides['node-paused'];
+      useOverridesStore.getState().nodeTransformOverrides['node-paused'];
     expect(override2?.position?.x).toBeCloseTo(50, 0);
 
     // Paused clip must still be in playback (not completed)

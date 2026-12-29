@@ -1,6 +1,7 @@
 import { useLayerField } from '../../hooks/useMeshField';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useOverridesStore } from '../../store/overridesStore';
 import { type OutputWindowStatus } from '../../store/editorTypes';
 import { type ComposeLayerRecord } from '../../api/client';
 import type { ComposeAnchorH, ComposeAnchorV } from '../../api/client';
@@ -598,7 +599,7 @@ export function ComposeLayerProperties({
             prefix="∠"
             suffix="°"
             onChange={() =>
-              useEditorStore
+              useOverridesStore
                 .getState()
                 .suppressOverride('compose_layer', layer.id, 'rotation')
             }

@@ -4,6 +4,7 @@
  */
 import type { StoreApi } from 'zustand';
 import { useEditorStore } from '../../src/store/editorStore';
+import { useOverridesStore } from '../../src/store/overridesStore';
 import { useLiveViewStore } from '../../src/store/liveViewStore';
 import { useProjectedNodesStore } from '../../src/store/projectedNodesStore';
 import { useCatalogStore } from '../../src/store/catalogStore';
@@ -11,6 +12,7 @@ import { useClipboardStore } from '../../src/store/clipboardStore';
 import { useUpdateStore } from '../../src/store/updateStore';
 
 const STORES: StoreApi<object>[] = [
+  useOverridesStore,
   useLiveViewStore,
   useProjectedNodesStore,
   useCatalogStore,
