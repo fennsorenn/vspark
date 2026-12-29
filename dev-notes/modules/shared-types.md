@@ -111,9 +111,13 @@ Request body validation for all REST routes. All schemas are strict (no extra ke
 
 **`logicKindRefusal(kind, ownerKind)`** → `'behavior_context' | 'settings' | 'scene_entity' | null` — why a logic graph of that owner kind cannot hold a node kind (`behavior_id` never outside behavior graphs; `settings` only in action logic; `scene_entity` only in scene-node / compose-layer logic; owner kind `'behavior'` allows all). Shared by the backend `validateDescriptor` and the frontend node palette; see [project-graphs.md](project-graphs.md).
 
+> **WIP** (branch `feature/logic-kind-owners`, not merged): allowed owners move into node-kind metadata (all when omitted) — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text above describes `dev` as it is.
+
 ### VRM bone names
 
 `VRM_BONE_NAMES`: array of 55 strings covering the full VRM humanoid skeleton — hips through all finger distal bones. These are the canonical keys for `NormalizedPose`.
+
+> **WIP** (branch `feature/bone-picker-skeletons`, not merged): non-VRM skeletons mapped heuristically from common rigs — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text above describes `dev` as it is.
 
 ### Port system (Phase 2 — transport folded into the type)
 
