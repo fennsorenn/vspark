@@ -145,10 +145,26 @@ model class. Some documents span several tables (a track clip: clips, lanes, key
 events), so a derived mapping needs storage hints for nested maps, or such types keep a
 hand-written mapping.
 
-Open: Q3–Q6 below.
+### Q3 — tab rights
 
-- **Q3 — tab rights.** A declaration on the model / stored class instead of `grantTabs` in
-  app code?
+About 15 standing grants in vspark have one shape: the server grants its own id (which
+covers its tabs) `rights` on `types`, rooted at its home (`status.ts`, `spawns.ts`,
+`obsCommands.ts`, `runtime.ts`, `audio_output/manager.ts`, …; stored types through
+`@stored({ clients })` and `grantTabsForBindings`). Grants between servers (collab
+scenes, object shares, plugin names per contact) are sent when a user shares, and were
+never in question. rpg_manager computes each tab's grants from the account's role and
+per entity (`apps/server/src/mesh/grants.ts`).
+
+**Decided** (user, 2026-12-29): a tab is just a peer its server sends a strong grant to.
+No static grant declarations in the mesh, and no implicit access for a server's own tabs:
+every grant is the app's decision to send one.
+
+Consequence (inferred): what is left is vspark tidy-up, not a mesh change — the ~15
+call sites can collapse into one place that issues the tab grants (at start, or when a
+tab connects).
+
+Open: Q4–Q6 below.
+
 - **Q4 — containment index.** Key by (rtype, id), removing the unique-id rule?
 - **Q5 — runtime patches.** A mesh notion of "my overlay on another home's document",
   instead of id schemes and an app-side merge?
