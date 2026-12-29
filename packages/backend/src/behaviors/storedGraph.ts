@@ -20,15 +20,16 @@ import {
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
 import { graphFingerprint } from '@vspark/shared/actions';
-import { NODE_REGISTRY } from '../signal/registry.js';
+import { NODE_REGISTRY, checkNodeOwners } from '../signal/registry.js';
 import { behaviorGraphId, behaviorTemplateGraph } from './templates.js';
 import { getMeshCollection } from '../mesh/index.js';
 
 /**
  * Reject a behavior graph that cannot run: an unknown node kind (the engine
- * refuses to build it) or an edge to a node that does not exist. The
- * behavior-context nodes Logic forbids (`settings`, `behavior_id`,
- * `scene_entity`) are fine here — behavior managers feed them.
+ * refuses to build it), an edge to a node that does not exist, or a node
+ * whose kind's `owners` metadata leaves behaviors out (`checkNodeOwners`; no
+ * built-in kind does). The context nodes other logic refuses (`settings`,
+ * `behavior_id`, `scene_entity`) list behaviors — their managers feed them.
  *
  * Nodes that only do something inside Logic (chat / hotkey / OBS / trigger
  * event sources, which LogicManager routes) are NOT rejected: they build and
@@ -51,6 +52,7 @@ export function validateBehaviorGraph(
       throw new Error(`Behavior graph uses unknown node kind "${n.kind}".`);
     ids.add(n.id);
   }
+  checkNodeOwners(d, 'behavior', 'Behavior graph', prev);
   for (const e of d.edges)
     if (!ids.has(e.fromNodeId) || !ids.has(e.toNodeId))
       throw new Error(

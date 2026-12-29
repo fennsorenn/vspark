@@ -3,7 +3,7 @@ import type {
   NodeKindMeta,
   NodePortMeta,
 } from '@vspark/shared/signal';
-import { getNodeDisplay } from '@vspark/shared/signal';
+import { getNodeDisplay, logicKindAllowed } from '@vspark/shared/signal';
 import { getPortMeta, type PortMeta } from '@vspark/shared/node';
 import { typeTagToResolved } from '@vspark/shared/signal_types';
 import { INFER_BY_KIND } from '@vspark/shared/infer_nodes';
@@ -405,6 +405,36 @@ function toPortMeta(p: PortMeta): NodePortMeta {
     typeTag: p.typeTag,
     transport: p.transport,
   };
+}
+
+/**
+ * Refuse the nodes of `d` that a graph owned by `ownerKind` may not hold (the
+ * kind's `owners` metadata, `logicKindAllowed`). A node `prev` already had
+ * (same id and kind) is kept: the graph was saved before its kind's owner list
+ * left this owner out, and refusing every write would leave the rest of it
+ * uneditable. Only ADDING such a node is refused. A kind that is not
+ * registered has no metadata and is not refused here.
+ */
+export function checkNodeOwners(
+  d: { nodes: ReadonlyArray<{ id: string; kind: string }> },
+  ownerKind: string,
+  graphName: string,
+  prev?: { nodes: ReadonlyArray<{ id: string; kind: string }> }
+): void {
+  const kept = new Set(
+    (prev?.nodes ?? []).map((n) => `${n.id}\u0000${n.kind}`)
+  );
+  for (const n of d.nodes) {
+    const cls = registry.get(n.kind);
+    const display = cls ? getNodeDisplay(cls) : undefined;
+    if (logicKindAllowed(display, ownerKind)) continue;
+    if (kept.has(`${n.id}\u0000${n.kind}`)) continue;
+    throw new Error(
+      `${graphName} cannot use the "${display?.label ?? n.kind}" node ` +
+        `(${n.kind}): it only works in ${display!.owners!.join(', ')} ` +
+        `graphs, not '${ownerKind}'.`
+    );
+  }
 }
 
 export function getAllNodeKindMeta(): NodeKindMeta[] {

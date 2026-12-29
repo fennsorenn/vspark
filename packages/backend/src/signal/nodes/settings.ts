@@ -43,7 +43,7 @@ function resolvePath(obj: unknown, path: string): unknown {
   label: 'Settings',
   tags: ['utility'],
   color: '#2a2a4a',
-  internal: true,
+  owners: ['action', 'behavior'],
 })
 export class SettingsNode extends Node {
   static readonly kind = 'settings';
