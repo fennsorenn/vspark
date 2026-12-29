@@ -11,6 +11,7 @@ import {
   selectModeOf,
 } from '../src/store/listSelection';
 import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 
 const ORDER = ['a', 'b', 'c', 'd', 'e'];
 
@@ -88,7 +89,7 @@ describe('pruneSelection / inOrder', () => {
 
 describe('store selections', () => {
   beforeEach(() => {
-    useEditorStore.setState({
+    useSelectionStore.setState({
       selections: {},
       selectedNodeId: null,
       selectedComposeLayerId: null,
@@ -96,37 +97,39 @@ describe('store selections', () => {
   });
 
   test('select moves the primary field along', () => {
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     s.select('scene_node', 'a', 'replace');
-    useEditorStore.getState().select('scene_node', 'c', 'toggle');
-    let st = useEditorStore.getState();
+    useSelectionStore.getState().select('scene_node', 'c', 'toggle');
+    let st = useSelectionStore.getState();
     expect(st.selections.scene_node?.ids).toEqual(['a', 'c']);
     expect(st.selectedNodeId).toBe('c');
     st.select('scene_node', 'c', 'toggle');
-    st = useEditorStore.getState();
+    st = useSelectionStore.getState();
     expect(st.selectedNodeId).toBe('a');
   });
 
   test('the old single setter replaces the set, or focuses within it', () => {
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     s.setSelection('scene_node', ['a', 'b']);
-    useEditorStore.getState().selectNode('a');
-    expect(useEditorStore.getState().selections.scene_node?.ids).toEqual([
+    useSelectionStore.getState().selectNode('a');
+    expect(useSelectionStore.getState().selections.scene_node?.ids).toEqual([
       'a',
       'b',
     ]);
-    useEditorStore.getState().selectNode('x');
-    expect(useEditorStore.getState().selections.scene_node?.ids).toEqual(['x']);
-    useEditorStore.getState().selectNode(null);
-    expect(useEditorStore.getState().selections.scene_node?.ids).toEqual([]);
+    useSelectionStore.getState().selectNode('x');
+    expect(useSelectionStore.getState().selections.scene_node?.ids).toEqual([
+      'x',
+    ]);
+    useSelectionStore.getState().selectNode(null);
+    expect(useSelectionStore.getState().selections.scene_node?.ids).toEqual([]);
   });
 
   test('nodes and layers are never multi-selected together; files are apart', () => {
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     s.setSelection('scene_node', ['a', 'b']);
-    useEditorStore.getState().setSelection('asset', ['f1', 'f2']);
-    useEditorStore.getState().select('compose_layer', 'L', 'replace');
-    const st = useEditorStore.getState();
+    useSelectionStore.getState().setSelection('asset', ['f1', 'f2']);
+    useSelectionStore.getState().select('compose_layer', 'L', 'replace');
+    const st = useSelectionStore.getState();
     expect(st.selections.scene_node).toBeUndefined();
     expect(st.selections.compose_layer?.ids).toEqual(['L']);
     expect(st.selectedComposeLayerId).toBe('L');
@@ -134,9 +137,9 @@ describe('store selections', () => {
   });
 
   test('pruneSelection drops deleted ids', () => {
-    useEditorStore.getState().setSelection('asset', ['f1', 'f2']);
-    useEditorStore.getState().pruneSelection('asset', (id) => id === 'f2');
-    expect(useEditorStore.getState().selections.asset?.ids).toEqual(['f2']);
+    useSelectionStore.getState().setSelection('asset', ['f1', 'f2']);
+    useSelectionStore.getState().pruneSelection('asset', (id) => id === 'f2');
+    expect(useSelectionStore.getState().selections.asset?.ids).toEqual(['f2']);
   });
 });
 
@@ -191,7 +194,7 @@ describe('ui action select_entity with ids', () => {
       entityKind: 'compose_layer',
       ids: ['l1', 'l2', 7],
     });
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     expect(s.selections.compose_layer?.ids).toEqual(['l1', 'l2']);
     expect(s.selectedComposeLayerId).toBe('l2');
   });
@@ -199,7 +202,7 @@ describe('ui action select_entity with ids', () => {
 
 describe('ui action select_entity scene', () => {
   test('clears the node and behavior so scene settings show', () => {
-    useEditorStore.setState({
+    useSelectionStore.setState({
       selectedNodeId: 'n1',
       selectedBehaviorId: 'b1',
       sceneSelected: false,
@@ -210,9 +213,10 @@ describe('ui action select_entity scene', () => {
       id: 's1',
     });
     const s = useEditorStore.getState();
-    expect(s.selectedNodeId).toBeNull();
-    expect(s.selectedBehaviorId).toBeNull();
-    expect(s.sceneSelected).toBe(true);
+    const sSel = useSelectionStore.getState();
+    expect(sSel.selectedNodeId).toBeNull();
+    expect(sSel.selectedBehaviorId).toBeNull();
+    expect(sSel.sceneSelected).toBe(true);
     expect(s.activeSceneId).toBe('s1');
   });
 });

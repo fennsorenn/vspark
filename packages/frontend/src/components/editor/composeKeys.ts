@@ -8,7 +8,7 @@
  * nothing is being dragged.
  */
 import { useEffect } from 'react';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useOverridesStore } from '../../store/overridesStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
@@ -69,7 +69,7 @@ export function groupKey(e: KeyboardEvent): 'group' | 'ungroup' | null {
 /** Restack one selected layer (with several selected, the keys do
  *  nothing). True when the key was used. */
 function restackSelected(to: RestackTarget): boolean {
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   const many = st.selections.compose_layer?.ids ?? [];
   const id = st.selectedComposeLayerId;
   if (!id || many.length > 1) return false;
@@ -81,7 +81,7 @@ function restackSelected(to: RestackTarget): boolean {
  *  ones, so a child doesn't move twice), else the one selected layer; locked
  *  layers stay. */
 function nudgeTargets(): ComposeLayerRecord[] {
-  const st = useEditorStore.getState();
+  const st = useSelectionStore.getState();
   const all = composeLayersNow();
   const byId = new Map(all.map((l) => [l.id, l]));
   const many = st.selections.compose_layer?.ids ?? [];
@@ -182,7 +182,7 @@ export function useComposeKeys(
         return;
       }
       if (e.key === 'Escape') {
-        const st = useEditorStore.getState();
+        const st = useSelectionStore.getState();
         if (
           st.selectedComposeLayerId ||
           st.selections.compose_layer?.ids.length

@@ -16,7 +16,7 @@
  */
 
 import { beforeEach, describe, expect, test } from 'vitest';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 import { setEditorState } from './helpers/stores';
 import type {
@@ -216,14 +216,14 @@ describe('selectComposeScene', () => {
 
 describe('selectComposeLayer', () => {
   test('sets selectedComposeLayerId', () => {
-    useEditorStore.getState().selectComposeLayer('layer-1');
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('layer-1');
+    useSelectionStore.getState().selectComposeLayer('layer-1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('layer-1');
   });
 
   test('selectComposeLayer(null) clears the selection', () => {
-    useEditorStore.getState().selectComposeLayer('layer-1');
-    useEditorStore.getState().selectComposeLayer(null);
-    expect(useEditorStore.getState().selectedComposeLayerId).toBeNull();
+    useSelectionStore.getState().selectComposeLayer('layer-1');
+    useSelectionStore.getState().selectComposeLayer(null);
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBeNull();
   });
 });
 

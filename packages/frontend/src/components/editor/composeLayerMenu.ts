@@ -18,6 +18,7 @@ import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import type { ComposeLayerRecord } from '../../api/client';
 import type { ContextMenuItem } from './ContextMenu';
@@ -274,7 +275,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
       const all = composeLayersNow();
       const layer = all.find((l) => l.id === layerId);
       if (!layer) return [];
-      const state = useEditorStore.getState();
+      const state = useSelectionStore.getState();
       const stateClipboard = useClipboardStore.getState();
 
       // Several selected: only what acts on all of them (user decision

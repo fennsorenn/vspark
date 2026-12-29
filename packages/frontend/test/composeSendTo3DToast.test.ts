@@ -8,6 +8,7 @@ import { seedEditor, docsOf } from './helpers/mesh';
 import { sendComposeLayerTo3D } from '../src/components/editor/composeSendTo3D';
 import { useToastStore } from '../src/store/toastStore';
 import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 
@@ -85,9 +86,10 @@ describe('Send to 3D', () => {
 
     toast.action!.run();
     const st = useEditorStore.getState();
+    const stSel = useSelectionStore.getState();
     const stLayout = useLayoutStore.getState();
     expect(stLayout.leftTab).toBe('scene');
     expect(st.activeSceneId).toBe('s1');
-    expect(st.selectedNodeId).toBe(created!.id);
+    expect(stSel.selectedNodeId).toBe(created!.id);
   });
 });

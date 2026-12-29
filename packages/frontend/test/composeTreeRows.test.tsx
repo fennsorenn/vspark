@@ -11,7 +11,7 @@ import {
   waitFor,
 } from './helpers/render';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { resetFoldsForTests } from '../src/lib/folds';
 
 vi.mock('../src/components/DialogProvider', () => ({
@@ -166,7 +166,7 @@ describe('compose tree rows (B8)', () => {
 
     // Ctrl+A selects the rows the tree shows.
     fireEvent.keyDown(rowOf(container, 'grp'), { key: 'a', ctrlKey: true });
-    expect(useEditorStore.getState().selections.compose_layer?.ids).toEqual([
+    expect(useSelectionStore.getState().selections.compose_layer?.ids).toEqual([
       'grp',
       'solo',
     ]);
@@ -202,7 +202,7 @@ describe('compose tree rows (B8)', () => {
         } as { id: string },
         SEED
       );
-    useEditorStore.getState().selectComposeLayer('t');
+    useSelectionStore.getState().selectComposeLayer('t');
     const { container } = renderWithProviders(<ComposeTree />);
     const row = rowOf(container, 't');
     const clips = await waitFor(() => {
@@ -269,8 +269,8 @@ describe('compose tree rows (B8)', () => {
           } as { id: string },
           SEED
         );
-    useEditorStore.getState().selectComposeLayer(null);
-    useEditorStore.getState().clearSelection('compose_layer');
+    useSelectionStore.getState().selectComposeLayer(null);
+    useSelectionStore.getState().clearSelection('compose_layer');
     const { container } = renderWithProviders(<ComposeTree />);
     // Not selected, and marked.
     const clipBadge = await waitFor(() => {
@@ -300,7 +300,7 @@ describe('compose tree rows (B8)', () => {
     fireEvent.click(
       rowOf(container, 'u').querySelector('.vs-row-logic-badge')!
     );
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('u');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('u');
     await waitFor(() => expect(scroll).toHaveBeenCalled());
     target.remove();
     // Selected, the row spells the counts out instead of the icons.

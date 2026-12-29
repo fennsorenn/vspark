@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
@@ -308,11 +309,11 @@ function LayerRow({
   const { t } = useTranslation('compose');
   const { t: tk } = useTranslation('kinds');
   const nodes = useSceneNodes();
-  const selectedComposeLayerId = useEditorStore(
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectNode = useEditorStore((s) => s.selectNode);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectNode = useSelectionStore((s) => s.selectNode);
   const lookName = useLookName();
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
@@ -654,7 +655,7 @@ function LayerRow({
               <OwnedBadges
                 counts={owned.get(layer.id)}
                 onOpen={(section) => {
-                  useEditorStore
+                  useSelectionStore
                     .getState()
                     .select('compose_layer', layer.id, 'replace');
                   selectNode(null);
@@ -831,8 +832,8 @@ function ComposeSceneRoot({
     (s) => s.activeComposeSceneId
   );
   const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectNode = useEditorStore((s) => s.selectNode);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectNode = useSelectionStore((s) => s.selectNode);
   const composeLayers = useComposeLayers();
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);

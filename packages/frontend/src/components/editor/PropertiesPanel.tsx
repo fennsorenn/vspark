@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLogicViewStore } from '../../store/logicViewStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useWindowsStore } from '../../store/windowsStore';
@@ -4918,18 +4919,19 @@ function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const owner = ownerNode
     ? {
         name: ownerNode.name,
-        onBack: () => useEditorStore.getState().selectNode(ownerNode.id),
+        onBack: () => useSelectionStore.getState().selectNode(ownerNode.id),
       }
     : ownerScene
       ? {
           name: ownerScene.name,
           onBack: () => {
             const st = useEditorStore.getState();
+            const stSel = useSelectionStore.getState();
             // As the scene row's click: selectNode(null) also drops the
             // behavior, so no node stays selected behind scene settings.
-            st.selectNode(null);
+            stSel.selectNode(null);
             st.setActiveScene(ownerScene.id);
-            st.setSceneSelected(true);
+            stSel.setSceneSelected(true);
           },
         }
       : null;
@@ -6272,14 +6274,14 @@ export function PropertiesPanel({
 }: { embeddedNodeId?: string } = {}) {
   const { t } = useTranslation('properties');
   const { projectId } = useParams<{ projectId: string }>();
+  const { activeSceneId } = useEditorStore();
   const {
     selectedNodeId,
     selectedBehaviorId,
     selectedEffect,
-    activeSceneId,
     sceneSelected,
     selectedComposeLayerId,
-  } = useEditorStore();
+  } = useSelectionStore();
   const { activeLogicId, selectedGraphWire, selectedSignalNodeId } =
     useLogicViewStore();
   const { leftTab } = useLayoutStore();
@@ -6306,11 +6308,11 @@ export function PropertiesPanel({
   const embedded = embeddedNodeId != null;
   // Several nodes or layers selected (the primary among them): the
   // multi-selection panel (multi-select step 8).
-  const multiNodes = useEditorStore((s) => {
+  const multiNodes = useSelectionStore((s) => {
     const ids = s.selections.scene_node?.ids;
     return !!ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '');
   });
-  const multiLayers = useEditorStore((s) => {
+  const multiLayers = useSelectionStore((s) => {
     const ids = s.selections.compose_layer?.ids;
     return (
       !!ids && ids.length > 1 && ids.includes(s.selectedComposeLayerId ?? '')

@@ -42,7 +42,7 @@ import {
   type VarValue,
   type VarDecls,
 } from '@vspark/shared/looks';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import {
   useLookEditStore,
   currentLookEntry,
@@ -390,7 +390,7 @@ function TrailHeader() {
       editLook(null);
       return;
     }
-    const st = useEditorStore.getState();
+    const st = useSelectionStore.getState();
     if (origin.kind === 'compose_layer') {
       if (st.selectedComposeLayerId !== origin.id)
         st.selectComposeLayer(origin.id);

@@ -11,7 +11,7 @@ import {
 } from './keyframeSelection';
 import { meshBatch } from '../../mesh/peer';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import {
   commitClipPatch,
   commitEvent,
@@ -73,7 +73,7 @@ const COMPOSE_LAYER_PARAMS = ['x', 'y', 'rotation'] as const;
 
 export function TrackClipTimeline() {
   const { t } = useTranslation('clips');
-  const selectedTrackClipId = useEditorStore((s) => s.selectedTrackClipId);
+  const selectedTrackClipId = useSelectionStore((s) => s.selectedTrackClipId);
   const selectedClip = useTrackClip(selectedTrackClipId) ?? null;
 
   // Clips are created and selected from the per-node/per-layer Clips sections in
@@ -122,8 +122,8 @@ interface SelectedKey {
 
 function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
   const { t } = useTranslation('clips');
-  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
-  const selectedComposeId = useEditorStore((s) => s.selectedComposeLayerId);
+  const selectedNodeId = useSelectionStore((s) => s.selectedNodeId);
+  const selectedComposeId = useSelectionStore((s) => s.selectedComposeLayerId);
   const nodes = useSceneNodes();
   const composeLayers = useComposeLayers();
   const playback = useClipPlaybacks();

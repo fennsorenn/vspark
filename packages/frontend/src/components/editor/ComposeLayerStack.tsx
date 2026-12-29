@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useOverridesStore } from '../../store/overridesStore';
 import { useSceneNode } from '../../mesh/nodes';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
@@ -1165,7 +1165,7 @@ export function ComposeLayerStack({
   // Editor-only: floor the opacity of the selected layer and its container
   // whole branch (top-level ancestor + its entire subtree) so a near-invisible
   // selection — and everything grouped with it — stays visible while editing.
-  const selectedId = useEditorStore((s) => s.selectedComposeLayerId);
+  const selectedId = useSelectionStore((s) => s.selectedComposeLayerId);
   const boostOpacityIds = useMemo(() => {
     const ids = new Set<string>();
     if (mode !== 'editor' || !selectedId) return ids;

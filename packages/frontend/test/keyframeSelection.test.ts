@@ -11,7 +11,7 @@ import {
   shiftKfs,
   snapshotKfs,
 } from '../src/components/editor/keyframeSelection';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import type { TrackClipRecord } from '../src/api/client';
 
 const kf = (id: string, t: number) => ({ id, t, value: 0 }) as never;
@@ -90,16 +90,16 @@ describe('prune / all / shift', () => {
 
 describe('track_clip selection in the store', () => {
   test('the primary follows selectedTrackClipId', () => {
-    const s = useEditorStore.getState();
+    const s = useSelectionStore.getState();
     s.setSelection('track_clip', ['c1', 'c2']);
-    expect(useEditorStore.getState().selectedTrackClipId).toBe('c2');
+    expect(useSelectionStore.getState().selectedTrackClipId).toBe('c2');
     s.selectTrackClip('c1');
-    expect(useEditorStore.getState().selections.track_clip?.ids).toEqual([
+    expect(useSelectionStore.getState().selections.track_clip?.ids).toEqual([
       'c1',
       'c2',
     ]);
     s.selectTrackClip('c9');
-    expect(useEditorStore.getState().selections.track_clip?.ids).toEqual([
+    expect(useSelectionStore.getState().selections.track_clip?.ids).toEqual([
       'c9',
     ]);
   });

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, userEvent } from './helpers/render';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { useLookEditStore } from '../src/store/lookEditStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 
 let effLook: Record<string, unknown> | null = null;
 vi.mock('../src/components/looks/LookView', () => ({
@@ -51,7 +52,7 @@ const renderSection = (none = false) =>
 describe('Edit look (LOOKS-1)', () => {
   beforeEach(() => {
     effLook = { id: 'outline', themeId: 't1', kind: 'text', name: 'Outline' };
-    useEditorStore.setState({ selectedComposeLayerId: 'title1' });
+    useSelectionStore.setState({ selectedComposeLayerId: 'title1' });
     useLookEditStore.setState({ lookEditing: null });
   });
 
@@ -64,7 +65,7 @@ describe('Edit look (LOOKS-1)', () => {
       origin: { kind: 'compose_layer', id: 'title1' },
       trail: [{ kind: 'look', id: 'outline' }],
     });
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('title1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('title1');
   });
 
   it('is not shown for Custom (own code) or None', () => {

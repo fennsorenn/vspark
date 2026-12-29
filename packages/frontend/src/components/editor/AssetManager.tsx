@@ -6,6 +6,7 @@ import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
@@ -114,7 +115,8 @@ const tabHelp: Partial<
 export function AssetManager() {
   const { t } = useTranslation('assets');
   const openHelp = useHelpStore((s) => s.openHelp);
-  const { activeSceneId, projectId, selectedNodeId } = useEditorStore();
+  const { activeSceneId, projectId } = useEditorStore();
+  const { selectedNodeId } = useSelectionStore();
   const { behaviorKinds } = useCatalogStore();
   const assets = useAssets();
   // Theme assets: which theme owns which file, and the theme open in the
@@ -158,8 +160,8 @@ export function AssetManager() {
   const activeComposeSceneId = useComposeViewStore(
     (s) => s.activeComposeSceneId
   );
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectedComposeLayerId = useEditorStore(
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
   const composeLayers = useComposeLayers();
@@ -309,7 +311,7 @@ export function AssetManager() {
     [fileOrderKey]
   );
   const fileSel = useListSelection('asset', fileOrder);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   // Only what is shown stays selected (another tab, a search, a collapsed
   // section or a deleted file drops out).
   useEffect(() => {

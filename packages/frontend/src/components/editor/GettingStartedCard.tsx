@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore, type BottomDockTab } from '../../store/layoutStore';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useAllBehaviors } from '../../mesh/behaviorReads';
@@ -178,7 +178,7 @@ export function GettingStartedCard({ projectId }: { projectId: string }) {
 
   const showMe = (step: GettingStartedStep) => {
     const s = SHOW_ME[step];
-    const store = useEditorStore.getState();
+    const store = useSelectionStore.getState();
     const storeLayout = useLayoutStore.getState();
     storeLayout.setLeftTab('scene');
     if (s.tab) storeLayout.flashBottomTab(s.tab);

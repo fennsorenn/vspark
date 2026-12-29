@@ -35,7 +35,8 @@ import {
   createNudger,
   NUDGE_COMMIT_MS,
 } from '../src/components/editor/composeKeys';
-import { useEditorStore } from '../src/store/editorStore';
+
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 import { type ComposeLayerRecord } from '../src/api/client';
 
@@ -169,7 +170,7 @@ describe('arrow nudge', () => {
       layer('b', { x: 0, y: 0 }),
       layer('l', { config: { locked: true } }),
     ];
-    useEditorStore.setState((s) => ({
+    useSelectionStore.setState((s) => ({
       selectedComposeLayerId: 'a',
       selections: {
         ...s.selections,

@@ -33,6 +33,7 @@ import {
   type ActionSettings,
 } from '@vspark/shared/actions';
 import { useEditorStore } from '../../../store/editorStore';
+import { useSelectionStore } from '../../../store/selectionStore';
 import {
   useActionsViewStore,
   type ActionGrouping,
@@ -324,7 +325,7 @@ export function ActionsPanel({
     [groups.map((g) => g.items.map((a) => a.id).join()).join('|')]
   );
   const sel = useListSelection('action', order);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   useEffect(() => {
     const shown = new Set(order);
     pruneSelection('action', (id) => shown.has(id));

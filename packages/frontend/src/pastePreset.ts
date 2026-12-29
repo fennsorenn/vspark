@@ -7,6 +7,7 @@
  */
 import { instantiatePreset } from './api/client';
 import { useEditorStore } from './store/editorStore';
+import { useSelectionStore } from './store/selectionStore';
 import { useComposeViewStore } from './store/composeViewStore';
 import { composeLayersNow } from './mesh/compose';
 import { PRESET_FORMATS } from './clipboard';
@@ -16,8 +17,9 @@ import { PRESET_FORMATS } from './clipboard';
 export async function instantiatePresetAtSelection(
   rawPayload: unknown
 ): Promise<{ missingAssets: string[] } | null> {
-  const { projectId, activeSceneId, selectedNodeId, selectedComposeLayerId } =
-    useEditorStore.getState();
+  const { projectId, activeSceneId } = useEditorStore.getState();
+  const { selectedNodeId, selectedComposeLayerId } =
+    useSelectionStore.getState();
   const { activeComposeSceneId } = useComposeViewStore.getState();
   if (!projectId) return null;
   const payload = rawPayload as { format?: string; rootKind?: string } | null;

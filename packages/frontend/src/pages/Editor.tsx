@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
 import { useLogicViewStore } from '../store/logicViewStore';
 import { useLayoutStore } from '../store/layoutStore';
 import { useLookEditStore } from '../store/lookEditStore';
@@ -181,12 +182,13 @@ export function Editor() {
       const stateClipboard = useClipboardStore.getState();
       const stateLayout = useLayoutStore.getState();
       const stateLogicView = useLogicViewStore.getState();
+      const stateSel = useSelectionStore.getState();
       if (!state.projectId || !state.activeSceneId) return;
       const panelState = {
         leftTab: stateLayout.leftTab,
-        selectedBehaviorId: state.selectedBehaviorId,
-        selectedNodeId: state.selectedNodeId,
-        selections: state.selections,
+        selectedBehaviorId: stateSel.selectedBehaviorId,
+        selectedNodeId: stateSel.selectedNodeId,
+        selections: stateSel.selections,
       };
 
       // Undo / redo (mesh-native, tab peer). Ctrl/Cmd+Z undoes; Ctrl+Shift+Z
@@ -218,25 +220,25 @@ export function Editor() {
         if (stateLayout.leftTab === 'graphs' && stateLogicView.activeLogicId) {
           e.preventDefault();
           startRename(renameKey.logic(stateLogicView.activeLogicId));
-        } else if (stateLayout.leftTab === 'scene' && state.sceneSelected) {
+        } else if (stateLayout.leftTab === 'scene' && stateSel.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));
         } else if (
           stateLayout.leftTab === 'scene' &&
-          state.selectedNodeId &&
-          (state.selections.scene_node?.ids.length ?? 0) <= 1
+          stateSel.selectedNodeId &&
+          (stateSel.selections.scene_node?.ids.length ?? 0) <= 1
         ) {
           // The selected node, in its stage tree row.
           e.preventDefault();
-          startNodeRename(state.selectedNodeId);
+          startNodeRename(stateSel.selectedNodeId);
         } else if (
           stateLayout.leftTab === 'compose' &&
-          state.selectedComposeLayerId &&
-          (state.selections.compose_layer?.ids.length ?? 0) <= 1
+          stateSel.selectedComposeLayerId &&
+          (stateSel.selections.compose_layer?.ids.length ?? 0) <= 1
         ) {
           // The selected layer, in its compose tree row (COMP-10).
           e.preventDefault();
-          startLayerRename(state.selectedComposeLayerId);
+          startLayerRename(stateSel.selectedComposeLayerId);
         }
         return;
       }
@@ -245,7 +247,8 @@ export function Editor() {
       if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!deleteKeyDeletesElement(stateLayout.leftTab, target)) return;
         if (behaviorPanelHidesNode(panelState)) return;
-        if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
+        if (!stateSel.selectedComposeLayerId && !stateSel.selectedNodeId)
+          return;
         e.preventDefault();
         await deleteSelected();
         return;
@@ -272,7 +275,7 @@ export function Editor() {
         if (sel && sel.toString().length > 0) return;
         // Several selected elements of one kind copy as one preset with a
         // top-level entry each (multi-select step 5).
-        const roots = elementRoots(state);
+        const roots = elementRoots(stateSel);
         if (!roots) return;
         e.preventDefault();
         try {
@@ -293,7 +296,7 @@ export function Editor() {
       // Ctrl+D duplicates the selected nodes or layers beside the
       // originals (multi-select step 6).
       if (e.key.toLowerCase() === 'd' && !e.shiftKey && !e.altKey) {
-        const roots = elementRoots(state);
+        const roots = elementRoots(stateSel);
         if (!roots) return;
         e.preventDefault();
         await duplicateElements(roots.rootKind, roots.ids);

@@ -92,6 +92,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useViewportStore } from '../../store/viewportStore';
 import { useRigStore } from '../../store/rigStore';
 import { useOverridesStore } from '../../store/overridesStore';
@@ -3946,7 +3947,7 @@ function LightNode({
 }
 
 function CameraNode({ node }: { node: StageObject }) {
-  const { selectedNodeId } = useEditorStore();
+  const { selectedNodeId } = useSelectionStore();
   const isSelected = selectedNodeId === node.id;
   const groupRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
@@ -6016,7 +6017,7 @@ export function TransformGizmo(props: {
 }) {
   // Several nodes selected (the primary among them): one shared gizmo at
   // their centre (multi-select step 7).
-  const multi = useEditorStore((s) => {
+  const multi = useSelectionStore((s) => {
     const ids = s.selections.scene_node?.ids;
     return ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '')
       ? ids
@@ -6138,7 +6139,7 @@ function SingleTransformGizmo({
   /** Locked nodes: the selected node gets no gizmo when it is one. */
   locked?: ReadonlySet<string>;
 }) {
-  const { selectedNodeId: selected } = useEditorStore();
+  const { selectedNodeId: selected } = useSelectionStore();
   const selectedNodeId =
     nodeId ?? (selected && !locked?.has(selected) ? selected : null);
   const scene = useThree((s) => s.scene);

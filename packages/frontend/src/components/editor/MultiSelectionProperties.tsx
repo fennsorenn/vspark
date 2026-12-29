@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useComposeLayers } from '../../mesh/compose';
 import {
@@ -57,8 +57,8 @@ export function kindGroups(
 export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
   const { t } = useTranslation('common');
   const tk = useTranslation('kinds').t;
-  const ids = useEditorStore((s) => s.selections[rtype]?.ids ?? []);
-  const primary = useEditorStore((s) =>
+  const ids = useSelectionStore((s) => s.selections[rtype]?.ids ?? []);
+  const primary = useSelectionStore((s) =>
     rtype === 'scene_node' ? s.selectedNodeId : s.selectedComposeLayerId
   );
   const nodes = useSceneNodes();

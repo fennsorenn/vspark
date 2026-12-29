@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Users, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
 import { useWindowsStore } from '../store/windowsStore';
 import { HelpButton } from '../help/HelpButton';
 import { FloatingWindow } from './FloatingWindow';
@@ -605,8 +606,8 @@ function useShareTargets(): {
   reason: string | null;
 } {
   const { t } = useTranslation('connections');
-  const selection = useEditorStore((s) => s.selections.scene_node);
-  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
+  const selection = useSelectionStore((s) => s.selections.scene_node);
+  const selectedNodeId = useSelectionStore((s) => s.selectedNodeId);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   const nodes = useSceneNodes();
   const scenes = useScenes();

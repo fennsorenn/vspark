@@ -31,6 +31,7 @@ import {
   i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useViewportStore } from '../src/store/viewportStore';
 import type {
@@ -373,7 +374,7 @@ describe('SceneGraph', () => {
     renderWithProviders(<SceneGraph />);
     fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
     expect(screen.queryByLabelText('Scene name')).toBeNull();
-    expect(useEditorStore.getState().sceneSelected).toBe(true);
+    expect(useSelectionStore.getState().sceneSelected).toBe(true);
     fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
     expect(screen.getByLabelText('Scene name')).toBeTruthy();
   });
@@ -398,7 +399,7 @@ describe('SceneGraph', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(nameOf()).toBe('Hero'));
     // A click on the name of the selected row (the menu selected it).
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     fireEvent.click(screen.getByText('Hero'), { detail: 1 });
     field = screen.getByLabelText('Node name') as HTMLInputElement;
     fireEvent.keyDown(field, { key: 'Escape' });
@@ -415,7 +416,7 @@ describe('SceneGraph', () => {
     renderWithProviders(<SceneGraph />);
     fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
     expect(screen.queryByLabelText('Node name')).toBeNull();
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
   });
 
   it('marks a node with clips or logic by an icon that opens its section', () => {
@@ -458,7 +459,7 @@ describe('SceneGraph', () => {
     expect(row('node-1').querySelector('.vs-row-clips-badge')).toBeNull();
     expect(row('node-2').querySelector('.sg-badges')).toBeNull();
     fireEvent.click(badge);
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     expect(
       row('node-1')
         .querySelector('.vs-node-components-toggle')!
@@ -494,7 +495,7 @@ describe('SceneGraph', () => {
     expect(btn().className).toContain('sg-on');
     // Selecting it in the tree still works.
     fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
   });
 
   it('renders multiple seeded scenes', () => {
@@ -603,7 +604,7 @@ describe('SceneGraph', () => {
     await user.click(nodeRow!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+      expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     });
   });
 
@@ -631,8 +632,9 @@ describe('SceneGraph', () => {
 
     await waitFor(() => {
       const state = useEditorStore.getState();
+      const stateSel = useSelectionStore.getState();
       expect(state.activeSceneId).toBe('scene-2');
-      expect(state.sceneSelected).toBe(true);
+      expect(stateSel.sceneSelected).toBe(true);
     });
   });
 
@@ -692,7 +694,7 @@ describe('SceneGraph', () => {
       fireEvent.click(row.querySelector('.vs-node-more')!);
       expect(document.querySelector('.vs-node-ctx-delete')).toBeTruthy();
       expect(document.querySelector('.vs-node-ctx-components')).toBeTruthy();
-      expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+      expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
     });
 
     it('a camera row’s actions are in its menu', () => {
@@ -894,7 +896,7 @@ describe('SceneGraph', () => {
         ).toBe(false)
       );
       // Toggling doesn't select the behavior row.
-      expect(useEditorStore.getState().selectedBehaviorId).toBeNull();
+      expect(useSelectionStore.getState().selectedBehaviorId).toBeNull();
     });
 
     it('the scene ⋯ menu holds Delete scene', () => {

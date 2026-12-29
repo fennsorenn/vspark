@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createRef } from 'react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 import { hoverLayerAt } from '../src/components/editor/composeHitTest';
 import { ComposeSelectionOverlay } from '../src/components/editor/ComposeSelectionOverlay';
@@ -79,7 +79,7 @@ describe('locked layers on the canvas', () => {
     const b = L('b', { x: 200, config: { locked: true } });
     const c = L('c', { y: 200 });
     seedEditor({ projectId: 'p1', composeLayers: [a, b, c] });
-    useEditorStore.setState({
+    useSelectionStore.setState({
       selections: {
         compose_layer: { ids: ['a', 'b', 'c'], anchor: 'a', focus: 'a' },
       } as never,
@@ -91,7 +91,7 @@ describe('locked layers on the canvas', () => {
     // The box spans a and c only (x 0…100), not b at x 200…300.
     expect(Number(box.getAttribute('width'))).toBe(100);
     expect(Number(box.getAttribute('height'))).toBe(300);
-    useEditorStore.setState({ selections: {} });
+    useSelectionStore.setState({ selections: {} });
   });
 });
 

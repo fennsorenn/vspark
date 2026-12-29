@@ -15,7 +15,7 @@ import { useEffect } from 'react';
 import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
-import { useEditorStore } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
 import { useLogicViewStore } from '../store/logicViewStore';
 import { useClipboardStore } from '../store/clipboardStore';
 import { useLogicRecords } from '../mesh/logicReads';
@@ -56,7 +56,7 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
   const all = useLogicRecords();
   const confirm = useConfirm();
   const setClipboard = useClipboardStore((s) => s.setClipboard);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   // Rows live in several lists (one per owner); drop only graphs that are gone.
   useEffect(() => {
     pruneSelection('logic', (id) => !!all[id] && selectableGraph(all[id]!));

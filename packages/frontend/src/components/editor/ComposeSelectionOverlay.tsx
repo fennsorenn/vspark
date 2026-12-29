@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
@@ -80,7 +80,7 @@ export function ComposeSelectionOverlay({
   // The rest of a multi-selection: outlined, without handles, inside one
   // box around them all; a drag on the canvas moves them together
   // (multi-select step 7, composeLayerInteractions.startDragMany).
-  const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
+  const selectedIds = useSelectionStore((s) => s.selections.compose_layer?.ids);
   const snap = useSyncExternalStore(subscribeSnapGuides, getSnapGuides);
   const [viewportRect, setViewportRect] = useState<DOMRect | null>(null);
 

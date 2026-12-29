@@ -16,7 +16,7 @@ import {
   waitFor,
   i18n,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { seedEditor, docsOf } from './helpers/mesh';
@@ -280,9 +280,9 @@ describe('Materials section and window', () => {
     renderWithProviders(<PropertiesPanel />);
     fireEvent.click(document.querySelector('.vs-materials-edit')!);
     expect(win()).not.toBeNull();
-    act(() => useEditorStore.getState().selectNode('av2'));
+    act(() => useSelectionStore.getState().selectNode('av2'));
     expect(win()).toBeNull();
-    act(() => useEditorStore.getState().selectNode('av1'));
+    act(() => useSelectionStore.getState().selectNode('av1'));
     expect(win()).toBeNull();
   });
 
@@ -318,7 +318,7 @@ describe('Materials section and window', () => {
     fireEvent.click(document.querySelector('.vs-materials-edit')!);
     expect(win()).not.toBeNull();
     act(() =>
-      useEditorStore.setState({
+      useSelectionStore.setState({
         selections: {
           scene_node: { ids: ['av2', 'av1'], anchor: null, primary: 'av1' },
         },

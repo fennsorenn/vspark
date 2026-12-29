@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useEditorStore } from '../../../../store/editorStore';
+import { useSelectionStore } from '../../../../store/selectionStore';
 import { useRigStore } from '../../../../store/rigStore';
 import type { StageObject } from '../../../../store/editorTypes';
 import { useLoadErrorStore } from '../../../../store/loadErrorStore';
@@ -15,7 +15,7 @@ import { MaterialsWindow, type MaterialFocus } from './MaterialsWindow';
 /** What the Materials window belongs to: it closes when any of it changes
  *  (another node, another model, another selection). */
 function useWindowOwnerKey(node: StageObject): string {
-  const selection = useEditorStore(
+  const selection = useSelectionStore(
     (s) =>
       `${s.selectedNodeId ?? ''}|${s.selections.scene_node?.ids.join(',') ?? ''}`
   );

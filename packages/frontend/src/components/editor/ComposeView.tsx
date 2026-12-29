@@ -10,6 +10,7 @@ import {
 import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
@@ -183,11 +184,11 @@ export function ComposeView() {
   const composeLayers = useComposeLayers();
   const assets = useAssets();
   const projectId = useEditorStore((s) => s.projectId);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
-  const selectedComposeLayerId = useEditorStore(
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
-  const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
+  const selectedIds = useSelectionStore((s) => s.selections.compose_layer?.ids);
 
   // The outer container holds the letterboxed, fixed-resolution stage. Layer
   // coordinates live in the stage's canonical pixel space; the stage is CSS

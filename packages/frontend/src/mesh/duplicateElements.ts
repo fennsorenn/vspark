@@ -11,6 +11,7 @@
 import type { CompositeRootRtype } from '@vspark/shared/composites';
 import { api } from '../api/client';
 import { useEditorStore } from '../store/editorStore';
+import { useSelectionStore } from '../store/selectionStore';
 import { topmostIds } from '../store/listSelection';
 import { pushToast } from '../store/toastStore';
 import i18n from '../i18n';
@@ -127,6 +128,6 @@ export async function duplicateElements(
         : (i18n.t('selection.duplicateFailed', { ns: 'common' }) as string)
     );
   }
-  if (created.length) useEditorStore.getState().setSelection(rtype, created);
+  if (created.length) useSelectionStore.getState().setSelection(rtype, created);
   return created;
 }

@@ -17,6 +17,7 @@ import {
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useEscapeKey } from '../src/hooks/useEscapeKey';
 import { currentLookEntry, useLookEditStore } from '../src/store/lookEditStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 
 const THEME: Theme = {
   id: 't1',
@@ -123,7 +124,7 @@ beforeEach(() => {
   themesShown = [THEME];
   localStorage.clear();
   resetFoldsForTests();
-  useEditorStore.setState({
+  useSelectionStore.setState({
     selectedComposeLayerId: 'title1',
     selectedNodeId: null,
   });
@@ -203,7 +204,7 @@ describe('trail header', () => {
       .setup()
       .click(container.querySelector('.vs-look-trail-origin')!);
     expect(store().lookEditing).toBeNull();
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('title1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('title1');
   });
 
   it('the element crumb of a removed element closes without selecting', async () => {
@@ -213,7 +214,7 @@ describe('trail header', () => {
     expect(crumb.textContent).toBe('(removed)');
     await userEvent.setup().click(crumb);
     expect(store().lookEditing).toBeNull();
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('title1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('title1');
   });
 
   it('← steps back, and closes from the first entry; × closes', async () => {

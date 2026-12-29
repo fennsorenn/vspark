@@ -6,6 +6,7 @@ import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore, type PresetSummary } from '../../store/catalogStore';
@@ -99,8 +100,8 @@ export function PresetLibrary() {
   const activeComposeSceneId = useComposeViewStore(
     (s) => s.activeComposeSceneId
   );
-  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
-  const selectedComposeLayerId = useEditorStore(
+  const selectedNodeId = useSelectionStore((s) => s.selectedNodeId);
+  const selectedComposeLayerId = useSelectionStore(
     (s) => s.selectedComposeLayerId
   );
   const presets = useCatalogStore((s) => s.presets);
@@ -138,7 +139,7 @@ export function PresetLibrary() {
         : null;
   const choose = useChoose();
   const confirm = useConfirm();
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   const [builtinMenu, setBuiltinMenu] = useState<{
     x: number;
     y: number;
@@ -276,7 +277,7 @@ export function PresetLibrary() {
     if (!projectId || !name.trim()) return;
     // Several selected elements of one kind make one preset (multi-select
     // step 5): each is a top-level entry.
-    const roots = elementRoots(useEditorStore.getState());
+    const roots = elementRoots(useSelectionStore.getState());
     if (!roots) return;
     setSaving(true);
     try {
@@ -495,7 +496,7 @@ export function PresetLibrary() {
   };
 
   const handleCopy = async () => {
-    const roots = elementRoots(useEditorStore.getState());
+    const roots = elementRoots(useSelectionStore.getState());
     if (!roots) return;
     try {
       const payload = await serializePreset(

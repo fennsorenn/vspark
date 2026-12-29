@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import {
@@ -157,13 +158,13 @@ export function CreatePalette() {
   );
   const scenes = useScenes();
   const composeScenes = useComposeScenes();
-  const selectNode = useEditorStore((s) => s.selectNode);
-  const setSceneSelected = useEditorStore((s) => s.setSceneSelected);
+  const selectNode = useSelectionStore((s) => s.selectNode);
+  const setSceneSelected = useSelectionStore((s) => s.setSceneSelected);
   const requestFocusName = useLayoutStore((s) => s.requestFocusName);
 
   const composeMode = leftTab === 'compose';
   const projectId = useEditorStore((s) => s.projectId);
-  const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
+  const selectComposeLayer = useSelectionStore((s) => s.selectComposeLayer);
 
   const handleAddComposite = async (def: CompositeDef) => {
     if (!projectId) return;

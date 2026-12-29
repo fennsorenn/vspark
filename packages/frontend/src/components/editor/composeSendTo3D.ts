@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLayoutStore } from '../../store/layoutStore';
 import { type StageObject } from '../../store/editorTypes';
 import { type ComposeLayerRecord } from '../../api/client';
@@ -196,6 +197,7 @@ export async function sendComposeLayerTo3D(
   source: ComposeLayerRecord
 ): Promise<void> {
   const store = useEditorStore.getState();
+  const storeSel = useSelectionStore.getState();
   const { w, h } = sceneResolution(source);
   const camView = findOverlappingCameraView(source, composeLayersNow(), w, h);
   if (!camView?.cameraNodeId) return;
@@ -293,8 +295,8 @@ export async function sendComposeLayerTo3D(
     // The 2D layer has been promoted into 3D — remove it, and stay in the
     // compose view (the new node lives in the camera's scene and shows through
     // the camera_view).
-    if (store.selectedComposeLayerId === source.id)
-      store.selectComposeLayer(null);
+    if (storeSel.selectedComposeLayerId === source.id)
+      storeSel.selectComposeLayer(null);
     await commitPromoteLayerToNode(node, source.id);
     const sceneItem = scenesNow().find(
       (sc) => sc.id === sceneIdsForContentRoot(scenesNow(), sceneId)[0]
@@ -311,10 +313,11 @@ export async function sendComposeLayerTo3D(
           label: i18n.t('compose:sendTo3d.show'),
           run: () => {
             const st = useEditorStore.getState();
+            const stSel = useSelectionStore.getState();
             const stLayout = useLayoutStore.getState();
             if (sceneItem) st.setActiveScene(sceneItem.id);
             stLayout.setLeftTab('scene');
-            st.selectNode(nodeId);
+            stSel.selectNode(nodeId);
           },
         },
       }

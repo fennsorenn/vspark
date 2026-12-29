@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useLogicViewStore } from '../src/store/logicViewStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
@@ -155,10 +156,10 @@ describe('setProject', () => {
 
 describe('setSceneSelected', () => {
   test('sets and clears sceneSelected flag', () => {
-    useEditorStore.getState().setSceneSelected(true);
-    expect(useEditorStore.getState().sceneSelected).toBe(true);
-    useEditorStore.getState().setSceneSelected(false);
-    expect(useEditorStore.getState().sceneSelected).toBe(false);
+    useSelectionStore.getState().setSceneSelected(true);
+    expect(useSelectionStore.getState().sceneSelected).toBe(true);
+    useSelectionStore.getState().setSceneSelected(false);
+    expect(useSelectionStore.getState().sceneSelected).toBe(false);
   });
 });
 
@@ -378,10 +379,10 @@ describe('suppressOverride / clearOverrideSuppressions', () => {
 
 describe('track clip selection', () => {
   test('selectTrackClip sets selectedTrackClipId', () => {
-    useEditorStore.getState().selectTrackClip('clip-1');
-    expect(useEditorStore.getState().selectedTrackClipId).toBe('clip-1');
-    useEditorStore.getState().selectTrackClip(null);
-    expect(useEditorStore.getState().selectedTrackClipId).toBeNull();
+    useSelectionStore.getState().selectTrackClip('clip-1');
+    expect(useSelectionStore.getState().selectedTrackClipId).toBe('clip-1');
+    useSelectionStore.getState().selectTrackClip(null);
+    expect(useSelectionStore.getState().selectedTrackClipId).toBeNull();
   });
 });
 
@@ -467,9 +468,9 @@ describe('scene and node selection', () => {
   });
 
   test('selectNode sets selectedNodeId and clears sceneSelected', () => {
-    useEditorStore.getState().setSceneSelected(true);
-    useEditorStore.getState().selectNode('node-1');
-    const st = useEditorStore.getState();
+    useSelectionStore.getState().setSceneSelected(true);
+    useSelectionStore.getState().selectNode('node-1');
+    const st = useSelectionStore.getState();
     expect(st.selectedNodeId).toBe('node-1');
     expect(st.sceneSelected).toBe(false);
   });

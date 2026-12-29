@@ -13,7 +13,7 @@ import {
   i18n,
 } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 import { ComposeToolbar } from '../src/components/editor/ComposeToolbar';
@@ -66,7 +66,7 @@ function renderToolbar(scale = 0.4) {
 describe('ComposeToolbar', () => {
   beforeEach(() => {
     seedEditor({ projectId: 'p1', composeScenes: [scene], assets: [] });
-    useEditorStore.setState({ selectedComposeLayerId: 'l1' });
+    useSelectionStore.setState({ selectedComposeLayerId: 'l1' });
     useComposeViewStore.setState({
       composeSnapEnabled: true,
       composeAttachEnabled: false,
@@ -117,7 +117,7 @@ describe('ComposeToolbar', () => {
     expect(pop).not.toBeNull();
     expect(pop.querySelector('.vs-compose-resolution')).not.toBeNull();
     expect(pop.querySelector('.vs-compose-add-to-obs')).not.toBeNull();
-    expect(useEditorStore.getState().selectedComposeLayerId).toBe('l1');
+    expect(useSelectionStore.getState().selectedComposeLayerId).toBe('l1');
     // A second click closes it.
     fireEvent.click(q('.vs-compose-scene-settings')!);
     expect(q('.vs-compose-scene-settings-popover')).toBeNull();

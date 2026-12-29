@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useRigStore } from '../../store/rigStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
@@ -518,7 +518,7 @@ export function ComposeSceneInteractions({
         ctrlKey: boolean,
         shiftKey: boolean
       ) => {
-        const store = useEditorStore.getState();
+        const store = useSelectionStore.getState();
         const nodeId = store.selectedNodeId;
         // A locked node stays where it is (nodeLock.ts).
         if (!nodeId || nodeLockedNow(nodeId)) return;
@@ -597,7 +597,8 @@ export function ComposeSceneInteractions({
     const w = wheelStateRef.current;
     if (!w) return;
     const group = getNodeGroupForScene(w.nodeId, scene);
-    const stillSelected = useEditorStore.getState().selectedNodeId === w.nodeId;
+    const stillSelected =
+      useSelectionStore.getState().selectedNodeId === w.nodeId;
     if (!group || !stillSelected) {
       // Lost target — drop velocity without persisting (the last write was already optimistic).
       wheelStateRef.current = null;
@@ -651,7 +652,7 @@ export function ComposeSceneInteractions({
     if (!st) return;
     const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
-      useEditorStore.getState().selectedNodeId === st.nodeId;
+      useSelectionStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
       scaleStateRef.current = null;
       return;
@@ -697,7 +698,7 @@ export function ComposeSceneInteractions({
     if (!st) return;
     const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
-      useEditorStore.getState().selectedNodeId === st.nodeId;
+      useSelectionStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
       rollStateRef.current = null;
       return;

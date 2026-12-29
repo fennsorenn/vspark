@@ -32,7 +32,7 @@ import {
   THEME_FILE_EXT,
   type Look,
 } from '@vspark/shared/looks';
-import { useEditorStore } from '../../store/editorStore';
+import { useSelectionStore } from '../../store/selectionStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useConfirm, usePrompt } from '../DialogProvider';
@@ -311,7 +311,7 @@ export function LooksLibrary() {
   );
   const order = useMemo(() => ordered.map((l) => l.id), [ordered]);
   const sel = useListSelection('look', order);
-  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  const pruneSelection = useSelectionStore((s) => s.pruneSelection);
   useEffect(() => {
     const shown = new Set(order);
     pruneSelection('look', (id) => shown.has(id));

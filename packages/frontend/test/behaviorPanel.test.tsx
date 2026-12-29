@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { behaviorKindHelp } from '../src/components/editor/properties/kindHelp';
@@ -123,7 +124,7 @@ function setStatus(key: string, connected: boolean, tracking: boolean) {
 }
 
 beforeEach(() => {
-  useEditorStore.setState({ selections: {} });
+  useSelectionStore.setState({ selections: {} });
   useRigStore.setState({ vrmExpressionsByNode: {}, vrmMorphTargetsByNode: {} });
 });
 
@@ -139,7 +140,7 @@ describe('a selected behavior replaces the panel', () => {
     expect(back.textContent).toBe('← Kiraya');
 
     fireEvent.click(back);
-    const st = useEditorStore.getState();
+    const st = useSelectionStore.getState();
     expect(st.selectedBehaviorId).toBeNull();
     expect(st.selectedNodeId).toBe('node-1');
     expect(container.querySelector('.vs-node-name')).not.toBeNull();
@@ -149,7 +150,7 @@ describe('a selected behavior replaces the panel', () => {
     seed({ selectedNodeId: 'node-2', selectedBehaviorId: 'vmc-1' });
     const { container } = renderWithProviders(<PropertiesPanel />);
     fireEvent.click(container.querySelector('.vs-behavior-back')!);
-    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(useSelectionStore.getState().selectedNodeId).toBe('node-1');
   });
 
   it('goes back to scene settings with no node left selected', () => {
@@ -172,9 +173,10 @@ describe('a selected behavior replaces the panel', () => {
     expect(back.textContent).toBe('← Stage');
     fireEvent.click(back);
     const st = useEditorStore.getState();
-    expect(st.selectedBehaviorId).toBeNull();
-    expect(st.selectedNodeId).toBeNull();
-    expect(st.sceneSelected).toBe(true);
+    const stSel = useSelectionStore.getState();
+    expect(stSel.selectedBehaviorId).toBeNull();
+    expect(stSel.selectedNodeId).toBeNull();
+    expect(stSel.sceneSelected).toBe(true);
     expect(st.activeSceneId).toBe('scene-1');
   });
 
@@ -191,7 +193,7 @@ describe('a selected behavior replaces the panel', () => {
 
   it('several selected nodes keep the multi-selection panel', () => {
     seed({ selectedBehaviorId: 'vmc-1' });
-    useEditorStore.setState({
+    useSelectionStore.setState({
       selections: { scene_node: { ids: ['node-1', 'node-2'] } },
     } as never);
     const { container } = renderWithProviders(<PropertiesPanel />);
@@ -292,7 +294,7 @@ describe('the avatar Behaviors list', () => {
           tp('behaviorsList.openTip', { name: 'Breathing' })
       )!
     );
-    expect(useEditorStore.getState().selectedBehaviorId).toBe('br-1');
+    expect(useSelectionStore.getState().selectedBehaviorId).toBe('br-1');
     expect(screen.getByRole('heading', { name: 'Breathing' })).toBeTruthy();
   });
 

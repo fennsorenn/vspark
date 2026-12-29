@@ -17,7 +17,7 @@ import { ConnectionsWindow } from '../src/components/ConnectionsWindow';
 import { DialogProvider } from '../src/components/DialogProvider';
 import type { ConnectionPeer } from '../src/api/client';
 import { useConnectionsStore } from '../src/store/connectionsStore';
-import { useEditorStore } from '../src/store/editorStore';
+import { useSelectionStore } from '../src/store/selectionStore';
 import { resolveAnchor } from '../src/help/docs';
 
 let peers: ConnectionPeer[] = [];
@@ -290,7 +290,7 @@ describe('Multiplayer window — Share…', () => {
 
   it('shares every selected object', async () => {
     peers = [ALEX];
-    useEditorStore.setState({
+    useSelectionStore.setState({
       selectedNodeId: 'n2',
       selections: {
         scene_node: { ids: ['n1', 'n2'], anchor: 'n1', primary: 'n2' },
