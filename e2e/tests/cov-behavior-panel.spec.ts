@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
 import { sidewaysOverflow } from '../fixtures/layout';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
+import { openNodeComponents } from '../fixtures/sections';
 
 /** The node's behaviors, read back over REST. */
 async function behaviorsOf(
@@ -104,18 +105,8 @@ test('behavior panel: Delete on the tree row still removes the behavior', async 
   await expect(page.getByText('DelAvatar', { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  // Open the section under the node: the ⚙ toggle (shown on hover once the
-  // one-line tree rows land, a plain button before).
-  {
-    const nodeRow = page.locator('.vs-node-row').first();
-    await nodeRow.hover();
-    await page
-      .locator(
-        '.vs-node-row .vs-node-components-toggle, button[title="Show components"]'
-      )
-      .first()
-      .click();
-  }
+  // Open the section under the node.
+  await openNodeComponents(page.locator('.vs-node-row').first());
   const row = page.locator('.vs-behavior-row').first();
   await row.click();
   await expect(page.locator('.vs-behavior-enabled')).toBeVisible();

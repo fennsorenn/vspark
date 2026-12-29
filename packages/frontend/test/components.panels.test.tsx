@@ -462,6 +462,14 @@ describe('SceneGraph', () => {
         .querySelector('.vs-node-components-toggle')!
         .getAttribute('aria-pressed')
     ).toBe('true');
+    // Selected, the row spells the counts out on a line of its own.
+    expect(row('node-1').querySelector('.sg-badges')).toBeNull();
+    expect(container.querySelector('.vs-node-logic-link')!.textContent).toBe(
+      '1 logic graph'
+    );
+    expect(container.querySelector('.vs-node-clips-link')!.textContent).toBe(
+      'no clips'
+    );
   });
 
   it('locks a node from its row and keeps the lock in view', () => {
@@ -657,7 +665,7 @@ describe('SceneGraph', () => {
   describe('stage rows (B7)', () => {
     const scene = makeScene({ id: 'scene-1', name: 'Stage' });
 
-    it('puts eye and trash on the one row line, revealed by CSS', () => {
+    it('floats only lock, eye and ⋯ over the row; ⋯ opens the row menu', () => {
       seedEditor({
         scenes: [scene],
         activeSceneId: 'scene-1',
@@ -666,15 +674,49 @@ describe('SceneGraph', () => {
       const { container } = renderWithProviders(<SceneGraph />);
       const row = container.querySelector('.vs-node-row')!;
       expect(row.classList.contains('sg-row')).toBe(true);
-      const eye = row.querySelector('.vs-node-visibility')!;
-      const trash = row.querySelector('.vs-node-delete')!;
-      expect(trash.classList.contains('sg-reveal')).toBe(true);
-      expect(trash.classList.contains('sg-on')).toBe(false);
+      const bar = row.querySelector('.sg-actions')!;
+      expect(
+        [...bar.querySelectorAll('button')].map((b) => b.classList[0])
+      ).toEqual(['vs-node-lock', 'vs-node-visibility', 'vs-node-more']);
       // A hidden node keeps its crossed eye in view when idle.
-      expect(eye.classList.contains('sg-on')).toBe(true);
-      // Trash is the last control, apart from the toggles.
-      const buttons = row.querySelectorAll('button');
-      expect(buttons[buttons.length - 1]).toBe(trash);
+      expect(
+        row.querySelector('.vs-node-visibility')!.classList.contains('sg-on')
+      ).toBe(true);
+      expect(
+        row.querySelector('.vs-node-more')!.classList.contains('sg-reveal')
+      ).toBe(true);
+      // Delete moved into the menu ⋯ opens.
+      expect(row.querySelector('.vs-node-delete')).toBeNull();
+      fireEvent.click(row.querySelector('.vs-node-more')!);
+      expect(document.querySelector('.vs-node-ctx-delete')).toBeTruthy();
+      expect(document.querySelector('.vs-node-ctx-components')).toBeTruthy();
+      expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    });
+
+    it('a camera row’s actions are in its menu', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'cam-1', name: 'Cam', kind: 'camera' })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-node-row')!;
+      expect(row.querySelector('a[href*="/viewer/"]')).toBeNull();
+      fireEvent.click(row.querySelector('.vs-node-more')!);
+      expect(document.querySelector('.vs-node-ctx-open-viewer')).toBeTruthy();
+      fireEvent.click(document.querySelector('.vs-node-ctx-preview-effects')!);
+      expect(useEditorStore.getState().previewEffectsCamera).toBe('cam-1');
+      // While on, the lit preview stays in the row's flow, not in the bar.
+      const lit = row.querySelector('.vs-node-preview-effects')!;
+      expect(lit.closest('.sg-flow')).toBeTruthy();
+      // The components entry opens the section under the row.
+      fireEvent.click(row.querySelector('.vs-node-more')!);
+      fireEvent.click(document.querySelector('.vs-node-ctx-components')!);
+      expect(
+        row
+          .querySelector('.vs-node-components-toggle')!
+          .getAttribute('aria-pressed')
+      ).toBe('true');
     });
 
     it('the ⚙ pill counts behaviors and effects and toggles the section', () => {
@@ -810,16 +852,21 @@ describe('SceneGraph', () => {
       expect(container.querySelector('.vs-node-ctx-paste-bone')).toBeNull();
     });
 
-    it('an empty ⚙ pill only shows on hover, focus or selection', () => {
+    it('an empty section has no ⚙ pill; the ⋯ menu opens it', () => {
       seedEditor({
         scenes: [scene],
         activeSceneId: 'scene-1',
         nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
       });
       const { container } = renderWithProviders(<SceneGraph />);
+      expect(container.querySelector('.vs-node-components-toggle')).toBeNull();
+      fireEvent.click(container.querySelector('.vs-node-more')!);
+      fireEvent.click(document.querySelector('.vs-node-ctx-components')!);
+      // Open, the pill shows (in the row's flow, not the floating bar).
       const pill = container.querySelector('.vs-node-components-toggle')!;
       expect(pill.textContent).toBe('0');
-      expect(pill.classList.contains('sg-reveal')).toBe(true);
+      expect(pill.closest('.sg-actions')).toBeNull();
+      expect(pill.closest('.sg-flow')).toBeTruthy();
     });
 
     it('the behavior switch turns the behavior off', async () => {

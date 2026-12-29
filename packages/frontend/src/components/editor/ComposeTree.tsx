@@ -1,7 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
-import { useDeleteElement } from '../../hooks/useDeleteElement';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,15 +20,10 @@ import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { MenuButton } from '../MenuButton';
-import {
-  useLogicRecords,
-  useOwnedCounts,
-  useTrackClips,
-  type OwnedCounts,
-} from '../../mesh/hooks';
+import { useOwnedCounts, type OwnedCounts } from '../../mesh/hooks';
 import './sceneGraph.css';
 import { scrollToLayerSection } from './composeLayerSections';
-import { OwnedBadges } from './OwnedBadges';
+import { OwnedBadges, OwnedLinks } from './OwnedBadges';
 import { LockIcon } from './LockIcon';
 import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
@@ -46,7 +40,12 @@ import {
   takesFrameLook,
 } from './elementFrame';
 import { looksNow, useLooks } from '../../mesh/looks';
-import { ExternalLink, Frame as FrameIcon, Trash2 } from 'lucide-react';
+import {
+  ExternalLink,
+  Frame as FrameIcon,
+  MoreHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt, useConfirm } from '../DialogProvider';
@@ -282,67 +281,6 @@ function visualOrder(
   return out;
 }
 
-// ---- Clips and logic links on the selected row ------------------------------
-
-/** "1 clip · no logic" on its own line under the selected row's kind line:
- *  each a link that scrolls Properties to the layer's Clips or Logic section
- *  (TREE-15). The line wraps instead of clipping, so both links stay visible
- *  and clickable in the narrow (240px) dock — the kind line above it
- *  ellipsizes and would hide them. */
-function LayerLinks({ layerId }: { layerId: string }) {
-  const { t } = useTranslation('compose');
-  const clips = useTrackClips().filter((c) => c.ownerLayerId === layerId);
-  const logic = Object.values(useLogicRecords()).filter(
-    (g) => g.ownerKind === 'compose_layer' && g.ownerId === layerId
-  );
-  const link = (
-    className: string,
-    label: string,
-    section: 'clips' | 'logic'
-  ) => (
-    <button
-      type="button"
-      className={`${className} cl-link`}
-      title={t('tree.openInProperties')}
-      onClick={(e) => {
-        e.stopPropagation();
-        scrollToLayerSection(section);
-      }}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <span
-      className="cl-links-line"
-      style={{
-        // One line; what doesn't fit is cut off (the links are also in
-        // Properties).
-        display: 'flex',
-        flexWrap: 'nowrap',
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
-        alignItems: 'baseline',
-        columnGap: 4,
-        fontSize: 11,
-        color: '#b8cdea',
-      }}
-    >
-      {link(
-        'vs-layer-clips-link',
-        t('tree.clipCount', { count: clips.length }),
-        'clips'
-      )}
-      <span aria-hidden="true">·</span>
-      {link(
-        'vs-layer-logic-link',
-        t('tree.logicCount', { count: logic.length }),
-        'logic'
-      )}
-    </span>
-  );
-}
-
 // ---- Layer row (recursive for parentId nesting) -----------------------------
 
 function LayerRow({
@@ -392,7 +330,6 @@ function LayerRow({
   const selected = primary || sel.isSelected(layer.id);
   /** Several layers selected, this one among them: actions cover them all. */
   const many = selected && sel.ids.length > 1;
-  const { deleteComposeLayer } = useDeleteElement();
   const children = layersByParent.get(layer.id) ?? [];
   // Every layer in this compose scene (flattened from the parent buckets) —
   // used for the cycle guard when re-parenting via drag.
@@ -689,18 +626,42 @@ function LayerRow({
             lineHeight: 1.3,
           }}
         >
-          <ComposeLayerRowName
-            id={layer.id}
-            name={layer.name}
-            open={primary && !many}
-            className="vs-layer-name-label"
+          {/* The name, then (unless the row is the selected one, which
+              spells them out below) its clip and logic icons. */}
+          <span
             style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              opacity: layer.visible ? 1 : 0.5,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              minWidth: 0,
             }}
-          />
+          >
+            <ComposeLayerRowName
+              id={layer.id}
+              name={layer.name}
+              open={primary && !many}
+              className="vs-layer-name-label"
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                opacity: layer.visible ? 1 : 0.5,
+              }}
+            />
+            {!(primary && !many) && (
+              <OwnedBadges
+                counts={owned.get(layer.id)}
+                onOpen={(section) => {
+                  useEditorStore
+                    .getState()
+                    .select('compose_layer', layer.id, 'replace');
+                  selectNode(null);
+                  scrollToLayerSection(section);
+                }}
+              />
+            )}
+          </span>
           <span
             className="cl-kind-line"
             style={{
@@ -713,7 +674,16 @@ function LayerRow({
           >
             {kindLine}
           </span>
-          {primary && !many && <LayerLinks layerId={layer.id} />}
+          {/* The selected row spells out its clips and logic as links
+              that scroll Properties to the layer's sections (TREE-15). */}
+          {primary && !many && (
+            <OwnedLinks
+              counts={owned.get(layer.id)}
+              onOpen={scrollToLayerSection}
+              classPrefix="vs-layer"
+              title={t('tree.openInProperties')}
+            />
+          )}
         </span>
         {frame && (
           <span
@@ -760,24 +730,15 @@ function LayerRow({
             3D
           </button>
         )}
-        {/* Lock, eye and trash show on hover, focus or selection
+        {/* Lock, eye and ⋯ show on hover, focus or selection
             (sceneGraph.css). When idle, a locked layer keeps a grey lock
             and a hidden layer its red crossed eye (decision 5); the others
             take no room, and the group floats over the row's end while
-            shown, so the name keeps its width. */}
+            shown, so the name keeps its width. Only these three float, so
+            the bar stays short; everything else is in the ⋯ menu (the row's
+            right-click menu). */}
+        <span className="sg-bar-room" aria-hidden="true" />
         <span className="sg-actions">
-          {/* Its clips and logic graphs, always in view and leftmost (they
-              float with the buttons on hover, so they stay clickable). */}
-          <OwnedBadges
-            counts={owned.get(layer.id)}
-            onOpen={(section) => {
-              useEditorStore
-                .getState()
-                .select('compose_layer', layer.id, 'replace');
-              selectNode(null);
-              scrollToLayerSection(section);
-            }}
-          />
           <button
             className={`vs-layer-lock sg-ib sg-reveal${
               locked ? ' sg-on cl-locked' : ''
@@ -812,15 +773,18 @@ function LayerRow({
             <EyeIcon hidden={!layer.visible} size={14} />
           </button>
           <button
-            className="vs-layer-delete sg-ib sg-reveal"
-            title={t('tree.deleteLayerTitle')}
-            aria-label={t('tree.deleteLayerTitle')}
+            className="vs-layer-more sg-ib sg-reveal"
+            title={t('tree.layerMore')}
+            aria-label={t('tree.layerMore')}
+            aria-haspopup="menu"
             onClick={(e) => {
               e.stopPropagation();
-              void deleteComposeLayer(layer.id);
+              sel.ensureSelected(layer.id);
+              const r = e.currentTarget.getBoundingClientRect();
+              setCtxMenu({ x: r.left, y: r.bottom });
             }}
           >
-            <Trash2 size={14} />
+            <MoreHorizontal size={14} />
           </button>
         </span>
       </div>

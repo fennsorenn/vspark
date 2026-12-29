@@ -26,18 +26,24 @@ To rename a node, click its name in the tree once it is selected, press
 its row. **Enter** keeps the new name, **Esc** the old one. **Name** at the top
 of its Properties does the same.
 
-Each node is one line in the tree. Its buttons show when you point at the
-row, move to it with **Tab**, or select it (also when several are selected):
-the **lock** [locks](#lock) the node, the **eye** hides or shows it, and the
-**trash** icon deletes it. A
-hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
-number opens the section under the node: its behaviors, camera effects, clips
-and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
-node with none shows the pill only when you point at it or select it. On a
-camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
-A node (or scene) with clips or logic graphs shows a small clapperboard
-(clips) or flow-chart icon (logic) after its name: point at it for how many,
-click it to select the node and open the section under it.
+Each node is one line in the tree. Its buttons show at the end of the row
+when you point at it, move to it with **Tab**, or select it (also when several
+are selected): the **lock** [locks](#lock) the node, the **eye** hides or shows
+it, and **⋯** opens the node's menu, the same one a right-click opens. The menu
+holds everything else, among it **Delete**, **Show behaviors, effects, clips
+and logic** and, on a camera, **Preview effects in viewport** and **Open
+viewer**. A hidden node keeps its crossed eye and a dimmed name.
+
+After the name, the **⚙** pill with a number opens the section under the node:
+its behaviors, camera effects, clips and logic graphs, and **+ Add…**. The
+number counts behaviors and effects; a node with none has no pill (open its
+section from **⋯** instead). On a camera, **✦** stays lit while effect
+preview is on; click it to turn the preview off. A node (or scene) with clips
+or logic graphs shows a small clapperboard (clips) or flow-chart icon (logic)
+after its name: point at it for how many, click it to select the node and open
+the section under it. The selected node spells them out on a line under its
+row instead, for example **1 clip · no logic**; click either to open the
+section.
 
 On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
 holds **Delete scene** (**Remove** for a scene shared with you by someone

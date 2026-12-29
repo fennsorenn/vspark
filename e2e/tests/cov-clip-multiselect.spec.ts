@@ -4,6 +4,7 @@
  * removes both, Ctrl+Z brings both back; Ctrl-click two clips, the row menu's
  * "Delete 2 clips" removes both. Seeded and read back over REST.
  */
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -79,8 +80,7 @@ test('cov-clip-multiselect: delete several keyframes and clips at once', async (
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
   const clipRow = (name: string) =>
     page.locator('.vs-clip-row').filter({ hasText: name });

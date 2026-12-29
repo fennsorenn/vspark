@@ -73,7 +73,8 @@ test('deleting a node takes its behaviors, both tabs follow, one undo restores a
 
   // Delete in A (confirm the dialog).
   await nodeRowIn(tabA, 'DoomedAvatar').hover();
-  await nodeRowIn(tabA, 'DoomedAvatar').locator('.vs-node-delete').click();
+  await nodeRowIn(tabA, 'DoomedAvatar').locator('.vs-node-more').click();
+  await tabA.locator('.vs-node-ctx-delete').click();
   await tabA.getByRole('button', { name: 'Delete', exact: true }).click();
 
   // Gone in both tabs and in the database — the behavior too.

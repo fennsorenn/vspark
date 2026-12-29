@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -58,8 +59,7 @@ test('track-clip creation: "+ Add Clip" button creates a clip in UI and backend'
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // Clips are created from the merged section's shared "+ Add…" menu.
@@ -119,8 +119,7 @@ test('track-clip render: REST-seeded clip is visible in the inline ClipsSection'
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // The seeded clip name is visible in the ClipsSection.
@@ -156,8 +155,7 @@ test('track-clip deletion: right-click Delete removes clip from UI and backend',
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // Wait for the clip to appear in the section.

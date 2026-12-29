@@ -29,21 +29,29 @@ Der Name wird in seiner Zeile zu einem Feld. **Enter** übernimmt den neuen
 Namen, **Esc** behält den alten. **Name** oben in seinen Eigenschaften tut
 dasselbe.
 
-Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
-auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
-mehreren ausgewählten): Das **Schloss** [sperrt](#lock) den Knoten, das
-**Auge** blendet ihn aus oder ein, das
-**Papierkorb**-Symbol löscht ihn. Ein ausgeblendeter Knoten behält sein
-durchgestrichenes Auge und einen abgedunkelten Namen. Die **⚙**-Plakette mit
-einer Zahl öffnet den Bereich unter dem Knoten: seine Verhalten,
-Kameraeffekte, Clips und Logikgraphen sowie **+ Hinzufügen…**. Die Zahl zählt
-Verhalten und Effekte; bei einem Knoten ohne beides erscheint die Plakette nur,
-wenn du auf ihn zeigst oder ihn auswählst. Bei einer Kamera leuchtet **✦**,
-solange die Effektvorschau an ist, und **↗** öffnet ihren Viewer.
-Ein Knoten (oder eine Szene) mit Clips oder Logikgraphen zeigt hinter seinem
-Namen eine kleine Filmklappe (Clips) oder ein Ablaufdiagramm-Symbol (Logik):
-Zeig darauf, um zu sehen, wie viele es sind, und klick darauf, um den Knoten
-auszuwählen und den Bereich darunter zu öffnen.
+Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen am Ende
+der Zeile, wenn du auf sie zeigst, sie mit **Tab** erreichst oder sie
+auswählst (auch bei mehreren ausgewählten): Das **Schloss** [sperrt](#lock)
+den Knoten, das **Auge** blendet ihn aus oder ein, und **⋯** öffnet das Menü
+des Knotens, dasselbe wie per Rechtsklick. Darin steht alles Weitere, unter
+anderem **Löschen**, **Verhalten, Effekte, Clips und Logik anzeigen** und bei
+einer Kamera **Effekte im Ansichtsfenster vorschauen** und **Betrachter
+öffnen**. Ein
+ausgeblendeter Knoten behält sein durchgestrichenes Auge und einen
+abgedunkelten Namen.
+
+Hinter dem Namen öffnet die **⚙**-Plakette mit einer Zahl den Bereich unter
+dem Knoten: seine Verhalten, Kameraeffekte, Clips und Logikgraphen sowie
+**+ Hinzufügen…**. Die Zahl zählt Verhalten und Effekte; ein Knoten ohne
+beides hat keine Plakette (öffne seinen Bereich dann über **⋯**).
+Bei einer Kamera leuchtet **✦**, solange die Effektvorschau an ist; ein Klick
+darauf schaltet sie aus. Ein Knoten (oder eine Szene) mit Clips oder
+Logikgraphen zeigt hinter seinem Namen eine kleine Filmklappe (Clips) oder ein
+Ablaufdiagramm-Symbol (Logik): Zeig darauf, um zu sehen, wie viele es sind,
+und klick darauf, um den Knoten auszuwählen und den Bereich darunter zu
+öffnen. Der ausgewählte Knoten schreibt sie stattdessen in eine Zeile unter
+seiner Zeile aus, zum Beispiel **1 Clip · keine Logik**; ein Klick darauf
+öffnet den Bereich.
 
 In einer Szenenzeile fügt **+** einen Knoten hinzu (es öffnet die Palette
 Erstellen), und **⋯** enthält **Szene löschen** (**Entfernen** bei einer Szene,

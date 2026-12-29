@@ -6,6 +6,7 @@
  * behaviors" asks once; one undo brings them back. Seeded and read back over
  * REST. The Delete key on a clicked row removes the behavior, not the node.
  */
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -35,9 +36,7 @@ test('cov-behavior-multiselect: several behaviors across nodes', async ({
     page.locator(`.vs-node-row[data-attach-name="${name}"]`);
   await expect(node('Cid')).toBeVisible({ timeout: 30_000 });
   for (const name of ['Ava', 'Bea', 'Cid']) {
-    // An empty pill (Cid) only shows while the row is hovered.
-    await node(name).hover();
-    await node(name).locator('.vs-node-components-toggle').click();
+    await openNodeComponents(node(name));
   }
   const rows = page.locator('.vs-behavior-row');
   await expect(rows).toHaveCount(2);

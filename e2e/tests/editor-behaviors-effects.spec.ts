@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
 
@@ -50,8 +51,7 @@ test('behaviors: adding Breathing to a node persists via REST', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   // Behaviors, effects, clips and logic share one "+ Add…" menu now (the
@@ -102,8 +102,7 @@ test('effects: adding Bloom to a camera node persists via REST', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
 
   await openAddMenu(page);
@@ -151,8 +150,7 @@ test('behaviors: Stylized Tracking panel edits persist via REST', async ({
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
   await openAddMenu(page);
   await page.getByText('Behaviors', { exact: true }).first().click();

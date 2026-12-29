@@ -304,6 +304,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
             kind: 'item',
             label: t('tree.multi.ctxDelete', { count: current.length }),
             shortcut: t('common:shortcuts.delete'),
+            className: 'vs-layer-menu-delete',
             onClick: () => void deleteComposeLayers(current),
             danger: true,
           },
@@ -437,6 +438,7 @@ export function useComposeLayerMenu(): (layerId: string) => ContextMenuItem[] {
           kind: 'item',
           label: t('tree.ctx.delete'),
           shortcut: t('common:shortcuts.delete'),
+          className: 'vs-layer-menu-delete',
           onClick: () => void deleteComposeLayer(layer.id),
           danger: true,
         }

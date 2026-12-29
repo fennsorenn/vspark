@@ -96,10 +96,11 @@ behält den alten.
 Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
 Kameraansicht mit ihrer Kamera, bei einer eingebundenen Szene mit deren Namen,
 bei einer Gruppe mit der Zahl der Ebenen darin. Die Schaltflächen Schloss,
-Auge und **Papierkorb** erscheinen, wenn du auf die Zeile zeigst, sie mit
-**Tab** erreichst oder sie auswählst (auch bei mehreren ausgewählten): Das
-Schloss verhindert, dass die Ebene in der Vorschau verschoben wird, das Auge
-blendet sie aus oder ein, der Papierkorb löscht sie. Eine gesperrte Ebene
+Auge und **⋯** erscheinen, wenn du auf die Zeile zeigst, sie mit **Tab**
+erreichst oder sie auswählst (auch bei mehreren ausgewählten): Das Schloss
+verhindert, dass die Ebene in der Vorschau verschoben wird, das Auge blendet
+sie aus oder ein, und **⋯** öffnet das [Ebenenmenü](#layer-menu), dasselbe
+wie per Rechtsklick, mit **Löschen** und allem Weiteren. Eine gesperrte Ebene
 behält ein graues Schloss, eine ausgeblendete ihr rotes durchgestrichenes Auge
 und einen abgedunkelten Namen. Bei einer Kameraansicht bleibt das
 **3D**-Schloss sichtbar: golden, solange sich 3D-Objekte darin nicht anklicken
@@ -111,9 +112,9 @@ ziehst, klappt sie auf.
 Die ausgewählte Zeile zeigt außerdem zum Beispiel **1 Clip · keine Logik**:
 Ein Klick darauf springt zum Abschnitt **Clips** oder **Logik** unten in den
 Eigenschaften der Ebene, wo du ihre Clips und Logikgraphen hinzufügst,
-einfügst und öffnest. Jede Ebene mit Clips oder Logikgraphen zeigt hinter
-ihrem Namen eine kleine Filmklappe (Clips) oder ein Ablaufdiagramm-Symbol
-(Logik), ob ausgewählt oder nicht: Zeig darauf, um zu sehen, wie viele es
+einfügst und öffnest. Jede andere Ebene mit Clips oder Logikgraphen zeigt
+stattdessen hinter ihrem Namen eine kleine Filmklappe (Clips) oder ein
+Ablaufdiagramm-Symbol (Logik): Zeig darauf, um zu sehen, wie viele es
 sind, und klick darauf, um die Ebene auszuwählen und zu diesem Abschnitt zu
 springen.
 

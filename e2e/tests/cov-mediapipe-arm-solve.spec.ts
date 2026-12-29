@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
@@ -69,8 +70,7 @@ async function openPanel(
   // The ⚙ pill only shows on hover while the section is empty.
   {
     const compRow = page.locator('.vs-node-row').first();
-    await compRow.hover();
-    await compRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(compRow);
   }
   const row = page.getByText('MediaPipe Tracking', { exact: true }).first();
   await expect(row).toBeVisible({ timeout: 10_000 });

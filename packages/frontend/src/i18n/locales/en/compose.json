@@ -109,7 +109,8 @@
     "openInProperties": "Show in Properties",
     "more": "More",
     "nameLabel": "Layer name",
-    "renameHint": "Click to rename (or F2)"
+    "renameHint": "Click to rename (or F2)",
+    "layerMore": "More actions"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",
