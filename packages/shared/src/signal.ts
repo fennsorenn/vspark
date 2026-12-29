@@ -623,8 +623,14 @@ export interface NodeDisplay {
   tags: string[];
   /** Hex fill colour for the node header in the canvas. */
   color: string;
-  /** If true the node is auto-wired by the system and hidden from the user palette. */
+  /** If true the node is placed and fired by the system (a behavior
+   *  manager's fixed source node), so the node palette leaves it out. */
   internal?: boolean;
+  /** Which logic owners a graph of this kind may sit in (see
+   *  {@link logicKindAllowed}); absent = every owner. For a node that reads
+   *  context only some owners provide: the behavior it belongs to, an
+   *  Action's settings, the owning entity. */
+  owners?: readonly import('./types.js').LogicOwnerKind[];
   /** Which plugin account provider (`<pluginId>:<provider>`) its `Account`
    *  inputs list — one for all of them, or per input port name; absent (or
    *  a port not in the map) = Overlive accounts. */
@@ -1012,29 +1018,17 @@ export function toDescriptorDoc(d: GraphDescriptor): GraphDescriptorDoc {
   };
 }
 
-/** Why a logic graph cannot hold a node of `kind`, or null if it can.
- *  Shared by the backend check on every logic write and the node palette,
- *  which leaves such nodes out:
- *  - `behavior_id` reads the behavior a graph belongs to, so it only works
- *    in behavior graphs;
- *  - `settings` reads the owner's settings, which only Actions have;
- *  - `scene_entity` stands for the owning object, so it needs scene-node or
- *    compose-layer logic.
- *  Behavior graphs (`ownerKind` 'behavior') may hold all three. */
-export type LogicKindRefusal = 'behavior_context' | 'settings' | 'scene_entity';
-
-export function logicKindRefusal(
-  kind: string,
+/** Whether a logic graph owned by `ownerKind` may hold a node whose
+ *  display metadata is `display` (its {@link NodeDisplay.owners}; a kind
+ *  without the field, or with no metadata at all, e.g. a plugin kind not
+ *  installed, fits every owner). Shared by the backend check on logic writes
+ *  and the node palette, which leaves such nodes out. No owner is exempt:
+ *  a behavior graph is held to the list too, so a kind left out of
+ *  behaviors would be refused there as well. */
+export function logicKindAllowed(
+  display: Pick<NodeDisplay, 'owners'> | undefined,
   ownerKind: string
-): LogicKindRefusal | null {
-  if (ownerKind === 'behavior') return null;
-  if (kind === 'behavior_id') return 'behavior_context';
-  if (kind === 'settings' && ownerKind !== 'action') return 'settings';
-  if (
-    kind === 'scene_entity' &&
-    ownerKind !== 'scene_node' &&
-    ownerKind !== 'compose_layer'
-  )
-    return 'scene_entity';
-  return null;
+): boolean {
+  const owners = display?.owners as readonly string[] | undefined;
+  return !owners || owners.includes(ownerKind);
 }

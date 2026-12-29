@@ -487,8 +487,8 @@ const BINDINGS: RtypeBinding[] = [
     // equivalent of the 400 the PUT route used to return, and the only place
     // the check lives, since REST and tabs both write through here. The canvas
     // commits `set(id, 'descriptor', …)`; the check sees the whole document.
-    // A behavior's graph is checked on its own terms: it may use the
-    // behavior-context nodes Logic refuses, and must still be buildable.
+    // A behavior's graph is checked on its own terms (it must also be
+    // buildable); both hold the nodes to their kind's `owners` metadata.
     validate: (data, { prev }) => {
       const d = data as Dto;
       if (d.descriptor) {
@@ -503,7 +503,14 @@ const BINDINGS: RtypeBinding[] = [
               ? toGraphDescriptor(prevDoc as GraphDescriptorDoc)
               : undefined
           );
-        else validateDescriptor(descriptor, String(d.ownerKind));
+        else
+          validateDescriptor(
+            descriptor,
+            String(d.ownerKind),
+            prevDoc
+              ? toGraphDescriptor(prevDoc as GraphDescriptorDoc)
+              : undefined
+          );
       }
       return d;
     },

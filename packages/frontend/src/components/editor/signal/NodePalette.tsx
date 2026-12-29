@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SIGNAL_TYPE_COLORS, logicKindRefusal } from '@vspark/shared/signal';
+import { SIGNAL_TYPE_COLORS, logicKindAllowed } from '@vspark/shared/signal';
 import type { NodeKindMeta, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore } from '../../../store/editorStore';
 import { BottomDockResizeHandle } from '../AssetManager';
@@ -158,8 +158,9 @@ function PaletteCard({
 interface Props {
   kindMeta: NodeKindMeta[];
   graphReadonly: boolean;
-  /** Owner kind of the open graph. Nodes it cannot hold
-   *  (`logicKindRefusal`) are left out; unknown → all are listed. */
+  /** Owner kind of the open graph. Nodes it cannot hold (their kind's
+   *  `owners`, `logicKindAllowed`) are left out; unknown → none are left out
+   *  on that account. */
   ownerKind?: string;
 }
 
@@ -183,11 +184,15 @@ export function NodePalette({
   ownerKind,
 }: Props) {
   const { t } = useTranslation('signalGraph');
+  // Internal kinds (a behavior manager's fixed source nodes) are never
+  // offered: the system places them, and a copy would never fire.
   const kindMeta = useMemo(
     () =>
-      ownerKind
-        ? allKindMeta.filter((m) => !logicKindRefusal(m.kind, ownerKind))
-        : allKindMeta,
+      allKindMeta.filter(
+        (m) =>
+          !m.display?.internal &&
+          (!ownerKind || logicKindAllowed(m.display, ownerKind))
+      ),
     [allKindMeta, ownerKind]
   );
   const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);

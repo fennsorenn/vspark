@@ -13,6 +13,8 @@ import { valueIn, eventOut } from '@vspark/shared/node_decorators';
     'Emits a trigger event when its button is pressed in the component property panel.',
   tags: ["input"],
   color: '#3a3a5a',
+  // Fired only by the buttons a behavior's properties panel draws for it.
+  owners: ['behavior'],
 })
 export class ManualTrigger extends Node {
   static readonly kind = 'component_trigger';

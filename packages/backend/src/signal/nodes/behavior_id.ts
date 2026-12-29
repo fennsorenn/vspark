@@ -10,7 +10,7 @@ export interface BehaviorIdConfig {
   label: 'This Behavior',
   tags: ["utility"],
   color: '#2a2a4a',
-  internal: true,
+  owners: ['behavior'],
 })
 export class BehaviorId extends Node {
   static readonly kind = 'behavior_id';
