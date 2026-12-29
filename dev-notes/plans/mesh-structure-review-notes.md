@@ -163,9 +163,33 @@ Consequence (inferred): what is left is vspark tidy-up, not a mesh change — th
 call sites can collapse into one place that issues the tab grants (at start, or when a
 tab connects).
 
-Open: Q4–Q6 below.
+### Q4 — the containment index keys by id alone
 
-- **Q4 — containment index.** Key by (rtype, id), removing the unique-id rule?
+The peer's `ContainmentIndex` keys documents by id, although parent references carry
+`{ rtype, id }` and the replica keys by (rtype, id). Consequences in 0.3.0: the
+unique-id rule for apps (`clip_playback` has its own id plus `clipId`; the project-wide
+sound cue is `sc:<projectId>`); a "companion" rule in `indexUpsert` and a "same id,
+other type: left alone" rule in `placeByParent`, both silent; and `node_stream` without a
+parent.
+
+`node_stream` (`backend/src/mesh/streams.ts`) carries live pose, blendshape and IK frames
+of collab-scene nodes between servers, on the `preview` channel. A frame's id is its
+node's id, so it borrows the node's index entry for routing; a parent of its own would
+collide with the node's entry. The receiving server hands frames to its tabs over `/ws`
+(a mesh-sole-channel W7 gap); object shares use the legacy `_share_stream` path.
+
+**Decided** (user, 2026-12-30): keep id-only keying, and make it enforced — the mesh
+refuses a document whose id another rtype already uses, with a clear error, instead of
+leaving it alone silently. In vspark, `node_stream` gets its own id (e.g.
+`stream:<nodeId>`) with its node as parent, which removes the exception and the
+companion rule. Keying by (rtype, id) was set aside: a breaking change for the three
+cases above, all of which are handled.
+
+Noted for Q5: whether live streams deserve their own mesh concept rather than a document
+rewritten many times a second on a lossy channel.
+
+Open: Q5–Q6 below.
+
 - **Q5 — runtime patches.** A mesh notion of "my overlay on another home's document",
   instead of id schemes and an app-side merge?
 - **Q6 — public surface.** Move the internals off `MeshPeer`?
