@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { behaviorKindHelp } from '../src/components/editor/properties/kindHelp';
 
@@ -122,11 +123,8 @@ function setStatus(key: string, connected: boolean, tracking: boolean) {
 }
 
 beforeEach(() => {
-  useEditorStore.setState({
-    vrmExpressionsByNode: {},
-    vrmMorphTargetsByNode: {},
-    selections: {},
-  });
+  useEditorStore.setState({ selections: {} });
+  useRigStore.setState({ vrmExpressionsByNode: {}, vrmMorphTargetsByNode: {} });
 });
 
 describe('a selected behavior replaces the panel', () => {

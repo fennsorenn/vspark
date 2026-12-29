@@ -17,6 +17,7 @@ import {
   i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { seedEditor, docsOf } from './helpers/mesh';
 import type {
@@ -160,7 +161,7 @@ function seed(nodes: StageObject[], selected: string[] = [nodes[0]!.id]) {
     leftTab: 'scene',
     activeLogicId: null,
   });
-  useEditorStore.setState({
+  useRigStore.setState({
     vrmMaterialsByNode: Object.fromEntries(
       nodes.map((n) => [n.id, SLOTS.map((s) => s.key)])
     ) as never,
@@ -179,7 +180,7 @@ const overrides = (id: string) =>
 beforeEach(() => {
   localStorage.clear();
   uploadAsset.mockReset();
-  useEditorStore.setState({
+  useRigStore.setState({
     vrmExpressionsByNode: {},
     vrmMorphTargetsByNode: {},
   });

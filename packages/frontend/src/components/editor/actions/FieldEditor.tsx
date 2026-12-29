@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAllParamPaths } from '@vspark/shared/paramPaths';
 import { useEditorStore } from '../../../store/editorStore';
+import { useRigStore } from '../../../store/rigStore';
 import { useCatalogStore } from '../../../store/catalogStore';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
@@ -35,7 +36,7 @@ export function FieldEditor({
   const nodes = useSceneNodes();
   const composeLayers = useComposeLayers();
   const trackClips = useTrackClips();
-  const expressionsByNode = useEditorStore((s) => s.vrmExpressionsByNode);
+  const expressionsByNode = useRigStore((s) => s.vrmExpressionsByNode);
   const assets = useAssets();
   const behaviorOptions = useBehaviorOptions();
   const cls = `${className} ${className}-${field.key}`;

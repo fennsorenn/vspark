@@ -11,7 +11,7 @@ import {
   waitFor,
   act,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import type { StageObject } from '../src/store/editorTypes';
 import { seedEditor } from './helpers/mesh';
 
@@ -65,7 +65,7 @@ function node(o: Partial<StageObject>): StageObject {
 beforeEach(() => {
   viewportMock.groups.clear();
   commitNodePatch.mockClear();
-  useEditorStore.setState({
+  useRigStore.setState({
     hoveredBoneName: null,
     hoveredBoneNodeId: null,
     bodyMapNodeId: null,
@@ -119,13 +119,13 @@ describe('BoneBodyMap', () => {
     );
     // Fingers have no dot.
     expect(container.querySelectorAll('.vs-bone-dot')).toHaveLength(2);
-    expect(useEditorStore.getState().bodyMapNodeId).toBe('av');
+    expect(useRigStore.getState().bodyMapNodeId).toBe('av');
     const hand = container.querySelector(
       'button[aria-label="Left hand"]'
     ) as HTMLButtonElement;
     fireEvent.mouseEnter(hand);
-    expect(useEditorStore.getState().hoveredBoneName).toBe('leftHand');
-    expect(useEditorStore.getState().hoveredBoneNodeId).toBe('av');
+    expect(useRigStore.getState().hoveredBoneName).toBe('leftHand');
+    expect(useRigStore.getState().hoveredBoneNodeId).toBe('av');
     fireEvent.click(hand);
     expect(onPick).toHaveBeenLastCalledWith('leftHand');
 
@@ -165,12 +165,12 @@ describe('BoneBodyMap', () => {
     const dataTransfer = { dropEffect: 'move' };
     fireEvent(map, at(createEvent.dragOver(map, { dataTransfer })));
     expect(container.textContent).toContain('Release to attach.');
-    expect(useEditorStore.getState().hoveredBoneName).toBe('head');
+    expect(useRigStore.getState().hoveredBoneName).toBe('head');
     fireEvent(map, at(createEvent.drop(map, { dataTransfer })));
     expect(onDropBone).toHaveBeenCalledWith('head', expect.anything());
-    expect(useEditorStore.getState().hoveredBoneName).toBeNull();
+    expect(useRigStore.getState().hoveredBoneName).toBeNull();
     unmount();
-    expect(useEditorStore.getState().bodyMapNodeId).toBeNull();
+    expect(useRigStore.getState().bodyMapNodeId).toBeNull();
   });
 });
 
@@ -351,7 +351,7 @@ describe('body map views', () => {
       'button[aria-label="Left index finger (tip)"]'
     )!;
     fireEvent.mouseEnter(tip);
-    expect(useEditorStore.getState().hoveredBoneName).toBe('leftIndexDistal');
+    expect(useRigStore.getState().hoveredBoneName).toBe('leftIndexDistal');
     fireEvent.click(tip);
     expect(onPick).toHaveBeenLastCalledWith('leftIndexDistal');
     fireEvent.click(container.querySelector('.vs-bone-map-back')!);
@@ -410,7 +410,7 @@ describe('body map views', () => {
       expect(container.querySelector('.vs-bone-map-back')).not.toBeNull();
       // Drop on the index tip.
       over(58, 60);
-      expect(useEditorStore.getState().hoveredBoneName).toBe('leftIndexDistal');
+      expect(useRigStore.getState().hoveredBoneName).toBe('leftIndexDistal');
       fireEvent(map, at(createEvent.drop(map, { dataTransfer }), 58, 60));
       expect(onDropBone).toHaveBeenCalledWith(
         'leftIndexDistal',
@@ -476,7 +476,7 @@ describe('All bones', () => {
     // Indented by depth.
     expect((rows[2] as HTMLElement).style.paddingLeft).toBe('26px');
     fireEvent.mouseEnter(rows[2]!);
-    expect(useEditorStore.getState().hoveredBoneName).toBe('raw:Ponytail');
+    expect(useRigStore.getState().hoveredBoneName).toBe('raw:Ponytail');
     fireEvent.click(rows[2]!);
     expect(onPick).toHaveBeenLastCalledWith('raw:Ponytail');
     // A humanoid bone is stored by its humanoid name.
@@ -524,7 +524,7 @@ describe('All bones', () => {
     const row = container.querySelectorAll('.vs-bone-all-row')[1]!;
     const dataTransfer = { dropEffect: 'move' };
     fireEvent(row, createEvent.dragOver(row, { dataTransfer }));
-    expect(useEditorStore.getState().hoveredBoneName).toBe('raw:Tail_01');
+    expect(useRigStore.getState().hoveredBoneName).toBe('raw:Tail_01');
     fireEvent(row, createEvent.drop(row, { dataTransfer }));
     expect(onDropBone).toHaveBeenCalledWith('raw:Tail_01', expect.anything());
   });
@@ -549,7 +549,7 @@ describe('useBoneLookup', () => {
     ];
     const model = node({ id: 'm', kind: 'model' });
     seedEditor({ projectId: 'proj-1', nodes: [model] });
-    useEditorStore.setState({ skeletonByNode: { m: skeleton } });
+    useRigStore.setState({ skeletonByNode: { m: skeleton } });
     let got: ReturnType<ReturnType<typeof useBoneLookup>> = null;
     let again: typeof got = null;
     const Probe = () => {
@@ -566,7 +566,7 @@ describe('useBoneLookup', () => {
     });
     // The same object while the bones don't change.
     expect(again).toBe(got);
-    useEditorStore.setState({ skeletonByNode: {} });
+    useRigStore.setState({ skeletonByNode: {} });
   });
 
   it('labels a raw bone by its own name', () => {

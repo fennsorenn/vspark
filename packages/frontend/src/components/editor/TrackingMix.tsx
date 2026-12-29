@@ -47,7 +47,7 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { previewNodePath } from '../../mesh/writes';
 import { commitNodePath } from '../../mesh/multiEdit';
-import { useEditorStore } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import type { Behavior, StageObject } from '../../store/editorTypes';
 import { SliderInput } from './numericInputs';
@@ -167,8 +167,8 @@ function useTrackingMix(node: StageObject) {
   const behaviors = useNodeBehaviors(node.id);
   const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const outputs = useBehaviorMixOutputs();
-  const expressions = useEditorStore((s) => s.vrmExpressionsByNode[node.id]);
-  const morphs = useEditorStore((s) => s.vrmMorphTargetsByNode[node.id]);
+  const expressions = useRigStore((s) => s.vrmExpressionsByNode[node.id]);
+  const morphs = useRigStore((s) => s.vrmMorphTargetsByNode[node.id]);
   const mix = node.properties?.trackingMix as TrackingMix | undefined;
 
   const sources = useMemo(

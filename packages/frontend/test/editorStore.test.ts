@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import { useOverridesStore } from '../src/store/overridesStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
@@ -162,52 +163,50 @@ describe('setSceneSelected', () => {
 
 describe('VRM bones / expressions / morph targets', () => {
   test('setVrmBonesForNode registers bones; clear removes them', () => {
-    useEditorStore.getState().setVrmBonesForNode('node-1', ['hips', 'spine']);
-    expect(useEditorStore.getState().vrmBonesByNode['node-1']).toEqual([
+    useRigStore.getState().setVrmBonesForNode('node-1', ['hips', 'spine']);
+    expect(useRigStore.getState().vrmBonesByNode['node-1']).toEqual([
       'hips',
       'spine',
     ]);
-    useEditorStore.getState().clearVrmBonesForNode('node-1');
-    expect(useEditorStore.getState().vrmBonesByNode['node-1']).toBeUndefined();
+    useRigStore.getState().clearVrmBonesForNode('node-1');
+    expect(useRigStore.getState().vrmBonesByNode['node-1']).toBeUndefined();
   });
 
   test('setVrmExpressionsForNode registers expressions; clear removes them', () => {
-    useEditorStore
-      .getState()
-      .setVrmExpressionsForNode('node-1', ['happy', 'sad']);
-    expect(useEditorStore.getState().vrmExpressionsByNode['node-1']).toEqual([
+    useRigStore.getState().setVrmExpressionsForNode('node-1', ['happy', 'sad']);
+    expect(useRigStore.getState().vrmExpressionsByNode['node-1']).toEqual([
       'happy',
       'sad',
     ]);
-    useEditorStore.getState().clearVrmExpressionsForNode('node-1');
+    useRigStore.getState().clearVrmExpressionsForNode('node-1');
     expect(
-      useEditorStore.getState().vrmExpressionsByNode['node-1']
+      useRigStore.getState().vrmExpressionsByNode['node-1']
     ).toBeUndefined();
   });
 
   test('setVrmMorphTargetsForNode registers morph targets; clear removes them', () => {
-    useEditorStore
+    useRigStore
       .getState()
       .setVrmMorphTargetsForNode('node-1', ['blink_L', 'blink_R']);
-    expect(useEditorStore.getState().vrmMorphTargetsByNode['node-1']).toEqual([
+    expect(useRigStore.getState().vrmMorphTargetsByNode['node-1']).toEqual([
       'blink_L',
       'blink_R',
     ]);
-    useEditorStore.getState().clearVrmMorphTargetsForNode('node-1');
+    useRigStore.getState().clearVrmMorphTargetsForNode('node-1');
     expect(
-      useEditorStore.getState().vrmMorphTargetsByNode['node-1']
+      useRigStore.getState().vrmMorphTargetsByNode['node-1']
     ).toBeUndefined();
   });
 
   test('setHoveredBone stores the hovered bone name', () => {
-    useEditorStore.getState().setHoveredBone('leftShoulder');
-    expect(useEditorStore.getState().hoveredBoneName).toBe('leftShoulder');
-    expect(useEditorStore.getState().hoveredBoneNodeId).toBeNull();
-    useEditorStore.getState().setHoveredBone('head', 'avatar-1');
-    expect(useEditorStore.getState().hoveredBoneNodeId).toBe('avatar-1');
-    useEditorStore.getState().setHoveredBone(null, 'avatar-1');
-    expect(useEditorStore.getState().hoveredBoneName).toBeNull();
-    expect(useEditorStore.getState().hoveredBoneNodeId).toBeNull();
+    useRigStore.getState().setHoveredBone('leftShoulder');
+    expect(useRigStore.getState().hoveredBoneName).toBe('leftShoulder');
+    expect(useRigStore.getState().hoveredBoneNodeId).toBeNull();
+    useRigStore.getState().setHoveredBone('head', 'avatar-1');
+    expect(useRigStore.getState().hoveredBoneNodeId).toBe('avatar-1');
+    useRigStore.getState().setHoveredBone(null, 'avatar-1');
+    expect(useRigStore.getState().hoveredBoneName).toBeNull();
+    expect(useRigStore.getState().hoveredBoneNodeId).toBeNull();
   });
 });
 
@@ -436,15 +435,15 @@ describe('setUpdateAvailable / setPendingReload', () => {
 
 describe('setBodyMapNode / setFbxDebugVisible', () => {
   test('setBodyMapNode stores the avatar whose body map is open', () => {
-    useEditorStore.getState().setBodyMapNode('node-1');
-    expect(useEditorStore.getState().bodyMapNodeId).toBe('node-1');
-    useEditorStore.getState().setBodyMapNode(null);
-    expect(useEditorStore.getState().bodyMapNodeId).toBeNull();
+    useRigStore.getState().setBodyMapNode('node-1');
+    expect(useRigStore.getState().bodyMapNodeId).toBe('node-1');
+    useRigStore.getState().setBodyMapNode(null);
+    expect(useRigStore.getState().bodyMapNodeId).toBeNull();
   });
 
   test('setFbxDebugVisible stores per-node debug visibility', () => {
-    useEditorStore.getState().setFbxDebugVisible('node-1', true);
-    expect(useEditorStore.getState().fbxDebugVisible['node-1']).toBe(true);
+    useRigStore.getState().setFbxDebugVisible('node-1', true);
+    expect(useRigStore.getState().fbxDebugVisible['node-1']).toBe(true);
   });
 });
 

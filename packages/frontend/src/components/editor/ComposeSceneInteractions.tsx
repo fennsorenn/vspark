@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useEditorStore } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type StageObject } from '../../store/editorTypes';
 import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
@@ -385,8 +386,9 @@ export function ComposeSceneInteractions({
   const lastBonePick = useRef(0);
   const highlightAttachBone = (ev: PointerEvent, nodeId: string) => {
     const store = useEditorStore.getState();
+    const storeRig = useRigStore.getState();
     if (!(store.composeAttachEnabled || ev.shiftKey)) {
-      if (store.hoveredBoneName) store.setHoveredBone(null);
+      if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
       return;
     }
     const now = performance.now();
@@ -398,8 +400,11 @@ export function ComposeSceneInteractions({
     const humanoid = vrm && bhit ? humanoidBoneFor(vrm, bhit.bone) : null;
     const name = humanoid ? (humanoid.name as string) : null;
     const owner = humanoid ? bhit!.nodeId : null;
-    if (name !== store.hoveredBoneName || owner !== store.hoveredBoneNodeId)
-      store.setHoveredBone(name, owner);
+    if (
+      name !== storeRig.hoveredBoneName ||
+      owner !== storeRig.hoveredBoneNodeId
+    )
+      storeRig.setHoveredBone(name, owner);
   };
 
   const onUp = (ev: PointerEvent) => {
@@ -414,7 +419,8 @@ export function ComposeSceneInteractions({
 
     // Persist the new transform.
     const store = useEditorStore.getState();
-    if (store.hoveredBoneName) store.setHoveredBone(null);
+    const storeRig = useRigStore.getState();
+    if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
     const node = sceneNodesNow().find((n) => n.id === d.nodeId);
     if (!node) return;
 

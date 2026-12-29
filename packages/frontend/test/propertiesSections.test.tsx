@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useRigStore } from '../src/store/rigStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { foldOpen } from '../src/lib/folds';
 
@@ -75,7 +75,7 @@ function sections(container: HTMLElement): Array<[string, boolean]> {
 }
 
 beforeEach(() => {
-  useEditorStore.setState({
+  useRigStore.setState({
     vrmExpressionsByNode: {},
     vrmMorphTargetsByNode: {},
   });
@@ -157,7 +157,7 @@ describe('Face section', () => {
 
   it('shows the first five expressions, then "N more…"', () => {
     seed(makeNode());
-    useEditorStore.setState({
+    useRigStore.setState({
       vrmExpressionsByNode: { 'node-1': exprs },
       vrmMorphTargetsByNode: { 'node-1': ['m1', 'm2'] },
     });

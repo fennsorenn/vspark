@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type { NodeKindMeta } from '@vspark/shared/signal';
-import type { SkeletonBone } from '../rig/rigSkeleton';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
@@ -200,18 +199,6 @@ export interface EditorState {
   selections: Partial<Record<SelectionKind, ListSelection>>;
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
-  vrmBonesByNode: Record<string, string[]>; // nodeId → VRM humanoid bone names
-  /** nodeId → the loaded rig's whole skeleton (avatars and models, VRM or
-   *  not; rig/rigSkeleton.ts). Set while any canvas has the model loaded. */
-  skeletonByNode: Record<string, SkeletonBone[]>;
-  vrmExpressionsByNode: Record<string, string[]>; // nodeId → VRM expression names
-  vrmMorphTargetsByNode: Record<string, string[]>; // nodeId → mesh morph target names
-  live2dParamsByNode: Record<string, string[]>; // nodeId → Live2D parameter ids
-  vrmMaterialsByNode: Record<string, string[]>; // nodeId → VRM material (surface) names
-  hoveredBoneName: string | null;
-  /** The avatar whose bone `hoveredBoneName` is; null highlights that bone
-   *  on every avatar. */
-  hoveredBoneNodeId: string | null;
   activeLogicId: string | null;
   /** The action whose settings the Actions tab shows in the main view. */
   activeActionId: string | null;
@@ -235,10 +222,6 @@ export interface EditorState {
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
-  /** The avatar whose body map (BoneBodyMap) is open, in the scene tree or
-   *  in Properties; the viewport shows its skeleton meanwhile. */
-  bodyMapNodeId: string | null;
-  fbxDebugVisible: Record<string, boolean>; // nodeId → FBX debug model shown
   previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
   selectedEffect: { nodeId: string; kind: string } | null;
 
@@ -324,18 +307,6 @@ export interface EditorState {
   /** Drop ids that no longer exist (deleted, here or by another peer). */
   pruneSelection: (kind: SelectionKind, alive: (id: string) => boolean) => void;
   selectBehavior: (id: string | null) => void;
-  setVrmBonesForNode: (nodeId: string, bones: string[]) => void;
-  clearVrmBonesForNode: (nodeId: string) => void;
-  setSkeletonForNode: (nodeId: string, bones: SkeletonBone[] | null) => void;
-  setVrmExpressionsForNode: (nodeId: string, expressions: string[]) => void;
-  clearVrmExpressionsForNode: (nodeId: string) => void;
-  setVrmMorphTargetsForNode: (nodeId: string, names: string[]) => void;
-  clearVrmMorphTargetsForNode: (nodeId: string) => void;
-  setLive2dParamsForNode: (nodeId: string, paramIds: string[]) => void;
-  clearLive2dParamsForNode: (nodeId: string) => void;
-  setVrmMaterialsForNode: (nodeId: string, names: string[]) => void;
-  clearVrmMaterialsForNode: (nodeId: string) => void;
-  setHoveredBone: (name: string | null, nodeId?: string | null) => void;
   setActiveLogic: (id: string | null) => void;
   setActiveAction: (id: string | null) => void;
   setActionDrawerMode: (mode: ActionDrawerMode) => void;
@@ -345,8 +316,6 @@ export interface EditorState {
   setLogicCompact: (compact: boolean) => void;
   requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
-  setBodyMapNode: (nodeId: string | null) => void;
-  setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
   setPreviewEffectsCamera: (nodeId: string | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
   clearSelectedEffect: () => void;
@@ -480,14 +449,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selections: {},
   sceneSelected: false,
   selectedBehaviorId: null,
-  vrmBonesByNode: {},
-  skeletonByNode: {},
-  vrmExpressionsByNode: {},
-  live2dParamsByNode: {},
-  vrmMorphTargetsByNode: {},
-  vrmMaterialsByNode: {},
-  hoveredBoneName: null,
-  hoveredBoneNodeId: null,
   activeLogicWritable: false,
   activeLogicId: null,
   activeActionId: null,
@@ -497,9 +458,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   logicCompact: initialLogicCompact(),
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
-  // Remembered per node in this browser (lib/folds.ts).
-  bodyMapNodeId: null,
-  fbxDebugVisible: {},
 
   previewEffectsCamera: null,
   selectedEffect: null,
@@ -569,67 +527,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedEffect: null,
     })),
   selectBehavior: (id) => set({ selectedBehaviorId: id, selectedEffect: null }),
-
-  setVrmBonesForNode: (nodeId, bones) =>
-    set((s) => ({ vrmBonesByNode: { ...s.vrmBonesByNode, [nodeId]: bones } })),
-  setSkeletonForNode: (nodeId, bones) =>
-    set((s) => {
-      const next = { ...s.skeletonByNode };
-      if (bones) next[nodeId] = bones;
-      else delete next[nodeId];
-      return { skeletonByNode: next };
-    }),
-  clearVrmBonesForNode: (nodeId) =>
-    set((s) => {
-      const next = { ...s.vrmBonesByNode };
-      delete next[nodeId];
-      return { vrmBonesByNode: next };
-    }),
-  setVrmExpressionsForNode: (nodeId, expressions) =>
-    set((s) => ({
-      vrmExpressionsByNode: {
-        ...s.vrmExpressionsByNode,
-        [nodeId]: expressions,
-      },
-    })),
-  clearVrmExpressionsForNode: (nodeId) =>
-    set((s) => {
-      const next = { ...s.vrmExpressionsByNode };
-      delete next[nodeId];
-      return { vrmExpressionsByNode: next };
-    }),
-  setVrmMorphTargetsForNode: (nodeId, names) =>
-    set((s) => ({
-      vrmMorphTargetsByNode: { ...s.vrmMorphTargetsByNode, [nodeId]: names },
-    })),
-  clearVrmMorphTargetsForNode: (nodeId) =>
-    set((s) => {
-      const next = { ...s.vrmMorphTargetsByNode };
-      delete next[nodeId];
-      return { vrmMorphTargetsByNode: next };
-    }),
-  setLive2dParamsForNode: (nodeId, paramIds) =>
-    set((s) => ({
-      live2dParamsByNode: { ...s.live2dParamsByNode, [nodeId]: paramIds },
-    })),
-  clearLive2dParamsForNode: (nodeId) =>
-    set((s) => {
-      const next = { ...s.live2dParamsByNode };
-      delete next[nodeId];
-      return { live2dParamsByNode: next };
-    }),
-  setVrmMaterialsForNode: (nodeId, names) =>
-    set((s) => ({
-      vrmMaterialsByNode: { ...s.vrmMaterialsByNode, [nodeId]: names },
-    })),
-  clearVrmMaterialsForNode: (nodeId) =>
-    set((s) => {
-      const next = { ...s.vrmMaterialsByNode };
-      delete next[nodeId];
-      return { vrmMaterialsByNode: next };
-    }),
-  setHoveredBone: (name, nodeId = null) =>
-    set({ hoveredBoneName: name, hoveredBoneNodeId: name ? nodeId : null }),
   setActiveLogicWritable: (writable) => set({ activeLogicWritable: writable }),
   setActiveLogic: (id) => {
     // Opening a graph (from any list — including scoped graphs in the scene /
@@ -660,11 +557,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         : null,
     })),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
-  setBodyMapNode: (nodeId) => set({ bodyMapNodeId: nodeId }),
-  setFbxDebugVisible: (nodeId, visible) =>
-    set((s) => ({
-      fbxDebugVisible: { ...s.fbxDebugVisible, [nodeId]: visible },
-    })),
   setPreviewEffectsCamera: (nodeId) =>
     set((s) => ({
       previewEffectsCamera: s.previewEffectsCamera === nodeId ? null : nodeId,

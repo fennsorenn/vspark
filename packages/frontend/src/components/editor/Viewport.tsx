@@ -92,6 +92,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
 import { useOverridesStore } from '../../store/overridesStore';
 import type { StageObject, Behavior } from '../../store/editorTypes';
 import { editorWsRef } from '../../hooks/useWsSync';
@@ -247,7 +248,7 @@ function registerNodeGroup(nodeId: string, group: THREE.Group): () => void {
 function registerRig(nodeId: string, group: THREE.Group, rig: LoadedRig) {
   if (rig.bones.length === 0) return;
   group.userData.__rig = rig;
-  useEditorStore.getState().setSkeletonForNode(nodeId, rig.bones);
+  useRigStore.getState().setSkeletonForNode(nodeId, rig.bones);
 }
 
 /** Drop this canvas' rig of a node; the store's bone list goes only when no
@@ -256,8 +257,8 @@ function releaseRig(nodeId: string, group: THREE.Group | null) {
   if (group) delete group.userData.__rig;
   const others = nodeGroupRegistry.get(nodeId) ?? [];
   if (others.some((g) => g !== group && g.userData.__rig)) return;
-  if (useEditorStore.getState().skeletonByNode?.[nodeId])
-    useEditorStore.getState().setSkeletonForNode(nodeId, null);
+  if (useRigStore.getState().skeletonByNode?.[nodeId])
+    useRigStore.getState().setSkeletonForNode(nodeId, null);
 }
 
 /** Walk up an Object3D's parent chain and return the nodeId of the first ancestor
@@ -552,7 +553,7 @@ function BoneHighlight({
   useFrame(() => {
     const cyl = ref.current;
     if (!cyl) return;
-    const { hoveredBoneName, hoveredBoneNodeId } = useEditorStore.getState();
+    const { hoveredBoneName, hoveredBoneNodeId } = useRigStore.getState();
     const rig = rigGroup.current?.userData.__rig as LoadedRig | undefined;
     const i =
       hoveredBoneName &&
@@ -2113,10 +2114,8 @@ function AvatarNode({
 
   // The skeleton shows while this avatar's body map is open (tree or
   // Properties), so the dots can be matched to the model.
-  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
-  const showFbxDebug = useEditorStore(
-    (s) => s.fbxDebugVisible[node.id] ?? false
-  );
+  const showBoneHelper = useRigStore((s) => s.bodyMapNodeId === node.id);
+  const showFbxDebug = useRigStore((s) => s.fbxDebugVisible[node.id] ?? false);
 
   useEffect(() => {
     if (!outerRef.current) return;
@@ -2162,7 +2161,7 @@ function AvatarNode({
     setVrmExpressionsForNode,
     setVrmMorphTargetsForNode,
     setVrmMaterialsForNode,
-  } = useEditorStore();
+  } = useRigStore();
 
   // name → all meshes+indices that have that morph target
   type MorphEntry = { mesh: THREE.SkinnedMesh; index: number };
@@ -2380,7 +2379,7 @@ function AvatarNode({
           (vrmHelper.material as THREE.LineBasicMaterial).depthTest = false;
           vrmHelperRef.current.add(vrmHelper);
           vrmHelperRef.current.visible =
-            useEditorStore.getState().bodyMapNodeId === node.id;
+            useRigStore.getState().bodyMapNodeId === node.id;
         }
         // The skeleton for bone attachments and the bone picker: the VRM's
         // humanoid map, or for a plain glTF avatar a guess from bone names.
@@ -2698,7 +2697,7 @@ function AvatarNode({
             fbxGroupRef.current.add(fbx);
             // addBoneAxes(fbx, 5)
             fbxGroupRef.current.visible =
-              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+              useRigStore.getState().fbxDebugVisible[node.id] ?? false;
           }
           if (fbxHelperRef.current) {
             fbxHelperRef.current.clear();
@@ -2707,7 +2706,7 @@ function AvatarNode({
             (helper.material as THREE.LineBasicMaterial).depthTest = false;
             fbxHelperRef.current.add(helper);
             fbxHelperRef.current.visible =
-              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+              useRigStore.getState().fbxDebugVisible[node.id] ?? false;
           }
 
           // Collect FBX bone world Qs via getWorldQuaternion — same as what SkeletonHelper reads.
@@ -4368,8 +4367,8 @@ function Live2DNode({
 
   const runtimeRef = useRef<Live2DRuntime | null>(null);
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
-  const setLive2dParams = useEditorStore((s) => s.setLive2dParamsForNode);
-  const clearLive2dParams = useEditorStore((s) => s.clearLive2dParamsForNode);
+  const setLive2dParams = useRigStore((s) => s.setLive2dParamsForNode);
+  const clearLive2dParams = useRigStore((s) => s.clearLive2dParamsForNode);
 
   // Load (or reload) the model when the source changes. The runtime fetches the
   // proprietary Core lazily and only with consent; any failure leaves the
@@ -5702,7 +5701,7 @@ function ModelNode({
   // The skeleton shows while this model's bone picker is open, like an
   // avatar's (see AvatarNode).
   const helperRef = useRef<THREE.Group>(null);
-  const showBoneHelper = useEditorStore((s) => s.bodyMapNodeId === node.id);
+  const showBoneHelper = useRigStore((s) => s.bodyMapNodeId === node.id);
   useEffect(() => {
     if (helperRef.current) helperRef.current.visible = showBoneHelper;
   }, [showBoneHelper]);
@@ -5732,7 +5731,7 @@ function ModelNode({
           mat.depthTest = false;
           helperRef.current.add(helper);
           helperRef.current.visible =
-            useEditorStore.getState().bodyMapNodeId === node.id;
+            useRigStore.getState().bodyMapNodeId === node.id;
         }
       },
       undefined,

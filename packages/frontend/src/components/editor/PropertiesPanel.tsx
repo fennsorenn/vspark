@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useRigStore } from '../../store/rigStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { api, fireSignalEvent, updateScene } from '../../api/client';
 import type { StageObject, Behavior } from '../../store/editorTypes';
@@ -1086,7 +1087,7 @@ const VRM_EXPR_PRESETS = [
 
 function VmcReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -1946,7 +1947,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
  */
 function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -3559,7 +3560,7 @@ function NameListEditor({
 
 /** Emotion Detection settings, given the avatar's expression and morph names. */
 function EmotionDetectionHost({ comp }: { comp: Behavior }) {
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
@@ -3581,7 +3582,7 @@ function EmotionDetectionHost({ comp }: { comp: Behavior }) {
 
 function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useRigStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
 
@@ -5875,7 +5876,7 @@ const LIVE2D_SOURCE_SUGGESTIONS = [
  *  other node kinds via inline IIFEs that cannot host hooks. */
 function Live2DProperties({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const { live2dParamsByNode } = useEditorStore();
+  const { live2dParamsByNode } = useRigStore();
   const assets = useAssets();
   const [licenseAccepted, setLicenseAccepted] = useState<boolean | null>(null);
   const [licenseBusy, setLicenseBusy] = useState(false);
