@@ -25,6 +25,7 @@ import {
   useRenaming,
 } from '../../../store/renameStore';
 import { useEditorStore } from '../../../store/editorStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { type Behavior } from '../../../store/editorTypes';
 import { commitLogicPatch } from '../../../mesh/logicWrites';
 import { commitActionPatch, type ActionRecord } from '../../../mesh/actions';
@@ -382,7 +383,7 @@ function BehaviorControls({
   extra: React.ReactNode;
 }) {
   const { t } = useTranslation('properties');
-  const kinds = useEditorStore((s) => s.behaviorKinds);
+  const kinds = useCatalogStore((s) => s.behaviorKinds);
   const meta = kinds.find((k) => k.kind === behavior.kind);
   const label = t(`kinds:behavior.${behavior.kind}.label`, {
     defaultValue: meta?.label ?? behavior.kind,

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { BehaviorKindMeta, ComposeLayerRecord } from '../api/client';
+import type { ComposeLayerRecord } from '../api/client';
 import type { NodeKindMeta } from '@vspark/shared/signal';
 import type { SkeletonBone } from '../rig/rigSkeleton';
 import type { StageObject } from './editorTypes';
@@ -184,17 +184,6 @@ function initialWorkLight(): boolean {
   return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
 }
 
-export interface PresetSummary {
-  id: string;
-  projectId: string;
-  name: string;
-  description: string;
-  rootKind: 'scene_node' | 'compose_layer';
-  thumbnailPath: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 /** What the action drawer lists: ready-made actions, triggers or steps. */
 export type ActionDrawerMode = 'actions' | 'triggers' | 'steps';
 /** How the Actions list groups its rows. */
@@ -255,13 +244,6 @@ export interface EditorState {
   /** The avatar whose bone `hoveredBoneName` is; null highlights that bone
    *  on every avatar. */
   hoveredBoneNodeId: string | null;
-  behaviorKinds: BehaviorKindMeta[];
-  /** Overlive login accounts for the current project. Populated lazily by Editor.tsx;
-   *  consumed by signal-graph Account port dropdowns. */
-  overliveAccounts: import('../api/client').OverliveAccountRecord[];
-  /** OBS (obs-websocket) connections for the current project. Populated lazily
-   *  by the OBS Connections modal; status kept live by `server_status` docs. */
-  obsConnections: import('../api/client').ObsConnectionRecord[];
   activeLogicId: string | null;
   /** The action whose settings the Actions tab shows in the main view. */
   activeActionId: string | null;
@@ -279,9 +261,6 @@ export interface EditorState {
    *  port and setting. A view preference kept in this browser (decision 4 of
    *  plan ux-layout-b-bundles: not a document field, not undoable). */
   logicCompact: boolean;
-  /** The served signal node catalog (loaded once by Editor.tsx): the canvas,
-   *  the palette and the node inspector in Properties read it. */
-  signalKindMeta: import('@vspark/shared/signal').NodeKindMeta[];
   /** A palette card was clicked (or Enter pressed on it): the open canvas
    *  places that node in its middle and clears the request. */
   placeSignalNodeRequest: { kind: string; nonce: number } | null;
@@ -411,13 +390,6 @@ export interface EditorState {
   setVrmMaterialsForNode: (nodeId: string, names: string[]) => void;
   clearVrmMaterialsForNode: (nodeId: string) => void;
   setHoveredBone: (name: string | null, nodeId?: string | null) => void;
-  setBehaviorKinds: (kinds: BehaviorKindMeta[]) => void;
-  setOverliveAccounts: (
-    accounts: import('../api/client').OverliveAccountRecord[]
-  ) => void;
-  setObsConnections: (
-    connections: import('../api/client').ObsConnectionRecord[]
-  ) => void;
   setActiveLogic: (id: string | null) => void;
   setActiveAction: (id: string | null) => void;
   setActionDrawerMode: (mode: ActionDrawerMode) => void;
@@ -425,9 +397,6 @@ export interface EditorState {
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
   setLogicCompact: (compact: boolean) => void;
-  setSignalKindMeta: (
-    kinds: import('@vspark/shared/signal').NodeKindMeta[]
-  ) => void;
   requestPlaceSignalNode: (kind: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBodyMapNode: (nodeId: string | null) => void;
@@ -515,12 +484,6 @@ export interface EditorState {
   ) => void;
   /** Drop all suppressions — called when a clip is triggered / paused / scrubbed. */
   clearOverrideSuppressions: () => void;
-
-  // Presets
-  presets: PresetSummary[];
-  setPresets: (presets: PresetSummary[]) => void;
-  addPreset: (preset: PresetSummary) => void;
-  removePreset: (id: string) => void;
 }
 
 /** A primary setter's effect on the sets: the kind's set becomes just `id`
@@ -601,9 +564,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   vrmMaterialsByNode: {},
   hoveredBoneName: null,
   hoveredBoneNodeId: null,
-  behaviorKinds: [],
-  overliveAccounts: [],
-  obsConnections: [],
   activeLogicWritable: false,
   activeLogicId: null,
   activeActionId: null,
@@ -611,7 +571,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
   logicCompact: initialLogicCompact(),
-  signalKindMeta: [],
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
@@ -768,9 +727,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   setHoveredBone: (name, nodeId = null) =>
     set({ hoveredBoneName: name, hoveredBoneNodeId: name ? nodeId : null }),
-  setBehaviorKinds: (kinds) => set({ behaviorKinds: kinds }),
-  setOverliveAccounts: (accounts) => set({ overliveAccounts: accounts }),
-  setObsConnections: (connections) => set({ obsConnections: connections }),
   setActiveLogicWritable: (writable) => set({ activeLogicWritable: writable }),
   setActiveLogic: (id) => {
     // Opening a graph (from any list — including scoped graphs in the scene /
@@ -794,7 +750,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     lsSet(LS.logicView, compact ? 'compact' : 'detailed');
     set({ logicCompact: compact });
   },
-  setSignalKindMeta: (kinds) => set({ signalKindMeta: kinds }),
   requestPlaceSignalNode: (kind) =>
     set((s) => ({
       placeSignalNodeRequest: kind
@@ -1073,11 +1028,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       else next[layerId] = override;
       return { composeLayerOverrides: next };
     }),
-  presets: [],
-  setPresets: (presets) => set({ presets }),
-  addPreset: (preset) => set((s) => ({ presets: [preset, ...s.presets] })),
-  removePreset: (id) =>
-    set((s) => ({ presets: s.presets.filter((p) => p.id !== id) })),
 }));
 
 // Dev-only handle for debugging / e2e harnesses (inspect or poke store state

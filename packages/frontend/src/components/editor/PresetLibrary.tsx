@@ -5,11 +5,8 @@ import { pushToast } from '../../store/toastStore';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import {
-  currentLookEntry,
-  useEditorStore,
-  type PresetSummary,
-} from '../../store/editorStore';
+import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useCatalogStore, type PresetSummary } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { HelpButton } from '../../help/HelpButton';
 import {
@@ -102,10 +99,10 @@ export function PresetLibrary() {
   const selectedComposeLayerId = useEditorStore(
     (s) => s.selectedComposeLayerId
   );
-  const presets = useEditorStore((s) => s.presets);
-  const setPresets = useEditorStore((s) => s.setPresets);
-  const addPreset = useEditorStore((s) => s.addPreset);
-  const removePreset = useEditorStore((s) => s.removePreset);
+  const presets = useCatalogStore((s) => s.presets);
+  const setPresets = useCatalogStore((s) => s.setPresets);
+  const addPreset = useCatalogStore((s) => s.addPreset);
+  const removePreset = useCatalogStore((s) => s.removePreset);
   const [saving, setSaving] = useState(false);
   const [instantiating, setInstantiating] = useState<string | null>(null);
   const [name, setName] = useState('');

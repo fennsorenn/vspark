@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { api, fireSignalEvent, updateScene } from '../../api/client';
 import type { StageObject, Behavior } from '../../store/editorTypes';
 import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
@@ -4895,7 +4896,7 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
  *  be a different one. */
 function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const { t } = useTranslation('properties');
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const nodes = useSceneNodes();
   const scenes = useScenes();
   const ct = behaviorKinds.find((k) => k.kind === behavior.kind);

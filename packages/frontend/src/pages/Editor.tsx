@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useCatalogStore } from '../store/catalogStore';
 import { useClipboardStore } from '../store/clipboardStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
@@ -100,21 +101,20 @@ export function Editor() {
   const {
     setProject,
     setActiveScene,
-    setBehaviorKinds,
     selectComposeScene,
-    setOverliveAccounts,
-    setPresets,
     activeLogicId,
     leftTab,
     activeLogicWritable,
     lookEditing,
   } = useEditorStore();
+  const { setBehaviorKinds, setOverliveAccounts, setPresets } =
+    useCatalogStore();
   // The node catalog lives in the store: the node inspector in Properties
   // needs it too.
-  const kindMeta = useEditorStore((s) => s.signalKindMeta);
+  const kindMeta = useCatalogStore((s) => s.signalKindMeta);
   // The palette leaves out the nodes the open graph's owner can't hold.
   const activeLogicOwner = useLogicOwnerKind(activeLogicId);
-  const setKindMeta = useEditorStore((s) => s.setSignalKindMeta);
+  const setKindMeta = useCatalogStore((s) => s.setSignalKindMeta);
 
   // Scenes and compose scenes come from the replica: once there are some,
   // keep one of each open. An open one that disappears (deleted) gives way to

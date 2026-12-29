@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore } from '../../../store/editorStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
@@ -370,7 +371,7 @@ function AccountSelect({
   wide: boolean;
 }) {
   const { t } = useTranslation('signalGraph');
-  const accounts = useEditorStore((s) => s.overliveAccounts);
+  const accounts = useCatalogStore((s) => s.overliveAccounts);
   const current = typeof configValue === 'string' ? configValue : '';
   return (
     <select

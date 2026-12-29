@@ -5,6 +5,7 @@ import {
   useTrackingStatuses,
 } from '../../../../mesh/behaviorReads';
 import { useEditorStore } from '../../../../store/editorStore';
+import { useCatalogStore } from '../../../../store/catalogStore';
 import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
 import type { StageObject } from '../../../../store/editorTypes';
 import { BEHAVIOR_FALLBACK, BEHAVIOR_ICON } from '../../../icons';
@@ -18,7 +19,7 @@ import { PropSection } from '../PropSection';
  *  none. */
 export function BehaviorsSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const selectBehavior = useEditorStore((s) => s.selectBehavior);
   const statuses = useTrackingStatuses();
   const behaviors = useNodeBehaviors(node.id).filter(

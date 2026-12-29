@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useCatalogStore } from '../src/store/catalogStore';
 import { seedEditor } from './helpers/mesh';
 
 const confirmMock = vi.hoisted(() => vi.fn());
@@ -40,7 +40,7 @@ describe('PresetLibrary card Delete (U134)', () => {
     confirmMock.mockReset();
     deletePresetMock.mockClear();
     seedEditor({ projectId: 'proj-1' });
-    useEditorStore.setState({ presets: [PRESET] });
+    useCatalogStore.setState({ presets: [PRESET] });
   });
 
   it('does not delete when the confirm is cancelled', async () => {

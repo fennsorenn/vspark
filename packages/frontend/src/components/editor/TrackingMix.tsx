@@ -48,6 +48,7 @@ import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { previewNodePath } from '../../mesh/writes';
 import { commitNodePath } from '../../mesh/multiEdit';
 import { useEditorStore } from '../../store/editorStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import type { Behavior, StageObject } from '../../store/editorTypes';
 import { SliderInput } from './numericInputs';
 import { useFoldMap } from '../../lib/folds';
@@ -164,7 +165,7 @@ function useBehaviorMixOutputs(): Record<string, MixOutputs> {
 function useTrackingMix(node: StageObject) {
   const { t } = useTranslation('properties');
   const behaviors = useNodeBehaviors(node.id);
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const outputs = useBehaviorMixOutputs();
   const expressions = useEditorStore((s) => s.vrmExpressionsByNode[node.id]);
   const morphs = useEditorStore((s) => s.vrmMorphTargetsByNode[node.id]);

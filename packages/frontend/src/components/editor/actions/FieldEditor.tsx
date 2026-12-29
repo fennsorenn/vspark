@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAllParamPaths } from '@vspark/shared/paramPaths';
 import { useEditorStore } from '../../../store/editorStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useAllBehaviors } from '../../../mesh/behaviorReads';
@@ -211,7 +212,7 @@ export function useBehaviorOptions(): { value: string; label: string }[] {
   const behaviors = useAllBehaviors();
   const nodes = useSceneNodes();
   const projectId = useEditorStore((s) => s.projectId);
-  const kinds = useEditorStore((s) => s.behaviorKinds);
+  const kinds = useCatalogStore((s) => s.behaviorKinds);
   const { t } = useTranslation('kinds');
   const out: { value: string; label: string }[] = [];
   for (const b of behaviors) {

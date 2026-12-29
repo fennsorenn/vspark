@@ -32,6 +32,7 @@ import {
   nodeHelpAnchor,
 } from '../src/components/editor/signal/nodeHelp';
 import { useEditorStore } from '../src/store/editorStore';
+import { useCatalogStore } from '../src/store/catalogStore';
 import { type Behavior } from '../src/store/editorTypes';
 import type { LogicRecord } from '../src/api/client';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
@@ -153,11 +154,8 @@ const defaultConfigOf = (logicId: string, nodeId: string) =>
 
 beforeEach(() => {
   seedEditor({ projectId: 'p1' });
-  useEditorStore.setState({
-    signalKindMeta: META,
-    activeLogicWritable: true,
-    logicCompact: false,
-  });
+  useEditorStore.setState({ activeLogicWritable: true, logicCompact: false });
+  useCatalogStore.setState({ signalKindMeta: META });
 });
 afterEach(() => {
   cleanup();

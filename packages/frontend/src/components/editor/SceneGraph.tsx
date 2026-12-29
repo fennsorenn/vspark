@@ -17,6 +17,7 @@ import {
   commitLogicPath,
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { api } from '../../api/client';
 import type { StageObject, Behavior } from '../../store/editorTypes';
@@ -151,7 +152,7 @@ function MergedSections({
   const nodeBehaviors = useNodeBehaviors(nodeId);
   const nodeEffects = useCameraEffects(nodeId);
   const trackClips = useTrackClips();
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
@@ -715,7 +716,7 @@ function BehaviorsSection({
   const selectedBehaviorId = useEditorStore((s) => s.selectedBehaviorId);
   const selectBehavior = useEditorStore((s) => s.selectBehavior);
   const receiverStatus = useTrackingStatuses();
-  const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
+  const behaviorKinds = useCatalogStore((s) => s.behaviorKinds);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const canPasteBehavior =
     clipboardItems(clipboardPayload, 'node-component').length > 0;

@@ -8,7 +8,7 @@ import { COOLDOWN_SCOPE, useVariableNames } from '../../../mesh/names';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CHAT_RANKS } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { HelpButton } from '../../../help/HelpButton';
 import { inputStyle, labelStyle } from './styles';
 import { SettingCheck, DraftNumber, DraftText } from './draftInputs';
@@ -72,7 +72,7 @@ export function AccountField({
   onSetting: OnSetting;
 }) {
   const { t } = useTranslation('actions');
-  const accounts = useEditorStore((s) => s.overliveAccounts);
+  const accounts = useCatalogStore((s) => s.overliveAccounts);
   const current = typeof value === 'string' ? value : '';
   const known = !current || accounts.some((a) => a.id === current);
   return (

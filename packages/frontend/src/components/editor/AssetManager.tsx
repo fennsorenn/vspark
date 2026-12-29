@@ -6,6 +6,7 @@ import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
 import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { api } from '../../api/client';
 import {
   commitNodeCreate,
@@ -110,8 +111,8 @@ const tabHelp: Partial<
 export function AssetManager() {
   const { t } = useTranslation('assets');
   const openHelp = useHelpStore((s) => s.openHelp);
-  const { activeSceneId, projectId, selectedNodeId, behaviorKinds } =
-    useEditorStore();
+  const { activeSceneId, projectId, selectedNodeId } = useEditorStore();
+  const { behaviorKinds } = useCatalogStore();
   const assets = useAssets();
   // Theme assets: which theme owns which file, and the theme open in the
   // look editor (its section shows even when empty, as a drop target).

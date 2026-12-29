@@ -29,6 +29,7 @@ import {
   type TemplateValue,
 } from '@vspark/shared/composites';
 import { useEditorStore } from '../../../store/editorStore';
+import { useCatalogStore } from '../../../store/catalogStore';
 import { HelpButton } from '../../../help/HelpButton';
 import { ColorPicker } from '../../ColorPicker';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
@@ -450,7 +451,7 @@ function SettingControl({
       : s.suggest === 'triggerBase' && names
         ? triggerBases(names as string[])
         : names;
-  const accounts = useEditorStore((st) => st.overliveAccounts);
+  const accounts = useCatalogStore((st) => st.overliveAccounts);
   const projectId = useEditorStore((st) => st.projectId);
   const str = typeof value === 'string' ? value : '';
 

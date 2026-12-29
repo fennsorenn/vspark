@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useCatalogStore } from '../src/store/catalogStore';
 import { setEditorState } from './helpers/stores';
 import { useUpdateStore } from '../src/store/updateStore';
 import type { StageObject, SceneItem } from '../src/store/editorTypes';
@@ -385,20 +386,20 @@ describe('presets', () => {
   };
 
   test('setPresets replaces the list', () => {
-    useEditorStore.getState().setPresets([preset]);
-    expect(useEditorStore.getState().presets).toHaveLength(1);
+    useCatalogStore.getState().setPresets([preset]);
+    expect(useCatalogStore.getState().presets).toHaveLength(1);
   });
 
   test('addPreset prepends to the list', () => {
-    useEditorStore.getState().setPresets([{ ...preset, id: 'p-2' }]);
-    useEditorStore.getState().addPreset({ ...preset, id: 'p-1' });
-    expect(useEditorStore.getState().presets[0].id).toBe('p-1');
+    useCatalogStore.getState().setPresets([{ ...preset, id: 'p-2' }]);
+    useCatalogStore.getState().addPreset({ ...preset, id: 'p-1' });
+    expect(useCatalogStore.getState().presets[0].id).toBe('p-1');
   });
 
   test('removePreset removes by id', () => {
-    useEditorStore.getState().setPresets([preset]);
-    useEditorStore.getState().removePreset('preset-1');
-    expect(useEditorStore.getState().presets).toHaveLength(0);
+    useCatalogStore.getState().setPresets([preset]);
+    useCatalogStore.getState().removePreset('preset-1');
+    expect(useCatalogStore.getState().presets).toHaveLength(0);
   });
 });
 
