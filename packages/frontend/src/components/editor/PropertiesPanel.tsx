@@ -135,6 +135,7 @@ import { AnimationSection } from './properties/avatar/AnimationSection';
 import { TrackingSection } from './properties/avatar/TrackingSection';
 import { AdvancedSection } from './properties/avatar/AdvancedSection';
 import { NameRow } from './properties/NameRow';
+import { isNodeLocked, setNodesLocked } from './nodeLock';
 import { LabelRow, UnderControl } from './properties/LabelRow';
 import { FaceSection } from './properties/avatar/FaceSection';
 import { BehaviorsSection } from './properties/avatar/BehaviorsSection';
@@ -6226,6 +6227,39 @@ function Live2DProperties({ node }: { node: StageObject }) {
   );
 }
 
+/** The node's lock (nodeLock.ts), under its name: like a compose layer's
+ *  "Lock layer (2D)". */
+function NodeLockRow({ node }: { node: StageObject }) {
+  const { t } = useTranslation('properties');
+  const locked = isNodeLocked(node);
+  return (
+    <div
+      style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}
+    >
+      <label
+        title={t('lock.hint')}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: 12,
+          color: '#bbb',
+          cursor: 'pointer',
+        }}
+      >
+        <input
+          type="checkbox"
+          className="vs-node-lock-checkbox"
+          checked={locked}
+          onChange={() => setNodesLocked([node.id], !locked)}
+        />
+        {t('lock.node')}
+      </label>
+      <HelpButton topic="scene" anchor="lock" tip={t('help.lock')} />
+    </div>
+  );
+}
+
 /** `embeddedNodeId`: render only that node's own fields, without the shell,
  *  name and transform — the per-kind part of the multi-selection panel
  *  (MultiSelectionProperties). */
@@ -6356,13 +6390,17 @@ export function PropertiesPanel({
   );
 
   if (!embedded) {
-    // Compose tab: the inspector targets compose layers only.
-    if (leftTab === 'compose') {
+    // Compose tab: the inspector targets compose layers — or, with no layer
+    // selected, a 3D model picked in a camera view (composePickCycle selects
+    // the scene node), whose node panel then shows as on the Stage tab.
+    const selectedComposeLayer = selectedComposeLayerId
+      ? composeLayers.find((l) => l.id === selectedComposeLayerId)
+      : null;
+    const composeShowsNode =
+      leftTab === 'compose' && !multiLayers && !selectedComposeLayer && !!node;
+    if (leftTab === 'compose' && !composeShowsNode) {
       if (multiLayers)
         return panelShell(<MultiSelectionProperties rtype="compose_layer" />);
-      const selectedComposeLayer = selectedComposeLayerId
-        ? composeLayers.find((l) => l.id === selectedComposeLayerId)
-        : null;
       if (selectedComposeLayer) {
         return panelShell(
           // Keyed per layer: another layer gets fresh fields, so an open
@@ -6407,7 +6445,8 @@ export function PropertiesPanel({
       );
     }
 
-    // Scene tab (everything below): the inspector targets 3D scene nodes only.
+    // Scene tab (everything below), or a 3D node picked on the Compose tab:
+    // the inspector targets 3D scene nodes only.
 
     // Effect selected — show focused effect panel.
     if (
@@ -6553,6 +6592,7 @@ export function PropertiesPanel({
       <div style={{ padding: embedded ? 0 : '12px 14px' }}>
         {/* Name — one item's own; not shown when several are edited. */}
         {!embedded && <NameRow node={node} inputRef={nameInputRef} />}
+        {!embedded && <NodeLockRow node={node} />}
 
         <div style={{ marginTop: 10 }}>
           <CompositePartNote rtype="scene_node" id={node.id} />

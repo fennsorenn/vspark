@@ -21,18 +21,45 @@ Every item in a scene is a **node**. Common kinds include:
 
 Select a node to edit it in the **Properties** panel on the right.
 
+To rename a node, click its name in the tree once it is selected, press
+**F2**, or right-click it and choose **Rename…**: the name becomes a field in
+its row. **Enter** keeps the new name, **Esc** the old one. **Name** at the top
+of its Properties does the same.
+
 Each node is one line in the tree. Its buttons show when you point at the
 row, move to it with **Tab**, or select it (also when several are selected):
-the **eye** hides or shows the node, and the **trash** icon deletes it. A
+the **lock** [locks](#lock) the node, the **eye** hides or shows it, and the
+**trash** icon deletes it. A
 hidden node keeps its crossed eye and a dimmed name. The **⚙** pill with a
 number opens the section under the node: its behaviors, camera effects, clips
 and logic graphs, and **+ Add…**. The number counts behaviors and effects; a
 node with none shows the pill only when you point at it or select it. On a
 camera, **✦** stays lit while effect preview is on, and **↗** opens its viewer.
+A node (or scene) with clips or logic graphs shows a small clapperboard
+(clips) or flow-chart icon (logic) after its name: point at it for how many,
+click it to select the node and open the section under it.
 
 On a scene row, **+** adds a node (it opens the Create palette), and **⋯**
 holds **Delete scene** (**Remove** for a scene shared with you by someone
 else). Right-click a row for everything else.
+
+## Locking nodes {#lock}
+
+Lock a node so you can't move it by accident: point at its row and click the
+**lock**, tick **Lock node** under its name in Properties, or right-click it
+and choose **Lock**. A locked node keeps a grey lock on its row.
+
+- In a compose **camera view** a locked node can't be clicked or dragged: a
+  click goes to whatever is behind it.
+- In the Stage view it gets no move handles. With several nodes selected, the
+  handles move only the unlocked ones.
+- You can still select it in the tree, drag it in the tree, and change
+  anything in its Properties.
+
+A lock belongs to the node alone: its children are not locked with it.
+Right-click a node with children for **Lock with children** and **Unlock with
+children**, and a scene row for **Lock all nodes** and **Unlock all nodes**.
+Each of these is undone in one step.
 
 ## Hierarchy {#hierarchy}
 

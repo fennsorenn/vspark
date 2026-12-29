@@ -17,6 +17,7 @@ import {
 import { pivotForGroup, rotateAroundWorldAxis } from './composeRotate';
 import { sceneNodeNow, sceneNodesNow } from '../../mesh/nodes';
 import { isSpawnId } from '@vspark/shared/spawn';
+import { nodeLockedNow } from './nodeLock';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing transform previews
 
@@ -129,6 +130,8 @@ export function composeSceneStartDrag(
   pointerId: number,
   composeLayerId?: string
 ): boolean {
+  // A locked node can't be dragged (nodeLock.ts).
+  if (nodeLockedNow(nodeId)) return false;
   if (composeLayerId != null) {
     return (
       sceneDragStarters.get(composeLayerId)?.(
@@ -508,7 +511,8 @@ export function ComposeSceneInteractions({
       ) => {
         const store = useEditorStore.getState();
         const nodeId = store.selectedNodeId;
-        if (!nodeId) return;
+        // A locked node stays where it is (nodeLock.ts).
+        if (!nodeId || nodeLockedNow(nodeId)) return;
         const group = getNodeGroupForScene(nodeId, scene);
         if (!group) return;
 
@@ -929,6 +933,8 @@ export function ComposeSceneInteractions({
     for (const [nodeId, group] of listRegisteredNodeGroups()) {
       // A spawned copy is no document: it can't be selected or edited.
       if (isSpawnId(nodeId)) continue;
+      // A locked node can't be picked: the click goes to what is behind it.
+      if (nodeLockedNow(nodeId)) continue;
       // Only consider groups inside our wrapper subtree (skip the Scene-tab's
       // copy of the registered groups, which lives in another Canvas).
       let inside = false;

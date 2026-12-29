@@ -70,7 +70,9 @@
       "ctxCopy": "{{count}} Knoten kopieren",
       "ctxDuplicate": "{{count}} Knoten duplizieren",
       "failDelete": "Die Knoten konnten nicht gelöscht werden"
-    }
+    },
+    "nameLabel": "Knotenname",
+    "renameHint": "Zum Umbenennen klicken (oder F2)"
   },
   "bones": {
     "help": "So befestigst du ein Objekt an einem Knochen",
@@ -153,7 +155,14 @@
     "delete": "Löschen",
     "duplicateNode": "Knoten duplizieren",
     "renameScene": "Umbenennen…",
-    "pasteOntoBone": "An Knochen einfügen…"
+    "pasteOntoBone": "An Knochen einfügen…",
+    "renameNode": "Umbenennen…",
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "lockWithChildren": "Mit Kindern sperren",
+    "unlockWithChildren": "Mit Kindern entsperren",
+    "lockAll": "Alle Knoten sperren",
+    "unlockAll": "Alle Knoten entsperren"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",
@@ -280,5 +289,15 @@
     "rightLittleProximal": "Rechter kleiner Finger (Grundglied)",
     "rightLittleIntermediate": "Rechter kleiner Finger (Mittelglied)",
     "rightLittleDistal": "Rechter kleiner Finger (Endglied)"
+  },
+  "owned": {
+    "clips_one": "{{count}} Clip",
+    "clips_other": "{{count}} Clips",
+    "logic_one": "{{count}} Logikgraph",
+    "logic_other": "{{count}} Logikgraphen"
+  },
+  "lock": {
+    "lockTitle": "Knoten sperren (er lässt sich in den Ansichten nicht anklicken oder verschieben)",
+    "unlockTitle": "Knoten entsperren"
   }
 }

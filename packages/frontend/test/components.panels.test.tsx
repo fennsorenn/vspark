@@ -376,6 +376,117 @@ describe('SceneGraph', () => {
     expect(screen.getByLabelText('Scene name')).toBeTruthy();
   });
 
+  it('renames a node in its row: menu entry, and a click on the selected name', async () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    renderWithProviders(<SceneGraph />);
+    const nameOf = () =>
+      docsOf<{ id: string; name: string }>('scene_node').find(
+        (d) => d.id === 'node-1'
+      )?.name;
+    // Menu entry.
+    fireEvent.contextMenu(screen.getByText('My Avatar'));
+    fireEvent.click(document.querySelector('.vs-node-ctx-rename')!);
+    let field = screen.getByLabelText('Node name') as HTMLInputElement;
+    expect(field.value).toBe('My Avatar');
+    fireEvent.change(field, { target: { value: 'Hero' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(nameOf()).toBe('Hero'));
+    // A click on the name of the selected row (the menu selected it).
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    fireEvent.click(screen.getByText('Hero'), { detail: 1 });
+    field = screen.getByLabelText('Node name') as HTMLInputElement;
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByLabelText('Node name')).toBeNull();
+    expect(nameOf()).toBe('Hero');
+  });
+
+  it('a click on the name of an unselected node only selects it', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    renderWithProviders(<SceneGraph />);
+    fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
+    expect(screen.queryByLabelText('Node name')).toBeNull();
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+  });
+
+  it('marks a node with clips or logic by an icon that opens its section', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [
+        makeNode({ id: 'node-1', name: 'My Avatar' }),
+        makeNode({ id: 'node-2', name: 'Plain' }),
+      ],
+    });
+    testPeer()
+      .collection<{ id: string }>('logic')
+      .put(
+        {
+          id: 'g1',
+          ownerKind: 'scene_node',
+          ownerId: 'node-1',
+          name: 'g1',
+          enabled: true,
+          descriptor: {
+            id: 'g1',
+            label: 'g1',
+            readonly: false,
+            nodes: {},
+            edges: {},
+          },
+        } as { id: string },
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
+    const { container } = renderWithProviders(<SceneGraph />);
+    const row = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `.vs-node-row[data-attach-id="${id}"]`
+      )!;
+    const badge = row('node-1').querySelector<HTMLElement>(
+      '.vs-row-logic-badge'
+    )!;
+    expect(badge.title).toBe('1 logic graph');
+    expect(row('node-1').querySelector('.vs-row-clips-badge')).toBeNull();
+    expect(row('node-2').querySelector('.sg-badges')).toBeNull();
+    fireEvent.click(badge);
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    expect(
+      row('node-1')
+        .querySelector('.vs-node-components-toggle')!
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
+  it('locks a node from its row and keeps the lock in view', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    const { container } = renderWithProviders(<SceneGraph />);
+    const btn = () =>
+      container.querySelector<HTMLButtonElement>('.vs-node-lock')!;
+    expect(btn().getAttribute('aria-pressed')).toBe('false');
+    expect(btn().className).not.toContain('sg-on');
+    fireEvent.click(btn());
+    const doc = docsOf<{ id: string; properties?: { locked?: boolean } }>(
+      'scene_node'
+    ).find((d) => d.id === 'node-1');
+    expect(doc?.properties?.locked).toBe(true);
+    expect(btn().getAttribute('aria-pressed')).toBe('true');
+    expect(btn().className).toContain('sg-on');
+    // Selecting it in the tree still works.
+    fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+  });
+
   it('renders multiple seeded scenes', () => {
     seedEditor({
       scenes: [

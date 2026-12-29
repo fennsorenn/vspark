@@ -188,6 +188,33 @@ describe('PropertiesPanel — selection branches', () => {
   });
 });
 
+describe('PropertiesPanel — compose tab with a 3D node picked', () => {
+  it('shows the node panel when a model is picked and no layer is selected', () => {
+    const node = makeNode({ name: 'Picked Model' });
+    seed({ leftTab: 'compose', nodes: [node], selectedNodeId: node.id });
+    renderWithProviders(<PropertiesPanel />);
+    expect(screen.getByDisplayValue('Picked Model')).toBeTruthy();
+    expect(screen.getByText(tp('transform.position'))).toBeTruthy();
+  });
+
+  it('a selected compose layer wins over the picked node', () => {
+    const node = makeNode({ name: 'Picked Model' });
+    seed({
+      leftTab: 'compose',
+      nodes: [node],
+      selectedNodeId: node.id,
+      selectedComposeLayerId: 'layer-9',
+      projectId: 'proj-1',
+      composeLayers: [
+        { id: 'layer-9', projectId: 'proj-1', name: 'L', kind: 'image' },
+      ],
+    });
+    renderWithProviders(<PropertiesPanel />);
+    expect(screen.getByTestId('compose-layer-props')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Picked Model')).toBeNull();
+  });
+});
+
 describe('PropertiesPanel — node inspector', () => {
   it('renders the selected node name + transform controls', () => {
     const node = makeNode({ name: 'Hero Rig' });

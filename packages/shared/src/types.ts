@@ -177,6 +177,11 @@ export interface SceneNodeProperties {
    *  `poseSource` ("partial tracking", migration 044). See
    *  `@vspark/shared/trackingMix`. Applies to VRM avatar nodes. */
   trackingMix?: TrackingMix;
+  /** Locked (any node kind): it can't be picked or dragged in a compose
+   *  camera view and gets no transform gizmo in the Stage viewport; it can
+   *  still be selected in the tree and edited in Properties. Mirrors the
+   *  compose layer lock (`config.locked`). Default false. */
+  locked?: boolean;
 }
 
 /** One source's weights in a Tracking Mix. Key = VRM bone / blendshape name,

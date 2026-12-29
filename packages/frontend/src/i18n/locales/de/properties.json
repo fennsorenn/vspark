@@ -1005,7 +1005,8 @@
     "blendTransition": "Wie schnell der Avatar zwischen Animation und Tracking überblendet",
     "behaviorKind": "Hilfe zu diesem Verhalten ({{kind}})",
     "behaviorsList": "Was Verhalten sind und wie du die Einstellungen eines Verhaltens öffnest",
-    "materialsWindow": "Das Materialien-Fenster: alle Materialien dieses Avatars mit allen Einstellungen"
+    "materialsWindow": "Das Materialien-Fenster: alle Materialien dieses Avatars mit allen Einstellungen",
+    "lock": "Mehr über das Sperren von Knoten"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -1074,5 +1075,10 @@
     "header": "Verhalten",
     "open": "Einstellungen ›",
     "openTip": "Einstellungen von {{name}} öffnen"
+  },
+  "lock": {
+    "section": "Sperre",
+    "node": "Knoten sperren",
+    "hint": "Ein gesperrter Knoten lässt sich in einer Kameraansicht nicht anklicken oder ziehen und hat in der Bühnenansicht keine Verschiebe-Griffe. Im Baum kannst du ihn weiter auswählen und hier bearbeiten."
   }
 }

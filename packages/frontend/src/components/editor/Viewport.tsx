@@ -111,6 +111,7 @@ import {
   transformOf,
   type MultiDrag,
 } from './multiTransform';
+import { useLockedNodeIds } from './nodeLock';
 import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { parentIn } from '../../mesh/elementBatch';
@@ -5931,11 +5932,20 @@ export function TransformGizmo(props: {
       ? ids
       : null;
   });
-  return multi ? (
-    <MultiTransformGizmo ids={multi} {...props} />
-  ) : (
-    <SingleTransformGizmo {...props} />
+  // Locked nodes get no gizmo; a shared gizmo leaves them out (nodeLock.ts).
+  const locked = useLockedNodeIds();
+  const movable = useMemo(
+    () => multi?.filter((id) => !locked.has(id)) ?? null,
+    [multi, locked]
   );
+  if (movable) {
+    if (movable.length > 1)
+      return <MultiTransformGizmo ids={movable} {...props} />;
+    return movable.length === 1 ? (
+      <SingleTransformGizmo {...props} nodeId={movable[0]} />
+    ) : null;
+  }
+  return <SingleTransformGizmo {...props} locked={locked} />;
 }
 
 /** The gizmo for several selected nodes: it sits on a pivot at the centre of
@@ -6027,11 +6037,20 @@ function MultiTransformGizmo({
 function SingleTransformGizmo({
   mode,
   orbitRef,
+  nodeId,
+  locked,
 }: {
   mode: GizmoMode;
   orbitRef: React.RefObject<any>;
+  /** The node it moves: the selected one unless given (the one unlocked
+   *  node of a multi-selection). */
+  nodeId?: string;
+  /** Locked nodes: the selected node gets no gizmo when it is one. */
+  locked?: ReadonlySet<string>;
 }) {
-  const { selectedNodeId } = useEditorStore();
+  const { selectedNodeId: selected } = useEditorStore();
+  const selectedNodeId =
+    nodeId ?? (selected && !locked?.has(selected) ? selected : null);
   const scene = useThree((s) => s.scene);
   // The copy in this canvas, not whichever canvas registered first.
   const group = selectedNodeId

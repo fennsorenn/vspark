@@ -29,8 +29,17 @@ import {
   commitSceneDelete,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
-import { LogicRowName, SceneRowName } from './RowNames';
-import { renameKey, startRename } from '../../store/renameStore';
+import { LogicRowName, NodeRowName, SceneRowName } from './RowNames';
+import {
+  stageNodeFoldSet,
+  stageSceneFoldSet,
+  startNodeRename,
+} from './nodeRename';
+import {
+  renameKey,
+  startRename,
+  useRenameStore,
+} from '../../store/renameStore';
 import { moveIntoTargets } from './moveIntoTargets';
 import { ActionsPanel } from './actions/ActionsPanel';
 import { ClipsSection } from './ClipsSection';
@@ -425,6 +434,8 @@ function SceneContextMenu({
       label: t('context.pasteLogicHere'),
       onClick: onPasteLogic,
     });
+  const lockAll = sceneLockItems(t, sceneId);
+  if (lockAll.length) items.push({ kind: 'divider' }, ...lockAll);
   items.push({ kind: 'divider' });
   items.push(
     mpEnabled
@@ -499,6 +510,13 @@ function SceneNodeContextMenu({
   const id = menu.nodeId;
 
   const items: ContextMenuItem[] = [
+    {
+      kind: 'item',
+      className: 'vs-node-ctx-rename',
+      label: t('context.renameNode'),
+      shortcut: t('common:shortcuts.rename'),
+      onClick: () => startNodeRename(id),
+    },
     {
       kind: 'submenu',
       label: t('context.addChild'),
@@ -610,6 +628,7 @@ function SceneNodeContextMenu({
       label: t('context.pasteLogicHere'),
       onClick: () => onPasteLogic(id),
     });
+  items.push({ kind: 'divider' }, ...nodeLockItems(t, id));
   items.push(
     { kind: 'divider' },
     {
@@ -1274,9 +1293,19 @@ import {
   useCameraEffects,
   useLogicRecords,
   useNodeBehaviors,
+  useOwnedCounts,
   useTrackClips,
   useTrackingStatuses,
 } from '../../mesh/hooks';
+import { OwnedBadges } from './OwnedBadges';
+import { LockIcon } from './LockIcon';
+import {
+  isNodeLocked,
+  nodeLockItems,
+  sceneLockItems,
+  selectionLockItem,
+  toggleNodesLocked,
+} from './nodeLock';
 import {
   sceneContentRoot,
   sceneIdsForContentRoot,
@@ -1989,6 +2018,9 @@ export function SceneGraph() {
   // nodes, the rows' visual order (read from the tree as rendered, so
   // collapsed branches are left out), and the nodes a drag carries.
   const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
+  const renameTarget = useRenameStore((s) => s.target);
+  // Clip and logic counts per node, for the icons on the rows.
+  const ownedCounts = useOwnedCounts('scene_node');
   const treeRef = useRef<HTMLDivElement>(null);
   const rowOrder = () =>
     Array.from(
@@ -2012,10 +2044,10 @@ export function SceneGraph() {
   // Folds, remembered per project (lib/folds.ts): collapsed scene roots
   // (scene ids), collapsed nodes and the nodes whose components are shown.
   const [collapsedScenes, setCollapsedScenes] = useFoldSet(
-    `sceneGraph.scenes:${projectId ?? ''}`
+    stageSceneFoldSet(projectId)
   );
   const [collapsedNodes, setCollapsedNodes] = useFoldSet(
-    `sceneGraph.nodes:${projectId ?? ''}`
+    stageNodeFoldSet(projectId)
   );
   const [expandedBehaviors, setExpandedBehaviors] = useFoldSet(
     `sceneGraph.components:${projectId ?? ''}`
@@ -2518,7 +2550,12 @@ export function SceneGraph() {
   const renderNode = (node: StageObject, depth = 0) => {
     const isSelected =
       selectedNodeId === node.id || !!selectedNodeIds?.includes(node.id);
+    // A click on the name of the only selected row renames it.
+    const isOnlySelected =
+      selectedNodeId === node.id && (selectedNodeIds?.length ?? 0) <= 1;
+    const owned = ownedCounts.get(node.id);
     const isHidden = node.hidden ?? false;
+    const isLocked = isNodeLocked(node);
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
     // (Phase 6): a projected subtree the local user has *edit* rights on is shown
@@ -2562,7 +2599,8 @@ export function SceneGraph() {
           data-attach-kind="scene_node"
           data-attach-id={node.id}
           data-attach-name={node.name}
-          draggable
+          // Not while its name is a field: a drag there selects text.
+          draggable={renameTarget !== renameKey.node(node.id)}
           onDragStart={(e) => handleDragStart(e, node.id)}
           onDragEnd={() => {
             setDragNodeId(null);
@@ -2577,7 +2615,9 @@ export function SceneGraph() {
             e.dataTransfer.dropEffect =
               e.ctrlKey || e.metaKey ? 'copy' : 'move';
             setDragOverNodeId(node.id);
-            setDragOverZone(dropZoneFromEvent(e));
+            setDragOverZone(
+              dropZoneFromEvent(e, true, hasVisibleChildren && !isCollapsed)
+            );
             trackBodyMapDrag(node, !!bones);
           }}
           onDragLeave={() => {
@@ -2679,7 +2719,10 @@ export function SceneGraph() {
               overflow: 'hidden',
             }}
           >
-            <span
+            <NodeRowName
+              id={node.id}
+              name={node.name}
+              open={isOnlySelected}
               className="sg-name"
               style={{
                 overflow: 'hidden',
@@ -2687,9 +2730,7 @@ export function SceneGraph() {
                 whiteSpace: 'nowrap',
                 color: isHidden ? '#6a6a6a' : undefined,
               }}
-            >
-              {node.name}
-            </span>
+            />
             {/* Attached to a bone of the parent: "· on Head" (the kind
                 icon stays; the chain sits in the note). */}
             {node.boneAttachment && (
@@ -2756,6 +2797,22 @@ export function SceneGraph() {
               hovered, focused or selected; then the group floats over the
               row's end (sceneGraph.css), so the name keeps its width. */}
           <span className="sg-actions">
+            {/* Its clips and logic graphs, always in view and leftmost: idle
+                they sit at the row's end, on hover they float with the
+                buttons, so they stay clickable. A click opens the section
+                under the node, where they are listed. */}
+            <OwnedBadges
+              counts={owned}
+              onOpen={() => {
+                if (node.rootSceneNodeId !== activeRoot)
+                  setActiveScene(sceneIdOf(node.rootSceneNodeId));
+                useEditorStore
+                  .getState()
+                  .select('scene_node', node.id, 'replace');
+                setSceneSelected(false);
+                setExpandedBehaviors((s) => new Set(s).add(node.id));
+              }}
+            />
             {/* Camera-only controls: the effect preview stays in view while it
               is on; Open viewer only on hover, focus or selection. */}
             {node.kind === 'camera' && (
@@ -2813,6 +2870,25 @@ export function SceneGraph() {
             >
               <Settings2 size={11} aria-hidden />
               {sectionCount}
+            </button>
+
+            {/* Lock (like a compose layer's): a locked node keeps its grey
+                lock in view. */}
+            <button
+              className={`vs-node-lock sg-ib sg-reveal${
+                isLocked ? ' sg-on cl-locked' : ''
+              }`}
+              title={isLocked ? t('lock.unlockTitle') : t('lock.lockTitle')}
+              aria-label={
+                isLocked ? t('lock.unlockTitle') : t('lock.lockTitle')
+              }
+              aria-pressed={isLocked}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleNodesLocked([node.id]);
+              }}
+            >
+              <LockIcon locked={isLocked} size={13} />
             </button>
 
             {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
@@ -2990,6 +3066,16 @@ export function SceneGraph() {
               whiteSpace: 'nowrap',
               fontWeight: 600,
               marginLeft: 4,
+            }}
+          />
+          {/* The scene's own clips and logic graphs: a click selects the
+              scene, which shows them under its row. */}
+          <OwnedBadges
+            counts={ownedCounts.get(scene.id)}
+            onOpen={() => {
+              setActiveScene(scene.id);
+              setSceneSelected(true);
+              selectNode(null);
             }}
           />
           {/* Collab-scene chain badge: blue = I'm sharing it; a mount is green
@@ -3318,6 +3404,8 @@ export function SceneGraph() {
                   onClick: () =>
                     void duplicateElements('scene_node', selectedNodeIds!),
                 },
+                { kind: 'divider' },
+                selectionLockItem(t, selectedNodeIds!),
                 { kind: 'divider' },
                 {
                   kind: 'item',

@@ -231,6 +231,75 @@ describe('compose tree rows (B8)', () => {
     target.remove();
   });
 
+  it('marks every row with clips or logic by an icon that opens them', async () => {
+    seed([layer('t', null), layer('u', null), layer('plain', null)]);
+    testPeer()
+      .collection<{ id: string }>('track_clip')
+      .put(
+        {
+          id: 'c1',
+          name: 'Fly',
+          ownerLayerId: 't',
+          duration: 1,
+          mode: 'override',
+          lanes: {},
+        } as { id: string },
+        SEED
+      );
+    for (const id of ['g1', 'g2'])
+      testPeer()
+        .collection<{ id: string }>('logic')
+        .put(
+          {
+            id,
+            ownerKind: 'compose_layer',
+            ownerId: 'u',
+            name: id,
+            enabled: true,
+            descriptor: {
+              id,
+              label: id,
+              readonly: false,
+              nodes: {},
+              edges: {},
+            },
+          } as { id: string },
+          SEED
+        );
+    const { container } = renderWithProviders(<ComposeTree />);
+    // Not selected, and still marked.
+    const clipBadge = await waitFor(() => {
+      const el = rowOf(container, 't').querySelector('.vs-row-clips-badge');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(clipBadge.title).toBe('1 clip');
+    expect(
+      rowOf(container, 't').querySelector('.vs-row-logic-badge')
+    ).toBeNull();
+    expect(
+      (
+        rowOf(container, 'u').querySelector(
+          '.vs-row-logic-badge'
+        ) as HTMLElement
+      ).title
+    ).toBe('2 logic graphs');
+    expect(rowOf(container, 'plain').querySelector('.sg-badges')).toBeNull();
+
+    // A click selects the row and scrolls Properties to the section.
+    const target = document.createElement('div');
+    target.className = 'compose-layer-logic';
+    const scroll = vi.fn();
+    target.scrollIntoView = scroll;
+    document.body.appendChild(target);
+    fireEvent.click(
+      rowOf(container, 'u').querySelector('.vs-row-logic-badge')!
+    );
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('u');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    target.remove();
+  });
+
   it('puts Delete scene in the scene ⋯ and the viewer link as an icon', () => {
     seed([]);
     const { container } = renderWithProviders(<ComposeTree />);

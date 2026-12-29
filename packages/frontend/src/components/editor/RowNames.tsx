@@ -2,8 +2,8 @@
  * Tree-row titles that rename in place (see {@link ../EditableName} and
  * {@link ../../store/renameStore}).
  *
- * A click on the name of the row that is already open starts editing; on any
- * other row the click opens it as before. Only a single plain click counts: a
+ * A click on the name of the row that is already open (or selected) starts
+ * editing; on any other row the click opens or selects it as before. Only a single plain click counts: a
  * double click (`detail > 1`) or a Ctrl/Shift click is selection.
  */
 import type { CSSProperties, MouseEvent } from 'react';
@@ -15,7 +15,7 @@ import {
   useRenaming,
 } from '../../store/renameStore';
 import { commitLogicPatch } from '../../mesh/logicWrites';
-import { commitSceneRename } from '../../mesh/writes';
+import { commitNodePatch, commitSceneRename } from '../../mesh/writes';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 
 function startOnOpenRow(open: boolean, key: string) {
@@ -91,17 +91,21 @@ export function SceneRowName({
   );
 }
 
-/** A compose layer's name in its tree row. It turns into a field from the
- *  layer menu's "Rename…" or F2 (COMP-10); a click selects the row as before.
- *  Only the name is edited, not the kind line under it. */
+/** A compose layer's name in its tree row. A click on the name of the
+ *  selected row (alone), the layer menu's "Rename…" or F2 (COMP-10) turn it
+ *  into a field; on any other row the click selects as before. Only the name
+ *  is edited, not the kind line under it. */
 export function ComposeLayerRowName({
   id,
   name,
+  open,
   className,
   style,
 }: {
   id: string;
   name: string;
+  /** The layer is the only selected one. */
+  open: boolean;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -118,6 +122,43 @@ export function ComposeLayerRowName({
       inputClassName="vs-layer-name-input"
       className={className}
       style={style}
+      onTextClick={startOnOpenRow(open, key)}
+      title={open ? t('tree.renameHint') : undefined}
+    />
+  );
+}
+
+/** A scene node's name in its stage tree row: renames the same three ways
+ *  as a compose layer (click on the selected row's name, "Rename…", F2). */
+export function NodeRowName({
+  id,
+  name,
+  open,
+  className,
+  style,
+}: {
+  id: string;
+  name: string;
+  /** The node is the only selected one. */
+  open: boolean;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const { t } = useTranslation('sceneGraph');
+  const key = renameKey.node(id);
+  const editing = useRenaming(key);
+  return (
+    <EditableName
+      value={name}
+      editing={editing}
+      onCommit={(next) => commitNodePatch(id, { name: next })}
+      onDone={stop}
+      ariaLabel={t('nodes.nameLabel')}
+      inputClassName="vs-node-name-input"
+      className={className}
+      style={style}
+      onTextClick={startOnOpenRow(open, key)}
+      title={open ? t('nodes.renameHint') : undefined}
     />
   );
 }

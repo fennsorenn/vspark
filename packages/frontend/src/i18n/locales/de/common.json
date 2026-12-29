@@ -62,8 +62,10 @@
     "paste": "Strg+V",
     "delete": "Entf",
     "rename": "F2",
-    "bringToFront": "Strg++",
-    "sendToBack": "Strg+Ü",
+    "bringToFront": "Strg+Umschalt+↑",
+    "sendToBack": "Strg+Umschalt+↓",
+    "bringForward": "Strg+↑",
+    "sendBackward": "Strg+↓",
     "group": "Strg+G",
     "ungroup": "Strg+Umschalt+G"
   },
