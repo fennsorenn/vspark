@@ -146,3 +146,134 @@
 .bbm-result.bbm-current {
   color: #8fd8a8;
 }
+.bbm-view-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.bbm-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #3a3a46;
+  border-radius: 4px;
+  background: #232329;
+  color: #d0d0d0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.bbm-back:hover,
+.bbm-back:focus-visible {
+  background: #2f2f38;
+  color: #fff;
+}
+.bbm-view-title {
+  font-size: 11px;
+  color: #b0b0b0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bbm-zoom {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  margin: -6px 0 0 -6px;
+  padding: 0;
+  border: 1px solid #6f8aa8;
+  border-radius: 50%;
+  background: #1b1b1f;
+  color: #b8cce0;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.bbm-zoom:hover,
+.bbm-zoom:focus-visible {
+  border-color: #ffd89a;
+  color: #fff;
+  outline: none;
+}
+.bbm-all {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bbm-all-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #8a8a8a;
+  font-size: 11px;
+  cursor: pointer;
+}
+.bbm-all-toggle:hover,
+.bbm-all-toggle:focus-visible {
+  background: #2a2a2a;
+  color: #e0e0e0;
+  outline: none;
+}
+.bbm-tree {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+}
+.bbm-tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: #d0d0d0;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+button.bbm-tree-row:hover,
+button.bbm-tree-row:focus-visible,
+.bbm-tree-row.bbm-lit {
+  background: #2a2a2a;
+  color: #fff;
+  outline: none;
+}
+.bbm-tree-row.bbm-current {
+  color: #8fd8a8;
+}
+.bbm-tree-row.bbm-tree-off {
+  color: #6a6a6a;
+  cursor: default;
+}
+.bbm-tree-name,
+.bbm-tree-human {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bbm-tree-name {
+  min-width: 0;
+}
+.bbm-tree-human {
+  flex: none;
+  max-width: 55%;
+  color: #8a8a8a;
+}

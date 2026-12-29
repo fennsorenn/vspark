@@ -2041,8 +2041,9 @@ export function SceneGraph() {
   // dragged node as a *sibling* at that position, `inside` nests it as a child.
   const [dragOverZone, setDragOverZone] = useState<DropZone | null>(null);
 
-  // An avatar's or model's bones: the loaded VRM's, else those its asset
-  // recorded at upload (so the map works before the viewport loads it).
+  // An avatar's or model's bones: the loaded rig's (VRM or not), else the
+  // humanoid names a VRM asset recorded at upload (so the map works before
+  // the viewport loads it).
   const bonesOf = useBoneLookup();
 
   const sceneNodes = nodes.filter((n) => n.rootSceneNodeId === activeRoot);
@@ -2530,7 +2531,7 @@ export function SceneGraph() {
     // Bone-attached children first, in the avatar's bone order, then the
     // free ones. Attached rows carry an "on <bone>" note (no bone rows).
     const boneRank = (b: string | null | undefined) => {
-      const i = b && bones ? bones.indexOf(b) : -1;
+      const i = b && bones ? bones.refs.indexOf(b) : -1;
       return i < 0 ? Number.MAX_SAFE_INTEGER : i;
     };
     const attachedChildren = allChildren

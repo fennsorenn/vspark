@@ -220,9 +220,17 @@
     "clickBone": "Click a bone.",
     "search": "Type a bone…",
     "noMatch": "No bone with that name.",
-    "dropHint": "Fingers, eyes and jaw: drop on the hand or head, then pick the exact bone under Attached to in Properties.",
-    "pickHint": "Fingers, eyes, jaw and toes: type their name.",
-    "close": "Close"
+    "dropHint": "Eyes, jaw and fingers: hold over the head or a hand for a moment to see them.",
+    "pickHint": "Eyes, jaw and fingers: click the magnifier by the head or a hand. Toes and other bones: type their name or open All bones.",
+    "close": "Close",
+    "back": "Back to the body",
+    "backDropHint": "Hold over the arrow at the top to go back to the body.",
+    "backPickHint": "The arrow at the top goes back to the body.",
+    "zoomHead": "Show the eyes and jaw",
+    "zoomHand": "Show the fingers",
+    "allBones": "All bones ({{n}})",
+    "sameName": "another bone has the same name, so this one can't be chosen by name",
+    "listOnlyHint": "This model's bones don't follow a human body, so there is no body map: choose a bone from the list."
   },
   "boneNames": {
     "hips": "Hips",

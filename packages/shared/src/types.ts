@@ -216,7 +216,10 @@ export interface StageObject {
   projectId: string;
   rootSceneNodeId: string;
   parentId: string | null;
-  boneAttachment: string | null; // VRM bone name if this node is pinned to a bone on its parent
+  /** The bone of its parent (an avatar or a rigged model) this node is
+   *  pinned to: a VRM humanoid bone name (`leftHand`), or `raw:<name>` for a
+   *  bone by the rig's own name (frontend rig/humanoidRigMap.ts). */
+  boneAttachment: string | null;
   name: string;
   kind: NodeKind;
   filePath: string | null; // local path to asset file

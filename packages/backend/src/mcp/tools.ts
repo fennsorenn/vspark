@@ -403,7 +403,8 @@ export function buildToolSpecs(): ToolSpec[] {
         '(a compose scene id — create one first with create_compose_scene if the project has none); ' +
         'for a "scene_node" preset pass rootSceneNodeId (a scene id). ' +
         'Optional: parentId nests the result under an existing node/layer; boneAttachment attaches a ' +
-        'scene-node preset to an avatar bone. Returns {rootId, idMap, missingAssets}. ' +
+        'scene-node preset to a bone of the parent avatar/model (a VRM humanoid bone name such as ' +
+        '"head", or "raw:<bone name>" for a bone by the rig\'s own name). Returns {rootId, idMap, missingAssets}. ' +
         'After instantiating, read the new subtree back and adjust only what the user asked to change ' +
         '(e.g. rename it, set the account, edit the template) rather than rebuilding it.',
       inputShape: {

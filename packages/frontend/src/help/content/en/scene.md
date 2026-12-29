@@ -62,7 +62,7 @@ at the scene's top level.
 ## Attach to a bone {#attach-bone}
 
 A hat on the head, a sword in a hand: attach a node to one of an avatar's
-**bones** and it follows that bone as the avatar moves.
+(or a rigged model's) **bones** and it follows that bone as the avatar moves.
 
 In the scene list, **drag** the node onto the avatar's row and hold it there
 for a moment. A **body map** opens under the row: a figure with a dot for each
@@ -86,11 +86,29 @@ from then on follows the new bone. **Detach** takes it off the bone and puts it
 at the scene's top level, also where it is on screen. Dragging the node onto
 another node or onto the scene detaches it too.
 
-Fingers, eyes, jaw and toes have no dot on the map. Type their name in the
-search (for example *index* or *left eye*) — when you drag, drop the node on
-the hand or head first, then pick the exact bone under **Attached to**.
+**Eyes, jaw and fingers** have their own close-up of the head and of each
+hand. While you drag, hold the node over the head or a hand dot for about a
+second: the map switches to the close-up, and you drop on the exact bone there.
+When choosing by click, use the small **magnifier** next to the head or a hand.
+The **arrow** at the top of a close-up goes back to the whole body — click it,
+or hold a drag over it for a moment. Toes have no dot: type their name in the
+search (for example *toes* or *left eye*).
 
-While the body map is open, the 3D view shows the avatar's skeleton.
+**All bones** under the map lists the model's whole skeleton as it is built,
+with each bone's own name from the model file and, where it is one, the body
+part it stands for. Click a bone to choose it. This also reaches bones that
+have no body part, such as hair, a tail or a sword strap. A bone whose name
+another bone has too is shown greyed out and can't be chosen. The list appears
+once the model is loaded in the 3D view.
+
+Bones also work on **models** (glTF/GLB), not only on VRM avatars. For a
+model with a common rig (Mixamo, Unreal, Blender Rigify, VRoid and similar)
+vspark recognizes the body parts from the bone names and shows the body map.
+If a guess is wrong, pick the right bone under **All bones**. A model whose
+bones don't follow a human body (an animal, a prop with a few bones) gets
+the bone list only, both when you drag and when you choose by click.
+
+While the body map is open, the 3D view shows the model's skeleton.
 
 You can also attach in a **camera view** in Compose, by dropping an object
 onto the body part you want — see [Attach to a bone](topic:compose#attach-bone).
