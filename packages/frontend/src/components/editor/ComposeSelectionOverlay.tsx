@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from 'react';
 import { useEditorStore } from '../../store/editorStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
   startResize,
@@ -70,7 +71,7 @@ export function ComposeSelectionOverlay({
   layer,
   scale,
 }: ComposeSelectionOverlayProps) {
-  const setLiveLayer = useEditorStore((s) => s.setLiveLayer);
+  const setLiveLayer = useLiveViewStore((s) => s.setLiveLayer);
   // All layers where they are shown (clip and graph overrides applied, as
   // ComposeLayerStack renders them), so the chrome sits on the visible
   // layer and its frame is composed through this layer's ancestors (nested

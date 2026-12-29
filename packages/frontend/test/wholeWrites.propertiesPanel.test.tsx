@@ -12,7 +12,7 @@ import {
   act,
   i18n,
 } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLiveViewStore } from '../src/store/liveViewStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { DialogProvider } from '../src/components/DialogProvider';
 
@@ -171,7 +171,7 @@ describe('Live2D — settings write', () => {
     // A gesture (or another tab's drag tween) is moving the node: its live
     // transform is not committed state.
     act(() => {
-      useEditorStore.getState().setLiveNode(node.id, { x: 3 });
+      useLiveViewStore.getState().setLiveNode(node.id, { x: 3 });
     });
     const blink = screen.getByText(tp('live2d.autoBlink'))
       .nextElementSibling as HTMLInputElement;

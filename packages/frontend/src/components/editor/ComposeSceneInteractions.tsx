@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useEditorStore } from '../../store/editorStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { type StageObject } from '../../store/editorTypes';
 import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
 import {
@@ -270,7 +271,7 @@ export function ComposeSceneInteractions({
     lastStoreSyncAtRef.current = { nodeId, t: now };
     const node = sceneNodesNow().find((n) => n.id === nodeId);
     if (!node) return;
-    useEditorStore
+    useLiveViewStore
       .getState()
       .setLiveNode(nodeId, transformPayload(group, node, liveScale));
   };
@@ -443,7 +444,7 @@ export function ComposeSceneInteractions({
           },
         };
         commitNodePatch(d.nodeId, patch);
-        useEditorStore.getState().setLiveNode(d.nodeId, null);
+        useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }
       // Missed a model: detach back to top level if it wasn't already there.
@@ -456,13 +457,13 @@ export function ComposeSceneInteractions({
           },
         };
         commitNodePatch(d.nodeId, patch);
-        useEditorStore.getState().setLiveNode(d.nodeId, null);
+        useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }
     }
 
     commitTransform(d.nodeId, transformPayload(d.group, node));
-    useEditorStore.getState().setLiveNode(d.nodeId, null);
+    useLiveViewStore.getState().setLiveNode(d.nodeId, null);
   };
 
   // Wheel: instead of moving the object directly, each tick imparts an impulse
@@ -631,7 +632,7 @@ export function ComposeSceneInteractions({
       wheelStateRef.current = null;
       if (!node) return;
       commitTransform(w.nodeId, transformPayload(group, node));
-      useEditorStore.getState().setLiveNode(w.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(w.nodeId, null);
     }
   });
 
@@ -677,7 +678,7 @@ export function ComposeSceneInteractions({
       scaleStateRef.current = null;
       if (!node) return;
       commitTransform(st.nodeId, transformPayload(group, node, true));
-      useEditorStore.getState().setLiveNode(st.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(st.nodeId, null);
     }
   });
 
@@ -712,7 +713,7 @@ export function ComposeSceneInteractions({
       rollStateRef.current = null;
       if (!node) return;
       commitTransform(st.nodeId, transformPayload(group, node));
-      useEditorStore.getState().setLiveNode(st.nodeId, null);
+      useLiveViewStore.getState().setLiveNode(st.nodeId, null);
     }
   });
 

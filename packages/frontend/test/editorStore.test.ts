@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLiveViewStore } from '../src/store/liveViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
 import { setEditorState } from './helpers/stores';
 import { useUpdateStore } from '../src/store/updateStore';
@@ -463,11 +464,11 @@ describe('scene and node selection', () => {
   });
 
   test('setLiveNode merges and drops live transform fields', () => {
-    const st = useEditorStore.getState();
+    const st = useLiveViewStore.getState();
     st.setLiveNode('n1', { x: 1 });
     st.setLiveNode('n1', { y: 2 });
-    expect(useEditorStore.getState().liveNodes.n1).toEqual({ x: 1, y: 2 });
+    expect(useLiveViewStore.getState().liveNodes.n1).toEqual({ x: 1, y: 2 });
     st.setLiveNode('n1', null);
-    expect(useEditorStore.getState().liveNodes.n1).toBeUndefined();
+    expect(useLiveViewStore.getState().liveNodes.n1).toBeUndefined();
   });
 });

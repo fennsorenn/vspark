@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { startDrag, startDragMany } from './composeLayerInteractions';
 import { topmostIds } from '../../store/listSelection';
@@ -273,6 +274,7 @@ function parentFrameFor(layer: ComposeLayerRecord): ComposeFrame | undefined {
  *  4. Else cycle-pick the topmost slot under the cursor and drag that. */
 function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   const store = useEditorStore.getState();
+  const storeLive = useLiveViewStore.getState();
   const topId = layerUnderCursor(x, y);
   const topLayer = topId
     ? composeLayersNow().find((l) => l.id === topId)
@@ -308,7 +310,7 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
     );
     if (layer) {
       const apply = (patch: Partial<ComposeLayerRecord>) =>
-        store.setLiveLayer(layer.id, patch);
+        storeLive.setLiveLayer(layer.id, patch);
       startDrag(
         { clientX: x, clientY: y, pointerId },
         layer,
@@ -327,13 +329,14 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   // 4. Nothing useful selected: cycle to pick the topmost slot, then drag it.
   cyclePickAt(x, y);
   const s2 = useEditorStore.getState();
+  const s2Live = useLiveViewStore.getState();
   if (s2.selectedComposeLayerId) {
     const layer = composeLayersNow().find(
       (l) => l.id === s2.selectedComposeLayerId
     );
     if (layer) {
       const apply = (patch: Partial<ComposeLayerRecord>) =>
-        s2.setLiveLayer(layer.id, patch);
+        s2Live.setLiveLayer(layer.id, patch);
       startDrag(
         { clientX: x, clientY: y, pointerId },
         layer,

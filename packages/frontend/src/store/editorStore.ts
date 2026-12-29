@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import type { ComposeLayerRecord } from '../api/client';
 import type { NodeKindMeta } from '@vspark/shared/signal';
 import type { SkeletonBone } from '../rig/rigSkeleton';
 import { useHelpStore } from '../help/helpStore';
@@ -215,10 +214,6 @@ export interface EditorState {
   projectId: string | null;
   projectName: string;
   activeSceneId: string | null;
-  /** What this tab shows for a node's transform while a local gesture or a
-   *  received preview's tween is running, before the documents catch up. View
-   *  state, merged over the documents by mesh/nodes.ts. */
-  liveNodes: Record<string, Record<string, number>>;
   selectedNodeId: string | null;
   /** Multi-selection per list (store/listSelection.ts). For scene nodes and
    *  compose layers the primary is also `selectedNodeId` /
@@ -271,10 +266,6 @@ export interface EditorState {
 
   // Compose view. The layers themselves are mesh documents (mesh/compose.ts).
   activeComposeSceneId: string | null;
-  /** What this tab shows for a layer while a local gesture or a received
-   *  preview's tween is running, before the documents catch up. View state:
-   *  merged over the documents by the compose hooks, cleared when it ends. */
-  liveLayers: Record<string, Partial<ComposeLayerRecord>>;
   leftTab: LeftDockTab;
   bottomTab: BottomDockTab;
   /** Bumped (to a fresh timestamp) every time something asks the bottom dock to
@@ -352,8 +343,6 @@ export interface EditorState {
   setProject: (id: string, name: string) => void;
   setActiveScene: (id: string | null) => void;
   setSceneSelected: (selected: boolean) => void;
-  /** Merge live transform fields for a node; `null` drops them. */
-  setLiveNode: (id: string, fields: Record<string, number> | null) => void;
   selectNode: (id: string | null) => void;
   /** Click `id` in a list of `kind` (see listSelection.ts); `order` is the
    *  list's visual order, for Shift ranges. */
@@ -398,8 +387,6 @@ export interface EditorState {
   clearSelectedEffect: () => void;
 
   selectComposeScene: (id: string | null) => void;
-  /** Merge live display fields for a layer; `null` drops them. */
-  setLiveLayer: (id: string, patch: Partial<ComposeLayerRecord> | null) => void;
   setLeftTab: (tab: LeftDockTab) => void;
   /** Switch the bottom dock to `tab`. A tab the Compose dock hides (Models,
    *  Animations, Behaviors, Effects) switches the left dock to Stage, so the
@@ -542,7 +529,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   projectId: null,
   projectName: '',
   activeSceneId: null,
-  liveNodes: {},
   selectedNodeId: null,
   selections: {},
   sceneSelected: false,
@@ -572,7 +558,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedEffect: null,
 
   activeComposeSceneId: null,
-  liveLayers: {},
   leftTab: initialLeftTab(),
   bottomTab: initialBottomTab(),
   bottomTabFlash: 0,
@@ -629,13 +614,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setProject: (id, name) => set({ projectId: id, projectName: name }),
   setActiveScene: (id) => set({ activeSceneId: id }),
   setSceneSelected: (selected) => set({ sceneSelected: selected }),
-  setLiveNode: (id, fields) =>
-    set((s) => {
-      const next = { ...s.liveNodes };
-      if (fields) next[id] = { ...next[id], ...fields };
-      else delete next[id];
-      return { liveNodes: next };
-    }),
   selectNode: (id) =>
     set((s) => ({
       ...primaryOf('scene_node', id, s.selections),
@@ -752,13 +730,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   clearSelectedEffect: () => set({ selectedEffect: null }),
 
   selectComposeScene: (id) => set({ activeComposeSceneId: id }),
-  setLiveLayer: (id, patch) =>
-    set((s) => {
-      const next = { ...s.liveLayers };
-      if (patch) next[id] = { ...next[id], ...patch };
-      else delete next[id];
-      return { liveLayers: next };
-    }),
   setLeftTab: (tab) => {
     lsSet(LS.leftTab, tab);
     set({ leftTab: tab });

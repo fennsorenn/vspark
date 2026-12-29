@@ -41,6 +41,7 @@ import {
   partMoveBlocked,
 } from './composites';
 import { useEditorStore } from '../store/editorStore';
+import { useLiveViewStore } from '../store/liveViewStore';
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type StageObject } from '../store/editorTypes';
 import { api } from '../api/client';
@@ -87,7 +88,7 @@ export function previewNodeTransform(
   if (!col.get(nodeId)) return;
   // This tab shows its own gesture through `liveNodes` too: node lists skip
   // transform previews (mesh/nodes.ts). The commit clears it.
-  useEditorStore.getState().setLiveNode(nodeId, transform);
+  useLiveViewStore.getState().setLiveNode(nodeId, transform);
   for (const [f, v] of Object.entries(transform))
     col.set(nodeId, `components.transform.${f}`, v, { channel: 'preview' });
 }

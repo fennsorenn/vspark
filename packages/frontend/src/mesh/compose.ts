@@ -16,6 +16,7 @@ import {
 } from '@fennsorenn/mesh-react';
 import { collectionOf } from './docs';
 import { useEditorStore } from '../store/editorStore';
+import { useLiveViewStore } from '../store/liveViewStore';
 import type { ComposeLayerRecord } from '../api/client';
 
 const RTYPE = 'compose_layer';
@@ -42,7 +43,7 @@ export function useComposeAll(): ComposeLayerRecord[] {
     (c) => c.all()
   );
   const projectId = useEditorStore((s) => s.projectId);
-  const live = useEditorStore((s) => s.liveLayers);
+  const live = useLiveViewStore((s) => s.liveLayers);
   return useMemo(
     () => inProject(docs, projectId, live),
     [docs, projectId, live]
@@ -64,10 +65,11 @@ export function useComposeScenes(): ComposeLayerRecord[] {
 /** Imperative reads (event handlers, hit tests), live fields included. */
 export function composeAllNow(): ComposeLayerRecord[] {
   const s = useEditorStore.getState();
+  const sLive = useLiveViewStore.getState();
   return inProject(
     collectionOf<ComposeLayerRecord>(RTYPE).all(),
     s.projectId,
-    s.liveLayers
+    sLive.liveLayers
   );
 }
 
@@ -81,7 +83,7 @@ export const composeScenesNow = (): ComposeLayerRecord[] =>
 export function composeDocNow(id: string): ComposeLayerRecord | undefined {
   const d = collectionOf<ComposeLayerRecord>(RTYPE).get(id);
   if (!d) return undefined;
-  const l = useEditorStore.getState().liveLayers[id];
+  const l = useLiveViewStore.getState().liveLayers[id];
   return l ? { ...d, ...l } : d;
 }
 
@@ -91,7 +93,7 @@ export function useComposeLayer(id: string | null | undefined) {
     useCollection<ComposeLayerRecord>('compose_layer'),
     id ?? ''
   );
-  const live = useEditorStore((s) => (id ? s.liveLayers[id] : undefined));
+  const live = useLiveViewStore((s) => (id ? s.liveLayers[id] : undefined));
   if (!id || !doc) return undefined;
   return live ? { ...doc, ...live } : doc;
 }

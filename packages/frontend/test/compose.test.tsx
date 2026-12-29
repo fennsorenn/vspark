@@ -11,6 +11,7 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useComposeLayers, useComposeScenes } from '../src/mesh/compose';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLiveViewStore } from '../src/store/liveViewStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -47,16 +48,17 @@ describe('compose hooks', () => {
   });
 
   it('follow edits live, and show a running gesture over the document', () => {
-    useEditorStore.setState({ projectId: 'p1', liveLayers: {} });
+    useEditorStore.setState({ projectId: 'p1' });
+    useLiveViewStore.setState({ liveLayers: {} });
     col().create({ ...layerDoc('l1', 'p1'), x: 0 });
     const { result } = renderHook(() => useComposeLayers(), { wrapper });
     act(() => {
       col().set('l1', 'name', 'renamed');
     });
     expect(result.current[0].name).toBe('renamed');
-    act(() => useEditorStore.getState().setLiveLayer('l1', { x: 40 }));
+    act(() => useLiveViewStore.getState().setLiveLayer('l1', { x: 40 }));
     expect(result.current[0].x).toBe(40);
-    act(() => useEditorStore.getState().setLiveLayer('l1', null));
+    act(() => useLiveViewStore.getState().setLiveLayer('l1', null));
     expect(result.current[0].x).toBe(0);
   });
 });

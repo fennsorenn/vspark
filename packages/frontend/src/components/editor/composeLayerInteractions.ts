@@ -1,5 +1,6 @@
 import type { ComposeLayerRecord } from '../../api/client';
 import { useEditorStore } from '../../store/editorStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
@@ -276,7 +277,7 @@ function revertGesture(layer: ComposeLayerRecord, paths: string[]): void {
   for (const p of paths)
     orig[p] = (layer as unknown as Record<string, unknown>)[p];
   previewLayerFields(layer.id, orig);
-  useEditorStore.getState().setLiveLayer(layer.id, null);
+  useLiveViewStore.getState().setLiveLayer(layer.id, null);
 }
 
 /** Shift while moving: keep only the larger of the two deltas, so the move
@@ -439,7 +440,7 @@ export function startDrag(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();
@@ -488,7 +489,7 @@ export function startDragMany(
     moving.map((it) => [it.layer.id, makePreviewEmitter(it.layer.id)])
   );
   const last = new Map<string, { x: number; y: number }>();
-  const store = () => useEditorStore.getState();
+  const store = () => useLiveViewStore.getState();
 
   const move = (ev: PointerEvent) => {
     let dx = ev.clientX - start.x;
@@ -685,7 +686,7 @@ export function startResize(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();
@@ -735,7 +736,7 @@ export function startRotate(
     end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
-    useEditorStore.getState().setLiveLayer(layer.id, null);
+    useLiveViewStore.getState().setLiveLayer(layer.id, null);
   };
   const offEscape = onGestureEscape(() => {
     end();

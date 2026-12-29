@@ -9,6 +9,7 @@
  */
 import { useEffect } from 'react';
 import { useEditorStore } from '../../store/editorStore';
+import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
@@ -110,7 +111,7 @@ export function createNudger(
     meshBatch(() => {
       for (const [id, pos] of writes) commitLayerPatch(id, pos);
     });
-    const st = useEditorStore.getState();
+    const st = useLiveViewStore.getState();
     for (const [id] of writes) st.setLiveLayer(id, null);
   };
 
@@ -119,6 +120,7 @@ export function createNudger(
     const layers = nudgeTargets();
     if (!layers.length) return false;
     const st = useEditorStore.getState();
+    const stLive = useLiveViewStore.getState();
     for (const layer of layers) {
       const base = pending.get(layer.id) ?? { x: layer.x, y: layer.y };
       const frame = frameFor(layer);
@@ -132,7 +134,7 @@ export function createNudger(
       st.suppressOverride('compose_layer', layer.id, 'x');
       st.suppressOverride('compose_layer', layer.id, 'y');
       pending.set(layer.id, pos);
-      st.setLiveLayer(layer.id, pos);
+      stLive.setLiveLayer(layer.id, pos);
       previewLayerFields(layer.id, pos);
     }
     if (timer) clearTimeout(timer);
