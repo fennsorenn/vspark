@@ -63,7 +63,7 @@ import {
   pasteFromClipboard,
 } from '../../../clipboard';
 import { HelpButton } from '../../../help/HelpButton';
-import { useLogicRecord } from '../../../mesh/hooks';
+import { useLogicRecord } from '../../../mesh/logicReads';
 import { LogicGraphHeader } from './LogicGraphHeader';
 import { GraphLegend } from './GraphLegend';
 import { StartPrompt } from './StartPrompt';

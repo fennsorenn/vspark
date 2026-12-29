@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../../../help/HelpButton';
-import { useNodeBehaviors, useTrackingStatuses } from '../../../../mesh/hooks';
+import {
+  useNodeBehaviors,
+  useTrackingStatuses,
+} from '../../../../mesh/behaviorReads';
 import {
   CAMERA_EFFECT_KINDS,
   useEditorStore,

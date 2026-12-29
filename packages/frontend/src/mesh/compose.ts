@@ -9,7 +9,11 @@
  * composeLayerInteractions).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import {
+  useCollection,
+  useMeshDoc,
+  useMeshSelector,
+} from '@fennsorenn/mesh-react';
 import { collectionOf } from './docs';
 import { useEditorStore } from '../store/editorStore';
 import type { ComposeLayerRecord } from '../api/client';
@@ -79,4 +83,15 @@ export function composeDocNow(id: string): ComposeLayerRecord | undefined {
   if (!d) return undefined;
   const l = useEditorStore.getState().liveLayers[id];
   return l ? { ...d, ...l } : d;
+}
+
+/** One compose layer, watched individually: re-renders only when it changes. */
+export function useComposeLayer(id: string | null | undefined) {
+  const doc = useMeshDoc(
+    useCollection<ComposeLayerRecord>('compose_layer'),
+    id ?? ''
+  );
+  const live = useEditorStore((s) => (id ? s.liveLayers[id] : undefined));
+  if (!id || !doc) return undefined;
+  return live ? { ...doc, ...live } : doc;
 }

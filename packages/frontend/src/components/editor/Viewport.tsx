@@ -199,12 +199,9 @@ import {
 } from '../../particleUtils';
 import type { ParticlePool } from '../../particleUtils';
 import { resolveParticleTextureUrl } from '../../particleTextures';
-import {
-  useAnimationClips,
-  useCameraEffects,
-  useNodeBehaviors,
-  useNodeSchedule,
-} from '../../mesh/hooks';
+import { useAnimationClips, useNodeSchedule } from '../../mesh/animationReads';
+import { useCameraEffects } from '../../mesh/effectReads';
+import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { collectionOf } from '../../mesh/docs';
 import {
   sceneNodesNow,

@@ -33,7 +33,7 @@ import {
 } from './docs';
 import { meshBatch } from './peer';
 import { actionLabel, watch } from './writeFeedback';
-import { logicRecordOf } from './hooks';
+import { logicRecordOf } from './logicReads';
 import type { LogicRecord, RawLogic } from '../api/client';
 
 import { randomUUID } from '@fennsorenn/mesh';

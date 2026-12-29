@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { ExternalLink, Mic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
-import { useAllBehaviors } from '../../mesh/hooks';
+import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';

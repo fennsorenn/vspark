@@ -5,7 +5,7 @@ import type { StageObject } from '../../../../store/editorStore';
 import type { AssetFile } from '../../../../api/client';
 import { commitNodePatch, commitNodePath } from '../../../../mesh/multiEdit';
 import { useAssets } from '../../../../mesh/assets';
-import { useAnimationClips } from '../../../../mesh/hooks';
+import { useAnimationClips } from '../../../../mesh/animationReads';
 import { AssetUrlInput } from '../../AssetOptions';
 import { PickButton } from '../PickButton';
 import { textInput } from '../styles';

@@ -13,7 +13,7 @@ import { pasteFromClipboard, clipboardItems } from '../../clipboard';
 import { ContextMenu } from './ContextMenu';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt } from '../DialogProvider';
-import { useLogicRecords } from '../../mesh/hooks';
+import { useLogicRecords } from '../../mesh/logicReads';
 import { LogicRowName } from './RowNames';
 
 /** Inline, expandable list of standalone logic attached to a single scene

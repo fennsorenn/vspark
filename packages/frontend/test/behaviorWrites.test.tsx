@@ -11,7 +11,10 @@ import {
   commitBehaviorDelete,
   commitBehaviorPatch,
 } from '../src/mesh/behaviorWrites';
-import { useNodeBehaviors, useTrackingStatuses } from '../src/mesh/hooks';
+import {
+  useNodeBehaviors,
+  useTrackingStatuses,
+} from '../src/mesh/behaviorReads';
 import { testPeer } from './helpers/mesh';
 import type { Behavior } from '../src/store/editorStore';
 

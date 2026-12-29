@@ -20,7 +20,7 @@ import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { MenuButton } from '../MenuButton';
-import { useOwnedCounts, type OwnedCounts } from '../../mesh/hooks';
+import { useOwnedCounts, type OwnedCounts } from '../../mesh/ownedCounts';
 import './sceneGraph.css';
 import { scrollToLayerSection } from './composeLayerSections';
 import { OwnedBadges, OwnedLinks } from './OwnedBadges';

@@ -29,7 +29,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { useConfirm } from '../DialogProvider';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';
-import { useAllBehaviors } from '../../mesh/hooks';
+import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useServerStatus } from '../../mesh/runtime';
 import { useEditorStore, type Behavior } from '../../store/editorStore';
 import { NumInput } from './numericInputs';

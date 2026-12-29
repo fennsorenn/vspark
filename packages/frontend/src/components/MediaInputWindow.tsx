@@ -6,7 +6,7 @@ import { CameraCapture, CAMERA_ENDED } from '../media/CameraCapture';
 import { useLipsyncUplink } from '../hooks/useLipsyncUplink';
 import { editorWsRef } from '../hooks/useWsSync';
 import { HelpButton } from '../help/HelpButton';
-import { useAllBehaviors } from '../mesh/hooks';
+import { useAllBehaviors } from '../mesh/behaviorReads';
 import { useSceneNodes } from '../mesh/nodes';
 import { useFold } from '../lib/folds';
 import { useEditorStore } from '../store/editorStore';

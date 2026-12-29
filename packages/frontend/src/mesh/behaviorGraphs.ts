@@ -19,7 +19,7 @@ import { graphFingerprint } from '@vspark/shared/actions';
 import type { GraphDescriptorDoc } from '@vspark/shared/signal';
 import { collectionOf } from './docs';
 import { meshBatch } from './peer';
-import { logicRecordOf } from './hooks';
+import { logicRecordOf } from './logicReads';
 import { actionLabel, watch } from './writeFeedback';
 import {
   getBehaviorTemplate,

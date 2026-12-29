@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { Behavior } from '../../store/editorStore';
-import type { TrackingStatus } from '../../mesh/hooks';
+import type { TrackingStatus } from '../../mesh/behaviorReads';
 
 /** What a behavior can report live, and what it reports right now. */
 export interface BehaviorLiveStatus {
@@ -20,7 +20,7 @@ export interface BehaviorLiveStatus {
  *  tracking (MediaPipe is browser-driven, so it has no connection concept).
  *  A lip sync capturing server-side (PipeWire) has a connection (audio
  *  arriving), but no tracking. Fed by the behavior's `tracking` status
- *  document (mesh/hooks.ts useTrackingStatuses). */
+ *  document (mesh/behaviorReads.ts useTrackingStatuses). */
 export function behaviorLiveStatus(
   comp: Pick<Behavior, 'kind' | 'config'>,
   status: TrackingStatus | undefined

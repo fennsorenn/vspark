@@ -34,7 +34,7 @@ import {
 import { useEditorStore, type Behavior } from '../src/store/editorStore';
 import type { LogicRecord } from '../src/api/client';
 import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
-import { useLogicRecord } from '../src/mesh/hooks';
+import { useLogicRecord } from '../src/mesh/logicReads';
 import {
   buildMirror,
   buildNodes,

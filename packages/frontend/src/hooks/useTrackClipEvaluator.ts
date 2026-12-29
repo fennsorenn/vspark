@@ -17,7 +17,7 @@ import { playheadAt } from '@vspark/shared/clipPlayback';
 import { getParamPathSpec, paramBaseValue } from '@vspark/shared/paramPaths';
 import { commitStop } from '../mesh/playbackWrites';
 import { collectionOf } from '../mesh/docs';
-import { trackClipRecordOf } from '../mesh/hooks';
+import { trackClipRecordOf } from '../mesh/clipReads';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
 import { spawnsNow, withSpawnsNow } from '../mesh/spawns';
