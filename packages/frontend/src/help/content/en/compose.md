@@ -318,12 +318,12 @@ move.
 
 Click a 3D object shown inside a **camera view** layer to select it, then
 manipulate it right there without leaving compose. The selected model gets a
-warm orange glow behind it, a thin orange outline around it and a small tag
-above it, for example **Avatar · 3D in Camera View**, however you selected it
-(on the canvas, in the Stage tree, or elsewhere). Solid 3D scenery around the
-model, such as a room or a floor behind it, can hide the glow; the outline and
-the tag stay visible. They only show in the editor; your viewers and OBS never
-see them.
+warm orange outline that follows its shape, and a small tag above it, for
+example **Avatar · 3D in Camera View**, however you selected it (on the
+canvas, in the Stage tree, or elsewhere). Where something in front of the
+model covers part of it, that part's outline shows dimmer, so you can still
+see where the model is. The outline and the tag only show in the editor;
+your viewers and OBS never see them.
 
 - **Drag** — move it on the plane facing the camera.
 - **Ctrl + drag** — rotate it around its own axes: drag left/right to spin around

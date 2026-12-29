@@ -6375,7 +6375,13 @@ function SSAOEffectPrimitive({ params }: { params: SSAOParams }) {
 export function CameraEffects({
   forceNodeId,
   sceneId,
-}: { forceNodeId?: string; sceneId?: string } = {}) {
+  children,
+}: {
+  forceNodeId?: string;
+  sceneId?: string;
+  /** Extra effects after tone mapping (the editor's selection outline). */
+  children?: React.ReactNode;
+} = {}) {
   const { previewEffectsCamera, activeSceneId } = useEditorStore();
   const nodes = useSceneNodes();
   const effectiveRoot = useSceneContentRoot(sceneId ?? activeSceneId);
@@ -6623,6 +6629,7 @@ export function CameraEffects({
         <></>
       )}
       <ToneMapping mode={get('fx_tone_mapping', 'mode', 6) as any} />
+      <>{children}</>
     </EffectComposer>
   );
 }
