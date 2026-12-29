@@ -899,7 +899,16 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       }}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      onMouseEnter={() => wrapperRef.current?.focus()}
+      // Take focus only from outside, and never from a text field: the header's
+      // rename input sits inside the wrapper, and swapping its text for the
+      // input fires mouseenter again, which would blur (and close) it.
+      onMouseEnter={() => {
+        const wrapper = wrapperRef.current;
+        const active = document.activeElement;
+        if (!wrapper || (active && wrapper.contains(active))) return;
+        if (active instanceof HTMLElement && isTextEntry(active)) return;
+        wrapper.focus();
+      }}
       // The next press on the canvas is the next action: the refusal banner
       // has been seen by then.
       onPointerDownCapture={() => setRejectMsg(null)}
@@ -1026,4 +1035,12 @@ function cryptoRandom(): string {
   } catch {
     return Math.random().toString(36).slice(2, 10);
   }
+}
+
+function isTextEntry(el: HTMLElement): boolean {
+  if (el.isContentEditable || el instanceof HTMLTextAreaElement) return true;
+  return (
+    el instanceof HTMLInputElement &&
+    !['button', 'checkbox', 'radio', 'range', 'color', 'file'].includes(el.type)
+  );
 }
