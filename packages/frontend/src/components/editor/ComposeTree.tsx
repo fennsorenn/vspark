@@ -689,39 +689,18 @@ function LayerRow({
             lineHeight: 1.3,
           }}
         >
-          {/* The name, then its clip and logic icons. */}
-          <span
+          <ComposeLayerRowName
+            id={layer.id}
+            name={layer.name}
+            open={primary && !many}
+            className="vs-layer-name-label"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              opacity: layer.visible ? 1 : 0.5,
             }}
-          >
-            <ComposeLayerRowName
-              id={layer.id}
-              name={layer.name}
-              open={primary && !many}
-              className="vs-layer-name-label"
-              style={{
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                opacity: layer.visible ? 1 : 0.5,
-              }}
-            />
-            <OwnedBadges
-              counts={owned.get(layer.id)}
-              onOpen={(section) => {
-                useEditorStore
-                  .getState()
-                  .select('compose_layer', layer.id, 'replace');
-                selectNode(null);
-                scrollToLayerSection(section);
-              }}
-            />
-          </span>
+          />
           <span
             className="cl-kind-line"
             style={{
@@ -787,6 +766,18 @@ function LayerRow({
             take no room, and the group floats over the row's end while
             shown, so the name keeps its width. */}
         <span className="sg-actions">
+          {/* Its clips and logic graphs, always in view and leftmost (they
+              float with the buttons on hover, so they stay clickable). */}
+          <OwnedBadges
+            counts={owned.get(layer.id)}
+            onOpen={(section) => {
+              useEditorStore
+                .getState()
+                .select('compose_layer', layer.id, 'replace');
+              selectNode(null);
+              scrollToLayerSection(section);
+            }}
+          />
           <button
             className={`vs-layer-lock sg-ib sg-reveal${
               locked ? ' sg-on cl-locked' : ''

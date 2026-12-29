@@ -69,11 +69,10 @@
   height: 22px;
 }
 /* The name keeps its room ahead of the "on Head" note, which gives way
- * first (the full bone is in its tooltip). It leaves room for the clip and
- * logic icons after it: the row sets --sg-badges-w to their width. */
+ * first (the full bone is in its tooltip). */
 .sg-name {
   flex-shrink: 0;
-  max-width: calc(100% - var(--sg-badges-w, 0px));
+  max-width: 100%;
 }
 .sg-bone-note {
   flex-shrink: 100;
@@ -198,8 +197,8 @@
   outline-offset: 1px;
 }
 
-/* Clip and logic icons after a row's name (OwnedBadges.tsx): always in
- * view, in the row's flow. */
+/* Clip and logic icons, first in a row's .sg-actions (OwnedBadges.tsx):
+ * always in view, like the buttons marked .sg-on. */
 .sg-badges {
   display: inline-flex;
   align-items: center;

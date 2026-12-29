@@ -26,13 +26,17 @@ test('cov-node-lock: lock nodes from the row, the menus and Properties', async (
   const parent = await make('Rig', null);
   const child = await make('Hat', parent);
   const lone = await make('Lamp', null);
+  // REST serves the scene_nodes row: `properties` is its JSON string.
   const lockedOf = async () => {
     const all = (await listNodes(request, sceneId)) as unknown as {
       id: string;
-      properties?: { locked?: boolean };
+      properties?: string | { locked?: boolean };
     }[];
-    const of = (id: string) =>
-      all.find((n) => n.id === id)?.properties?.locked === true;
+    const of = (id: string) => {
+      const p = all.find((n) => n.id === id)?.properties;
+      const props = typeof p === 'string' ? JSON.parse(p) : p;
+      return (props as { locked?: boolean } | undefined)?.locked === true;
+    };
     return [of(parent), of(child), of(lone)];
   };
 

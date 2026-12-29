@@ -1,7 +1,8 @@
 /**
  * The clip and logic icons on a tree row (stage and compose trees): shown
- * while the row's element has track clips or logic graphs, with the count in
- * the tooltip. A click opens where they are listed — the row decides where
+ * while the row's element has track clips or logic graphs, first in the row's
+ * `.sg-actions` but not hover-only (so they float with the buttons on hover
+ * and stay clickable), with the count in the tooltip. A click opens where they are listed — the row decides where
  * (`onOpen`). The counts come from one per-tree `useOwnedCounts` map, not a
  * subscription per row.
  */
@@ -10,13 +11,6 @@ import { useTranslation } from 'react-i18next';
 import type { OwnedCounts } from '../../mesh/hooks';
 
 export type OwnedSection = 'clips' | 'logic';
-
-/** The width the badges take after a name (16px each, 1px gap, plus the
- *  row's 4px gap), for the row's `--sg-badges-w` (sceneGraph.css). */
-export function ownedBadgesWidth(counts: OwnedCounts | undefined): string {
-  const n = (counts?.clips ? 1 : 0) + (counts?.logic ? 1 : 0);
-  return n ? `${n * 17 + 4}px` : '0px';
-}
 
 export function OwnedBadges({
   counts,

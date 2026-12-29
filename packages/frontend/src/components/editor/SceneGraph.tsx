@@ -1297,7 +1297,7 @@ import {
   useTrackClips,
   useTrackingStatuses,
 } from '../../mesh/hooks';
-import { OwnedBadges, ownedBadgesWidth } from './OwnedBadges';
+import { OwnedBadges } from './OwnedBadges';
 import { LockIcon } from './LockIcon';
 import {
   isNodeLocked,
@@ -2710,17 +2710,14 @@ export function SceneGraph() {
               marked sg-reveal show on hover, focus or selection
               (sceneGraph.css). */}
           <span
-            style={
-              {
-                flex: 1,
-                minWidth: 0,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                overflow: 'hidden',
-                '--sg-badges-w': ownedBadgesWidth(owned),
-              } as React.CSSProperties
-            }
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              overflow: 'hidden',
+            }}
           >
             <NodeRowName
               id={node.id}
@@ -2732,20 +2729,6 @@ export function SceneGraph() {
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
                 color: isHidden ? '#6a6a6a' : undefined,
-              }}
-            />
-            {/* Its clips and logic graphs: a click opens the section
-                under the node, where they are listed. */}
-            <OwnedBadges
-              counts={owned}
-              onOpen={() => {
-                if (node.rootSceneNodeId !== activeRoot)
-                  setActiveScene(sceneIdOf(node.rootSceneNodeId));
-                useEditorStore
-                  .getState()
-                  .select('scene_node', node.id, 'replace');
-                setSceneSelected(false);
-                setExpandedBehaviors((s) => new Set(s).add(node.id));
               }}
             />
             {/* Attached to a bone of the parent: "· on Head" (the kind
@@ -2814,6 +2797,22 @@ export function SceneGraph() {
               hovered, focused or selected; then the group floats over the
               row's end (sceneGraph.css), so the name keeps its width. */}
           <span className="sg-actions">
+            {/* Its clips and logic graphs, always in view and leftmost: idle
+                they sit at the row's end, on hover they float with the
+                buttons, so they stay clickable. A click opens the section
+                under the node, where they are listed. */}
+            <OwnedBadges
+              counts={owned}
+              onOpen={() => {
+                if (node.rootSceneNodeId !== activeRoot)
+                  setActiveScene(sceneIdOf(node.rootSceneNodeId));
+                useEditorStore
+                  .getState()
+                  .select('scene_node', node.id, 'replace');
+                setSceneSelected(false);
+                setExpandedBehaviors((s) => new Set(s).add(node.id));
+              }}
+            />
             {/* Camera-only controls: the effect preview stays in view while it
               is on; Open viewer only on hover, focus or selection. */}
             {node.kind === 'camera' && (
