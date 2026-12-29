@@ -181,6 +181,8 @@ With no peer able to author (offline authority), `previewLayerFields` still writ
 
 ## Tree drag-and-drop (reparent + reorder)
 
+> **WIP** (branch `feature/tree-fixes`, not merged): no "after" drop zone on an expanded group with children; front / back hotkeys move to Ctrl+Shift+↑/↓ and Ctrl+↑/↓ — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+
 `ComposeTree` supports dragging a layer row onto another to reparent and reorder.
 Drop classification is shared with the stage tree via `dropZoneFromEvent` /
 `DropZone` in [components/editor/dnd.ts](../../packages/frontend/src/components/editor/dnd.ts)
@@ -290,6 +292,8 @@ All three gestures apply to the Zustand store during the drag for instant local 
 **Open question (to the user, not decided):** Shift while dragging a 3D object inside a camera-view layer turns on bone attach mode (`#attach-bone`), while Shift while dragging a layer now constrains the gesture. Whether Shift should keep both meanings is unresolved.
 
 ## Layer QOL
+
+> **WIP** (branch `bugfix/compose-model-outline`, not merged): the selected 3D model in compose camera views gets a silhouette outline instead of the box glow — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 Editor-only quality-of-life polish in `ComposeLayerStack` / `ComposeLayerProperties` / `ComposeSelectionOverlay`:
 

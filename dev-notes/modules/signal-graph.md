@@ -372,6 +372,9 @@ Phase 2 (branch `feature/signal-graph-nodes-v2`) landed both architecture change
 - Click-to-place: a palette card click / Enter calls the editor-store action `requestPlaceSignalNode(kind)`; the canvas places the node at the visible centre (small offset per click) and clears the request. `StartPrompt.tsx` shows on an empty writable graph with three starters (`overlive_chat_message`, `overlive_raid`, `system_hotkey` — **Decided**, user 2026-12-28, plan decision 43); its backdrop is `pointer-events: none` so palette drops pass through.
 - `GraphLegend.tsx` — a React Flow `Panel` bottom-left beside the zoom controls; folds, remembered via `useFold('logic.legend')`.
 - `NodePalette.tsx` — fixed 150×58 cards with port shape + plain name, description in the tooltip, normal-case tabs. Takes an `ownerKind` prop (`Editor.tsx` passes `useLogicOwnerKind(activeLogicId)`, a narrow hook in `mesh/hooks.ts` that returns only the owner kind string) and hides the kinds `logicKindRefusal` refuses for that owner; with no owner kind known it lists all. Tests: `shared/test/logicKindRefusal.test.ts`, `frontend/test/nodePaletteContext.test.tsx` (`bugfix/ux-b-layout-fixes`, 2026-12-29).
+
+> **WIP** (branch `feature/logic-kind-owners`, not merged): allowed logic owners declared in node-kind metadata, Behavior Trigger hidden outside behaviour graphs, `internal` kinds hidden from the palette — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text above describes `dev` as it is.
+
 Strings: `signalGraph` `header.*`, `start.*`, `legend.*`, `nodeCard.age*`; help `logic.md` `{#graph-header}`, `{#node-cards}`. Tests: `packages/frontend/test/logicCanvas.b16.test.tsx`, `e2e/tests/cov-logic-canvas.spec.ts`.
 
 **Node inspector and Compact view (UX bundle B18, branch `feature/ux-b18-node-inspector`, 2026-12-28).** In `packages/frontend/src/components/editor/signal/`:

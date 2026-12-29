@@ -124,6 +124,8 @@ Tree panel on the left side of the editor. Renders the active scene's node hiera
 
 ### Body map (`BoneBodyMap.tsx`, B23)
 
+> **WIP** (branch `feature/bone-picker-skeletons`, not merged): head / hand detail views, an All-bones overview and non-VRM skeleton support — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+
 A figure with a dot per main VRM humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's missing bones get no dot). Used in two modes:
 
 - **drop** — opens under an avatar/model row once a node drag has stayed over the row for `BODY_MAP_OPEN_DELAY_MS` (300 ms); hovering another row closes it, so does drop/dragend. One `dragover` handler on the map works out the nearest dot from the pointer position (`nearestBodyMapBone`, 14 px reach), so crossing the dots doesn't flicker. Releasing on a dot runs `dropNode(dragged, scene, avatarId, bone, ctrl)` — Ctrl/⌘ copies, a dragged selection moves together. Releasing on the row itself still nests the node as a plain child. No search (an HTML drag blocks typing).
@@ -136,6 +138,8 @@ While a map is open, `editorStore.bodyMapNodeId` names its avatar and the viewpo
 The Compose attach-on-drop (ComposeSceneInteractions) also lights up the bone under the pointer during an attach drag (throttled to one skinned-mesh pick per 50 ms), and clears it on release. Not built (decisions 7 and 10): a zoomed finger view and dropping tree rows onto the 3D view.
 
 ### Drag and drop (reparenting)
+
+> **WIP** (branch `feature/tree-fixes`, not merged): no "after" drop zone on an expanded group with children — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 Drop classification is shared with the compose tree via `dropZoneFromEvent` /
 `DropZone` in [components/editor/dnd.ts](../../packages/frontend/src/components/editor/dnd.ts):
@@ -247,6 +251,8 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 
 ### Node row controls
 
+> **WIP** (branch `feature/tree-fixes`, not merged): clip / logic icons on rows, per-node lock for 3D nodes, Stage/Compose rename alignment — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
+
 **Row layout** (`bugfix/ux-b-layout-fixes`, 2026-12-29; `SceneGraph.tsx`, `ComposeTree.tsx`, `sceneGraph.css`). A row's buttons sit in `.sg-actions`. `.sg-reveal` buttons that are not `.sg-on` are visually hidden while the row is idle (1 px, `clip-path`, still focusable) and take no room. On hover, focus-within or selection the `.sg-actions` group is `position: absolute` at the row's right end, on the row's background (`#141414`, or `#1a3a6a` when selected) with a fade shadow, so the name keeps its width and does not move. On hover the group can cover the end of a long name (camera rows have 5 buttons). **Decided:** user chose (2026-12-29) that hover-only tree row buttons float over the row end rather than reserving room. The Stage row's name has class `.sg-name` (`flex-shrink: 0`, `max-width: 100%`) and the bone note `.sg-bone-note` has `flex-shrink: 100`, so the note gives way before the name. The same layout is used by the Compose tree (see [compose.md](compose.md)). e2e: `cov-tree-row-room.spec.ts` (uses `sidewaysOverflow` / `isTruncated` from `e2e/fixtures/layout.ts`).
 
 - **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`
@@ -319,6 +325,8 @@ The camera's visibility is not read for outputs: its hidden flag, a graph's `vis
 `nodeGroupRegistry: Map<nodeId, THREE.Group>` — maps every node ID to its outermost Three.js Group. Used by `BoneAttacher` and other components that need to imperatively reference scene objects.
 
 ### Bone attachment
+
+> **WIP** (branch `feature/bone-picker-skeletons`, not merged): non-VRM skeletons and attaching to raw bones by original name — see [ARCHITECTURE.md § Future Features](../ARCHITECTURE.md#future-features--planned). The text below describes `dev` as it is.
 
 `BoneAttacher` is a component whose effect imperatively parents a node's group into the matching VRM bone node **without touching the group's local transform** — the node's own position/rotation/scale (applied declaratively) become bone-local, so it keeps its offset relative to the bone. This means bone-attached nodes (e.g., a prop on the right hand) follow skeleton motion without being part of the VRM's own bone hierarchy.
 
