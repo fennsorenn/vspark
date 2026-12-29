@@ -41,13 +41,14 @@ import {
   partMoveBlocked,
 } from './composites';
 import { useEditorStore } from '../store/editorStore';
+import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type StageObject } from '../store/editorTypes';
 import { api } from '../api/client';
 
 const RTYPE = 'scene_node';
 
 const projected = (id: string): StageObject | undefined =>
-  useEditorStore.getState().projectedNodes.find((n) => n.id === id);
+  useProjectedNodesStore.getState().projectedNodes.find((n) => n.id === id);
 
 /** Phase 6: the whole top-level field a path lives in, for the REST write a
  *  projected node goes through (REST takes fields, not paths). */

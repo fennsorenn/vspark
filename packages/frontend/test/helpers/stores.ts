@@ -4,11 +4,13 @@
  */
 import type { StoreApi } from 'zustand';
 import { useEditorStore } from '../../src/store/editorStore';
+import { useProjectedNodesStore } from '../../src/store/projectedNodesStore';
 import { useCatalogStore } from '../../src/store/catalogStore';
 import { useClipboardStore } from '../../src/store/clipboardStore';
 import { useUpdateStore } from '../../src/store/updateStore';
 
 const STORES: StoreApi<object>[] = [
+  useProjectedNodesStore,
   useCatalogStore,
   useClipboardStore,
   useUpdateStore,

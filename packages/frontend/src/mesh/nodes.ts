@@ -31,6 +31,7 @@ import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
 import { useEditorStore } from '../store/editorStore';
+import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type SceneItem, type StageObject } from '../store/editorTypes';
 import { remoteRefOf } from '@vspark/shared/models';
 import { shareIdFor } from '@fennsorenn/mesh';
@@ -156,7 +157,7 @@ export function useSceneNodes(): StageObject[] {
     LIST_OPTS
   );
   const projectId = useEditorStore((s) => s.projectId);
-  const projected = useEditorStore((s) => s.projectedNodes);
+  const projected = useProjectedNodesStore((s) => s.projectedNodes);
   return useMemo(
     () => projectNodes(docs, projectId, NO_LIVE, projected),
     [docs, projectId, projected]
@@ -199,11 +200,12 @@ export function useLiveTransform(
 /** Imperative reads (event handlers, frame loops). */
 export function sceneNodesNow(): StageObject[] {
   const s = useEditorStore.getState();
+  const sProjected = useProjectedNodesStore.getState();
   return projectNodes(
     collectionOf<StageObject>(RTYPE).all(),
     s.projectId,
     s.liveNodes,
-    s.projectedNodes
+    sProjected.projectedNodes
   );
 }
 

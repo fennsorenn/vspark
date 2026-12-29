@@ -17,7 +17,7 @@
  * negligible) so a live update's `env.key` maps straight onto a projected node.
  * See dev-notes/plans/multiplayer-phase5.md.
  */
-import { useEditorStore } from '../store/editorStore';
+import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import type { StageObject } from '../store/editorTypes';
 import { compareHLC, type HLC } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
@@ -131,7 +131,7 @@ function projectNode(
 export function applySnapshot(peerId: string, snapshot: ObjectSnapshot): void {
   const container = findContainer(peerId, snapshot.objectId);
   if (!container) return;
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
   removeProjection(peerId, snapshot.objectId);
   for (const raw of snapshot.nodes) {
     const node = projectNode(raw, peerId, snapshot.objectId, container);
@@ -152,7 +152,7 @@ export function addProjectedNode(
   const container = findContainer(peerId, objectId);
   if (!container) return;
   const node = projectNode(dto, peerId, objectId, container);
-  useEditorStore.getState().putProjectedNode(node);
+  useProjectedNodesStore.getState().putProjectedNode(node);
   track(peerId, objectId, node.id);
 }
 
@@ -166,7 +166,7 @@ export function applyUpdate(
   if (!projected.get(peerId)?.has(objectId)) return; // not placed locally
   const container = findContainer(peerId, objectId);
   if (!container) return;
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
 
   // Stale-drop: an older echo (e.g. our own optimistic write racing a newer
   // authoritative one) must not clobber newer state.
@@ -220,7 +220,7 @@ export function ancestorRoute(
   nodeId: string
 ): string[] {
   const ids = projected.get(peerId)?.get(objectId);
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
   const route: string[] = [];
   const seen = new Set<string>();
   let cur: string | null | undefined = nodeId;
@@ -253,7 +253,7 @@ export function rollbackWrite(nodeId: string): void {
   const p = pendingWrites.get(nodeId);
   if (!p) return;
   clearPending(nodeId);
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
   if (p.op === 'create') {
     store.dropProjectedNode(nodeId);
     projected.get(p.peerId)?.get(p.objectId)?.delete(nodeId);
@@ -277,7 +277,7 @@ export function rollbackWrite(nodeId: string): void {
 export function removeProjection(peerId: string, objectId: string): void {
   const ids = projected.get(peerId)?.get(objectId);
   if (!ids) return;
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
   for (const id of ids) store.dropProjectedNode(id);
   projected.get(peerId)?.delete(objectId);
   // Cancel any in-flight write timers for this object so they don't fire a
@@ -291,7 +291,7 @@ export function removeProjection(peerId: string, objectId: string): void {
 export function removePeerProjections(peerId: string): void {
   const byObject = projected.get(peerId);
   if (!byObject) return;
-  const store = useEditorStore.getState();
+  const store = useProjectedNodesStore.getState();
   for (const ids of byObject.values())
     for (const id of ids) store.dropProjectedNode(id);
   projected.delete(peerId);
