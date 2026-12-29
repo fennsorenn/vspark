@@ -37,8 +37,11 @@
     "./visemes": "./src/visemes.ts"
   },
   "scripts": {
+    "prebuild": "node ../../scripts/autoload.mjs check",
     "build": "tsc --noEmit",
+    "prelint": "node ../../scripts/autoload.mjs check",
     "lint": "tsc --noEmit",
+    "pretest": "node ../../scripts/autoload.mjs check",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage"
   },

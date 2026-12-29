@@ -28,8 +28,9 @@ import ts from 'typescript';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** What gets generated. `from` is a bare module specifier or a
- *  repo-relative source file; `roots` and `out` are repo-relative. */
+/** What gets generated. `from` is a bare module specifier, or a
+ *  repo-relative source file (with its extension); `roots` and `out` are
+ *  repo-relative. */
 export const TARGETS = [
   {
     decorator: 'model',
@@ -69,8 +70,7 @@ function* sourceFiles(dir) {
 
 /** Does import `spec` in `file` name the target's module? */
 function importsFrom(spec, file, target, root) {
-  if (!target.from.startsWith('packages/') && !target.from.startsWith('.'))
-    return spec === target.from;
+  if (!/\.(ts|tsx|js|mjs)$/.test(target.from)) return spec === target.from;
   if (!spec.startsWith('.')) return false;
   const want = resolve(root, target.from).replace(/\.tsx?$/, '');
   const got = resolve(dirname(file), spec).replace(/\.(js|ts|tsx)$/, '');

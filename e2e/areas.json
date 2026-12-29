@@ -37,6 +37,7 @@
     "packages/backend/src/db/**",
     "packages/backend/src/routes/index.ts",
     "packages/backend/src/projects/**",
+    "packages/backend/src/scene/**",
     "packages/shared/src/**",
     "e2e/fixtures/**",
     "e2e/playwright.config.ts",
@@ -51,6 +52,7 @@
     "packages/output-window/**",
     "e2e/areas.json",
     "e2e/scripts/**",
+    "scripts/autoload.mjs",
     "e2e/controls-manifest.json",
     "e2e/coverage-ignore.json",
     "e2e/playwright.multiplayer.config.ts",
@@ -209,7 +211,8 @@
         "packages/frontend/src/i18n/locales/*/compose.json",
         "packages/frontend/src/i18n/locales/*/composites.json",
         "packages/backend/src/composites/**",
-        "packages/backend/src/routes/compose-*.ts"
+        "packages/backend/src/routes/compose-*.ts",
+        "packages/backend/src/compose/**"
       ]
     },
     "logic": {
@@ -328,7 +331,8 @@
         "packages/frontend/src/mesh/lookActions.ts",
         "packages/frontend/src/mesh/themeAssets.ts",
         "packages/frontend/src/mesh/themeFiles.ts",
-        "packages/frontend/src/i18n/locales/*/looks.json"
+        "packages/frontend/src/i18n/locales/*/looks.json",
+        "packages/backend/src/looks/**"
       ]
     },
     "clips": {
