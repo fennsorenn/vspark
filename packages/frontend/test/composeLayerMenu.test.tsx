@@ -212,6 +212,23 @@ describe('compose layer menu (B10)', () => {
     expect(container.querySelector('.vs-layer-name-input')).toBeNull();
   });
 
+  it('a click on the selected layer’s name renames it, on another selects', () => {
+    seed([
+      layer('a', null, { orderKey: 'a2', name: 'Alpha' }),
+      layer('b', null, { orderKey: 'a1', name: 'Bravo' }),
+    ]);
+    const { container } = renderWithProviders(<ComposeTree />);
+    const nameIn = (id: string) =>
+      rowOf(container, id).querySelector('.vs-layer-name-label')!;
+    fireEvent.click(nameIn('a'), { detail: 1 });
+    expect(useEditorStore.getState().selectedComposeLayerId).toBe('a');
+    expect(container.querySelector('.vs-layer-name-input')).toBeNull();
+    fireEvent.click(nameIn('a'), { detail: 1 });
+    expect(
+      container.querySelector<HTMLInputElement>('.vs-layer-name-input')?.value
+    ).toBe('Alpha');
+  });
+
   it('starts the rename from the menu entry', () => {
     seed([layer('t', null, { name: 'Title' })]);
     const { container } = renderWithProviders(<ComposeTree />);

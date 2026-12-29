@@ -108,7 +108,8 @@
     "logicCount_other": "{{count}} Logikgraphen",
     "openInProperties": "In den Eigenschaften zeigen",
     "more": "Mehr",
-    "nameLabel": "Name der Ebene"
+    "nameLabel": "Name der Ebene",
+    "renameHint": "Zum Umbenennen klicken (oder F2)"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",

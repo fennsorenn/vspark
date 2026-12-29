@@ -2,10 +2,11 @@
  * Names edit in place (user decision 2026-12-27): a logic graph and a scene
  * rename in their tree row, started by a click on the open row's name, the
  * row menu's Rename… or F2; the Home card's name and description edit on the
- * card. Seeded and read back over REST.
+ * card. Stage nodes and compose layers rename the same three ways (a click on
+ * the selected row's name, Rename…, F2). Seeded and read back over REST.
  */
 import { test, expect } from '../fixtures/controlCoverage';
-import { seedProjectScene } from '../fixtures/seed';
+import { listNodes, seedNode, seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
 
 const graphNames = async (request: APIRequestContext, projectId: string) =>
@@ -121,4 +122,80 @@ test('cov-inline-rename: the Home card edits name and description in place', asy
   await card.locator('.vs-project-menu-rename').click();
   await expect(card.locator('.vs-project-edit-name')).toBeFocused();
   await card.locator('.vs-project-edit-name').press('Escape');
+});
+
+test('cov-inline-rename: stage nodes and compose layers rename in their row', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'Prop');
+  const nodeName = async () =>
+    (await listNodes(request, sceneId)).find((n) => n.id === nodeId)?.name;
+  const composeId = (
+    await (
+      await request.post(`/api/projects/${projectId}/compose-scenes`, {
+        data: { name: 'RenameScene' },
+      })
+    ).json()
+  ).data.id as string;
+  await request.post(`/api/compose-scenes/${composeId}/layers`, {
+    data: { name: 'Title', kind: 'group', x: 0, y: 0, width: 100, height: 100 },
+  });
+  const layerNames = async () =>
+    (
+      ((
+        await (
+          await request.get(`/api/compose-scenes/${composeId}/layers`)
+        ).json()
+      ).data ?? []) as { name: string }[]
+    ).map((l) => l.name);
+
+  await page.goto(`/editor/${projectId}`);
+  const nodeRow = page.locator(`.vs-node-row[data-attach-id="${nodeId}"]`);
+  await expect(nodeRow).toBeVisible({ timeout: 30_000 });
+  const nodeField = page.locator('.vs-node-name-input');
+
+  // Node: the first click selects it, the second edits the name.
+  await nodeRow.locator('.sg-name').click();
+  await expect(nodeRow).toHaveAttribute('aria-selected', 'true');
+  await expect(nodeField).toHaveCount(0);
+  await page.waitForTimeout(400); // not a double click
+  await nodeRow.locator('.sg-name').click();
+  await expect(nodeField).toBeFocused();
+  await nodeField.fill('Lamp');
+  await nodeField.press('Enter');
+  await expect.poll(nodeName).toBe('Lamp');
+  // F2 on the selected node, then the menu entry.
+  await page.keyboard.press('F2');
+  await expect(nodeField).toBeFocused();
+  await nodeField.fill('Lamp 2');
+  await nodeField.press('Enter');
+  await expect.poll(nodeName).toBe('Lamp 2');
+  await nodeRow.click({ button: 'right' });
+  await page.locator('.vs-node-ctx-rename').click();
+  await expect(nodeField).toBeFocused();
+  await nodeField.fill('Lamp 3');
+  await nodeField.press('Enter');
+  await expect.poll(nodeName).toBe('Lamp 3');
+
+  // Compose layer: the same click on the selected row's name.
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page
+    .locator('.vs-compose-scene-row')
+    .filter({ hasText: 'RenameScene' })
+    .first()
+    .click();
+  const layerName = page
+    .locator('.vs-layer-row')
+    .filter({ hasText: 'Title' })
+    .locator('.vs-layer-name-label');
+  await layerName.click();
+  await page.waitForTimeout(400);
+  await layerName.click();
+  const layerField = page.locator('.vs-layer-name-input');
+  await expect(layerField).toBeFocused();
+  await layerField.fill('Headline');
+  await layerField.press('Enter');
+  await expect.poll(layerNames).toEqual(['Headline']);
 });

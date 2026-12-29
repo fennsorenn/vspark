@@ -23,6 +23,12 @@ Jedes Element einer Szene ist ein **Knoten**. Gängige Arten sind:
 
 Wähle einen Knoten aus, um ihn im **Eigenschaften**-Bereich rechts zu bearbeiten.
 
+Um einen Knoten umzubenennen, klicke im Baum auf seinen Namen, wenn er
+ausgewählt ist, drücke **F2** oder wähle im Rechtsklick-Menü **Umbenennen…**:
+Der Name wird in seiner Zeile zu einem Feld. **Enter** übernimmt den neuen
+Namen, **Esc** behält den alten. **Name** oben in seinen Eigenschaften tut
+dasselbe.
+
 Jeder Knoten ist eine Zeile im Baum. Seine Schaltflächen erscheinen, wenn du
 auf die Zeile zeigst, sie mit **Tab** erreichst oder sie auswählst (auch bei
 mehreren ausgewählten): Das **Auge** blendet den Knoten aus oder ein, das

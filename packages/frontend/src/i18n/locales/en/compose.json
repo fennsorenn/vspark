@@ -108,7 +108,8 @@
     "logicCount_other": "{{count}} logic graphs",
     "openInProperties": "Show in Properties",
     "more": "More",
-    "nameLabel": "Layer name"
+    "nameLabel": "Layer name",
+    "renameHint": "Click to rename (or F2)"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",

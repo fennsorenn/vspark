@@ -70,7 +70,9 @@
       "ctxCopy": "Copy {{count}} nodes",
       "ctxDuplicate": "Duplicate {{count}} nodes",
       "failDelete": "Failed to delete the nodes"
-    }
+    },
+    "nameLabel": "Node name",
+    "renameHint": "Click to rename (or F2)"
   },
   "bones": {
     "help": "How to attach an object to a bone",
@@ -153,7 +155,8 @@
     "delete": "Delete",
     "duplicateNode": "Duplicate node",
     "renameScene": "Rename…",
-    "pasteOntoBone": "Paste onto bone…"
+    "pasteOntoBone": "Paste onto bone…",
+    "renameNode": "Rename…"
   },
   "remote": {
     "tip": "Shared object from a connected peer. You can move and place this container; its contents are owned and updated live by their server.",

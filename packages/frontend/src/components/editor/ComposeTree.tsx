@@ -51,6 +51,7 @@ import {
   useComposeLayerMenu,
 } from './composeLayerMenu';
 import { ComposeLayerRowName } from './RowNames';
+import { renameKey, useRenaming } from '../../store/renameStore';
 import {
   composeLayersNow,
   useComposeLayers,
@@ -445,13 +446,15 @@ function LayerRow({
     setCtxMenu({ x: e.clientX, y: e.clientY });
   };
 
+  const renaming = useRenaming(renameKey.layer(layer.id));
   const locked = layer.config.locked === true;
   const locked3d = layer.config.locked3d === true;
 
   return (
     <div>
       <div
-        draggable
+        // Not while its name is a field: a drag there selects text.
+        draggable={!renaming}
         onContextMenu={handleContextMenu}
         onDragStart={(e) => {
           e.stopPropagation();
@@ -701,6 +704,7 @@ function LayerRow({
           <ComposeLayerRowName
             id={layer.id}
             name={layer.name}
+            open={primary && !many}
             className="vs-layer-name-label"
             style={{
               overflow: 'hidden',

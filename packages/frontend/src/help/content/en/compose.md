@@ -78,8 +78,8 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right. To rename it, click its name at the top of the settings, or choose
-**Rename…** in its right-click menu (or press **F2** with the layer selected):
+the right. To rename it, click its name in the tree once it is selected, choose
+**Rename…** in its right-click menu, or press **F2** with the layer selected:
 the name turns into a field right in its row. **Enter** or clicking elsewhere
 keeps the new name, **Esc** the old one.
 

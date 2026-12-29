@@ -70,7 +70,9 @@
       "ctxCopy": "{{count}} Knoten kopieren",
       "ctxDuplicate": "{{count}} Knoten duplizieren",
       "failDelete": "Die Knoten konnten nicht gelöscht werden"
-    }
+    },
+    "nameLabel": "Knotenname",
+    "renameHint": "Zum Umbenennen klicken (oder F2)"
   },
   "bones": {
     "help": "So befestigst du ein Objekt an einem Knochen",
@@ -153,7 +155,8 @@
     "delete": "Löschen",
     "duplicateNode": "Knoten duplizieren",
     "renameScene": "Umbenennen…",
-    "pasteOntoBone": "An Knochen einfügen…"
+    "pasteOntoBone": "An Knochen einfügen…",
+    "renameNode": "Umbenennen…"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",

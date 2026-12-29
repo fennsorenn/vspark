@@ -30,6 +30,7 @@ export const renameKey = {
   logicHeader: (id: string) => `logic-header:${id}`,
   scene: (id: string) => `scene:${id}`,
   layer: (id: string) => `layer:${id}`,
+  node: (id: string) => `node:${id}`,
 };
 
 /** Start editing a name from outside its row (menu entry, F2). */

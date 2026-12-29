@@ -376,6 +376,46 @@ describe('SceneGraph', () => {
     expect(screen.getByLabelText('Scene name')).toBeTruthy();
   });
 
+  it('renames a node in its row: menu entry, and a click on the selected name', async () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    renderWithProviders(<SceneGraph />);
+    const nameOf = () =>
+      docsOf<{ id: string; name: string }>('scene_node').find(
+        (d) => d.id === 'node-1'
+      )?.name;
+    // Menu entry.
+    fireEvent.contextMenu(screen.getByText('My Avatar'));
+    fireEvent.click(document.querySelector('.vs-node-ctx-rename')!);
+    let field = screen.getByLabelText('Node name') as HTMLInputElement;
+    expect(field.value).toBe('My Avatar');
+    fireEvent.change(field, { target: { value: 'Hero' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(nameOf()).toBe('Hero'));
+    // A click on the name of the selected row (the menu selected it).
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+    fireEvent.click(screen.getByText('Hero'), { detail: 1 });
+    field = screen.getByLabelText('Node name') as HTMLInputElement;
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByLabelText('Node name')).toBeNull();
+    expect(nameOf()).toBe('Hero');
+  });
+
+  it('a click on the name of an unselected node only selects it', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'Main Scene' })],
+      activeSceneId: 'scene-1',
+      nodes: [makeNode({ id: 'node-1', name: 'My Avatar' })],
+    });
+    renderWithProviders(<SceneGraph />);
+    fireEvent.click(screen.getByText('My Avatar'), { detail: 1 });
+    expect(screen.queryByLabelText('Node name')).toBeNull();
+    expect(useEditorStore.getState().selectedNodeId).toBe('node-1');
+  });
+
   it('renders multiple seeded scenes', () => {
     seedEditor({
       scenes: [

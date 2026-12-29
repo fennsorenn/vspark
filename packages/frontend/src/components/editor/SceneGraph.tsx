@@ -29,8 +29,17 @@ import {
   commitSceneDelete,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
-import { LogicRowName, SceneRowName } from './RowNames';
-import { renameKey, startRename } from '../../store/renameStore';
+import { LogicRowName, NodeRowName, SceneRowName } from './RowNames';
+import {
+  stageNodeFoldSet,
+  stageSceneFoldSet,
+  startNodeRename,
+} from './nodeRename';
+import {
+  renameKey,
+  startRename,
+  useRenameStore,
+} from '../../store/renameStore';
 import { moveIntoTargets } from './moveIntoTargets';
 import { ActionsPanel } from './actions/ActionsPanel';
 import { ClipsSection } from './ClipsSection';
@@ -499,6 +508,13 @@ function SceneNodeContextMenu({
   const id = menu.nodeId;
 
   const items: ContextMenuItem[] = [
+    {
+      kind: 'item',
+      className: 'vs-node-ctx-rename',
+      label: t('context.renameNode'),
+      shortcut: t('common:shortcuts.rename'),
+      onClick: () => startNodeRename(id),
+    },
     {
       kind: 'submenu',
       label: t('context.addChild'),
@@ -1989,6 +2005,7 @@ export function SceneGraph() {
   // nodes, the rows' visual order (read from the tree as rendered, so
   // collapsed branches are left out), and the nodes a drag carries.
   const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
+  const renameTarget = useRenameStore((s) => s.target);
   const treeRef = useRef<HTMLDivElement>(null);
   const rowOrder = () =>
     Array.from(
@@ -2012,10 +2029,10 @@ export function SceneGraph() {
   // Folds, remembered per project (lib/folds.ts): collapsed scene roots
   // (scene ids), collapsed nodes and the nodes whose components are shown.
   const [collapsedScenes, setCollapsedScenes] = useFoldSet(
-    `sceneGraph.scenes:${projectId ?? ''}`
+    stageSceneFoldSet(projectId)
   );
   const [collapsedNodes, setCollapsedNodes] = useFoldSet(
-    `sceneGraph.nodes:${projectId ?? ''}`
+    stageNodeFoldSet(projectId)
   );
   const [expandedBehaviors, setExpandedBehaviors] = useFoldSet(
     `sceneGraph.components:${projectId ?? ''}`
@@ -2518,6 +2535,9 @@ export function SceneGraph() {
   const renderNode = (node: StageObject, depth = 0) => {
     const isSelected =
       selectedNodeId === node.id || !!selectedNodeIds?.includes(node.id);
+    // A click on the name of the only selected row renames it.
+    const isOnlySelected =
+      selectedNodeId === node.id && (selectedNodeIds?.length ?? 0) <= 1;
     const isHidden = node.hidden ?? false;
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
@@ -2562,7 +2582,8 @@ export function SceneGraph() {
           data-attach-kind="scene_node"
           data-attach-id={node.id}
           data-attach-name={node.name}
-          draggable
+          // Not while its name is a field: a drag there selects text.
+          draggable={renameTarget !== renameKey.node(node.id)}
           onDragStart={(e) => handleDragStart(e, node.id)}
           onDragEnd={() => {
             setDragNodeId(null);
@@ -2681,7 +2702,10 @@ export function SceneGraph() {
               overflow: 'hidden',
             }}
           >
-            <span
+            <NodeRowName
+              id={node.id}
+              name={node.name}
+              open={isOnlySelected}
               className="sg-name"
               style={{
                 overflow: 'hidden',
@@ -2689,9 +2713,7 @@ export function SceneGraph() {
                 whiteSpace: 'nowrap',
                 color: isHidden ? '#6a6a6a' : undefined,
               }}
-            >
-              {node.name}
-            </span>
+            />
             {/* Attached to a bone of the parent: "· on Head" (the kind
                 icon stays; the chain sits in the note). */}
             {node.boneAttachment && (

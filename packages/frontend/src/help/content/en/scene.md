@@ -21,6 +21,11 @@ Every item in a scene is a **node**. Common kinds include:
 
 Select a node to edit it in the **Properties** panel on the right.
 
+To rename a node, click its name in the tree once it is selected, press
+**F2**, or right-click it and choose **Rename…**: the name becomes a field in
+its row. **Enter** keeps the new name, **Esc** the old one. **Name** at the top
+of its Properties does the same.
+
 Each node is one line in the tree. Its buttons show when you point at the
 row, move to it with **Tab**, or select it (also when several are selected):
 the **eye** hides or shows the node, and the **trash** icon deletes it. A

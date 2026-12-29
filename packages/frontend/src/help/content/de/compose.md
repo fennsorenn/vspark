@@ -87,10 +87,10 @@ Arten:
   Spielaufnahme hinter dem Overlay (siehe [Ausschnitte](#cutouts) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
-rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
-Namen oder wähle **Umbenennen…** in ihrem Rechtsklick-Menü (oder drücke **F2**,
-während die Ebene ausgewählt ist): Der Name wird direkt in ihrer Zeile zu einem
-Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
+rechts zu bearbeiten. Zum Umbenennen klicke im Baum auf ihren Namen, wenn sie
+ausgewählt ist, wähle **Umbenennen…** in ihrem Rechtsklick-Menü oder drücke
+**F2**, während die Ebene ausgewählt ist: Der Name wird direkt in ihrer Zeile zu
+einem Feld. **Enter** oder ein Klick daneben übernimmt den neuen Namen, **Esc**
 behält den alten.
 
 Jede Ebenenzeile zeigt ihren Namen und darunter ihre Art — bei einer
