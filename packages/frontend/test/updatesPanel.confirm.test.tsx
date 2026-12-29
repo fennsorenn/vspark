@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, screen, userEvent } from './helpers/render';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { useEditorStore } from '../src/store/editorStore';
+import { useUpdateStore } from '../src/store/updateStore';
 
 const startDownload = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../src/api/client', async (orig) => {
@@ -34,7 +34,7 @@ const { UpdatesPanel } = await import('../src/components/editor/UpdatesPanel');
 describe('UpdatesPanel Update Now (U2)', () => {
   beforeEach(() => {
     startDownload.mockClear();
-    useEditorStore.getState().setUpdateAvailable(true, {
+    useUpdateStore.getState().setUpdateAvailable(true, {
       latestVersion: '1.1.0',
       releaseNotes: '',
       channel: 'stable',

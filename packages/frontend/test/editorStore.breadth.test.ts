@@ -17,6 +17,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { setEditorState } from './helpers/stores';
 import type {
   ComposeLayerRecord,
   TrackClipRecord,
@@ -192,7 +193,7 @@ function makeTrackClip(
 // replace=false so action functions survive the reset.
 
 beforeEach(() => {
-  useEditorStore.setState(INITIAL, false);
+  setEditorState(INITIAL);
 });
 
 // ── Compose scenes ────────────────────────────────────────────────────────────

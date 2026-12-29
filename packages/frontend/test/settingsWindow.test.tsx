@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { i18n, renderWithProviders, userEvent } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useUpdateStore } from '../src/store/updateStore';
 
 // The panels talk to the backend; only the window's frame is under test here.
 vi.mock('../src/components/editor/AccountsPanel', () => ({
@@ -34,8 +35,8 @@ beforeEach(() => {
       settingsOpen: false,
       settingsTab: 'accounts',
       accountsFocus: null,
-      updateAvailable: false,
     });
+    useUpdateStore.setState({ updateAvailable: false });
   });
 });
 
@@ -82,7 +83,7 @@ describe('Settings window', () => {
 
   it('marks the Updates tab when an update is offered', () => {
     act(() => {
-      useEditorStore.setState({ updateAvailable: true });
+      useUpdateStore.setState({ updateAvailable: true });
       useEditorStore.getState().openSettings('updates');
     });
     renderWithProviders(<SettingsWindow />);

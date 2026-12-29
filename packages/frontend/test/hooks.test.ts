@@ -112,6 +112,7 @@ vi.mock('../src/api/client', async (importOriginal) => ({
 
 import { renderHook, act } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { setEditorState } from './helpers/stores';
 import { getVmcPose, getVmcBlendshapes } from '../src/vmcPoseStore';
 
 // ── Reset editorStore between tests ──────────────────────────────────────────
@@ -171,7 +172,7 @@ const INITIAL_STATE = {
 };
 
 beforeEach(() => {
-  useEditorStore.setState(INITIAL_STATE, false);
+  setEditorState(INITIAL_STATE);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

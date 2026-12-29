@@ -11,6 +11,8 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { setEditorState } from './helpers/stores';
+import { useUpdateStore } from '../src/store/updateStore';
 import type { StageObject, SceneItem } from '../src/store/editorTypes';
 import type { CameraEffectRecord, TrackClipRecord } from '../src/api/client';
 
@@ -128,7 +130,7 @@ function makeTrackClip(
 // are preserved. Only data slices need resetting.
 
 beforeEach(() => {
-  useEditorStore.setState(INITIAL_STATE, false);
+  setEditorState(INITIAL_STATE);
 });
 
 // ── Project ───────────────────────────────────────────────────────────────────
@@ -409,15 +411,15 @@ describe('setUpdateAvailable / setPendingReload', () => {
       releaseNotes: 'New stuff',
       channel: 'stable' as const,
     };
-    useEditorStore.getState().setUpdateAvailable(true, info);
-    const st = useEditorStore.getState();
+    useUpdateStore.getState().setUpdateAvailable(true, info);
+    const st = useUpdateStore.getState();
     expect(st.updateAvailable).toBe(true);
     expect(st.updateInfo).toEqual(info);
   });
 
   test('setPendingReload sets the flag', () => {
-    useEditorStore.getState().setPendingReload(true);
-    expect(useEditorStore.getState().pendingReload).toBe(true);
+    useUpdateStore.getState().setPendingReload(true);
+    expect(useUpdateStore.getState().pendingReload).toBe(true);
   });
 });
 

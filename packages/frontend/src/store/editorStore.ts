@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type { BehaviorKindMeta, ComposeLayerRecord } from '../api/client';
-import type { UpdateChannel } from '@vspark/shared';
 import type { NodeKindMeta } from '@vspark/shared/signal';
 import type { SkeletonBone } from '../rig/rigSkeleton';
 import type { StageObject } from './editorTypes';
@@ -531,20 +530,6 @@ export interface EditorState {
   setPresets: (presets: PresetSummary[]) => void;
   addPreset: (preset: PresetSummary) => void;
   removePreset: (id: string) => void;
-
-  // Update state
-  updateAvailable: boolean;
-  updateInfo: {
-    latestVersion: string;
-    releaseNotes: string | null;
-    channel: UpdateChannel;
-  } | null;
-  pendingReload: boolean;
-  setUpdateAvailable: (
-    available: boolean,
-    info: EditorState['updateInfo']
-  ) => void;
-  setPendingReload: (pending: boolean) => void;
 }
 
 /** A primary setter's effect on the sets: the kind's set becomes just `id`
@@ -1104,13 +1089,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   addPreset: (preset) => set((s) => ({ presets: [preset, ...s.presets] })),
   removePreset: (id) =>
     set((s) => ({ presets: s.presets.filter((p) => p.id !== id) })),
-
-  updateAvailable: false,
-  updateInfo: null,
-  pendingReload: false,
-  setUpdateAvailable: (available, info) =>
-    set({ updateAvailable: available, updateInfo: info }),
-  setPendingReload: (pending) => set({ pendingReload: pending }),
 }));
 
 // Dev-only handle for debugging / e2e harnesses (inspect or poke store state

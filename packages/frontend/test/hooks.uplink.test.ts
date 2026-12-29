@@ -10,7 +10,7 @@
  * Convention notes from prior attempt:
  *   - useLipsyncUplink reads performance.now() directly (not the rAF ts arg).
  *     We control performance.now() via vi.stubGlobal to bypass the throttle.
- *   - useEditorStore / useConnectionsStore are reset in outer beforeEach.
+ *   - the editor stores / useConnectionsStore are reset in outer beforeEach.
  */
 
 // ── Module mocks (must appear before any import that would pull the real modules) ──
@@ -113,12 +113,12 @@ vi.mock('../src/hooks/useWsSync', () => ({
 // ── Now import real modules ──
 
 import { renderHook, act } from './helpers/render';
-import { useEditorStore } from '../src/store/editorStore';
+import { setEditorState } from './helpers/stores';
 import { useConnectionsStore } from '../src/store/connectionsStore';
 
 // ── Shared store reset state ──────────────────────────────────────────────────
 
-const EDITOR_INITIAL: Parameters<typeof useEditorStore.setState>[0] = {
+const EDITOR_INITIAL: Record<string, unknown> = {
   projectId: null,
   projectName: '',
   scenes: [],
@@ -189,7 +189,7 @@ const CONNECTIONS_INITIAL = {
 };
 
 beforeEach(() => {
-  useEditorStore.setState(EDITOR_INITIAL, false);
+  setEditorState(EDITOR_INITIAL);
   useConnectionsStore.setState(CONNECTIONS_INITIAL, false);
 });
 

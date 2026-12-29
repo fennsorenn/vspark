@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/editorStore';
+import { useUpdateStore } from '../store/updateStore';
 import { useAssistantStore } from '../store/assistantStore';
 import { setVmcPose, setVmcBlendshapes } from '../vmcPoseStore';
 import { captureFeedImage } from '../lib/captureFeed';
@@ -96,7 +97,7 @@ export function useWsSync() {
         startObsBridge(ws);
         if (pendingReloadRef.current) {
           pendingReloadRef.current = false;
-          useEditorStore.getState().setPendingReload(false);
+          useUpdateStore.getState().setPendingReload(false);
           window.location.reload();
         }
       };
@@ -256,7 +257,7 @@ export function useWsSync() {
               (msg.payload as { reloadOnReconnect?: boolean }).reloadOnReconnect
             ) {
               pendingReloadRef.current = true;
-              useEditorStore.getState().setPendingReload(true);
+              useUpdateStore.getState().setPendingReload(true);
             }
           } else if (msg.kind === 'assistant_text') {
             useAssistantStore

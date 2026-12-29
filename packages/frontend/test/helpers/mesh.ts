@@ -18,6 +18,7 @@ import {
 } from '@fennsorenn/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
 import { useEditorStore } from '../../src/store/editorStore';
+import { setEditorState } from './stores';
 
 let current: MeshPeer | null = null;
 
@@ -129,7 +130,7 @@ export function seedEditor(state: Record<string, unknown>): void {
       )
     );
   }
-  useEditorStore.setState(rest as never);
+  setEditorState(rest);
 }
 
 /** One collection's documents, in the test peer. */

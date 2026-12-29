@@ -1,0 +1,28 @@
+/**
+ * The editor's zustand stores, for tests that seed or reset editor state by
+ * field name: each key goes to the store that holds it.
+ */
+import type { StoreApi } from 'zustand';
+import { useEditorStore } from '../../src/store/editorStore';
+import { useUpdateStore } from '../../src/store/updateStore';
+
+const STORES: StoreApi<object>[] = [useUpdateStore];
+
+/** Merge `state` into the editor stores, each key into the store that has
+ *  it; a key no store has goes to useEditorStore. */
+export function setEditorState(state: Record<string, unknown>): void {
+  const rest: Record<string, unknown> = {};
+  const parts = new Map<StoreApi<object>, Record<string, unknown>>();
+  for (const [k, v] of Object.entries(state)) {
+    const store = STORES.find((s) => k in s.getState());
+    if (!store) {
+      rest[k] = v;
+      continue;
+    }
+    const part = parts.get(store) ?? {};
+    part[k] = v;
+    parts.set(store, part);
+  }
+  for (const [store, part] of parts) store.setState(part);
+  useEditorStore.setState(rest as never);
+}
