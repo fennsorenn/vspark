@@ -1,4 +1,4 @@
-import type { BottomDockTab } from './editorStore';
+import type { BottomDockTab } from './layoutStore';
 
 /** A labelled group of bottom-dock tabs. `labelKey` is an `assets` i18n key;
  *  null for the unlabelled group at the end (Timeline). */

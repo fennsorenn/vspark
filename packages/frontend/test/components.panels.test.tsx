@@ -31,6 +31,7 @@ import {
   i18n,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 import { useViewportStore } from '../src/store/viewportStore';
 import type {
   SceneItem,
@@ -1076,7 +1077,7 @@ describe('AssetManager', () => {
     await user.click(animBtn!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().bottomTab).toBe('animations');
+      expect(useLayoutStore.getState().bottomTab).toBe('animations');
     });
   });
 
@@ -1115,7 +1116,7 @@ describe('AssetManager', () => {
     await user.click(imagesBtn!);
 
     await waitFor(() => {
-      expect(useEditorStore.getState().bottomTab).toBe('images');
+      expect(useLayoutStore.getState().bottomTab).toBe('images');
     });
   });
 
@@ -1374,7 +1375,7 @@ describe('AssetManager', () => {
     expect(
       container.querySelector('[data-testid="mock-create-palette"]')
     ).toBeTruthy();
-    expect(useEditorStore.getState().bottomTab).toBe('models');
+    expect(useLayoutStore.getState().bottomTab).toBe('models');
   });
 
   it('search names the tab on file tabs and is disabled elsewhere', () => {

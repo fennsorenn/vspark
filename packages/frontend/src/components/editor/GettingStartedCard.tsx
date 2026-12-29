@@ -18,7 +18,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore, type BottomDockTab } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore, type BottomDockTab } from '../../store/layoutStore';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useProjectDoc } from '../../mesh/projects';
@@ -178,8 +179,9 @@ export function GettingStartedCard({ projectId }: { projectId: string }) {
   const showMe = (step: GettingStartedStep) => {
     const s = SHOW_ME[step];
     const store = useEditorStore.getState();
-    store.setLeftTab('scene');
-    if (s.tab) store.flashBottomTab(s.tab);
+    const storeLayout = useLayoutStore.getState();
+    storeLayout.setLeftTab('scene');
+    if (s.tab) storeLayout.flashBottomTab(s.tab);
     if (s.selectAvatar) {
       const avatar = nodes.find((n) => !n.remote && AVATAR_KINDS.has(n.kind));
       if (avatar) store.selectNode(avatar.id);

@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { api } from '../../api/client';
 import { commitNodePath } from '../../mesh/writes';
 import { isWritableRemoteNode } from '../../sync/remoteEdit';
@@ -111,6 +112,7 @@ export async function handleSceneNodeDrop(
 ): Promise<boolean> {
   if (!sceneId) return false;
   const store = useEditorStore.getState();
+  const storeLayout = useLayoutStore.getState();
 
   const defJson = e.dataTransfer.getData(DND_CREATE_NODE);
   if (defJson) {
@@ -124,7 +126,7 @@ export async function handleSceneNodeDrop(
       );
       store.selectNode(node.id);
       store.setSceneSelected(false);
-      store.requestFocusName();
+      storeLayout.requestFocusName();
     } catch (err) {
       notifyError(i18n.t('sceneGraph:nodes.failCreate'), err);
     }

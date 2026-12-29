@@ -6,6 +6,7 @@ import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore } from '../../store/catalogStore';
@@ -21,7 +22,7 @@ import type {
   BundleFileInput,
   Live2dBundleReport,
 } from '../../api/client';
-import type { BottomDockTab } from '../../store/editorStore';
+import type { BottomDockTab } from '../../store/layoutStore';
 import type { Behavior } from '../../store/editorTypes';
 import { newBehaviorId } from '../../store/editorTypes';
 import { CAMERA_EFFECT_KINDS } from '@vspark/shared/cameraEffects';
@@ -142,8 +143,8 @@ export function AssetManager() {
   const canApplyVideo = selectedNode?.kind === 'video';
   const canApplyAudio = selectedNode?.kind === 'audio';
   const canApplyLive2d = selectedNode?.kind === 'live2d';
-  const setTab = useEditorStore((s) => s.setBottomTab);
-  const leftTab = useEditorStore((s) => s.leftTab);
+  const setTab = useLayoutStore((s) => s.setBottomTab);
+  const leftTab = useLayoutStore((s) => s.leftTab);
   // The "Add" action follows the left-dock context: Compose tab → create a
   // compose layer; Scene/Graphs tab → create a 3D scene node. Compose also
   // gets its own tab set (no 3D-only tabs, Create called "Layers").
@@ -151,7 +152,7 @@ export function AssetManager() {
   // The tab shown: on Compose a remembered 3D-only tab shows as Layers, while
   // the store keeps it for when you go back to Stage.
   const tab = shownDockTab(
-    useEditorStore((s) => s.bottomTab),
+    useLayoutStore((s) => s.bottomTab),
     composeMode
   );
   const activeComposeSceneId = useComposeViewStore(
@@ -170,8 +171,8 @@ export function AssetManager() {
     selectedComposeLayer?.kind === 'frame';
   const canApplyVideoLayer = selectedComposeLayer?.kind === 'video';
   const canApplyAudioLayer = selectedComposeLayer?.kind === 'audio';
-  const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
-  const bottomTabFlash = useEditorStore((s) => s.bottomTabFlash);
+  const bottomDockHeight = useLayoutStore((s) => s.bottomDockHeight);
+  const bottomTabFlash = useLayoutStore((s) => s.bottomTabFlash);
   const [uploading, setUploading] = useState(false);
   /** Which file of a multi-file upload is on its way (null for one file). */
   const [uploadCount, setUploadCount] = useState<{
@@ -293,7 +294,7 @@ export function AssetManager() {
     themes,
     editedThemeId
   );
-  const collapsed = useEditorStore((s) => s.collapsedSections);
+  const collapsed = useLayoutStore((s) => s.collapsedSections);
   const fileOrderKey = (
     fileSections.some((s) => s.theme)
       ? fileSections.filter(
@@ -2189,13 +2190,13 @@ export function AssetManager() {
  *  the user can find it. */
 export function BottomDockResizeHandle() {
   const { t } = useTranslation('assets');
-  const setBottomDockHeight = useEditorStore((s) => s.setBottomDockHeight);
+  const setBottomDockHeight = useLayoutStore((s) => s.setBottomDockHeight);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     const startY = e.clientY;
-    const startH = useEditorStore.getState().bottomDockHeight;
+    const startH = useLayoutStore.getState().bottomDockHeight;
     const onMove = (me: PointerEvent) => {
       setBottomDockHeight(startH + (startY - me.clientY));
     };

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderWithProviders, screen, userEvent } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
@@ -45,7 +46,8 @@ beforeEach(() => {
     active: true,
   } as ProjectDoc);
   act(() => {
-    useEditorStore.setState({ projectId: 'p1', leftTab: 'scene' });
+    useEditorStore.setState({ projectId: 'p1' });
+    useLayoutStore.setState({ leftTab: 'scene' });
     useHelpStore.setState({ open: false, topic: null, anchor: null });
   });
 });
@@ -132,7 +134,7 @@ describe('TopBar help menu', () => {
     ['graphs', 'logic'],
     ['actions', 'actions'],
   ] as const)('"Help for this screen" on %s opens %s', async (tab, topic) => {
-    act(() => useEditorStore.setState({ leftTab: tab }));
+    act(() => useLayoutStore.setState({ leftTab: tab }));
     renderWithProviders(<TopBar />);
     await openMenu();
     await userEvent.click(screen.getByText('Help for this screen'));

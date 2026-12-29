@@ -17,6 +17,7 @@ import {
   commitLogicPath,
 } from '../../mesh/logicWrites';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useViewportStore } from '../../store/viewportStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
@@ -157,7 +158,7 @@ function MergedSections({
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
-  const setBottomTab = useEditorStore((s) => s.setBottomTab);
+  const setBottomTab = useLayoutStore((s) => s.setBottomTab);
 
   const [logicCount, setLogicCount] = useState(0);
   const [logicAddSignal, setLogicAddSignal] = useState(0);
@@ -2075,11 +2076,11 @@ export function SceneGraph() {
   const dragMany = useRef<string[] | null>(null);
   const { deleteSceneNodes } = useDeleteElement();
 
-  const dockTab = useEditorStore((s) => s.leftTab);
-  const setDockTab = useEditorStore((s) => s.setLeftTab);
+  const dockTab = useLayoutStore((s) => s.leftTab);
+  const setDockTab = useLayoutStore((s) => s.setLeftTab);
   const setActiveScene = useEditorStore((s) => s.setActiveScene);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
-  const requestFocusName = useEditorStore((s) => s.requestFocusName);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
+  const requestFocusName = useLayoutStore((s) => s.requestFocusName);
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const setClipboard = useClipboardStore((s) => s.setClipboard);
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';

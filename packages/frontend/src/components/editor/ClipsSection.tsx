@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useTranslation } from 'react-i18next';
 import { Play, Clapperboard } from 'lucide-react';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type TrackClipRecord } from '../../api/client';
 import {
@@ -40,7 +41,7 @@ export function ClipsSection({
   const { t } = useTranslation('clips');
   const trackClips = useTrackClips();
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
-  const setBottomTab = useEditorStore((s) => s.setBottomTab);
+  const setBottomTab = useLayoutStore((s) => s.setBottomTab);
   const playback = useClipPlaybacks();
   const clipboardPayload = useClipboardStore((s) => s.clipboardPayload);
   const setClipboard = useClipboardStore((s) => s.setClipboard);

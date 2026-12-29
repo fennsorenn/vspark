@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Folder, Palette } from 'lucide-react';
 import type { Section } from '../../mesh/themeAssets';
 import { useThemes } from '../../mesh/looks';
-import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { HelpButton } from '../../help/HelpButton';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 
@@ -83,8 +83,8 @@ export function ThemeSections<T>({
 }: ThemeSectionsProps<T>) {
   const { t } = useTranslation('assets');
   const themes = useThemes();
-  const collapsed = useEditorStore((s) => s.collapsedSections);
-  const toggle = useEditorStore((s) => s.toggleSectionCollapsed);
+  const collapsed = useLayoutStore((s) => s.collapsedSections);
+  const toggle = useLayoutStore((s) => s.toggleSectionCollapsed);
   const [over, setOver] = useState<string | null | undefined>(undefined);
   const [menu, setMenu] = useState<{
     x: number;

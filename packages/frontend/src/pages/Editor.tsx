@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useLayoutStore } from '../store/layoutStore';
 import { useLookEditStore } from '../store/lookEditStore';
 import { useMediaStore } from '../store/mediaStore';
 import { useComposeViewStore } from '../store/composeViewStore';
@@ -101,13 +102,9 @@ export function Editor() {
   // on, like video and audio entities.
   const audioPreview = useMediaStore((s) => s.editorAudioPreviewEnabled);
   useSoundCues(projectId, audioPreview);
-  const {
-    setProject,
-    setActiveScene,
-    activeLogicId,
-    leftTab,
-    activeLogicWritable,
-  } = useEditorStore();
+  const { setProject, setActiveScene, activeLogicId, activeLogicWritable } =
+    useEditorStore();
+  const { leftTab } = useLayoutStore();
   const { lookEditing } = useLookEditStore();
   const { selectComposeScene } = useComposeViewStore();
   const { setBehaviorKinds, setOverliveAccounts, setPresets } =
@@ -181,7 +178,14 @@ export function Editor() {
         return;
       const state = useEditorStore.getState();
       const stateClipboard = useClipboardStore.getState();
+      const stateLayout = useLayoutStore.getState();
       if (!state.projectId || !state.activeSceneId) return;
+      const panelState = {
+        leftTab: stateLayout.leftTab,
+        selectedBehaviorId: state.selectedBehaviorId,
+        selectedNodeId: state.selectedNodeId,
+        selections: state.selections,
+      };
 
       // Undo / redo (mesh-native, tab peer). Ctrl/Cmd+Z undoes; Ctrl+Shift+Z
       // and Ctrl+Y redo. Shift uppercases e.key, so compare case-insensitively.
@@ -209,14 +213,14 @@ export function Editor() {
         !e.altKey &&
         !e.shiftKey
       ) {
-        if (state.leftTab === 'graphs' && state.activeLogicId) {
+        if (stateLayout.leftTab === 'graphs' && state.activeLogicId) {
           e.preventDefault();
           startRename(renameKey.logic(state.activeLogicId));
-        } else if (state.leftTab === 'scene' && state.sceneSelected) {
+        } else if (stateLayout.leftTab === 'scene' && state.sceneSelected) {
           e.preventDefault();
           startRename(renameKey.scene(state.activeSceneId));
         } else if (
-          state.leftTab === 'scene' &&
+          stateLayout.leftTab === 'scene' &&
           state.selectedNodeId &&
           (state.selections.scene_node?.ids.length ?? 0) <= 1
         ) {
@@ -224,7 +228,7 @@ export function Editor() {
           e.preventDefault();
           startNodeRename(state.selectedNodeId);
         } else if (
-          state.leftTab === 'compose' &&
+          stateLayout.leftTab === 'compose' &&
           state.selectedComposeLayerId &&
           (state.selections.compose_layer?.ids.length ?? 0) <= 1
         ) {
@@ -237,8 +241,8 @@ export function Editor() {
 
       // Delete or Backspace removes the selected element (no modifier).
       if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (!deleteKeyDeletesElement(state.leftTab, target)) return;
-        if (behaviorPanelHidesNode(state)) return;
+        if (!deleteKeyDeletesElement(stateLayout.leftTab, target)) return;
+        if (behaviorPanelHidesNode(panelState)) return;
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();
@@ -251,7 +255,7 @@ export function Editor() {
       // would act on a node no longer shown.
       if (
         ['c', 'd', 'v'].includes(e.key.toLowerCase()) &&
-        behaviorPanelHidesNode(state)
+        behaviorPanelHidesNode(panelState)
       )
         return;
 

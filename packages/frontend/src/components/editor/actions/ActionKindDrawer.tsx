@@ -28,6 +28,7 @@ import {
   triggerDefaults,
 } from '@vspark/shared/actions';
 import { useEditorStore } from '../../../store/editorStore';
+import { useLayoutStore } from '../../../store/layoutStore';
 import {
   useActionsViewStore,
   type ActionDrawerMode,
@@ -65,7 +66,7 @@ interface Card {
 export function ActionKindDrawer() {
   const { t } = useTranslation('actions');
   const categoryLabel = useCategoryLabel();
-  const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
+  const bottomDockHeight = useLayoutStore((s) => s.bottomDockHeight);
   const projectId = useEditorStore((s) => s.projectId) ?? undefined;
   const mode = useActionsViewStore((s) => s.actionDrawerMode);
   const setMode = useActionsViewStore((s) => s.setActionDrawerMode);

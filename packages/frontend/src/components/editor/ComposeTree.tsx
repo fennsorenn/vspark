@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
@@ -125,7 +126,7 @@ function rowStyle(selected: boolean): CSSProperties {
 function AddLayerButton({ composeSceneId }: { composeSceneId: string }) {
   const { t } = useTranslation('compose');
   const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
   return (
     <button
       className="vs-compose-add-layer sg-ib"

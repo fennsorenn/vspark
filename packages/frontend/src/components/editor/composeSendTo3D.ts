@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { type StageObject } from '../../store/editorTypes';
 import { type ComposeLayerRecord } from '../../api/client';
 import { layerFrame } from './composeHitTest';
@@ -310,8 +311,9 @@ export async function sendComposeLayerTo3D(
           label: i18n.t('compose:sendTo3d.show'),
           run: () => {
             const st = useEditorStore.getState();
+            const stLayout = useLayoutStore.getState();
             if (sceneItem) st.setActiveScene(sceneItem.id);
-            st.setLeftTab('scene');
+            stLayout.setLeftTab('scene');
             st.selectNode(nodeId);
           },
         },

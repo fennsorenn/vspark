@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
 import { useRigStore } from '../src/store/rigStore';
 import { useOverridesStore } from '../src/store/overridesStore';
@@ -217,18 +218,20 @@ describe('setActiveLogic / setActiveLogicWritable / setSelectedSignalNode', () =
   test('setActiveLogic sets id and switches leftTab to graphs', () => {
     useEditorStore.getState().setActiveLogic('graph-1');
     const st = useEditorStore.getState();
+    const stLayout = useLayoutStore.getState();
     expect(st.activeLogicId).toBe('graph-1');
-    expect(st.leftTab).toBe('graphs');
+    expect(stLayout.leftTab).toBe('graphs');
     expect(st.selectedSignalNodeId).toBeNull();
     expect(st.activeLogicWritable).toBe(false);
   });
 
   test('setActiveLogic(null) clears id but preserves leftTab', () => {
-    useEditorStore.getState().setLeftTab('compose');
+    useLayoutStore.getState().setLeftTab('compose');
     useEditorStore.getState().setActiveLogic(null);
     const st = useEditorStore.getState();
+    const stLayout = useLayoutStore.getState();
     expect(st.activeLogicId).toBeNull();
-    expect(st.leftTab).toBe('compose');
+    expect(stLayout.leftTab).toBe('compose');
   });
 
   test('setActiveLogicWritable toggles writable flag', () => {
@@ -250,19 +253,19 @@ describe('setActiveLogic / setActiveLogicWritable / setSelectedSignalNode', () =
 
 describe('setLeftTab / setBottomTab / flashBottomTab', () => {
   test('setLeftTab switches the left panel tab', () => {
-    useEditorStore.getState().setLeftTab('compose');
-    expect(useEditorStore.getState().leftTab).toBe('compose');
+    useLayoutStore.getState().setLeftTab('compose');
+    expect(useLayoutStore.getState().leftTab).toBe('compose');
   });
 
   test('setBottomTab switches the bottom dock tab', () => {
-    useEditorStore.getState().setBottomTab('animations');
-    expect(useEditorStore.getState().bottomTab).toBe('animations');
+    useLayoutStore.getState().setBottomTab('animations');
+    expect(useLayoutStore.getState().bottomTab).toBe('animations');
   });
 
   test('flashBottomTab switches tab and bumps bottomTabFlash', () => {
-    const before = useEditorStore.getState().bottomTabFlash;
-    useEditorStore.getState().flashBottomTab('models');
-    const st = useEditorStore.getState();
+    const before = useLayoutStore.getState().bottomTabFlash;
+    useLayoutStore.getState().flashBottomTab('models');
+    const st = useLayoutStore.getState();
     expect(st.bottomTab).toBe('models');
     expect(st.bottomTabFlash).toBeGreaterThan(before);
   });
@@ -270,22 +273,22 @@ describe('setLeftTab / setBottomTab / flashBottomTab', () => {
 
 describe('requestFocusName', () => {
   test('increments focusNameNonce each call', () => {
-    const n0 = useEditorStore.getState().focusNameNonce;
-    useEditorStore.getState().requestFocusName();
-    expect(useEditorStore.getState().focusNameNonce).toBe(n0 + 1);
-    useEditorStore.getState().requestFocusName();
-    expect(useEditorStore.getState().focusNameNonce).toBe(n0 + 2);
+    const n0 = useLayoutStore.getState().focusNameNonce;
+    useLayoutStore.getState().requestFocusName();
+    expect(useLayoutStore.getState().focusNameNonce).toBe(n0 + 1);
+    useLayoutStore.getState().requestFocusName();
+    expect(useLayoutStore.getState().focusNameNonce).toBe(n0 + 2);
   });
 });
 
 describe('setBottomDockHeight', () => {
   test('clamps height to [120, 800]', () => {
-    useEditorStore.getState().setBottomDockHeight(50);
-    expect(useEditorStore.getState().bottomDockHeight).toBe(120);
-    useEditorStore.getState().setBottomDockHeight(9000);
-    expect(useEditorStore.getState().bottomDockHeight).toBe(800);
-    useEditorStore.getState().setBottomDockHeight(300);
-    expect(useEditorStore.getState().bottomDockHeight).toBe(300);
+    useLayoutStore.getState().setBottomDockHeight(50);
+    expect(useLayoutStore.getState().bottomDockHeight).toBe(120);
+    useLayoutStore.getState().setBottomDockHeight(9000);
+    expect(useLayoutStore.getState().bottomDockHeight).toBe(800);
+    useLayoutStore.getState().setBottomDockHeight(300);
+    expect(useLayoutStore.getState().bottomDockHeight).toBe(300);
   });
 });
 

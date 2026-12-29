@@ -63,6 +63,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import { useRigStore } from '../../store/rigStore';
@@ -6277,11 +6278,11 @@ export function PropertiesPanel({
     activeSceneId,
     sceneSelected,
     selectedComposeLayerId,
-    leftTab,
     activeLogicId,
     selectedGraphWire,
     selectedSignalNodeId,
   } = useEditorStore();
+  const { leftTab } = useLayoutStore();
   const { activeComposeSceneId } = useComposeViewStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
@@ -6328,9 +6329,9 @@ export function PropertiesPanel({
     : null;
 
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const focusNameNonce = useEditorStore((s) => s.focusNameNonce);
+  const focusNameNonce = useLayoutStore((s) => s.focusNameNonce);
   const lastFocusNonce = useRef(focusNameNonce);
-  const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
+  const flashBottomTab = useLayoutStore((s) => s.flashBottomTab);
 
   // Focus + select the name field on request (e.g. right after a node is
   // created from the Create palette, so the user can rename immediately).

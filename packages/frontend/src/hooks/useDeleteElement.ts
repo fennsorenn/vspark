@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore, type LeftDockTab } from '../store/editorStore';
+import { useEditorStore } from '../store/editorStore';
+import { type LeftDockTab } from '../store/layoutStore';
 import { hasOwnClipboardKeys } from '../clipboard';
 import { useConfirm, useChoose } from '../components/DialogProvider';
 import { commitNodeDelete, commitNodeDeleteKeepChildren } from '../mesh/writes';

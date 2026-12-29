@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Theme } from '@vspark/shared/looks';
 import { ThemeSections } from '../src/components/editor/ThemeSections';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 import { fireEvent, renderWithProviders, screen } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 
@@ -57,11 +57,11 @@ describe('ThemeSections', () => {
     fireEvent.click(screen.getByText('Theme: A'));
     expect(screen.queryByText('item x')).toBeNull();
     expect(screen.getByText('(1)')).toBeTruthy();
-    expect(useEditorStore.getState().collapsedSections).toEqual(['a']);
+    expect(useLayoutStore.getState().collapsedSections).toEqual(['a']);
     expect(screen.getByText('item y')).toBeTruthy();
     fireEvent.click(screen.getByText('Theme: A'));
     expect(screen.getByText('item x')).toBeTruthy();
-    expect(useEditorStore.getState().collapsedSections).toEqual([]);
+    expect(useLayoutStore.getState().collapsedSections).toEqual([]);
   });
 
   it('the context menu moves to another place, or copies anywhere', () => {

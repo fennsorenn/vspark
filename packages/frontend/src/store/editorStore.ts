@@ -3,12 +3,18 @@ import type { NodeKindMeta } from '@vspark/shared/signal';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
-import { COMPOSE_HIDDEN_TABS } from './dockTabs';
 import { LS, lsGet, lsSet } from './prefs';
 import { useComposeViewStore } from './composeViewStore';
 import { useMediaStore } from './mediaStore';
 import { useWindowsStore, type SettingsTab } from './windowsStore';
 import { useLookEditStore } from './lookEditStore';
+import {
+  BOTTOM_TABS,
+  LEFT_TABS,
+  useLayoutStore,
+  type BottomDockTab,
+  type LeftDockTab,
+} from './layoutStore';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -19,7 +25,6 @@ import {
   type SelectionKind,
 } from './listSelection';
 
-export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** The assistant's `open_window` names that open a Settings tab. */
 const SETTINGS_TAB_FOR_WINDOW = {
   video: 'video',
@@ -28,53 +33,6 @@ const SETTINGS_TAB_FOR_WINDOW = {
   update: 'updates',
   plugins: 'plugins',
 } as const satisfies Record<string, SettingsTab>;
-export type BottomDockTab =
-  | 'create'
-  | 'models'
-  | 'animations'
-  | 'images'
-  | 'videos'
-  | 'audio'
-  | 'components'
-  | 'effects'
-  | 'clips'
-  | 'presets'
-  | 'looks';
-
-const LEFT_TABS: LeftDockTab[] = ['scene', 'compose', 'graphs', 'actions'];
-const BOTTOM_TABS: BottomDockTab[] = [
-  'create',
-  'models',
-  'animations',
-  'images',
-  'videos',
-  'audio',
-  'components',
-  'effects',
-  'clips',
-  'presets',
-  'looks',
-];
-function initialLeftTab(): LeftDockTab {
-  const v = lsGet(LS.leftTab) as LeftDockTab | null;
-  return v && LEFT_TABS.includes(v) ? v : 'scene';
-}
-function initialBottomTab(): BottomDockTab {
-  const v = lsGet(LS.bottomTab) as BottomDockTab | null;
-  return v && BOTTOM_TABS.includes(v) ? v : 'models';
-}
-function initialBottomDockHeight(): number {
-  const n = Number(lsGet(LS.bottomDockHeight));
-  return Number.isFinite(n) && n >= 120 && n <= 800 ? n : 200;
-}
-function initialCollapsedSections(): string[] {
-  try {
-    const v = JSON.parse(lsGet(LS.collapsedSections) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 function initialLogicCompact(): boolean {
   return lsGet(LS.logicView) === 'compact'; // default Detailed
 }
@@ -127,23 +85,6 @@ export interface EditorState {
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
   selectedEffect: { nodeId: string; kind: string } | null;
-  leftTab: LeftDockTab;
-  bottomTab: BottomDockTab;
-  /** Bumped (to a fresh timestamp) every time something asks the bottom dock to
-   *  draw attention to its currently-active tab — e.g. the scene "+" button
-   *  routing the user to the Create tab, or a Properties picker button routing
-   *  to an asset tab. The dock tab bar watches this and briefly pulses. */
-  bottomTabFlash: number;
-  /** Bumped every time something wants the Properties name field to take focus
-   *  and select its text — e.g. right after creating a node so the user can
-   *  immediately rename it. */
-  focusNameNonce: number;
-  /** Height of the bottom dock (AssetManager / NodePalette) in pixels.
-   *  Persisted in-session only; clamped at the call site. */
-  bottomDockHeight: number;
-  /** Collapsed sections of the theme-sectioned lists (Assets dock, preset
-   *  library): theme ids, `__project` for the project's own. Persisted. */
-  collapsedSections: string[];
   selectedComposeLayerId: string | null;
 
   // Track clips
@@ -177,18 +118,6 @@ export interface EditorState {
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
   clearSelectedEffect: () => void;
-  setLeftTab: (tab: LeftDockTab) => void;
-  /** Switch the bottom dock to `tab`. A tab the Compose dock hides (Models,
-   *  Animations, Behaviors, Effects) switches the left dock to Stage, so the
-   *  tab can show. */
-  setBottomTab: (tab: BottomDockTab) => void;
-  /** Switch the bottom dock to `tab` (as `setBottomTab`) and pulse it as a
-   *  hint. */
-  flashBottomTab: (tab: BottomDockTab) => void;
-  /** Ask the Properties name field to focus + select-all. */
-  requestFocusName: () => void;
-  setBottomDockHeight: (h: number) => void;
-  toggleSectionCollapsed: (key: string) => void;
   selectComposeLayer: (id: string | null) => void;
 
   /** Apply a UI-control action pushed by the assistant agent over the
@@ -246,19 +175,6 @@ function applySelection(kind: SelectionKind, next: ListSelection): void {
     }));
 }
 
-/** Decided (user, 2026-12-28, plan D74): something that sends the bottom dock
- *  to a tab the Compose dock hides switches the left dock to Stage, so the tab
- *  shows. Returns the state patch for that (empty when nothing changes). */
-function stageForHiddenTab(tab: BottomDockTab): Partial<EditorState> {
-  if (
-    useEditorStore.getState().leftTab !== 'compose' ||
-    !COMPOSE_HIDDEN_TABS.has(tab)
-  )
-    return {};
-  lsSet(LS.leftTab, 'scene');
-  return { leftTab: 'scene' };
-}
-
 export const useEditorStore = create<EditorState>((set, get) => ({
   projectId: null,
   projectName: '',
@@ -274,12 +190,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
   selectedEffect: null,
-  leftTab: initialLeftTab(),
-  bottomTab: initialBottomTab(),
-  bottomTabFlash: 0,
-  focusNameNonce: 0,
-  bottomDockHeight: initialBottomDockHeight(),
-  collapsedSections: initialCollapsedSections(),
   selectedComposeLayerId: null,
 
   selectedTrackClipId: null,
@@ -306,14 +216,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // compose trees) follows the main view to the Graphs tab, so the canvas is
     // what's actually shown. Clearing the active graph leaves the current tab
     // alone (the toggle-off path shouldn't yank the user away).
-    if (id != null) lsSet(LS.leftTab, 'graphs');
-    set((s) => ({
+    set({
       activeLogicId: id,
       selectedSignalNodeId: null,
       selectedGraphWire: null,
       activeLogicWritable: false,
-      leftTab: id != null ? 'graphs' : s.leftTab,
-    }));
+    });
+    if (id != null) useLayoutStore.getState().setLeftTab('graphs');
   },
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setLogicCompact: (compact) => {
@@ -330,37 +239,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectEffect: (nodeId, kind) =>
     set({ selectedEffect: { nodeId, kind }, selectedBehaviorId: null }),
   clearSelectedEffect: () => set({ selectedEffect: null }),
-  setLeftTab: (tab) => {
-    lsSet(LS.leftTab, tab);
-    set({ leftTab: tab });
-  },
-  setBottomTab: (tab) => {
-    lsSet(LS.bottomTab, tab);
-    set({ bottomTab: tab, ...stageForHiddenTab(tab) });
-  },
-  flashBottomTab: (tab) => {
-    lsSet(LS.bottomTab, tab);
-    set({
-      bottomTab: tab,
-      bottomTabFlash: Date.now(),
-      ...stageForHiddenTab(tab),
-    });
-  },
-  requestFocusName: () =>
-    set((s) => ({ focusNameNonce: s.focusNameNonce + 1 })),
-  setBottomDockHeight: (h) => {
-    const clamped = Math.max(120, Math.min(800, Math.round(h)));
-    lsSet(LS.bottomDockHeight, String(clamped));
-    set({ bottomDockHeight: clamped });
-  },
-  toggleSectionCollapsed: (key) => {
-    const cur = get().collapsedSections;
-    const next = cur.includes(key)
-      ? cur.filter((k) => k !== key)
-      : [...cur, key];
-    lsSet(LS.collapsedSections, JSON.stringify(next));
-    set({ collapsedSections: next });
-  },
   select: (kind, id, mode, order) =>
     applySelection(
       kind,
@@ -392,6 +270,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!action || typeof action !== 'object') return;
     const a = action as Record<string, unknown>;
     const s = get();
+    const layout = useLayoutStore.getState();
     switch (a.type) {
       case 'select_entity': {
         const id = typeof a.id === 'string' ? a.id : null;
@@ -404,15 +283,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           ids.length > 1 &&
           (a.entityKind === 'scene_node' || a.entityKind === 'compose_layer')
         ) {
-          s.setLeftTab(a.entityKind === 'scene_node' ? 'scene' : 'compose');
+          layout.setLeftTab(
+            a.entityKind === 'scene_node' ? 'scene' : 'compose'
+          );
           s.setSelection(a.entityKind, ids);
           break;
         }
         if (a.entityKind === 'scene_node') {
-          s.setLeftTab('scene');
+          layout.setLeftTab('scene');
           s.selectNode(id);
         } else if (a.entityKind === 'compose_layer') {
-          s.setLeftTab('compose');
+          layout.setLeftTab('compose');
           s.selectComposeLayer(id);
         } else if (a.entityKind === 'scene') {
           // Like a click on the scene row: no node or behavior stays
@@ -421,7 +302,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           if (id) s.setActiveScene(id);
           s.setSceneSelected(true);
         } else if (a.entityKind === 'compose_scene') {
-          s.setLeftTab('compose');
+          layout.setLeftTab('compose');
           useComposeViewStore.getState().selectComposeScene(id);
         } else if (a.entityKind === 'behavior') {
           s.selectBehavior(id);
@@ -437,7 +318,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
       case 'open_logic': {
         if (typeof a.id === 'string') {
-          s.setLeftTab('graphs');
+          layout.setLeftTab('graphs');
           s.setActiveLogic(a.id);
         }
         break;
@@ -445,12 +326,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       case 'open_panel': {
         const tab = a.tab;
         if (a.dock === 'left' && LEFT_TABS.includes(tab as LeftDockTab))
-          s.setLeftTab(tab as LeftDockTab);
+          layout.setLeftTab(tab as LeftDockTab);
         else if (
           a.dock === 'bottom' &&
           BOTTOM_TABS.includes(tab as BottomDockTab)
         )
-          s.flashBottomTab(tab as BottomDockTab);
+          layout.flashBottomTab(tab as BottomDockTab);
         break;
       }
       case 'open_help': {

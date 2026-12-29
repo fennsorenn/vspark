@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore } from '../../store/layoutStore';
 import { useComposeViewStore } from '../../store/composeViewStore';
 import {
   NODE_KIND_DEFS,
@@ -149,7 +150,7 @@ function Tile({
  *  Replaces the old per-scene "+" dropdowns. */
 export function CreatePalette() {
   const { t } = useTranslation('sceneGraph');
-  const leftTab = useEditorStore((s) => s.leftTab);
+  const leftTab = useLayoutStore((s) => s.leftTab);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   const activeComposeSceneId = useComposeViewStore(
     (s) => s.activeComposeSceneId
@@ -158,7 +159,7 @@ export function CreatePalette() {
   const composeScenes = useComposeScenes();
   const selectNode = useEditorStore((s) => s.selectNode);
   const setSceneSelected = useEditorStore((s) => s.setSceneSelected);
-  const requestFocusName = useEditorStore((s) => s.requestFocusName);
+  const requestFocusName = useLayoutStore((s) => s.requestFocusName);
 
   const composeMode = leftTab === 'compose';
   const projectId = useEditorStore((s) => s.projectId);

@@ -10,7 +10,7 @@ import {
   shownDockTab,
   COMPOSE_HIDDEN_TABS,
 } from '../src/store/dockTabs';
-import { useEditorStore } from '../src/store/editorStore';
+import { useLayoutStore } from '../src/store/layoutStore';
 
 describe('dockTabGroups', () => {
   test('Stage: Add · Files · Attach · Libraries, then Timeline unlabelled', () => {
@@ -71,29 +71,29 @@ describe('shownDockTab', () => {
 
 describe('store: hidden tab on Compose (D74)', () => {
   beforeEach(() => {
-    useEditorStore.setState({ leftTab: 'compose', bottomTab: 'images' });
+    useLayoutStore.setState({ leftTab: 'compose', bottomTab: 'images' });
   });
 
   test('setBottomTab to a hidden tab switches the left dock to Stage', () => {
-    useEditorStore.getState().setBottomTab('models');
-    const s = useEditorStore.getState();
+    useLayoutStore.getState().setBottomTab('models');
+    const s = useLayoutStore.getState();
     expect(s.bottomTab).toBe('models');
     expect(s.leftTab).toBe('scene');
   });
 
   test('flashBottomTab to a hidden tab does the same', () => {
-    useEditorStore.getState().flashBottomTab('animations');
-    expect(useEditorStore.getState().leftTab).toBe('scene');
+    useLayoutStore.getState().flashBottomTab('animations');
+    expect(useLayoutStore.getState().leftTab).toBe('scene');
   });
 
   test('a tab Compose shows keeps the left dock on Compose', () => {
-    useEditorStore.getState().flashBottomTab('videos');
-    expect(useEditorStore.getState().leftTab).toBe('compose');
+    useLayoutStore.getState().flashBottomTab('videos');
+    expect(useLayoutStore.getState().leftTab).toBe('compose');
   });
 
   test('outside Compose the left dock is left alone', () => {
-    useEditorStore.setState({ leftTab: 'graphs' });
-    useEditorStore.getState().setBottomTab('models');
-    expect(useEditorStore.getState().leftTab).toBe('graphs');
+    useLayoutStore.setState({ leftTab: 'graphs' });
+    useLayoutStore.getState().setBottomTab('models');
+    expect(useLayoutStore.getState().leftTab).toBe('graphs');
   });
 });

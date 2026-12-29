@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SIGNAL_TYPE_COLORS, logicKindAllowed } from '@vspark/shared/signal';
 import type { NodeKindMeta, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore } from '../../../store/editorStore';
+import { useLayoutStore } from '../../../store/layoutStore';
 import { BottomDockResizeHandle } from '../AssetManager';
 import { PALETTE_DRAG_KIND } from './SignalGraphCanvas';
 import { HelpButton } from '../../../help/HelpButton';
@@ -195,7 +196,7 @@ export function NodePalette({
       ),
     [allKindMeta, ownerKind]
   );
-  const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
+  const bottomDockHeight = useLayoutStore((s) => s.bottomDockHeight);
   // Collect unique tags and order them canonically. "all" tab is always first.
   const present = new Set(kindMeta.flatMap((m) => m.display?.tags ?? []));
   const tags = [

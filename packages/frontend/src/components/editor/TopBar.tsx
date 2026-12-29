@@ -11,7 +11,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useEditorStore, type LeftDockTab } from '../../store/editorStore';
+import { useEditorStore } from '../../store/editorStore';
+import { useLayoutStore, type LeftDockTab } from '../../store/layoutStore';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useMediaStore } from '../../store/mediaStore';
 import { useUpdateStore } from '../../store/updateStore';
@@ -517,7 +518,7 @@ function HelpMenu() {
       kind: 'item',
       label: t('help.screen'),
       className: 'vs-topbar-help-screen',
-      onClick: () => openHelp(SCREEN_HELP[useEditorStore.getState().leftTab]),
+      onClick: () => openHelp(SCREEN_HELP[useLayoutStore.getState().leftTab]),
     },
     {
       kind: 'item',
