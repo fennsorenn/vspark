@@ -39,6 +39,7 @@ import {
 } from '../src/clipboard';
 import { instantiatePresetAtSelection } from '../src/pastePreset';
 import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 
 const scenePreset = {
   format: 'vspark.preset.v2',
@@ -95,10 +96,10 @@ describe('instantiatePresetAtSelection', () => {
     useEditorStore.setState({
       projectId: 'P',
       activeSceneId: 'S',
-      activeComposeSceneId: 'CS1',
       selectedNodeId: 'N',
       selectedComposeLayerId: null,
     });
+    useComposeViewStore.setState({ activeComposeSceneId: 'CS1' });
   });
 
   it('puts a scene preset under the selected node of the active scene', async () => {

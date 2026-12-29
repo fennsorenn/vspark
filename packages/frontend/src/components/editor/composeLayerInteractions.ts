@@ -1,5 +1,5 @@
 import type { ComposeLayerRecord } from '../../api/client';
-import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useOverridesStore } from '../../store/overridesStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
@@ -413,7 +413,8 @@ export function startDrag(
     // Snap the layer's edges/centre to the parent box's edges/centre (the
     // viewport, for a top-level layer) and to the layers next to it. Off when
     // the toggle is disabled or Alt is held.
-    const snapOn = useEditorStore.getState().composeSnapEnabled && !ev.altKey;
+    const snapOn =
+      useComposeViewStore.getState().composeSnapEnabled && !ev.altKey;
     const snapped = snapOn
       ? snapLayerMove(
           xVal,
@@ -617,7 +618,7 @@ export function startResize(
 
       // Snap the moving edge(s) to the parent box's edges + centre and the
       // layers next to it. Off when the toggle is disabled or Alt held.
-      if (!ev.altKey && useEditorStore.getState().composeSnapEnabled) {
+      if (!ev.altKey && useComposeViewStore.getState().composeSnapEnabled) {
         const snapped = snapResizeBox(
           box,
           {

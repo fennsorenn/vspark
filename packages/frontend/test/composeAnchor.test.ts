@@ -22,7 +22,7 @@ import {
   parentPxSize,
 } from '../src/components/editor/composeHitTest';
 import { startResize } from '../src/components/editor/composeLayerInteractions';
-import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 
 const L = (
@@ -108,7 +108,7 @@ describe('hit-test frame', () => {
 describe('resize keeps the opposite edge, whatever the anchor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useEditorStore.setState({ composeSnapEnabled: false });
+    useComposeViewStore.setState({ composeSnapEnabled: false });
   });
 
   const drag = (layer: ComposeLayerRecord, edge: 'e' | 'w', dx: number) => {

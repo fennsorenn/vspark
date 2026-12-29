@@ -6,6 +6,7 @@ import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
 import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { api } from '../../api/client';
 import {
@@ -152,7 +153,9 @@ export function AssetManager() {
     useEditorStore((s) => s.bottomTab),
     composeMode
   );
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectedComposeLayerId = useEditorStore(
     (s) => s.selectedComposeLayerId

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
   ComposeToolbarPopover,
@@ -43,10 +44,12 @@ export function ComposeToolbar({
 }) {
   const { t } = useTranslation('compose');
   const projectId = useEditorStore((s) => s.projectId);
-  const snapEnabled = useEditorStore((s) => s.composeSnapEnabled);
-  const setSnapEnabled = useEditorStore((s) => s.setComposeSnapEnabled);
-  const attachEnabled = useEditorStore((s) => s.composeAttachEnabled);
-  const setAttachEnabled = useEditorStore((s) => s.setComposeAttachEnabled);
+  const snapEnabled = useComposeViewStore((s) => s.composeSnapEnabled);
+  const setSnapEnabled = useComposeViewStore((s) => s.setComposeSnapEnabled);
+  const attachEnabled = useComposeViewStore((s) => s.composeAttachEnabled);
+  const setAttachEnabled = useComposeViewStore(
+    (s) => s.setComposeAttachEnabled
+  );
   const [open, setOpen] = useState<Open>(null);
 
   /** Open the popover of `kind` under the clicked button, or close it. */

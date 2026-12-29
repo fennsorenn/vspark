@@ -4,6 +4,7 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
@@ -123,7 +124,7 @@ function rowStyle(selected: boolean): CSSProperties {
  *  compose scene the active one so the palette adds layers to it. */
 function AddLayerButton({ composeSceneId }: { composeSceneId: string }) {
   const { t } = useTranslation('compose');
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   return (
     <button
@@ -825,8 +826,10 @@ function ComposeSceneRoot({
   projectId?: string;
 }) {
   const { t } = useTranslation('compose');
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
   const composeLayers = useComposeLayers();
@@ -1228,7 +1231,7 @@ export function ComposeTree() {
   const prompt = usePrompt();
   const { projectId } = useParams<{ projectId: string }>();
   const composeScenes = useComposeScenes();
-  const selectComposeScene = useEditorStore((s) => s.selectComposeScene);
+  const selectComposeScene = useComposeViewStore((s) => s.selectComposeScene);
 
   const handleNewComposeScene = async () => {
     if (!projectId) return;

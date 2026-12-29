@@ -14,6 +14,7 @@ import {
 } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 import { ComposeToolbar } from '../src/components/editor/ComposeToolbar';
 
@@ -65,10 +66,10 @@ function renderToolbar(scale = 0.4) {
 describe('ComposeToolbar', () => {
   beforeEach(() => {
     seedEditor({ projectId: 'p1', composeScenes: [scene], assets: [] });
-    useEditorStore.setState({
+    useEditorStore.setState({ selectedComposeLayerId: 'l1' });
+    useComposeViewStore.setState({
       composeSnapEnabled: true,
       composeAttachEnabled: false,
-      selectedComposeLayerId: 'l1',
     });
   });
 
@@ -89,8 +90,8 @@ describe('ComposeToolbar', () => {
     expect(attach.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(snap);
     fireEvent.click(attach);
-    expect(useEditorStore.getState().composeSnapEnabled).toBe(false);
-    expect(useEditorStore.getState().composeAttachEnabled).toBe(true);
+    expect(useComposeViewStore.getState().composeSnapEnabled).toBe(false);
+    expect(useComposeViewStore.getState().composeAttachEnabled).toBe(true);
     expect(snap.getAttribute('aria-pressed')).toBe('false');
     expect(attach.getAttribute('aria-pressed')).toBe('true');
   });

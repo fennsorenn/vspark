@@ -3,6 +3,7 @@ import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useEditorStore } from '../store/editorStore';
+import { useComposeViewStore } from '../store/composeViewStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
@@ -64,7 +65,8 @@ function ViewerContent() {
     nodeId?: string;
     composeSceneId?: string;
   }>();
-  const { setProject, setActiveScene, selectComposeScene } = useEditorStore();
+  const { setProject, setActiveScene } = useEditorStore();
+  const { selectComposeScene } = useComposeViewStore();
   const assets = useAssets();
   // Slowed while OBS doesn't show it, if the project asks (Settings → Video).
   useOffAirFrameCap(projectId);

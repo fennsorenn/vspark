@@ -5,6 +5,7 @@ import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
 import { COMPOSE_HIDDEN_TABS } from './dockTabs';
 import { LS, lsGet, lsSet } from './prefs';
+import { useComposeViewStore } from './composeViewStore';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -111,9 +112,6 @@ function initialBottomDockHeight(): number {
   const n = Number(lsGet(LS.bottomDockHeight));
   return Number.isFinite(n) && n >= 120 && n <= 800 ? n : 200;
 }
-function initialComposeSnap(): boolean {
-  return lsGet(LS.composeSnap) !== '0'; // default on
-}
 function initialCollapsedSections(): string[] {
   try {
     const v = JSON.parse(lsGet(LS.collapsedSections) ?? '[]') as unknown;
@@ -121,9 +119,6 @@ function initialCollapsedSections(): string[] {
   } catch {
     return [];
   }
-}
-function initialComposeAttach(): boolean {
-  return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
 }
 function initialLogicCompact(): boolean {
   return lsGet(LS.logicView) === 'compact'; // default Detailed
@@ -193,9 +188,6 @@ export interface EditorState {
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
   selectedEffect: { nodeId: string; kind: string } | null;
-
-  // Compose view. The layers themselves are mesh documents (mesh/compose.ts).
-  activeComposeSceneId: string | null;
   leftTab: LeftDockTab;
   bottomTab: BottomDockTab;
   /** Bumped (to a fresh timestamp) every time something asks the bottom dock to
@@ -219,17 +211,9 @@ export interface EditorState {
    *  (an id of this page's, output windows only). Audible until a route says
    *  otherwise, so a server without one plays as before. */
   outputAudio: OutputAudio;
-  /** Compose editor: snap layers to their parent's edges/centre while dragging
-   *  or resizing. Persisted to localStorage. */
-  composeSnapEnabled: boolean;
   /** Collapsed sections of the theme-sectioned lists (Assets dock, preset
    *  library): theme ids, `__project` for the project's own. Persisted. */
   collapsedSections: string[];
-  /** Compose view: when on, dragging a 3D node inside a camera-view layer and
-   *  dropping it over a model binds it to the bone under the drop (world→
-   *  bone-local); dropping it clear of any model sends it back to top level.
-   *  Holding Shift during a drag does the same as a one-shot. Persisted. */
-  composeAttachEnabled: boolean;
   selectedComposeLayerId: string | null;
   /** The right-hand look editor: what it was opened from and the trail of
    *  themes and looks opened in it (the current one last). It takes the
@@ -283,8 +267,6 @@ export interface EditorState {
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
   clearSelectedEffect: () => void;
-
-  selectComposeScene: (id: string | null) => void;
   setLeftTab: (tab: LeftDockTab) => void;
   /** Switch the bottom dock to `tab`. A tab the Compose dock hides (Models,
    *  Animations, Behaviors, Effects) switches the left dock to Stage, so the
@@ -331,9 +313,7 @@ export interface EditorState {
   setBottomDockHeight: (h: number) => void;
   setEditorAudioPreviewEnabled: (on: boolean) => void;
   setOutputAudio: (o: OutputAudio) => void;
-  setComposeSnapEnabled: (on: boolean) => void;
   toggleSectionCollapsed: (key: string) => void;
-  setComposeAttachEnabled: (on: boolean) => void;
   selectComposeLayer: (id: string | null) => void;
 
   /** Apply a UI-control action pushed by the assistant agent over the
@@ -422,8 +402,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   placeSignalNodeRequest: null,
   selectedGraphWire: null,
   selectedEffect: null,
-
-  activeComposeSceneId: null,
   leftTab: initialLeftTab(),
   bottomTab: initialBottomTab(),
   bottomTabFlash: 0,
@@ -431,9 +409,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   bottomDockHeight: initialBottomDockHeight(),
   editorAudioPreviewEnabled: false,
   outputAudio: { media: true, cues: true, sinkId: null },
-  composeSnapEnabled: initialComposeSnap(),
   collapsedSections: initialCollapsedSections(),
-  composeAttachEnabled: initialComposeAttach(),
   selectedComposeLayerId: null,
   lookEditing: null,
   editLook: (sel, origin = null) =>
@@ -520,8 +496,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectEffect: (nodeId, kind) =>
     set({ selectedEffect: { nodeId, kind }, selectedBehaviorId: null }),
   clearSelectedEffect: () => set({ selectedEffect: null }),
-
-  selectComposeScene: (id) => set({ activeComposeSceneId: id }),
   setLeftTab: (tab) => {
     lsSet(LS.leftTab, tab);
     set({ leftTab: tab });
@@ -583,10 +557,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (cur.media !== o.media || cur.cues !== o.cues || cur.sinkId !== o.sinkId)
       set({ outputAudio: o });
   },
-  setComposeSnapEnabled: (on) => {
-    lsSet(LS.composeSnap, on ? '1' : '0');
-    set({ composeSnapEnabled: on });
-  },
   toggleSectionCollapsed: (key) => {
     const cur = get().collapsedSections;
     const next = cur.includes(key)
@@ -594,10 +564,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       : [...cur, key];
     lsSet(LS.collapsedSections, JSON.stringify(next));
     set({ collapsedSections: next });
-  },
-  setComposeAttachEnabled: (on) => {
-    lsSet(LS.composeAttach, on ? '1' : '0');
-    set({ composeAttachEnabled: on });
   },
   select: (kind, id, mode, order) =>
     applySelection(
@@ -658,7 +624,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           s.setSceneSelected(true);
         } else if (a.entityKind === 'compose_scene') {
           s.setLeftTab('compose');
-          s.selectComposeScene(id);
+          useComposeViewStore.getState().selectComposeScene(id);
         } else if (a.entityKind === 'behavior') {
           s.selectBehavior(id);
         }

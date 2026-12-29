@@ -17,6 +17,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import { setEditorState } from './helpers/stores';
 import type {
   ComposeLayerRecord,
@@ -200,14 +201,16 @@ beforeEach(() => {
 
 describe('selectComposeScene', () => {
   test('sets activeComposeSceneId', () => {
-    useEditorStore.getState().selectComposeScene('cscene-1');
-    expect(useEditorStore.getState().activeComposeSceneId).toBe('cscene-1');
+    useComposeViewStore.getState().selectComposeScene('cscene-1');
+    expect(useComposeViewStore.getState().activeComposeSceneId).toBe(
+      'cscene-1'
+    );
   });
 
   test('selectComposeScene(null) clears the active id', () => {
-    useEditorStore.getState().selectComposeScene('cscene-1');
-    useEditorStore.getState().selectComposeScene(null);
-    expect(useEditorStore.getState().activeComposeSceneId).toBeNull();
+    useComposeViewStore.getState().selectComposeScene('cscene-1');
+    useComposeViewStore.getState().selectComposeScene(null);
+    expect(useComposeViewStore.getState().activeComposeSceneId).toBeNull();
   });
 });
 

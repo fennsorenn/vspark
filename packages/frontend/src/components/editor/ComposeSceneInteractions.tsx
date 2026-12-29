@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useRigStore } from '../../store/rigStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type StageObject } from '../../store/editorTypes';
@@ -385,7 +386,7 @@ export function ComposeSceneInteractions({
    *  skinned meshes. */
   const lastBonePick = useRef(0);
   const highlightAttachBone = (ev: PointerEvent, nodeId: string) => {
-    const store = useEditorStore.getState();
+    const store = useComposeViewStore.getState();
     const storeRig = useRigStore.getState();
     if (!(store.composeAttachEnabled || ev.shiftKey)) {
       if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
@@ -418,7 +419,7 @@ export function ComposeSceneInteractions({
     dragRef.current = null;
 
     // Persist the new transform.
-    const store = useEditorStore.getState();
+    const store = useComposeViewStore.getState();
     const storeRig = useRigStore.getState();
     if (storeRig.hoveredBoneName) storeRig.setHoveredBone(null);
     const node = sceneNodesNow().find((n) => n.id === d.nodeId);

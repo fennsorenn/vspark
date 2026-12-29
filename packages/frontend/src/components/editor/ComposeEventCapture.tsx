@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { startDrag, startDragMany } from './composeLayerInteractions';
@@ -359,9 +360,10 @@ function hoverAt(
   const rect = composeViewportRect.current?.();
   if (!rect) return { layerId: null, cursor: 'default' };
   const store = useEditorStore.getState();
+  const storeComposeView = useComposeViewStore.getState();
   const all = composeLayersNow();
   const layers = all.filter(
-    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+    (l) => l.rootComposeSceneId === storeComposeView.activeComposeSceneId
   );
   const layerId = hoverLayerAt(rect, layers, x, y);
   const selId = store.selectedComposeLayerId;
@@ -385,7 +387,7 @@ function movableFrom(layerId: string, x: number, y: number): boolean {
 function layerUnderCursor(x: number, y: number): string | null {
   const rect = composeViewportRect.current?.();
   if (!rect) return null;
-  const store = useEditorStore.getState();
+  const store = useComposeViewStore.getState();
   const visible = composeLayersNow().filter(
     (l) => l.rootComposeSceneId === store.activeComposeSceneId
   );
@@ -404,8 +406,9 @@ export function contextMenuTarget(
   const rect = composeViewportRect.current?.();
   if (!rect) return null;
   const store = useEditorStore.getState();
+  const storeComposeView = useComposeViewStore.getState();
   const layers = composeLayersNow().filter(
-    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+    (l) => l.rootComposeSceneId === storeComposeView.activeComposeSceneId
   );
   const ids = layersAtClientPoint(rect, layers, x, y);
   const selected = store.selections.compose_layer?.ids ?? [];

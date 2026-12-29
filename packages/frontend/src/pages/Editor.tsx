@@ -14,6 +14,7 @@ import {
 } from '../clipboard';
 import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
+import { useComposeViewStore } from '../store/composeViewStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useClipboardStore } from '../store/clipboardStore';
 import { useSoundCues } from '../mesh/soundCues';
@@ -101,12 +102,12 @@ export function Editor() {
   const {
     setProject,
     setActiveScene,
-    selectComposeScene,
     activeLogicId,
     leftTab,
     activeLogicWritable,
     lookEditing,
   } = useEditorStore();
+  const { selectComposeScene } = useComposeViewStore();
   const { setBehaviorKinds, setOverliveAccounts, setPresets } =
     useCatalogStore();
   // The node catalog lives in the store: the node inspector in Properties
@@ -131,7 +132,9 @@ export function Editor() {
       setActiveScene(scenes[0].id);
   }, [scenes, activeSceneId, setActiveScene]);
   const composeScenes = useComposeScenes();
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const seenComposeScenes = useRef(new Set<string>());
   useEffect(() => {
     for (const c of composeScenes) seenComposeScenes.current.add(c.id);

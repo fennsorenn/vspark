@@ -36,6 +36,7 @@ import {
   NUDGE_COMMIT_MS,
 } from '../src/components/editor/composeKeys';
 import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import { type ComposeLayerRecord } from '../src/api/client';
 
 const layer = (
@@ -81,7 +82,7 @@ beforeEach(() => {
   commits.length = 0;
   previews.length = 0;
   batches = 0;
-  useEditorStore.setState({ composeSnapEnabled: false });
+  useComposeViewStore.setState({ composeSnapEnabled: false });
 });
 
 describe('pure Shift helpers', () => {

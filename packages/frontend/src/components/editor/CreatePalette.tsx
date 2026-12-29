@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import {
   NODE_KIND_DEFS,
   LAYER_KIND_DEFS,
@@ -150,7 +151,9 @@ export function CreatePalette() {
   const { t } = useTranslation('sceneGraph');
   const leftTab = useEditorStore((s) => s.leftTab);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const scenes = useScenes();
   const composeScenes = useComposeScenes();
   const selectNode = useEditorStore((s) => s.selectNode);

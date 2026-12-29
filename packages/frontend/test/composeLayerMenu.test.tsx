@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithProviders } from './helpers/render';
 import { docsOf, seedEditor } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useRenameStore } from '../src/store/renameStore';
 import {
@@ -80,7 +81,7 @@ function seed(layers: Record<string, unknown>[]) {
       ...layers,
     ],
   });
-  useEditorStore.setState({ activeComposeSceneId: 'cs' });
+  useComposeViewStore.setState({ activeComposeSceneId: 'cs' });
   useEditorStore.getState().clearSelection('compose_layer');
 }
 

@@ -6,6 +6,7 @@ import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { currentLookEntry, useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { useCatalogStore, type PresetSummary } from '../../store/catalogStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { HelpButton } from '../../help/HelpButton';
@@ -94,7 +95,9 @@ export function PresetLibrary() {
       : t(hasTarget ? 'card.use3d' : 'card.need3d');
   const projectId = useEditorStore((s) => s.projectId);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
   const selectedComposeLayerId = useEditorStore(
     (s) => s.selectedComposeLayerId

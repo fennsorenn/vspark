@@ -32,7 +32,7 @@ import {
   composeSceneStartDrag,
 } from '../src/components/editor/ComposeSceneInteractions';
 import { docsOf, seedEditor } from './helpers/mesh';
-import { useEditorStore } from '../src/store/editorStore';
+import { useComposeViewStore } from '../src/store/composeViewStore';
 import { type StageObject } from '../src/store/editorTypes';
 
 beforeEach(() => {
@@ -61,7 +61,7 @@ beforeEach(() => {
   scene.add(g);
   g.updateMatrixWorld();
   group.current = g;
-  useEditorStore.setState({ composeAttachEnabled: false });
+  useComposeViewStore.setState({ composeAttachEnabled: false });
 });
 
 describe('compose 3D drag — the drop', () => {

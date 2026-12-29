@@ -10,6 +10,7 @@ import {
 import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import {
   ComposeLayerStack,
@@ -175,7 +176,9 @@ export function ComposeStage({
 
 export function ComposeView() {
   const { t } = useTranslation('compose');
-  const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
+  const activeComposeSceneId = useComposeViewStore(
+    (s) => s.activeComposeSceneId
+  );
   const composeScenes = useComposeScenes();
   const composeLayers = useComposeLayers();
   const assets = useAssets();

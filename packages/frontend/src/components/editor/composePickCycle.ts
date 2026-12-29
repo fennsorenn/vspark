@@ -1,4 +1,5 @@
 import { useEditorStore } from '../../store/editorStore';
+import { useComposeViewStore } from '../../store/composeViewStore';
 import { composeScenePick } from './ComposeSceneInteractions';
 import { composeViewportRect, layersAtClientPoint } from './composeHitTest';
 import { composeLayersNow } from '../../mesh/compose';
@@ -20,11 +21,12 @@ export function cyclePickAt(x: number, y: number): void {
   const rect = composeViewportRect.current?.();
   if (!rect) return;
   const store = useEditorStore.getState();
+  const storeComposeView = useComposeViewStore.getState();
 
   // All layers in the active compose scene (no camera filter — camera_view is a
   // layer now).
   const visible = composeLayersNow().filter(
-    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+    (l) => l.rootComposeSceneId === storeComposeView.activeComposeSceneId
   );
 
   // Front-to-back layer ids under the cursor.
