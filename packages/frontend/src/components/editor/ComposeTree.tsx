@@ -484,7 +484,9 @@ function LayerRow({
             isCreate || e.ctrlKey || e.metaKey ? 'copy' : 'move';
           // Top/bottom edge → place as sibling (before/after); middle → nest
           // as a child of this layer. Consistent with the stage tree.
-          setDropPos(dropZoneFromEvent(e));
+          setDropPos(
+            dropZoneFromEvent(e, true, children.length > 0 && !isFolded)
+          );
         }}
         onDragLeave={() => setDropPos(null)}
         onDrop={(e) => {
@@ -493,7 +495,11 @@ function LayerRow({
           // Read the zone from the drop itself: the hover state can already be
           // cleared by a dragleave from a child element of the row, which made
           // some drops silently do nothing.
-          const zone = dropZoneFromEvent(e);
+          const zone = dropZoneFromEvent(
+            e,
+            true,
+            children.length > 0 && !isFolded
+          );
           const copy = e.ctrlKey || e.metaKey;
           setDropPos(null);
 

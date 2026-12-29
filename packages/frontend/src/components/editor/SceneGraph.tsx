@@ -2577,7 +2577,9 @@ export function SceneGraph() {
             e.dataTransfer.dropEffect =
               e.ctrlKey || e.metaKey ? 'copy' : 'move';
             setDragOverNodeId(node.id);
-            setDragOverZone(dropZoneFromEvent(e));
+            setDragOverZone(
+              dropZoneFromEvent(e, true, hasVisibleChildren && !isCollapsed)
+            );
             trackBodyMapDrag(node, !!bones);
           }}
           onDragLeave={() => {

@@ -82,16 +82,21 @@ export type DropZone = 'before' | 'inside' | 'after';
 /** Classify a drag over a row into before / inside / after from the cursor's
  *  vertical position. The middle ~44% band nests (inside); the top/bottom
  *  ~28% bands position as a sibling. Pass `allowInside = false` for rows that
- *  can't hold children — it collapses to a before/after split at the midpoint. */
+ *  can't hold children — it collapses to a before/after split at the midpoint.
+ *  Pass `openWithChildren = true` for a row that is expanded and shows its
+ *  children right below it: such a row has no `after` zone, the bottom band
+ *  nests (inside) too — "after" the row would read as "before its first
+ *  child" but land below the whole group. */
 export function dropZoneFromEvent(
   e: React.DragEvent,
-  allowInside = true
+  allowInside = true,
+  openWithChildren = false
 ): DropZone {
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
   const frac = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
   if (!allowInside) return frac < 0.5 ? 'before' : 'after';
   if (frac < 0.28) return 'before';
-  if (frac > 0.72) return 'after';
+  if (frac > 0.72 && !openWithChildren) return 'after';
   return 'inside';
 }
 
