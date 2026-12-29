@@ -852,17 +852,19 @@ describe('SceneGraph', () => {
       expect(container.querySelector('.vs-node-ctx-paste-bone')).toBeNull();
     });
 
-    it('an empty ⚙ pill only shows on hover, focus or selection, in the row flow', () => {
+    it('an empty section has no ⚙ pill; the ⋯ menu opens it', () => {
       seedEditor({
         scenes: [scene],
         activeSceneId: 'scene-1',
         nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
       });
       const { container } = renderWithProviders(<SceneGraph />);
+      expect(container.querySelector('.vs-node-components-toggle')).toBeNull();
+      fireEvent.click(container.querySelector('.vs-node-more')!);
+      fireEvent.click(document.querySelector('.vs-node-ctx-components')!);
+      // Open, the pill shows (in the row's flow, not the floating bar).
       const pill = container.querySelector('.vs-node-components-toggle')!;
       expect(pill.textContent).toBe('0');
-      expect(pill.classList.contains('sg-reveal')).toBe(true);
-      // Not in the floating bar.
       expect(pill.closest('.sg-actions')).toBeNull();
       expect(pill.closest('.sg-flow')).toBeTruthy();
     });

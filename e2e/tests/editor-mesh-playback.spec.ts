@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
+import { openNodeComponents } from '../fixtures/sections';
 
 /**
  * Two-tab E2E: clip transport as a synced document.
@@ -46,11 +47,7 @@ async function openWithClip(
 
   // The components toggle is remembered per browser (lib/folds.ts): a second
   // tab of the same browser opens with them already shown.
-  // The row is selected above, so its ⚙ pill is in view.
-  const toggle = page.locator('.vs-node-components-toggle').first();
-  await expect(toggle).toBeVisible({ timeout: 15_000 });
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true')
-    await toggle.click();
+  await openNodeComponents(page.locator('.vs-node-row').first());
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 15_000 });

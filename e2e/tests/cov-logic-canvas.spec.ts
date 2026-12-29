@@ -1,3 +1,4 @@
+import { openNodeComponents } from '../fixtures/sections';
 import { test, expect } from '../fixtures/controlCoverage';
 import type { APIRequestContext } from '@playwright/test';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
@@ -124,8 +125,7 @@ test('cov-logic-canvas: a behavior graph’s header shows Modified and resets', 
   // Open the section under the node: the ⚙ toggle shows on row hover.
   {
     const nodeRow = page.locator('.vs-node-row').first();
-    await nodeRow.hover();
-    await nodeRow.locator('.vs-node-components-toggle').click();
+    await openNodeComponents(nodeRow);
   }
   await page.getByText('Breathing', { exact: true }).first().click();
   await page.locator('.vs-behavior-open-graph').click();

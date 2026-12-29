@@ -737,6 +737,7 @@ function LayerRow({
             shown, so the name keeps its width. Only these three float, so
             the bar stays short; everything else is in the ⋯ menu (the row's
             right-click menu). */}
+        <span className="sg-bar-room" aria-hidden="true" />
         <span className="sg-actions">
           <button
             className={`vs-layer-lock sg-ib sg-reveal${

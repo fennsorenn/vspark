@@ -2808,9 +2808,10 @@ export function SceneGraph() {
             />
             {/* In the row's flow, never in the floating bar: the compact
                 clip / logic icons (not on the selected row, which spells
-                them out below), the "⚙ N" components pill (with nothing in
-                the section, only on hover, focus or selection, decision
-                29), and a camera's lit effect preview while it is on. */}
+                them out below), the "⚙ N" components pill while there is
+                something in the section (or it is open; an empty section
+                opens from the ⋯ menu), and a camera's lit effect preview
+                while it is on. */}
             <span className="sg-flow">
               {showBadges && (
                 <OwnedBadges
@@ -2818,25 +2819,25 @@ export function SceneGraph() {
                   onOpen={() => openComponents(node)}
                 />
               )}
-              <button
-                className={`vs-node-components-toggle sg-pill${
-                  showPill ? '' : ' sg-reveal'
-                }`}
-                aria-pressed={showBehaviors}
-                title={
-                  showBehaviors ? t('components.hide') : t('components.show')
-                }
-                aria-label={`${
-                  showBehaviors ? t('components.hide') : t('components.show')
-                } (${sectionCount})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleBehaviors(node.id);
-                }}
-              >
-                <Settings2 size={11} aria-hidden />
-                {sectionCount}
-              </button>
+              {showPill && (
+                <button
+                  className="vs-node-components-toggle sg-pill"
+                  aria-pressed={showBehaviors}
+                  title={
+                    showBehaviors ? t('components.hide') : t('components.show')
+                  }
+                  aria-label={`${
+                    showBehaviors ? t('components.hide') : t('components.show')
+                  } (${sectionCount})`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleBehaviors(node.id);
+                  }}
+                >
+                  <Settings2 size={11} aria-hidden />
+                  {sectionCount}
+                </button>
+              )}
               {showPreview && (
                 <button
                   className="vs-node-preview-effects sg-ib sg-lit"
@@ -2920,6 +2921,7 @@ export function SceneGraph() {
               focused or selected; then the group floats over the row's end
               (sceneGraph.css), so the name keeps its width. Only these three
               float, so the bar stays short in the narrow tree. */}
+          <span className="sg-bar-room" aria-hidden="true" />
           <span className="sg-actions">
             {/* Lock (like a compose layer's): a locked node keeps its grey
                 lock in view. */}

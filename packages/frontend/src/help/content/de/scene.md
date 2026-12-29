@@ -42,8 +42,8 @@ abgedunkelten Namen.
 
 Hinter dem Namen öffnet die **⚙**-Plakette mit einer Zahl den Bereich unter
 dem Knoten: seine Verhalten, Kameraeffekte, Clips und Logikgraphen sowie
-**+ Hinzufügen…**. Die Zahl zählt Verhalten und Effekte; bei einem Knoten ohne
-beides erscheint die Plakette nur, wenn du auf ihn zeigst oder ihn auswählst.
+**+ Hinzufügen…**. Die Zahl zählt Verhalten und Effekte; ein Knoten ohne
+beides hat keine Plakette (öffne seinen Bereich dann über **⋯**).
 Bei einer Kamera leuchtet **✦**, solange die Effektvorschau an ist; ein Klick
 darauf schaltet sie aus. Ein Knoten (oder eine Szene) mit Clips oder
 Logikgraphen zeigt hinter seinem Namen eine kleine Filmklappe (Clips) oder ein
