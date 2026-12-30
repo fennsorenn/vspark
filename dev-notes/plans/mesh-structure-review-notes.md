@@ -335,3 +335,92 @@ breaking release.
   Consequence (inferred): a refusal by one home does not take back the other home's part,
   so the action can end half applied; the refusal is reported as for any write. This
   answers open question Q2 of phase 3 of the home-tree plan.
+
+## Step 2 — concept inventory (2026-12-30)
+
+Two read-only inventories, one of the mesh library (0.3.0, `~/projects/mesh-wt/lazy-types`)
+and one of vspark's glue, each concept classified (core / declaration / leak / special
+case / legacy). Below are the findings not already covered by a decision above. Items
+marked _verified_ were checked against the code by the reviewing session; the rest are the
+inventories' reading and unverified.
+
+### Correction to Q4
+
+The id prefixes chosen because the containment index keys by id alone are more than the
+three cases Q4 was decided on: `pb:` (`shared/src/clipPlayback.ts`), `var:` / `rvar:`
+(`shared/src/variables.ts`), `sc:`, `pn:`, plus `vp:` (presence, which also encodes the
+parent) and `node_stream` (_verified_ for `pb:`, `var:` / `rvar:`). Raised again with the
+user.
+
+### Mesh library
+
+- **Subscribing is separate from collections.** A collection never subscribed stays empty
+  with no error; subscriptions name their types; there is no subscription hook in
+  mesh-react. vspark subscribes server-wide per type and filters by project in every read
+  hook, so a tab holds every project.
+- **Declared models are not opened automatically.** An op for a type with no open
+  collection is dropped without an ack (`peer.ts:3415`, _verified_), so the writer
+  reverts after the timeout; the tab's home grant covers only the types open at that
+  moment.
+- **Previews have no cancel and no cleanup when their author goes.** `dropOverlays` runs
+  only for stream collections (`collection.ts:546`, _verified_); an abandoned gesture's
+  overlay stays on receivers until a commit to that path.
+- **No global rejection observer.** Refusals reach the user only when writes go through
+  vspark's `docs.ts` helpers; a bare `col.set` loses them.
+- **Path and delete semantics.** A key cannot be deleted (`set` writes `null`), a path
+  cannot contain a dot, and a collection allows one retained channel. vspark's designs
+  follow from these: one `runtime_override` document per path, one `data_field` per field,
+  a variable in two collections (`variable` and `runtime_variable`), null entries in
+  `idMap`.
+- **`removeTree` skips runtime documents**, so their cleanup is app code (`clearStatusOf`,
+  `clearAllForTarget`, managers).
+- **Grants are not persisted by the mesh.** vspark re-issues collab grants from
+  `collab_scenes` at boot, mirrors the legacy `grants` table as `share:` grants (collab
+  scenes mirrored twice), and refcounts plugin-name grants by hand.
+- **Blob lifetime.** A blob put without `ttlMs` lives 10 minutes in the uploader's store
+  (`DEFAULT_BLOB_TTL_MS`, `blobs.ts:59`, _verified_); no pinning by reference was found
+  in `blobs.ts`. Whether vspark's disk store honours the TTL is not checked.
+- **Public surface beyond Q6.** Also exported: `Replica`, `ContainmentIndex` (with schema
+  fields the mesh no longer uses), the grant predicates, legacy clock helpers
+  (`TemporalAnchor`, `estimateClockOffset`, …), `makeKey` / `parseKey`, the wire message
+  types, `modelOf`, `UndoEntry`. The bindings read `Collection.replica.raw` for "committed
+  value without overlays", for want of a public committed read.
+- **Duplicates.** `ctx.afterCommit` and `peer.afterCommit`; `peer.store()` beside
+  collections; channels declarable three ways; `useCanWrite` and `useMeshCanWrite`.
+- **Write outcomes and reasons.** Five statuses (`acked`, `corrected`, `rejected`,
+  `reverted`, `unguarded`) and untyped reason strings.
+
+### vspark glue
+
+- **Own documents lose their stamps on restart.** Hydration stamps each own row with one
+  whole-document HLC from its `updated_at` column, in seconds, and no path stamps
+  (`backend/src/mesh/index.ts:610-633`, _verified_); cached documents keep both in
+  `mesh_cache`. Input for the storage adapter.
+- **Opening ceremony.** About 14 backend modules hold a collection in a module singleton
+  with `init*` / `reset*`; hand lists `TAB_MODELS`, `SCENE_TREE_TYPES` (a grant must list
+  every type of the subtree) and `MODELS_VERSION`.
+- **A `home` field stamped on server-written documents** so their parent resolves
+  (status, plugin, catalog, commands, data fields, project). Idea from the inventory: the
+  mesh defaults a document's parent to its writer's home.
+- **Commands.** Six request types with the same boilerplate on both sides (server:
+  collection, grant, `observe('**')` on `change.request`, reply; client: id scheme,
+  `home` and `to` set to the server, timeout, status mapping).
+- **Preview rendering.** `liveNodes` / `liveLayers` (a second store for preview values),
+  `previewSmoother` (401 lines, nodes and layers only), skip filters and the 33 ms
+  throttle exist to keep list readers from re-rendering per preview op.
+- **Mount resolution in app code**, on both sides (`contentRootOf`, `sceneContentRoot`,
+  the walks in `backend/src/mesh/mounts.ts`), and the mount document built in two places
+  (`createSceneMount`, `commitSceneMount`).
+- **Legacy (W7).** `SyncHub` still broadcasts committed document ops to tabs over `/ws`,
+  which `useWsSync` ignores (inferred); placed-object projection (~950 lines in
+  `frontend/src/sync`); `clientMesh.ts`; `_blob_*`; `ServerMeshTransport` (`_mesh2`).
+
+### Stale docs found
+
+`backend/src/mesh/index.ts` header ("parallel-run scaffold", "five document rtypes");
+`backend/src/sync/resources.ts` header ("Phase 1: the five CRUD document types");
+`frontend/src/mesh/peer.ts` undo comments and `writeFeedback.ts` `reportFailed` (REST
+fallback); `dev-notes/modules/mesh.md` "Structural writes" (names `commitDocDelete`, now
+`removeDoc`) and the `tx` section (cross-home splitting now decided); mesh library
+`dev-notes/modules/mesh.md` § Observation says `onCommitted` sees remote-origin changes
+only, while it runs for local ones too.
