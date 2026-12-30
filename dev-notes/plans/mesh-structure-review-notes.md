@@ -1027,3 +1027,14 @@ not yet sorted name by name.
 - **The public surface's name-by-name sorting** is decided during the build.
 - **The runtime-value-layers plan** (`feature/runtime-layer-plan`) is marked superseded by
   the implementation plan; its still-valid decisions are carried over there.
+
+## Settled during M1 (2026-12-30)
+
+**Decided** (user, 2026-12-30), asked by the M1 session:
+
+- **Undoing a subtree removal** restores from the home: the home keeps the last state of
+  removed subtrees next to their tombstones for the undo window, and the storage adapter
+  keeps unloaded parts the same way (soft delete), so the home need not load them before
+  removing. Undo asks the home to restore.
+- **A tab's default parent is the tab's own home**, as the rule reads. Tabs will name a
+  parent explicitly most of the time.

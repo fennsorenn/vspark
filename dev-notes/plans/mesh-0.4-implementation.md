@@ -71,8 +71,10 @@ The final state, grouped. Each line links to its reasoning.
    Models declare the allowed parent types as plain data; parent functions (`static
    parent`, `either`, `scopedTo`, `homeOf`) go. No mirrored app field.
    [Review](mesh-structure-review-notes.md#one-parent-field-inside-the-mesh-2026-12-30)
-2. **Default parent:** a create without a parent goes under the writing peer's home. A
-   model whose allowed parents exclude the home refuses such a create with an error.
+2. **Default parent:** a create without a parent goes under the writing peer's home; for a
+   browser tab that is the tab's own (short-lived) home, so tabs name a parent explicitly
+   most of the time (user, 2026-12-30). A model whose allowed parents exclude the home
+   refuses such a create with an error.
    [Review](mesh-structure-review-notes.md#default-parent-2026-12-30)
 3. **Sibling order is in the mesh:** one fractional order across all children of a
    parent, whatever their type; on by default, off for types with only a lossy layer
@@ -92,7 +94,10 @@ The final state, grouped. Each line links to its reasoning.
    kind of "runtime document": a document whose values only sit on non-persisted layers
    (status, presence, streams) is an ordinary document. Removals are stamped; undo
    restores the persisted layers, and values on non-persisted layers stay gone until their
-   writer sets them again. No rights over descendants are needed; a write arriving for a
+   writer sets them again. Undo restores from the home: it keeps the last state of
+   removed subtrees next to their tombstones for the undo window, the storage adapter
+   keeps unloaded parts the same way (soft delete), and undo asks the home to restore
+   (user, 2026-12-30). No rights over descendants are needed; a write arriving for a
    removed parent is dropped.
    [Review](mesh-structure-review-notes.md#removal-takes-the-subtree-2026-12-30)
 
