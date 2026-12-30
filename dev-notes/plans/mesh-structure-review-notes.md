@@ -509,5 +509,21 @@ Consequences (inferred, for the build):
   the internal parent to the existing columns); belongs in the breaking release with Q2
   and Q6.
 
-Open: whether sibling order (fractional keys, today app fields via `fracIndex`) moves into
-the mesh with the parent (`move(id, parent, { before / after })`) or stays app data.
+Today three types order siblings, each its own way: `compose_layer` (`orderKey`), `look`
+(`order`), both fractional keys via `fracIndex`, and `behavior` (an integer `sort_order`,
+migration 002, which concurrent reorders can collide on).
+
+**Decided** (user, 2026-12-30): sibling order moves into the mesh with the parent. One
+fractional order across all children of a parent, whatever their type (a per-type list is
+the same order filtered, so a mixed order costs nothing extra), on by default for every
+type except preview-only ones (`node_stream`-like types, where the key would ride on
+every frame).
+
+Consequences (inferred, for the build): a move takes a position (`before` / `after` a
+sibling; append is after the last child of any type); the key travels only on create
+and move; equal keys tie by id, so a peer that does not hold every sibling can still
+assign one; the mesh can rebalance keys that grew from repeated inserts at one spot.
+Open: which right a reorder within the same parent needs (update on the child is the
+natural one; a move to another parent keeps create at the new parent). Order inside a
+document (keyframes, lanes, keyed maps) stays app data unless the mesh gets an ordered
+map type.
