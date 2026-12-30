@@ -789,3 +789,18 @@ The user's reading of Q5 (2026-12-30): a local channel does not violate it. A's 
 exist; a local divergence is a layer on top. It may even be derived from a patch document
 in B's home, which makes the local channel the mechanism for the divergence Q5 leaves to
 the app, not an exception to it.
+
+**Decided** (user, 2026-12-30), on the channel declaration:
+
+- **Precedence** is declaration order by default, optionally set explicitly by a priority
+  value. (Inferred: equal priorities fall back to declaration order.)
+- **Channel types** are templates for the other values, so a set of standard channels is
+  declared concisely; a declaration takes a type and overrides single values. Inferred
+  example set: `committed` (reliable, persisted, base layer), `preview` (lossy, cleared by
+  a commit, dropped with the writer's link), `runtime` (reliable, not persisted, kept over
+  commits), `local` (never sent, derived), `message` (delivered, not kept: commands,
+  streams).
+
+Inferred: the layer / message split can be part of the type rather than a separate flag;
+channel declarations, priorities included, belong to the declarations every peer must
+agree on, so they go into the declaration hash.
