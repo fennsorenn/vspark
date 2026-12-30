@@ -692,3 +692,22 @@ preview by committing the old value (an extra write and undo step).
 
 Not taken up (inferred option, left out): keeping one overlay per origin so two peers
 dragging the same thing do not overwrite each other.
+
+## Write outcomes, peer-wide (2026-12-30)
+
+Today a write's `ack` resolves to `acked | corrected | rejected | reverted | unguarded`
+(`collection.ts`); nothing reports a refusal unless the caller does. vspark routes acks by
+hand to `watch(ack, subject)` in `frontend/src/mesh/writeFeedback.ts` (about 40 `.ack`
+uses); a write path that forgets it drops the refusal silently, which that module's header
+gives as its reason to exist.
+
+**Decided** (user, 2026-12-30):
+
+- A peer-wide observer (e.g. `peer.onOutcome(cb)`) is called for every write that does not
+  end acked or unguarded, with the outcome and `{ rtype, id, path, op, channel }`.
+- A per-write opt-out (e.g. `{ quiet: true }`) for call sites that handle the outcome
+  themselves, so they get no duplicate notice.
+- `ack` stays for awaiting one write.
+
+For vspark (inferred): one observer registered at start replaces `watch` and its call
+sites.
