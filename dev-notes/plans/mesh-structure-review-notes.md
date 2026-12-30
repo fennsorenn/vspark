@@ -669,3 +669,26 @@ every subtype. With non-abstract inheritance (decided below the class section), 
 class covers the documents created as that class, nothing more. Base classes stay useful as
 collection views; the list helper can expand
 a base class to its current concrete types at issue time.
+
+## Ending previews (2026-12-30)
+
+Today a preview is an overlay per (document, path), latest arrival wins, cleared only by a
+committed write at or above its path or by removing the document (`replica.ts`). There is
+no cancel op and an overlay does not record its origin. vspark's gestures (transform
+drag, timeline scrub, layer, clip, logic and playback edits) preview while moving and rely
+on the release commit to clear it. A crash or dropped link mid-gesture leaves the overlay
+on every peer until the next commit of that field; a cancelled gesture can only end its
+preview by committing the old value (an extra write and undo step).
+
+**Decided** (user, 2026-12-30), all three:
+
+- **A. Explicit cancel:** an API (e.g. `col.cancelPreview(id, path?)`) sends a clear on the
+  preview channel; every peer drops that overlay.
+- **B. Overlays remember their origin;** when the origin's link drops, every peer drops the
+  overlays it sent (relays pass "origin gone" on).
+- **C. A timeout as a backstop** with a very generous window, in case anything still gets
+  stuck. Inferred: a sender holding a preview longer than the window re-sends it, so a
+  drag held still does not expire; the window's length is not decided.
+
+Not taken up (inferred option, left out): keeping one overlay per origin so two peers
+dragging the same thing do not overwrite each other.
