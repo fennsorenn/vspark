@@ -480,3 +480,34 @@ a typed array.
 To resolve when building (inferred): the schema must not travel on the lossy channel, or
 a receiver gets frames it can't decode, so it goes reliably and is re-sent after a
 reconnect.
+
+## One parent field, inside the mesh (2026-12-30)
+
+Today each model names its parent its own way (`parentId`, `nodeId`, `ownerNodeId` /
+`ownerLayerId`, `home`, `scope`, …) or picks it by a rule (`either(...)`, `scopedTo`,
+`homeOf`; 40 parent declarations in `shared/src/models/`); `viewer_presence` reads it
+out of its id. rpg_manager uses one generic `parent` field.
+
+**Decided** (user, 2026-12-30): the hierarchy is a core feature the mesh and its grant
+system rely on, so the parent field is unified and moved into the mesh's internals, with
+accessors kept for the app.
+
+Consequences (inferred, for the build):
+
+- Every document carries a mesh-managed parent `{ rtype, id }` outside the app's fields;
+  the app sets it at create and changes it with a move (which needs create at the new
+  parent, the existing grant rule), and reads it through accessors (e.g. `parentOf`,
+  `children`). Models declare the allowed parent types.
+- Parent functions go away (`static parent`, `either`, `scopedTo`, `homeOf`, …): the
+  writer names the parent. Declarations become plain data, which removes the reason
+  design point 3 of the home-tree plan gave for a hand-bumped `MODELS_VERSION` ("a hash
+  can't cover parent functions"): the mesh could hash the declarations.
+- vspark reads parent fields directly (about 150 `.parentId`, 50 `.rootSceneNodeId`
+  and part of 174 `.nodeId` reads, some of them unrelated); they move to the accessors.
+  No mirrored field: that would be two truths.
+- Breaking on the wire, in every model and in vspark's tables (the storage adapter maps
+  the internal parent to the existing columns); belongs in the breaking release with Q2
+  and Q6.
+
+Open: whether sibling order (fractional keys, today app fields via `fracIndex`) moves into
+the mesh with the parent (`move(id, parent, { before / after })`) or stays app data.
