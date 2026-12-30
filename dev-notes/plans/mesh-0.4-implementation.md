@@ -387,6 +387,9 @@ user.
   `MODELS_VERSION` go. Imports move to the root or integration subpath. The typed-tables
   mapping keeps the existing columns: until V8, the persistence tap writes the mesh parent
   into today's `parent_id` / `node_id` / … columns.
+- `node_stream` gets its own id (e.g. `stream:<nodeId>`) with its node as parent here, not
+  in V2: 0.4 refuses a document whose id another type uses, so the old shared id would
+  break V1 (`backend/src/mesh/streams.ts`).
 - If V1 is too large to verify in one step, stop and ask the user whether to publish
   0.4 prereleases and follow them phase by phase instead.
 - Gates: all vspark gates, e2e and e2e:mp on the isolated ports.
@@ -394,8 +397,8 @@ user.
 ### V2 — ids and removal
 
 - Branch `feature/mesh-0.4-ids`. Decisions 4, 5, 2.
-- `backend/src/mesh/streams.ts` (`node_stream` with its own id, e.g. `stream:<nodeId>`,
-  its node as parent, a lossy-layer document per decision 24), `shared/src/audioOutput.ts`
+- `backend/src/mesh/streams.ts` (`node_stream` as a document whose only layer is lossy,
+  per decision 24; its own id moved to V1), `shared/src/audioOutput.ts`
   and `models/output.ts` (`vp:` presence parented by the mesh, not read from its id), the
   `home` field stamped on server-written documents goes (default parent), app cleanup of
   documents below removed nodes goes (`clearStatusOf`, `clearAllForTarget`, manager
