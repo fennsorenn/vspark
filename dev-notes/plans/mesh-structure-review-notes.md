@@ -799,8 +799,37 @@ the app, not an exception to it.
   example set: `committed` (reliable, persisted, base layer), `preview` (lossy, cleared by
   a commit, dropped with the writer's link), `runtime` (reliable, not persisted, kept over
   commits), `local` (never sent, derived), `message` (delivered, not kept: commands,
-  streams).
+  streams) — superseded, see "Messages address a document's queue".
 
-Inferred: the layer / message split can be part of the type rather than a separate flag;
+Inferred: ~~the layer / message split can be part of the type rather than a separate flag;~~
 channel declarations, priorities included, belong to the declarations every peer must
 agree on, so they go into the declaration hash.
+
+## Messages address a document's queue (2026-12-30)
+
+**Decided** (user, 2026-12-30): messages are not declared as layers or channels. A message
+has a document's shape but is consumed once from a queue instead of changing state. A
+message in the document tree addresses the document's queue, not its state: every
+document has its state (the layers) and a queue.
+
+Consequences (inferred, to confirm when building):
+
+- Declared on the model class (e.g. `@message('obs_command')`) with the same field
+  declarations as a document; instances are queued at the receiver and handed once to a
+  handler, never kept in a replica.
+- Routing to where the addressed document's queue is consumed; rights by a grant on the
+  document listing the message type with a send right (exact types), so a peer can send
+  a command without being able to write the state.
+- Handlers per (document type, message type); requests reply along the same path
+  (`Collection.request` today). API close to the store vision: `col.send(id, msg)`,
+  `col.onMessage(type, handler)`.
+- Delivery properties (reliability, reply) sit on the message declaration; channels are
+  layers only, and the `message` channel type goes.
+- Streams are state, not messages (only the latest frame counts): a document with a lossy,
+  unpersisted layer and no committed base.
+- Covers the command boilerplate item: the six command types repeat request, reply and
+  cleanup because they are documents standing in for messages.
+
+Open: who consumes a queue. Proposed default: the addressed document's home (the peer
+that decides it), e.g. the server holding the OBS connection; broadcast left out until a
+case needs it (shared state with observers covers "everyone sees it").
