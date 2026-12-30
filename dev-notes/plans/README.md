@@ -46,6 +46,8 @@ Design → executed → follow-ups. Each supersedes roughly what came before it.
 | [`mesh-frontend-writes.md`](./mesh-frontend-writes.md)                     | shipped — in `dev` at 77bfdb4                                                               |
 | [`mesh-sole-channel.md`](./mesh-sole-channel.md)                           | **in progress — LIVE** (principles 7–9; supersedes §12)                                     |
 | [`mesh-store-surface.md`](./mesh-store-surface.md)                         | shipped (steps 1–4, in `dev` 2026-10-04) — sequences the rest of `mesh-sole-channel.md`     |
+| [`mesh-structure-review.md`](./mesh-structure-review.md) + [`-notes.md`](./mesh-structure-review-notes.md) | review done 2026-12-30 — decisions for mesh 0.4 (summary at the top of the notes) |
+| [`mesh-0.4-implementation.md`](./mesh-0.4-implementation.md)               | **design-only** — builds the review's decisions: mesh 0.4, then the vspark migration         |
 
 ## Multiplayer
 

@@ -1,0 +1,492 @@
+# Plan: mesh 0.4 and the vspark migration
+
+> **Status:** design-only
+> Branches: one per phase (named in each phase), mesh phases in the mesh repo first, then
+> vspark phases. This plan is the seed context for the implementing sessions. It is a
+> starting point, not an airtight spec: ask the user before guessing, and ask before
+> merging a phase.
+
+## Goal
+
+Build the decisions of the mesh structure review
+([mesh-structure-review-notes.md](mesh-structure-review-notes.md), summary at its top) as
+one breaking mesh release, **0.4**, and move vspark onto it. The aim, decided 2026-10-04:
+the mesh is used like a store. Put a document in and every granted peer sees it, bind a
+field and it syncs, and everything else is a one-time declaration.
+
+This plan states the final form of each decision. Where a decision changed during the
+review, only the result is written here; the review notes keep the history. Links point to
+the review-notes section with the reasoning.
+
+## Where things are
+
+- **mesh repo:** `~/projects/mesh`, GitHub `fennsorenn/mesh`, branches `dev` and `main`.
+  Start every mesh phase from `origin/dev` in a new worktree under `~/projects/mesh-wt/`.
+  `~/projects/mesh` itself stays on its old `dev` checkout: rpg_manager and volleyball
+  link to it. Packages: `packages/mesh` (core, `src/peer.ts` about 5300 lines,
+  `collection.ts`, `replica.ts`, `containment.ts`, `channels.ts`, `model.ts`, `lazy.ts`,
+  `blobs.ts`, `wire.ts`, `sync.ts`, `grants.ts`, `home.ts`, `share.ts`, `paths.ts`,
+  `fracIndex.ts`, `siblings.ts`), `mesh-react`, `mesh-svelte`, `mesh-transports`. Tests in
+  `packages/<pkg>/test/`. Docs in `dev-notes/` (`modules/mesh.md`, `plans/`).
+- **vspark:** worktrees under `~/projects/vspark-wt/`. The user's live checkout
+  `~/projects/vspark` is never touched. Models in `packages/shared/src/models/`, the
+  backend glue in `packages/backend/src/mesh/`, the frontend glue in
+  `packages/frontend/src/mesh/`. Module doc: `dev-notes/modules/mesh.md`.
+- **Node:** `export PATH=/home/fennsorenn/.nvm/versions/node/v22.22.2/bin:$PATH`.
+
+## Constraints
+
+- **[decided]** Everything listed under "Decisions" below (user, 2026-12-29/30). Reversing
+  any of them needs the user.
+- **[decided]** (user, 2026-12-30) The release is **0.4**; 1.0 once vspark and rpg_manager run
+  on it without further breaking changes.
+- **[decided]** (user) The user publishes to npm (2FA). Sessions never publish, tag a mesh
+  release or hand-tag a vspark release; vspark releases come from the PR label.
+- **[decided]** (user) The mesh carries all client ↔ server traffic; no new REST routes.
+- **[decided]** (user) Commits only on AI-owned feature branches, conventional messages,
+  with the session's attribution trailers.
+- **[decided]** (user) vspark e2e runs only on isolated ports:
+  `PW_FRONTEND_PORT=5391 PW_BACKEND_PORT=3191`; the user's dev servers use 5173 / 3001.
+- **[decided]** (user) rpg_manager and volleyball are not migrated here; their 0.3
+  migration is not finished. Do not touch their checkouts.
+- **[observed]** vspark depends on `@fennsorenn/mesh`, `-react`, `-transports` `^0.3.0`.
+- **[observed]** mesh gates: `pnpm typecheck`, `pnpm test`, `pnpm build` at the mesh repo
+  root. vspark gates: `pnpm lint`, `pnpm test`, `pnpm autoload:check`, the coverage gates
+  (`test:coverage` per package), e2e `pnpm --filter @vspark/e2e e2e` and the multiplayer
+  e2e `pnpm --filter @vspark/e2e e2e:mp`, both on the isolated ports.
+- **[observed]** Known red before this work: e2e `cov-video-offair-frames` fails on
+  v0.24.0 and later (frame rate above its limit); shared branch coverage is 87.4% against a
+  90% gate; two backend tests time out under coverage only. Do not count these against a
+  phase, and do not lower a gate.
+
+## Decisions
+
+The final state, grouped. Each line links to its reasoning.
+
+### Tree, ids, order
+
+1. **The parent is mesh-managed.** Every document carries `{ rtype, id }` as its parent,
+   outside the app's fields. The writer sets it at create and changes it with a move.
+   The app reads it through accessors (`parentOf`, `children`, grouped as `peer.tree.*`).
+   Models declare the allowed parent types as plain data; parent functions (`static
+   parent`, `either`, `scopedTo`, `homeOf`) go. No mirrored app field.
+   [Review](mesh-structure-review-notes.md#one-parent-field-inside-the-mesh-2026-12-30)
+2. **Default parent:** a create without a parent goes under the writing peer's home. A
+   model whose allowed parents exclude the home refuses such a create with an error.
+   [Review](mesh-structure-review-notes.md#default-parent-2026-12-30)
+3. **Sibling order is in the mesh:** one fractional order across all children of a
+   parent, whatever their type; on by default, off for types with only a lossy layer
+   (streams). A move takes a position (`before` / `after` a sibling; append after the
+   last child of any type). The key travels on create and move only; equal keys tie by
+   id; the mesh rebalances grown keys. Rights: a reorder within one parent needs update on
+   the child; a move to another parent needs create at the new parent. Order inside a
+   document (keyframes, lanes, keyed maps) stays app data.
+   [Review](mesh-structure-review-notes.md#one-parent-field-inside-the-mesh-2026-12-30)
+4. **Ids:** the containment index stays keyed by id alone and refuses a document whose id
+   another type already uses, with a clear error. A companion document has its own id;
+   one that exists once per parent derives it from the parent with a type prefix
+   (`pb:<clipId>`); the parent is never read out of the id.
+   [Review](mesh-structure-review-notes.md#correction-to-q4)
+5. **Removing a document removes its whole subtree on every peer**, runtime and other
+   layer-only documents included. Committed descendants get stamped removes (undo
+   restores them); no rights over descendants are needed; a write arriving for a removed
+   parent is dropped.
+   [Review](mesh-structure-review-notes.md#removal-takes-the-subtree-2026-12-30)
+
+### Models, collections, subscriptions
+
+6. **The model class declares the whole document;** collections are typed by the class
+   (no per-call-site generic). Deep shapes may stay `json` fields with a TypeScript type.
+   [Review](mesh-structure-review-notes.md#q2--one-shape-declaration)
+7. **Every declared model is opened when the peer is created.** An op for an unknown type
+   is refused with an error, never dropped silently.
+8. **One collection per model class, base classes included.** Inheritance may be
+   non-abstract. A document's type is the class it was created as; a base class's
+   collection shows its own documents and its subclasses'. One document, one replica
+   entry; a write through any collection that contains it happens once. The class
+   hierarchy is part of the declarations.
+9. **Declarations are hashed by the mesh** (models, hierarchy, allowed parents, channels,
+   priorities) and the hash replaces the hand-bumped `MODELS_VERSION` in the version
+   check. (Inferred from 1 and 8: plain-data declarations make the hash possible; confirm
+   with the user if it turns out to be hard.)
+10. **Subscription units are the lazy units.** A read that touches a document subscribes
+    its unit; inside a held unit reads are synchronous; standing scopes hold what a peer
+    always needs. Types in a subscription are exact. Heuristic unit splitting is later
+    work, not in 0.4.
+    [Review](mesh-structure-review-notes.md#opening-subscribing-and-collections-per-class-2026-12-30)
+11. **App annotations sit next to the mesh's** on the model class, under the app's own
+    `context.metadata` key. [Review](mesh-structure-review-notes.md#wire-encoding-field-annotations-mount-stamps-2026-12-30)
+
+### Grants
+
+12. **A tab is a peer its server sends a strong grant to.** No static grant
+    declarations, no implicit access for a server's own tabs.
+    [Review](mesh-structure-review-notes.md#q3--tab-rights)
+13. **Grants are mesh-owned documents on the issuing side** (a `grant` document under the
+    issuer's home; `share` stays its mirror on the receiving side). Writing one issues it,
+    changing it narrows or widens it, removing it revokes it; the check is the issuing
+    rule (grant only what you hold), not create rights. Visibility follows the type filter
+    like any document. They are always in memory on the issuer, loaded before it serves.
+    Ids are the issuer's choice; several grants per root are allowed. Undo: not on the
+    normal undo stack (proposed; confirm during the build).
+    [Review](mesh-structure-review-notes.md#grants-as-documents-2026-12-30)
+14. **Types in a grant are exact.** No "all" grant; a base class covers only documents
+    created as that class; a helper builds a full list at issue time.
+15. **Rights per channel:** a grant's rights can be limited to named channels (e.g.
+    update on `runtime` only); without a list they cover every layer channel. Rights
+    include write-without-read (secrets); verify the mesh handles an update by a peer that
+    may not read the document.
+    [Review](mesh-structure-review-notes.md#open-points-settled-before-the-implementation-plan-2026-12-30)
+16. **Mount time** is mesh bookkeeping, never reconciled against.
+
+### Channels and layers
+
+17. **A channel is a layer of the document**, a patch attached to it, one per channel.
+    Layers are a mesh feature. Readers get the effective value, the layer stack of a
+    field (precedence order), shortcuts (`effective`, `saved`, `isLive`) and custom
+    resolvers; the default resolver is "top value wins".
+    [Review](mesh-structure-review-notes.md#layers-are-a-mesh-feature-2026-12-30)
+18. **Channel declaration:** a type (a template) plus overrides. Values: precedence
+    (declaration order, optional explicit priority, ties by declaration order),
+    reliability, persistence, what clears it (e.g. the preview is cleared by a commit),
+    lifetime (dropped when the writer's link drops: a per-channel flag), rights (15),
+    stamps per (channel, path). Standard types: `committed` (reliable, persisted, base),
+    `preview` (lossy, cleared by a commit, dropped with the writer's link), `runtime`
+    (reliable, not persisted, kept over commits, dropped with the writer's link), `local`
+    (never sent). Channel declarations are part of the hashed declarations.
+19. **Local channels** are never sent; local code writes them (pushed values first; a
+    pull provider later if needed). Used for values derived from synced inputs (clip
+    output) and for local divergence fed from a patch document in the peer's own home.
+20. **Previews end** by an explicit cancel (e.g. `col.cancelPreview(id, path?)`), by their
+    origin's link dropping (overlays remember their origin; relays pass "origin gone"
+    on), and by a generous backstop timeout (the sender re-sends a held preview; window
+    length decided during the build).
+    [Review](mesh-structure-review-notes.md#ending-previews-2026-12-30)
+21. **A pathless preview is flattened** to one overlay per leaf field; a type can declare
+    its whole document as the unit (streams).
+    [Review](mesh-structure-review-notes.md#smaller-points-from-the-store-test)
+22. **Keys are removed** by an exported sentinel (e.g. `REMOVE`) in `set` / `update`, or
+    by an explicit method. `undefined` is not a remove and throws. A removed key gets a
+    stamped per-path delete marker on the wire and in the replica. Dots in paths are
+    escaped through a helper (e.g. `path(...segments)`).
+    [Review](mesh-structure-review-notes.md#paths-key-removal-and-layers-2026-12-30)
+
+### Messages, streams, blobs, wire
+
+23. **Messages go to mailboxes.** A message type is declared on a model class (same
+    fields). A mailbox is an explicit node in the tree for one message type, with its own
+    id and place; apps subscribe to it for callbacks. Sending needs a grant naming the
+    message type, rooted at or above the mailbox. Every subscriber gets every message.
+    Delivery follows the channel settings: reliable channels keep messages until a
+    timeout, which may be unlimited, with a delivery position per subscriber and an
+    explicit unsubscribe; lossy channels may drop. The mailbox's home hosts the queue. A
+    queue that must survive a restart sits on a persisted channel. Requests reply along
+    the same path. [Review](mesh-structure-review-notes.md#messages-go-to-mailboxes-2026-12-30)
+24. **Streams are state:** a document with a lossy, unpersisted layer and no committed
+    base (only the latest frame counts).
+25. **Blob lifetime follows persisted references:** on the peer holding the document, a
+    blob referenced from a persisted channel lives while a reference exists; the storage
+    adapter keeps it. Otherwise a TTL, as today. Fetched copies are an LRU cache.
+    [Review](mesh-structure-review-notes.md#blob-lifetime-2026-12-30)
+26. **Wire shapes are negotiated by the transport:** keys once, then values, with the
+    schema as the "convex hull" of fields seen (presence bitmap per frame; a new field
+    extends the hull); churn falls back to JSON. Optional precision and mode annotations,
+    never a hand-written schema. Key order dropped unless a flag keeps it. Schema ids
+    belong to the origin; relays forward frames unchanged and send schemas ahead on each
+    hop, reliably, re-sent after a reconnect.
+    [Review](mesh-structure-review-notes.md#wire-encoding-field-annotations-mount-stamps-2026-12-30)
+
+### Writes, undo, API
+
+27. **Write outcomes:** a peer-wide observer (e.g. `peer.onOutcome(cb)`) for every write
+    that does not end acked or unguarded, with `{ rtype, id, path, op, channel }`; a
+    `quiet` option per write; `console.error` when no observer is registered; `ack` stays.
+    [Review](mesh-structure-review-notes.md#write-outcomes-peer-wide-2026-12-30)
+28. **Batches:** membership stays bound at issue, and the mesh warns about writes after an
+    await inside `batch()`. A batch across two homes is split into one set per home, each
+    decided whole by its home, one undo step locally (a refusal by one home does not undo
+    the other's part).
+29. **The undo guard compares per field:** only the paths the undo entry wrote.
+30. **Public surface:** `PeerCore` bookkeeping (`indexUpsert`, `indexRemove`,
+    `placeByParent`, `noteTouched`, `noteRemoved`, `noteMount`, `notifyLater`,
+    `localWrite`, `removedChainOf`) is hidden; tree queries are grouped (`peer.tree.*`,
+    `peer.decider`). Three export tiers: the root is the app API, an integration subpath
+    (e.g. `@fennsorenn/mesh/integration`) serves transports, stores and adapters, the
+    rest is hidden. The name-by-name sorting is decided during the build, with the user.
+    [Review](mesh-structure-review-notes.md#public-surface-2026-12-30),
+    [Q6](mesh-structure-review-notes.md#q6--the-public-surface-of-meshpeer)
+
+### Persistence
+
+31. **Storage adapters live outside the mesh core.** The core reports on every change what
+    an adapter needs, including a cached document's share and its field stamps (missing
+    in 0.3). Two adapters: a generic JSON table (rpg_manager's shape) and typed tables with
+    a mapping per type (vspark's shape); a base class maps onto one table with the type as
+    discriminator. Unloaded subtrees are deleted in storage by the adapter (inferred:
+    `lazy-types.md` point 8 gave this to the app; the adapter now does it for apps that
+    use one). [Review](mesh-structure-review-notes.md#q1--persistence)
+32. **Open, decide with the user during the build:** whether the typed-tables row mapping
+    and the "persists here" rule are derived from the model class (documents spanning
+    several tables, like a track clip, would need storage hints). The mesh repo's draft
+    [store-adapters.md](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/plans/store-adapters.md)
+    is input.
+
+### vspark-only
+
+33. **`scene` and `scene_node` become separate mesh types** sharing an app base class;
+    `scene` is a lazy boundary. A node cannot become a scene (a new document instead).
+34. **Graph activation per peer:** a graph's `enabled` field is its home's state; another
+    peer keeps its own record in its own home (off without one); the creating peer turns
+    it on at creation, on every creation path (create, duplicate, paste, import, undo of
+    a delete). A UI toggle on a non-home peer writes its own record.
+    [Review](mesh-structure-review-notes.md#graph-activation-per-peer)
+35. **Graph output on mounted content is shared truth:** a graph on B writes A's document
+    tree (A decides as its home); local divergence uses a local channel.
+    [Review](mesh-structure-review-notes.md#q5--shared-truth-and-state-that-diverges)
+36. **Variables:** one committed document plus a runtime layer; `runtime_variable` goes.
+37. **Carried over from the runtime-value-layers plan** (branch
+    `feature/runtime-layer-plan`, superseded by this plan): whether a field accepts a live
+    value is a per-field opt-out, and adding a field needs no per-renderer code (user,
+    2026-12-22); the settings panel shows the saved value, marks a field with a live value
+    and shows it, refreshed at a low rate (the "Live" marker; user, 2026-12-22); live values
+    are keyed by document path, with the old names (`position.x` …) kept as read-side
+    aliases for good plus a migration of the project's own graphs, clips and presets (D2,
+    user, 2026-12-22). Not decided there and open now: the field registry's form (now
+    likely app annotations on the model class, decision 11) and whether drags and clips
+    fold into the same layer model at once.
+
+## Phases
+
+Each phase is its own branch, verified by its gates and merged into `dev` of its repo
+after the user agrees. A phase lists the decisions it builds. Write tests for every
+decision the phase touches; a decision without a test is not done.
+
+The mesh phases change the API a step at a time on mesh `dev`; vspark keeps using 0.3.0
+until the release. Order matters where noted; otherwise phases may be reordered with the
+user.
+
+### M1 — tree: parent, order, ids, subtree removal
+
+- Branch `feature/mesh-0.4-tree`. Decisions 1–5, 29.
+- `model.ts` (allowed-parent declaration replaces the `parent` decorator and parent
+  functions), `containment.ts` (parent from the document's mesh field; id clash is an
+  error), `replica.ts` and `wire.ts` (parent and order key on create and move; per-field
+  undo guard), `peer.ts` (`removeTree` takes every channel's descendants; move with
+  position; default parent; `peer.tree.*` accessors), `fracIndex.ts` (internal; rebalance).
+- Tests: new `test/tree.test.ts` (parent set at create, move with position, default
+  parent, refusal of a disallowed parent, id clash error, subtree removal with runtime
+  descendants, write for a removed parent dropped, rebalance); update `undo.test.ts`
+  (per-field guard), `model.test.ts`, `models.test.ts`.
+
+### M2 — models, collections, declaration hash
+
+- Branch `feature/mesh-0.4-models`. Decisions 6–9, 11. Needs M1.
+- `model.ts` (whole-document declaration, inheritance, hierarchy in the metadata),
+  `collection.ts` (collections typed by the class; base-class collections as views),
+  `peer.ts` (open every declared model at creation; unknown type is an error; declaration
+  hash in the version handshake), `wire.ts` (`VersionMsg` carries the hash).
+- Tests: `models.test.ts`, `model.test.ts`, `compat.test.ts` (hash mismatch refuses the
+  link), new `inheritance.test.ts` (non-abstract base, view collection, write once).
+
+### M3 — channels as layers
+
+- Branch `feature/mesh-0.4-layers`. Decisions 17–22, 15 (the channel part of rights).
+  Needs M2.
+- `channels.ts` (channel types as templates, priority, persistence, clearing, lifetime,
+  local), `replica.ts` (one patch per channel per document, stamps per (channel, path),
+  per-path delete markers, overlay origin), `collection.ts` (layer reads: effective,
+  stack, custom resolver; `cancelPreview`; `REMOVE` and the explicit remove method;
+  `undefined` throws), `paths.ts` (escaping helper), `peer.ts` (drop a writer's layers
+  when its link drops; backstop timeout and re-send), `grants.ts` / `sync.ts` (rights per
+  channel), `mesh-react` (hooks for the layer stack and `isLive`).
+- Tests: `replica.test.ts`, `control.test.ts`, `ephemeralPlacement.test.ts`, new
+  `layers.test.ts` (precedence, clearing by commit, lifetime on link drop, local channel
+  never sent, custom resolver, key remove beats an older concurrent set, escaped dots,
+  rights limited to a channel, write-only right).
+
+### M4 — grants as documents
+
+- Branch `feature/mesh-0.4-grants`. Decisions 12–16. Needs M3 (rights per channel).
+- `grants.ts`, `sync.ts`, new built-in `grant` model next to `share.ts` / `home.ts`,
+  `peer.ts` (issuing by writing a grant document; revoke on remove; always loaded on the
+  issuer; exact types; list helper; mount time on mount documents).
+- Tests: `grants.test.ts`, `shares.test.ts`, `cacheRule.test.ts`, new
+  `grantDocs.test.ts` (issue / narrow / revoke through documents, visibility by type
+  filter, several grants per root, base class covers only its own documents, restart
+  re-issues from stored documents with the loopback transport).
+
+### M5 — subscriptions by unit
+
+- Branch `feature/mesh-0.4-units`. Decision 10. Needs M2.
+- `lazy.ts`, `peer.ts` (read-triggered unit subscriptions, standing scopes, release when
+  nothing holds a unit), `mesh-react` and `mesh-svelte` (hooks subscribe their unit).
+- Tests: `lazy.test.ts`, `subscribeSignal.test.ts`, new `units.test.ts` (a read subscribes
+  its unit once, reads inside are synchronous, release after the last holder).
+
+### M6 — mailboxes
+
+- Branch `feature/mesh-0.4-mailboxes`. Decisions 23, 24. Needs M3 and M4.
+- New `mailbox.ts` (declaration, queue at the home, per-subscriber position, unsubscribe,
+  timeout), `peer.ts` / `collection.ts` (send, subscribe, request / reply on mailboxes;
+  streams as lossy-layer documents), `wire.ts`.
+- Tests: new `mailbox.test.ts` (every subscriber gets every message, late subscriber
+  within the window, unlimited timeout, lossy drop, send needs the type in a grant,
+  request / reply); update `control.test.ts`.
+
+### M7 — writes, batches, outcomes
+
+- Branch `feature/mesh-0.4-writes`. Decisions 27, 28.
+- `peer.ts` (outcome observer, default `console.error`, `quiet`; warn on writes after an
+  await in `batch`; split a cross-home batch per home), `collection.ts`.
+- Tests: `tx.test.ts` (split per home, one undo step), `undo.test.ts`, new
+  `outcomes.test.ts`.
+
+### M8 — blobs and wire encoding
+
+- Branch `feature/mesh-0.4-wire`. Decisions 25, 26.
+- `blobs.ts` (lifetime from persisted references, reported to the adapter), `wire.ts` and
+  `mesh-transports` (shape negotiation, hull, presence bitmap, JSON fallback, annotations,
+  relays forwarding without decoding).
+- Tests: `blobs.test.ts`; new `wireShapes.test.ts` (hull with fields dropping out, churn
+  fallback, relay forwards bytes unchanged, schema re-sent after reconnect). Measure
+  against the review's numbers (pose frame 5.5 KB as JSON, about 0.9 KB as float32).
+
+### M9 — storage adapters
+
+- Branch `feature/mesh-0.4-storage`. Decisions 31, 32 (decide 32 with the user first).
+  Needs M1–M4 (what a change reports depends on them).
+- `peer.ts` / `replica.ts` (`AppliedChange` gains the share and field stamps), new
+  package (suggested, not decided: `mesh-storage` with the two adapters as subpaths, as
+  `mesh-transports` does; confirm with the user). Synchronous write mode inside a set
+  (vspark) and asynchronous after the set (rpg_manager).
+- Tests: the adapters against an in-memory database; restart keeps field stamps; cached
+  documents and their tombstones; grant documents and mount time round-trip.
+
+### M10 — public surface and release prep
+
+- Branch `feature/mesh-0.4-surface`. Decision 30. Last mesh phase.
+- `packages/mesh/src/index.ts` and a new integration entry point, `package.json`
+  `exports`; `MeshPeer` bookkeeping made private. Sort each name with the user.
+- Tests: `readme.test.ts` (the README examples compile against the root export only);
+  typecheck of `mesh-transports` against the integration subpath.
+- Docs: `dev-notes/modules/mesh.md` and the README describe 0.4; spawn doc-updater.
+- Release: version 0.4.0 in every package; the user merges `dev` into `main` and
+  publishes. Do not publish.
+
+### V1 — vspark on 0.4 (switch)
+
+- Branch `feature/mesh-0.4-switch` from vspark `dev`. Needs the published 0.4.0. Builds
+  decisions 1–2, 7, 9, 30 on the vspark side; behaviour unchanged otherwise.
+- Bump the three dependencies. Models in `packages/shared/src/models/*.ts` declare allowed
+  parents instead of parent rules (`parents.ts` goes); creates pass the parent; reads of
+  `parentId`, `nodeId`, `rootSceneNodeId` … that mean the tree parent use the accessors
+  (about 150 + 50 + part of 174 sites; check each). `TAB_MODELS` opening and
+  `MODELS_VERSION` go. Imports move to the root or integration subpath. The typed-tables
+  mapping keeps the existing columns: until V8, the persistence tap writes the mesh parent
+  into today's `parent_id` / `node_id` / … columns.
+- If V1 is too large to verify in one step, stop and ask the user whether to publish
+  0.4 prereleases and follow them phase by phase instead.
+- Gates: all vspark gates, e2e and e2e:mp on the isolated ports.
+
+### V2 — ids and removal
+
+- Branch `feature/mesh-0.4-ids`. Decisions 4, 5, 2.
+- `backend/src/mesh/streams.ts` (`node_stream` with its own id, e.g. `stream:<nodeId>`,
+  its node as parent, a lossy-layer document per decision 24), `shared/src/audioOutput.ts`
+  and `models/output.ts` (`vp:` presence parented by the mesh, not read from its id), the
+  `home` field stamped on server-written documents goes (default parent), app cleanup of
+  runtime documents goes (`clearStatusOf`, `clearAllForTarget`, manager cleanups).
+- Tests: backend Vitest for streams and presence; e2e:mp for collab streaming.
+
+### V3 — scenes, collections, units
+
+- Branch `feature/mesh-0.4-scenes`. Decisions 8, 10, 33.
+- `shared/src/models/scene.ts` (`SceneModel`, `SceneNodeModel` and their base),
+  `backend/src/routes/scene-nodes.ts` (refuse a `kind` change across scene / node), the
+  typed mapping onto `scene_nodes` with `kind` as discriminator, the tab subscribes its
+  server's own documents plus the open project's units instead of every project
+  (`frontend/src/mesh/peer.ts`, the read hooks drop their project filters where the unit
+  makes them redundant), the ~33 `kind === 'scene'` checks.
+- Tests: frontend Vitest for the hooks; e2e opening and switching projects; e2e:mp for
+  mounted scenes.
+
+### V4 — grants
+
+- Branch `feature/mesh-0.4-grants`. Decisions 12–16.
+- One place issues the tab grants (replacing about 15 call sites and `@stored({ clients })`
+  / `grantTabsForBindings`); collab grants (`backend/src/mesh/collab.ts`) and object shares
+  (`backend/src/mesh/shares.ts`) become grant documents (re-issue from `collab_scenes` and
+  the `grants`-table mirror go, with a DB migration); plugin-name grants stay app-side as a
+  rule over grant documents.
+- Tests: backend Vitest for collab and shares; e2e:mp for share, mount, revoke.
+
+### V5 — layers and runtime values
+
+- Branch `feature/mesh-0.4-layers`. Decisions 17–22, 35–37. Split it with the user if it
+  grows (runtime values first, clips and the "Live" marker second).
+- Runtime overrides (`backend/src/runtime_overrides/manager.ts`,
+  `backend/src/mesh/runtime.ts`, `frontend/src/mesh/runtime.ts`) become the `runtime`
+  layer of their target document, keyed by document path with aliases and the D2
+  migration; variables become one document plus a runtime layer (`shared/src/variables.ts`,
+  `backend/src/mesh/variables.ts`, `frontend/src/mesh/variables.ts`; `runtime_variable`
+  goes); spawn and data-field patches on mounted content become writes to A's tree; clip
+  values become a local channel (`useTrackClipEvaluator`); the hand-merges in
+  `Viewport.tsx`, `ComposeLayerStack.tsx`, `compositor.ts` read the mesh's effective
+  value; the settings panel shows the "Live" marker. Preview handling uses cancel and the
+  layer reads (`liveNodes` / `liveLayers`, `previewSmoother` and the throttle: keep, fold
+  or remove after measuring; ask the user). i18n and help pages for the "Live" marker.
+- Tests: frontend Vitest for the layer hooks; backend for overrides, variables, aliases
+  and the migration; e2e for graph-driven values and clip playback; e2e:mp for B → A
+  previews (not verified today) and runtime values on mounted content.
+
+### V6 — messages and outcomes
+
+- Branch `feature/mesh-0.4-messages`. Decisions 23, 27.
+- The command modules become mailboxes (`backend/src/mesh/obsCommands.ts`,
+  `projectArchiveCommands.ts`, `themeFileCommands.ts`, `hotkeyCommands.ts`,
+  `libraryCommands.ts`, plugin commands; their frontend counterparts in
+  `frontend/src/mesh/`); `writeFeedback.ts` registers one outcome observer (`watch`,
+  `reportFailed` and the per-call wiring go).
+- Tests: backend Vitest per mailbox; e2e for OBS, archive export / import, theme files.
+
+### V7 — sibling order
+
+- Branch `feature/mesh-0.4-order`. Decision 3.
+- `compose_layer.orderKey`, `look.order`, `behavior.sort_order` move to the mesh order
+  (`frontend/src/mesh/layerWrites.ts`, `looks.ts`, `components/editor/composeGroup.ts`,
+  behavior reorder), with a DB migration.
+- Tests: frontend Vitest for reorders; e2e for layer and behavior reordering.
+
+### V8 — storage adapter and graph activation
+
+- Branch `feature/mesh-0.4-storage`. Decisions 25, 31, 34.
+- The persistence tap and hydration in `backend/src/mesh/index.ts` give way to the
+  typed-tables adapter (field stamps persisted; tombstones; cached documents; grant
+  documents; mount time per decision 16); graph activation records per peer, set on every
+  creation path, and the UI toggle on non-home peers.
+- Tests: backend restart tests keep stamps; e2e:mp for a guest-created graph running
+  only on the guest.
+
+## Out of scope
+
+- rpg_manager and volleyball migrations (separate sessions, after this).
+- Heuristic splitting of subscription units.
+- One overlay per origin for concurrent drags (not taken up).
+- mesh-sole-channel W7 legacy paths (`/ws` hub, `_share_*`, `clientMesh`), except where a
+  phase replaces one anyway.
+- 1.0.
+
+## Acceptance / verification
+
+- Every decision above has a test in the phase that builds it.
+- mesh: `pnpm typecheck`, `pnpm test`, `pnpm build` green per phase.
+- vspark: `pnpm lint`, `pnpm test`, `pnpm autoload:check`, coverage gates (no lowering),
+  e2e and e2e:mp on the isolated ports, per phase; the known reds listed under
+  Constraints excepted.
+- Docs: each phase updates `dev-notes/modules/mesh.md` of its repo (spawn doc-updater);
+  stale statements found on the way are flagged.
+
+## Output
+
+Per phase: commit and push its branch, then ask the user before merging into `dev`.
+Never merge into `main`, publish or tag.
