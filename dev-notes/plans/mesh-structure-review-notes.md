@@ -221,6 +221,38 @@ on the host; elements a guest adds would mostly make sense to run on B. Idea: th
 state is tracked per peer and defaults to on for the author only. See "Graph activation
 per peer" below.
 
+### Graph activation per peer
+
+What the code does today (inferred from the code, not tested end to end): graphs and
+behaviors of mounted content run only at their home. Behavior managers run behaviors of
+the server's own active projects (`projects/activeSql.ts`), and logic graphs start from
+the persistence tap's `onSaved`, which does not run for cached documents. B runs only its
+own graphs (project logic, own scenes, actions); the patches above come from those. An
+element B creates inside A's scene with the collab grant is a document of A's tree, so it
+runs at A.
+
+Object shares and scene shares already use one mechanism: an object share is a grant with
+`offer: { kind: 'object' }`, and the placed `remote_object` node is a mount document
+(`backend/src/mesh/shares.ts`). A shared object stays a document of its owner's home, so
+its owner runs its behaviors (a guest's VMC avatar runs where its mocap arrives). Streams,
+asset transfer and the Phase-6 REST writes are still on the legacy `_share_*` protocol
+(mesh-sole-channel W7).
+
+Whether a peer runs a graph is diverging local state in the sense of Q5: each peer's own
+choice, kept in its own home, not a field of the shared graph (inferred; no mesh change
+needed).
+
+**Decided** (user, 2026-12-30):
+
+- Two peers may both run the same graph. Users set that up deliberately, so it is not
+  treated as redundant: a sub alert on A and on B listen to different default Twitch
+  accounts, and a sub to either channel triggers the same alert.
+- Sharing only an avatar (an object share) and sharing a full scene stay separate user
+  actions.
+
+Open: who "the author" is for the default (on for the author only): the peer that created
+the element, or the home of the scene.
+
 Open: Q6 below.
 
 - **Q6 — public surface.** Move the internals off `MeshPeer`?
