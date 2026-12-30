@@ -563,7 +563,11 @@ Consequences (inferred, for the build):
 
 - ~~Grants and subscriptions may name a base class and then cover every subtype, including
   ones added later.~~ Superseded for grants (see "Grants as documents": types in a grant
-  are exact); for subscriptions not decided.
+  are exact). **Decided** (user, 2026-12-30): subscriptions are exact too, kept
+  technically separate from inheritance. Units widen them in practice (a unit brings every
+  document inside it, whatever its type); the exact types start to matter once a base
+  class's subtype is a lazy boundary (e.g. `scene`), where a subscription that should hold
+  scenes names `scene`.
 - The class hierarchy is part of the declarations, so it goes into the declaration hash
   and the version check.
 - Storage: the typed-tables adapter maps a base class to one table with the concrete
@@ -663,5 +667,5 @@ does not cover its subclasses at all. This replaces the earlier consequence unde
 "Opening, subscribing, and collections per class" that grants naming a base class cover
 every subtype. With non-abstract inheritance (decided below the class section), a grant naming a base
 class covers the documents created as that class, nothing more. Base classes stay useful as
-collection views (and possibly in subscriptions, not decided); the list helper can expand
+collection views; the list helper can expand
 a base class to its current concrete types at issue time.
