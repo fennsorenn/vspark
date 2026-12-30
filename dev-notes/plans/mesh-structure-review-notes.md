@@ -629,9 +629,12 @@ Expected differences (inferred, to settle when building):
 1. Writing one is issuing: create sends the grant, a change narrows or widens it, a remove
    revokes it (the grantee drops its cache). The check is the issuing rule (grant only
    what you hold, `narrows`), not create rights on the home.
-2. Visibility: only peers with a strong grant on the issuer's home (its own tabs) see
-   them; a subtree grant to a contact never carries them, even one naming every type or a
-   base class.
+2. Visibility: no special rule (**decided**, user 2026-12-30): the grant's type filter
+   decides, so a grant that names the `grant` type delivers grant documents, even to a
+   contact; changing one still goes through the issuing rule. A base-class filter cannot
+   cover them (they extend no app class). Proposed, not yet confirmed: a grant with no
+   type filter covers app types only, and the mesh's own types (`grant`, `share`) must be
+   named, so sharing a whole home does not hand over the list of everything else shared.
 3. Always in memory on the issuer, loaded before it serves anything; never lazy.
 4. Undo: not on the normal undo stack (an undone revoke would re-grant silently), or
    only as an explicit action.
