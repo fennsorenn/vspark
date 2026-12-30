@@ -34,7 +34,7 @@ Items marked _open_ are not decided.
   apply). [Default parent](#default-parent-2026-12-30)
 - Sibling order is in the mesh: one fractional order across all children of a parent,
   on by default, off for preview-only types; moves take a position.
-  _Open:_ the right a reorder within one parent needs.
+  A reorder within one parent needs update on the child.
   [One parent field](#one-parent-field-inside-the-mesh-2026-12-30)
 - The containment index keeps id-only keying, enforced with a clear error. Companion
   documents have their own id (derived with a type prefix if one per parent); the parent
@@ -73,8 +73,8 @@ Items marked _open_ are not decided.
   order, optional priority), reliability, persistence, what clears it, lifetime, rights
   per channel in grants, stamps per (channel, path). Local channels are never sent
   (clip values, local divergence from a patch document).
-  _Open:_ whether a runtime layer goes with its writer's link; how grants express the
-  right to write a given channel (proposed: rights per channel).
+  A per-channel lifetime flag; the standard `runtime` type drops a writer's values when
+  its link drops. Grant rights can be limited to named channels.
   [Layers](#layers-are-a-mesh-feature-2026-12-30)
 - Variables become one committed document plus a runtime layer.
 - Keys are removed by a sentinel or an explicit method (`undefined` is not a remove);
@@ -105,7 +105,8 @@ Items marked _open_ are not decided.
 - `PeerCore` bookkeeping is hidden; tree queries grouped (`peer.tree.*`).
   [Q6](#q6--the-public-surface-of-meshpeer)
 - Three tiers: app API at the root, an integration subpath, the rest hidden.
-  _Open:_ the sorting of each name. [Public surface](#public-surface-2026-12-30)
+  The sorting of each name is decided during the build; the release is 0.4.
+  [Public surface](#public-surface-2026-12-30)
 - A peer-wide write-outcome observer, `console.error` by default, `quiet` per write.
   [Write outcomes](#write-outcomes-peer-wide-2026-12-30)
 - Writes after an await inside `batch` warn; the undo guard compares per field; a batch
@@ -1008,3 +1009,21 @@ vspark's uses of tiers 3 and 4, each probably a missing app API to check:
 `ContainmentIndex`, `evaluateAccess`, `subscriptionMatches`, `parseKey`, `encode` (1 each).
 `LruStore` (1, `DiskBlobStore`) is legitimately integration. mesh-react and mesh-svelte
 not yet sorted name by name.
+
+## Open points settled before the implementation plan (2026-12-30)
+
+**Decided** (user, 2026-12-30):
+
+- **Reordering within the same parent** needs update rights on the moved child. (A move to
+  another parent keeps needing create at the new parent.)
+- **Runtime layer lifetime:** a per-channel lifetime flag in the channel declaration; the
+  standard `runtime` channel type drops a writer's values on every peer when that writer's
+  link drops, so a stale value cannot outlive the graph that wrote it. Channels that should
+  keep values turn the flag off.
+- **Writing a layer:** a grant's rights can be limited to named channels (e.g. update on
+  `runtime` only); without a channel list they cover every layer channel.
+- **Release:** the breaking mesh release is **0.4**; 1.0 once vspark and rpg_manager run on
+  it without further breaking changes.
+- **The public surface's name-by-name sorting** is decided during the build.
+- **The runtime-value-layers plan** (`feature/runtime-layer-plan`) is marked superseded by
+  the implementation plan; its still-valid decisions are carried over there.
