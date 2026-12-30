@@ -609,3 +609,34 @@ variable lives in `variable` or `runtime_variable`, the writer removes the other
 
 For the runtime-value-layers plan (inferred): a short-lived variable that was never saved
 is a layer with no base document; the resolver accepts that, the layer being the value.
+
+## Grants as documents (2026-12-30)
+
+Today grants live only in memory and vspark rebuilds them at boot three ways: collab
+grants re-issued from `collab_scenes` (`backend/src/mesh/collab.ts`), object shares
+mirrored from the old `grants` table as `share:<rowId>` grants (`backend/src/mesh/shares.ts`,
+which mirrors collab scenes a second time), and plugin-name grants counted by hand per
+contact (`holdPluginNameGrant` / `releasePluginNameGrant`). On the receiving side the mesh
+already writes a built-in `share` document per grant.
+
+**Decided** (user, 2026-12-30): grants become built-in documents on the issuing side (a
+`grant` document under the issuer's home, the mirror of `share`), so a storage adapter
+persists them like any other document and the app lists what it shared by reading them.
+The user noted they may differ from regular documents in some behaviours.
+
+Expected differences (inferred, to settle when building):
+
+1. Writing one is issuing: create sends the grant, a change narrows or widens it, a remove
+   revokes it (the grantee drops its cache). The check is the issuing rule (grant only
+   what you hold, `narrows`), not create rights on the home.
+2. Visibility: only peers with a strong grant on the issuer's home (its own tabs) see
+   them; a subtree grant to a contact never carries them, even one naming every type or a
+   base class.
+3. Always in memory on the issuer, loaded before it serves anything; never lazy.
+4. Undo: not on the normal undo stack (an undone revoke would re-grant silently), or
+   only as an explicit action.
+5. Ids derived from (grantee, root), so re-issuing writes one document (the companion-id
+   rule).
+6. A mesh-owned type, like `share`; the adapter persists it.
+
+The plugin-name count stays app-side, as a rule over grant documents.
