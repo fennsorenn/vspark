@@ -751,3 +751,24 @@ on every peer; committed descendants get stamped removes (undo restores them), r
 descendants are dropped locally; no rights over the descendants are needed (the home's
 decision on the parent counts); a runtime write arriving for a parent already gone is
 dropped.
+
+**Decided** (user, 2026-12-30): layers are consolidated with channels and follow the
+channel declaration. A channel is a layer of the document. This also ends the
+runtime-value-layers plan's "do not model `clip` (or any layer) as a channel", and the
+one-retained-channel-per-collection limit: a document can hold values on several
+channels at once.
+
+What the channel declaration would carry (inferred, to confirm):
+
+- precedence (declaration order, e.g. committed < runtime < clip < preview);
+- reliability (lossy or reliable, as today);
+- persistence (whether a storage adapter keeps the layer);
+- what clears it (preview is cleared by a commit, runtime is not: e.g. `clearedBy`);
+- lifetime (dropped when the writer's link drops; the generous backstop timeout);
+- rights per channel in grants (answers open question 3: e.g. B may write `runtime` on
+  A's node, not `committed`);
+- stamps per (channel, path).
+
+Not every channel is a layer (inferred): `control` (commands, requests) and stream-only
+types (`node_stream`) have no document underneath, so channels are layer channels or
+message channels; today's retained flag roughly draws that line.
