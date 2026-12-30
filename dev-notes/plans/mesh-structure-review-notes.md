@@ -216,6 +216,20 @@ Checked against the principle (descriptive):
 - A runtime override on a mounted real node is refused (`_resolveSceneId` reads SQLite,
   where mounted nodes have no rows; [runtime-overrides.md](../modules/runtime-overrides.md)).
 
+**Decided** (user, 2026-12-30): what a graph running on B writes about content mounted
+from A is shared truth by default — a write to A's document tree, decided by A as its
+home, seen by every peer. Local divergence (a patch in B's own home) is an explicit choice
+for the cases that need it.
+
+Consequences (inferred, for the build): spawns of mounted clips and data fields scoped to
+mounted nodes become ordinary runtime documents in A's tree written by B, so most of the
+patch machinery goes (`~` ids, the `home` parent with `either(homeOf('home'), …)`, the
+precedence merge in `fieldsOfScope`); a runtime override on a mounted real node stops
+being refused (the manager must find the target in the store, not in SQLite). A, as the
+home, accepts and holds B's runtime writes about its content, at the rate B's graph
+fires; runtime writes are unacked, so they reach no undo stack. `MODELS_VERSION` bumps,
+since parents change.
+
 Open (user, 2026-12-30): whether graphs run on B at all. Most event triggers make sense
 on the host; elements a guest adds would mostly make sense to run on B. Idea: the active
 state is tracked per peer and defaults to on for the author only. See "Graph activation
