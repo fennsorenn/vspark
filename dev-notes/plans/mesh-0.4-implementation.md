@@ -302,6 +302,13 @@ The final state, grouped. Each line links to its reasoning.
   pose rate first (M8).
 - Windowed reading of very long sibling lists ("the last 50 children"): decision 10's
   units are types and subtrees, not ranges. No vspark need; decide in M5.
+- Found by the M1 session, already in dev before 0.4: a document created below a parent
+  the subscriber may not see arrives only with the next snapshot, not live (live when
+  that parent is the grant's root). Look at it in M5 (subscriptions by unit).
+- Known after the M1 follow-up (documented in the mesh repo, not fixed): a write without
+  an ack that crosses the removal of its parent or the refusal of its batch can leave
+  some peers without the document until their next full sync; and the case where a tab's
+  link and its server's link are both down.
 
 ## Phases
 
