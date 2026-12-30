@@ -424,3 +424,43 @@ fallback); `dev-notes/modules/mesh.md` "Structural writes" (names `commitDocDele
 `removeDoc`) and the `tx` section (cross-home splitting now decided); mesh library
 `dev-notes/modules/mesh.md` § Observation says `onCommitted` sees remote-origin changes
 only, while it runs for local ones too.
+
+## Wire encoding, field annotations, mount stamps (2026-12-30)
+
+Measured (synthetic values in the mesh's op envelope, not the running app): a 55-bone pose
+frame is 5.5 KB as JSON, ~1.8 KB with keys sent once and float64 values, 0.9 KB as
+float32; a 52-value blendshape frame 2.3 KB, ~0.44 KB, 0.23 KB. At 60 fps that is about
+457 KiB/s per avatar per hop as JSON. Encoding a pose frame costs ~48 µs as JSON, ~2 µs as
+a typed array.
+
+**Decided** (user, 2026-12-30):
+
+- **Shapes are negotiated by the transport, not declared by hand.** A peer sends the keys
+  of a type's documents once and then values only, until the shape changes. The schema is
+  the "convex hull" of all fields seen: a field that drops out for a while does not change
+  it (inferred mechanism: a presence bitmap per frame; a new field extends the hull; a
+  compaction only for fields long gone). Steady shapes get binary performance; churn
+  falls back to JSON, so JSON is the floor.
+- **Optional annotations**, never a hand-written schema: a precision annotation (e.g.
+  float32), and a mode annotation (JSON or binary).
+- **Key order** is dropped in binary mode by default; preserving it is a flag
+  (inferred: the hull keeps first-seen order, and with the flag a frame in another order
+  counts as a shape change).
+- **Relays do not unpack** (raised by the user). Inferred mechanism: schema ids belong to
+  the origin (origin, n); a relay forwards frames byte for byte, caches schemas, sends a
+  schema to the next hop before the first frame that needs it, and reads only an
+  unencoded routing header (rtype, id, channel, origin). It decodes only what it consumes
+  itself.
+- **App annotations sit next to the mesh's on the model class.** The mesh's decorators are
+  standard decorators writing under the mesh's key in `context.metadata` (`model.ts`);
+  the app adds its own (e.g. for the runtime-value-layers plan's live, animatable,
+  min/max, kinds) under its own key. One declaration per field, and the mesh stays free
+  of layer semantics.
+- **Mount stamps return as bookkeeping in the mesh.** The mesh keeps when a share was
+  mounted, never reconciled against (the old `mounted_at` problem was reconciling against
+  it). A storage adapter maps it once there is one; vspark does not persist it until
+  then.
+
+To resolve when building (inferred): the schema must not travel on the lossy channel, or
+a receiver gets frames it can't decode, so it goes reliably and is re-sent after a
+reconnect.
