@@ -254,10 +254,22 @@ needed).
 created it. No author is stored for this: the creating peer sets its own activation state
 on creation (a record in its own home); a peer without a record has it off.
 
-Consequences (inferred, for the build): existing graphs need an activation record at
-their home (everything existing was created there); every path that creates an element
-sets it — create, duplicate, paste, project import, undo of a delete. An element whose
-creator has left runs nowhere until another peer switches it on.
+**Decided** (user, 2026-12-30), refining the above: graphs already have an active state
+(`enabled` on `logic`, actions and behaviors, fields of the shared document). Existing
+graphs keep it, and keep it when shared; a peer B defaults them to off. An element whose
+creator has left runs nowhere: graphs mostly depend on their local environment (accounts,
+ports, devices), so turning it on at A by default would be wrong.
+
+How that reads in the model (inferred, for the build):
+
+- The document's `enabled` is the home's own activation state. Any other peer keeps its
+  own state in its own home, off without a record.
+- A graph a guest creates inside A's scene is written with `enabled: false` (A does not
+  run it) plus an "on" record in the guest's home.
+- The UI toggle on a peer that is not the home writes that peer's own record, never the
+  document's `enabled` (which is shared truth and would switch the graph at A).
+- Every path that creates an element sets the state: create, duplicate, paste, project
+  import, undo of a delete.
 
 Open: Q6 below.
 
