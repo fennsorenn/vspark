@@ -230,7 +230,7 @@ home, accepts and holds B's runtime writes about its content, at the rate B's gr
 fires; runtime writes are unacked, so they reach no undo stack. `MODELS_VERSION` bumps,
 since parents change.
 
-Open (user, 2026-12-30): whether graphs run on B at all. Most event triggers make sense
+Raised (user, 2026-12-30), answered in the next section: whether graphs run on B at all. Most event triggers make sense
 on the host; elements a guest adds would mostly make sense to run on B. Idea: the active
 state is tracked per peer and defaults to on for the author only. See "Graph activation
 per peer" below.
