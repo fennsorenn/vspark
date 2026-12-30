@@ -1,6 +1,10 @@
 # Plan: Live values as layers over document fields
 
-> **Status:** design-only
+> **Status:** superseded by `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`,
+> 2026-12-30). The mesh structure review decided that layers are a mesh feature
+> (channels as layers), which reverses this plan's first constraint. Its still-valid
+> decisions (per-field opt-out, no per-renderer code, the "Live" marker, D2 aliases plus
+> migration) are carried over into that plan's vspark phase V5.
 > Branch: `feature/runtime-value-layers` (not created yet)
 > This plan is the seed context for the implementing session. It is a starting point,
 > not an airtight spec. The open decisions in §Decisions need the user's answer before
