@@ -285,6 +285,29 @@ How that reads in the model (inferred, for the build):
 - Every path that creates an element sets the state: create, duplicate, paste, project
   import, undo of a delete.
 
-Open: Q6 below.
+### Q6 — the public surface of `MeshPeer`
 
-- **Q6 — public surface.** Move the internals off `MeshPeer`?
+`MeshPeer` has 46 public methods. About 20 are used by the apps (`collection`, `batch`,
+`subscribe`, `request`, `removeTree`, `undo` / `redo`, `afterCommit`, `isOwnHome`,
+`status`, …). The rest come from `PeerCore`, the internal interface collections reach
+the peer through (`collection.ts`, not exported), which `MeshPeer` implements with public
+methods, and from API no app needs yet (clock helpers, `canUndo` / `canRedo` /
+`clearUndoHistory`, `homeId`). Two methods are marked `@internal`.
+
+The `PeerCore` methods are of two kinds:
+
+- Bookkeeping that changes the peer's state (9): `indexUpsert`, `indexRemove`,
+  `placeByParent`, `noteTouched`, `noteRemoved`, `noteMount`, `notifyLater`,
+  `localWrite`, `removedChainOf`. An app calling one would corrupt the index or the
+  subscription state.
+- Queries an app may reasonably ask: `childrenIds`, `subtreeIds`, `parentIdOf`,
+  `isDescendant` (the tree; vspark uses `parentIdOf` and `isDescendant`, and
+  `Collection.descendants` also exists), `isOwnHome`, `deciderFor`, `reachable`,
+  `connected`.
+
+**Decided** (user, 2026-12-30): hide the bookkeeping methods (not breaking; no app calls
+them), and keep the queries public, grouped so they read as API (e.g. `peer.tree.children`,
+`peer.tree.parentOf`, `peer.decider`), with `Collection.descendants` either kept as a
+shortcut or folded in. Grouping renames methods vspark uses, so it goes into the next
+breaking release.
+
