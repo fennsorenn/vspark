@@ -188,8 +188,39 @@ cases above, all of which are handled.
 Noted for Q5: whether live streams deserve their own mesh concept rather than a document
 rewritten many times a second on a lossy channel.
 
-Open: Q5–Q6 below.
+### Q5 — shared truth, and state that diverges
 
-- **Q5 — runtime patches.** A mesh notion of "my overlay on another home's document",
-  instead of id schemes and an app-side merge?
+**Decided** (user, 2026-12-30), the principle behind phase 6 of the home-tree plan,
+restated: a document mounted from A aims at one true state across all peers, and B's
+cache of it always aims to reflect that shared truth. Live layers sit on top of that
+truth and are part of it: a preview, or runtime state on a realtime channel, reaches every
+peer, A included (a B tab dragging a model previews at A), and the committed value
+follows once the operation is finished, so it can be persisted. If B wants to diverge
+locally, it never changes the shared truth: keeping diverging state is the app's
+responsibility, for example as a patch document in B's own home. (The phase-6 note "the
+author no longer sees a collaborator's patches" was aimed at that diverging state only.)
+
+A local override layer as a mesh concept was offered by the user "if it has enough
+value". Assessment (not decided): not yet — today there are two patch kinds (`spawn`,
+`data_field`) and one precedence merge (`fieldsOfScope`); revisit with a third real case
+of divergence, and tidy the patch handling in vspark into one module meanwhile.
+
+Checked against the principle (descriptive):
+
+- B → A previews on a mounted scene: B's collab grant covers them, but
+  `e2e/tests-mp/collab.spec.ts` tests A → B only ("a drag in A's editor previews live in
+  B's editor"). The reverse is not verified.
+- Phase 6 made every runtime write B makes about A's content a patch in B's home: a spawn
+  of a mounted clip, a data field scoped to a mounted node. That is right only where B
+  means to diverge.
+- A runtime override on a mounted real node is refused (`_resolveSceneId` reads SQLite,
+  where mounted nodes have no rows; [runtime-overrides.md](../modules/runtime-overrides.md)).
+
+Open (user, 2026-12-30): whether graphs run on B at all. Most event triggers make sense
+on the host; elements a guest adds would mostly make sense to run on B. Idea: the active
+state is tracked per peer and defaults to on for the author only. See "Graph activation
+per peer" below.
+
+Open: Q6 below.
+
 - **Q6 — public surface.** Move the internals off `MeshPeer`?
