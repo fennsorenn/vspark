@@ -839,6 +839,11 @@ Consequences (inferred, to confirm when building):
   them; on a lossy channel they may be dropped. So a channel carries delivery settings
   for messages too, and is additionally a layer on documents.
 
-Inferred, to confirm: the timeout may be long or unlimited; each subscriber has its own
-delivery position, so a late subscriber gets everything still inside the window. Open:
-which peer hosts the mailbox's queue (inferred default: its home).
+Confirmed (user, 2026-12-30): the timeout may be long or unlimited (some critical queues
+never time messages out); each subscriber has its own delivery position, so a late
+subscriber gets everything still inside the window; the mailbox's home hosts its queue.
+
+To settle when building (inferred): with no timeout, a subscriber that never returns keeps
+messages forever, so a subscription needs an explicit end (unsubscribe) that releases its
+position; a queue that must survive a restart sits on a persisted channel, so the storage
+adapter keeps it.
