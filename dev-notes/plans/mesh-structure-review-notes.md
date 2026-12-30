@@ -632,14 +632,29 @@ Expected differences (inferred, to settle when building):
 2. Visibility: no special rule (**decided**, user 2026-12-30): the grant's type filter
    decides, so a grant that names the `grant` type delivers grant documents, even to a
    contact; changing one still goes through the issuing rule. A base-class filter cannot
-   cover them (they extend no app class). Proposed, not yet confirmed: a grant with no
-   type filter covers app types only, and the mesh's own types (`grant`, `share`) must be
-   named, so sharing a whole home does not hand over the list of everything else shared.
+   cover them (they extend no app class).
 3. Always in memory on the issuer, loaded before it serves anything; never lazy.
 4. Undo: not on the normal undo stack (an undone revoke would re-grant silently), or
    only as an explicit action.
-5. Ids derived from (grantee, root), so re-issuing writes one document (the companion-id
-   rule).
+5. Ids stay the issuer's choice (`Grant.id`, unique per issuer); several grants per root
+   are required (**decided**, user 2026-12-30), since they may permit different operations.
+   An app that wants re-issues to merge derives the id from (grantee, root, purpose).
 6. A mesh-owned type, like `share`; the adapter persists it.
 
 The plugin-name count stays app-side, as a rule over grant documents.
+
+**Decided** (user, 2026-12-30), further:
+
+- **No "all" grant.** Grants list their types explicitly (as today: `Grant.types` is
+  non-empty, `sync.ts`); the mesh may offer a helper that builds the current full list.
+  Reason: a model that later gains a restrictive type must not be covered by an old grant.
+- **Several grants per root**, differing in the operations they permit. Example: secrets
+  are write-only, even for tabs. `Rights` has separate read / update / create / delete
+  flags, so write-without-read can be stated; whether the mesh handles an update by a
+  peer that may not read the document is not verified (the decider needs the document,
+  the writer may not hold it). Secrets are the test case.
+
+Open, raised by the "no all grant" reason: the earlier decision that a grant naming a base
+class covers subtypes added later has the same problem. Proposed: a base class in a grant
+is resolved to its concrete types at issue time (shorthand for the list); a new subtype
+needs a new grant.
