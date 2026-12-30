@@ -857,3 +857,20 @@ the hierarchy does not matter. (Option weighed and not taken: a required parent.
 Inferred: models that declare allowed parent types still refuse a create whose default
 home is not among them, so a forgotten parent on such a type is an error, not a silent
 misplacement.
+
+## Blob lifetime (2026-12-30)
+
+Today both blob stores (memory, and vspark's `DiskBlobStore`, which extends the same
+`LruStore`) drop bytes after their TTL (`DEFAULT_BLOB_TTL_MS`, 10 minutes) even while a
+retained document still references them; only the right to fetch follows the document
+(`blobs.ts`). vspark uses blobs only for one-off transfers (project archives, theme files)
+today, so it is not affected; assets moving to the mesh would be.
+
+**Decided** (user, 2026-12-30):
+
+- On the peer holding the document, a blob referenced from a document on a persisted
+  channel lives as long as some such reference exists; the storage adapter keeps it, and
+  it is collected once no reference is left.
+- A blob referenced only by messages or unpersisted layers keeps a TTL, as today.
+- Copies fetched by other peers stay an LRU cache; they can be fetched again from the
+  holder.
