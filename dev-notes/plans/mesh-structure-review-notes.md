@@ -874,3 +874,32 @@ today, so it is not affected; assets moving to the mesh would be.
 - A blob referenced only by messages or unpersisted layers keeps a TTL, as today.
 - Copies fetched by other peers stay an LRU cache; they can be fetched again from the
   holder.
+
+## Public surface (2026-12-30)
+
+`@fennsorenn/mesh` exports about 120 names (`src/index.ts`), mesh-react about 50,
+mesh-svelte 17.
+
+**Decided** (user, 2026-12-30): three tiers. The root export is the app API; an
+integration subpath (e.g. `@fennsorenn/mesh/integration`) holds what transports, stores
+and storage adapters need; everything else is hidden. The exact sorting of each name
+happens when building. First sort (inferred):
+
+1. App API (root): `createMeshPeer`, `MeshPeer`, `Collection`, the decorators, write
+   handles / options / outcomes, `Selector`, the blob API (`MeshBlobs`, `BlobRef`), grant
+   types (`Grant`, `Rights`, `NodeRef`), `randomUUID`.
+2. Integration: `MeshTransport`, `PeerLink`, `TransportHandlers`, `PeerDirectory`, the wire
+   message types, `encode`, `MESH_PROTOCOL`, `BlobStore`, `LruStore`, `MemoryBlobStore`,
+   `BlobObjectStore`, `AppliedChange`, `HlcClock`, `createLoopbackPair`.
+3. Internal: `Replica`, `ContainmentIndex`, `ChannelRegistry`, `evaluateAccess`,
+   `grantAllows`, `grantNarrows`, `granteeCandidates`, `subscriptionMatches`, the path
+   helpers, `makeKey` / `parseKey`, `compareHLC`, `StructuralCheck`, `SchemaProvider`.
+4. Changed by this review: `parent` (becomes the allowed-parent declaration), the
+   fractional-index helpers (order is in the mesh), `shareIdFor` (grant documents).
+
+vspark's uses of tiers 3 and 4, each probably a missing app API to check:
+`isClientParticipant` (8 files), `shareIdFor` (5), `granteeCandidates`,
+`participantServer`, `makeOffsetTracker`, `getPath` / `setPath`, `compareHLC` (2 each),
+`ContainmentIndex`, `evaluateAccess`, `subscriptionMatches`, `parseKey`, `encode` (1 each).
+`LruStore` (1, `DiskBlobStore`) is legitimately integration. mesh-react and mesh-svelte
+not yet sorted name by name.
