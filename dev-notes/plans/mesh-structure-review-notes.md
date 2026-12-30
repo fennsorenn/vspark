@@ -574,3 +574,38 @@ Consequences (inferred, for the build):
 - What `get()` returns is the composed document; assigning to it writes nothing (as in
   0.3.0). Writes go through `set` / `update`.
 - Async remains at the edge of a unit not yet held (e.g. opening another project).
+
+## Paths, key removal and layers (2026-12-30)
+
+Three limits of the core behind vspark workarounds: a key cannot be removed (`set` writes
+`null`, so keyed maps keep `null` entries, and runtime overrides are one document per path
+so a clear can be a remove); a path cannot contain a dot (data fields are one document per
+field because labels may contain dots); a collection allows one retained channel (a
+variable lives in `variable` or `runtime_variable`, the writer removes the other copy, and
+`useVariable` merges both, `frontend/src/mesh/variables.ts`).
+
+**Decided** (user, 2026-12-30):
+
+- **Removing a key:** a sentinel (e.g. an exported `REMOVE`) usable in `set` and `update`,
+  plus an explicit method for removing a key; the programmer picks by preference.
+  `undefined` is not a remove (proposed: it throws, so an accidental `undefined` is
+  loud). Needed underneath (inferred): an explicit remove marker on the wire (JSON drops
+  `undefined`) and a stamped per-path delete marker, so an older concurrent `set` of the
+  key cannot bring it back; cleaned up after a while like document tombstones.
+- **Dots in paths:** fine as they are; where needed, segments are escaped (e.g. a
+  `path(...segments)` helper). vspark's one-document-per-field data fields can stay.
+- **One retained channel per collection:** no mesh change; layers cover it. A variable is
+  one committed document (its saved value), and a short-lived write is a runtime layer
+  over `value`, resolved by the shared layer resolver; after a restart the layer is gone
+  and the saved value shows.
+- **Layer access:** besides the effective value, readers get the individual layers. The
+  resolver module returns a field's layer stack in precedence order; the default resolver
+  (top value wins) is one function over it, and a custom resolver can be passed where
+  needed; shortcuts for `effective`, `saved` and `isLive`. Example: the properties panel
+  shows the persisted value of a field a graph set temporarily, with the "Live" marker
+  (already decided in the runtime-value-layers plan). Per that plan, this lives in
+  vspark's resolver module, not in the mesh (layers are an app convention); it mirrors the
+  mesh's own `readDoc` / `committedDoc` split for previews.
+
+For the runtime-value-layers plan (inferred): a short-lived variable that was never saved
+is a layer with no base document; the resolver accepts that, the layer being the value.
