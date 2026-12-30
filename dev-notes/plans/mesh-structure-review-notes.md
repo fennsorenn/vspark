@@ -1038,3 +1038,28 @@ not yet sorted name by name.
   removing. Undo asks the home to restore.
 - **A tab's default parent is the tab's own home**, as the rule reads. Tabs will name a
   parent explicitly most of the time.
+
+## Settled after M1 (2026-12-30)
+
+**Decided** (user, 2026-12-30), from the M1 session's four questions:
+
+- **Forwards are dumb; trust does not depend on the path.** Each hop through another
+  peer is a plain forward, and peers stay equal: no rule may trust a write more or less
+  because of the link it came over. A link-based origin rule (a tab may only send its
+  own writes, a server its tabs') was proposed and rejected for that reason. The claimed
+  origin is proven by **signed writes** (plan decision 38), in M4 and M8, required before
+  the 0.4 release. Ed25519 with the algorithm named in every key and signature, so a
+  post-quantum or hybrid scheme can follow (Ed25519 has no known practical attack;
+  quantum computers would break it, which matters for long-lived grant keys, not for old
+  signatures). Until M4, dev refuses only writes claiming to come from the receiving
+  peer or its own tabs.
+- **Placement by intent**, resolved by the home with neighbour lookups (plan decision 39).
+  The user pointed out that some applications have lists that are never fully loaded, so
+  "load the rest first" is not a general answer.
+- **Creates below an unknown parent are refused**, like moves (plan decision 40).
+- Undo without the create right reports a rejected outcome; non-object documents are
+  refused (plan decision 41).
+
+**Open:** signing in both directions (acks, refusals and forwarded state), signing of
+lossy layers, windowed reading of very long sibling lists. See the plan.
+

@@ -263,6 +263,46 @@ The final state, grouped. Each line links to its reasoning.
     likely app annotations on the model class, decision 11) and whether drags and clips
     fold into the same layer model at once.
 
+### Settled after M1 (2026-12-30)
+
+38. **Forwards are dumb; trust does not depend on the path** (user, 2026-12-30). A peer
+    that passes a message on does not vouch for it, and a home judges a write the same
+    whichever way it arrived. Consequence: the claimed origin of a write is proven by the
+    write itself, through **signed writes**. Each peer (tabs included) has a key pair; a
+    grant document names the grantee's public key; the home checks the signature against
+    the claimed origin's grant; the signature covers the write's stamp (replays fall to
+    the existing duplicate checks). Every key and signature names its algorithm: Ed25519
+    now, a post-quantum or hybrid scheme addable later without a protocol change
+    (inferred recommendation, agreed by the user). Built in M4 (keys in grants, checks)
+    and M8 (wire); **required before the 0.4 release**. Until then dev keeps only the
+    path-independent check from M1 (a write claiming to come from the receiving peer or
+    its own tabs is refused); other claimed origins are trusted.
+    [Review](mesh-structure-review-notes.md#settled-after-m1-2026-12-30)
+39. **Placement by intent:** a writer sends where a document goes (`start`, `end`,
+    `before X`, `after Y`), not only an order key; the home picks the key from its full
+    sibling list and the writer's optimistic key is corrected as usual. A writer that sees
+    only some siblings (grants per type, decision 2's one order across types) still lands
+    where it meant. The home needs neighbour lookups, not the whole list: first / last key
+    under a parent and the key next to a given key. In memory until M9; from M9 a storage
+    adapter method (typed tables: an index on (parent, order)), so very long lists never
+    load whole.
+40. **A create below a parent the home has never seen is refused**, as a move there
+    already is; a parent created earlier in the same batch counts as known.
+41. **Small M1 follow-ups:** undoing a removal without the right to create reports a
+    rejected outcome (decision 27) instead of returning `true`; a document that is not an
+    object is refused.
+
+**Open:**
+
+- Whether signing covers both directions: a relay could also forge an ack or a refusal,
+  or alter the state it forwards. Full path independence means the home's messages are
+  signed too, or each write carries its signature through to subscribers. Decide before
+  M4.
+- Whether lossy layers and streams are signed: measure verification cost at vspark's
+  pose rate first (M8).
+- Windowed reading of very long sibling lists ("the last 50 children"): decision 10's
+  units are types and subtrees, not ranges. No vspark need; decide in M5.
+
 ## Phases
 
 Each phase is its own branch, verified by its gates and merged into `dev` of its repo
@@ -285,6 +325,9 @@ user.
   parent, refusal of a disallowed parent, id clash error, subtree removal with runtime
   descendants, write for a removed parent dropped, rebalance); update `undo.test.ts`
   (per-field guard), `model.test.ts`, `models.test.ts`.
+
+- Follow-up on the same branch after the merge, before M2: decisions 39–41 and the
+  origin check of decision 38.
 
 ### M2 — models, collections, declaration hash
 
@@ -314,7 +357,8 @@ user.
 
 ### M4 — grants as documents
 
-- Branch `feature/mesh-0.4-grants`. Decisions 12–16. Needs M3 (rights per channel).
+- Branch `feature/mesh-0.4-grants`. Decisions 12–16, 38 (keys in grants, signature
+  checks). Needs M3 (rights per channel).
 - `grants.ts`, `sync.ts`, new built-in `grant` model next to `share.ts` / `home.ts`,
   `peer.ts` (issuing by writing a grant document; revoke on remove; always loaded on the
   issuer; exact types; list helper; mount time on mount documents).
@@ -351,7 +395,8 @@ user.
 
 ### M8 — blobs and wire encoding
 
-- Branch `feature/mesh-0.4-wire`. Decisions 25, 26.
+- Branch `feature/mesh-0.4-wire`. Decisions 25, 26, 38 (signatures on the wire,
+  algorithm named).
 - `blobs.ts` (lifetime from persisted references, reported to the adapter), `wire.ts` and
   `mesh-transports` (shape negotiation, hull, presence bitmap, JSON fallback, annotations,
   relays forwarding without decoding).
@@ -361,7 +406,7 @@ user.
 
 ### M9 — storage adapters
 
-- Branch `feature/mesh-0.4-storage`. Decisions 31, 32 (decide 32 with the user first).
+- Branch `feature/mesh-0.4-storage`. Decisions 31, 32, 39 (neighbour lookup) (decide 32 with the user first).
   Needs M1–M4 (what a change reports depends on them).
 - `peer.ts` / `replica.ts` (`AppliedChange` gains the share and field stamps), new
   package (suggested, not decided: `mesh-storage` with the two adapters as subpaths, as
