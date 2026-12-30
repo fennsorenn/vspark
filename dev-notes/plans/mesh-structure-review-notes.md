@@ -823,12 +823,22 @@ Consequences (inferred, to confirm when building):
   a mailbox is a node in the tree for one message type; its parent decides where it sits,
   and so which grants reach it.
 - Requests reply along the same path (`Collection.request` today).
-- Channels are layers only; the `message` channel type goes.
+- ~~Channels are layers only; the `message` channel type goes.~~ Superseded below:
+  messages follow channel settings too.
 - Streams are state, not messages (only the latest frame counts): a document with a lossy,
   unpersisted layer and no committed base.
 - Covers the command boilerplate item: the six command types repeat request, reply and
   cleanup because they are documents standing in for messages.
 
-Open: several subscribers (each gets every message, or one consumes it); what happens to a
-message with no subscriber (dropped, or kept until one subscribes, with a limit); which
-peer hosts the mailbox's queue (inferred default: its home).
+**Decided** (user, 2026-12-30):
+
+- Every subscriber gets every message. A mailbox with one intended recipient (OBS
+  commands: only the server holding the connection subscribes) needs nothing different.
+- Messages follow the channel settings: on a reliable channel they are kept, with a
+  timeout, so late subscribers and peers whose connection dropped for a while still get
+  them; on a lossy channel they may be dropped. So a channel carries delivery settings
+  for messages too, and is additionally a layer on documents.
+
+Inferred, to confirm: the timeout may be long or unlimited; each subscriber has its own
+delivery position, so a late subscriber gets everything still inside the window. Open:
+which peer hosts the mailbox's queue (inferred default: its home).
