@@ -805,31 +805,30 @@ Inferred: ~~the layer / message split can be part of the type rather than a sepa
 channel declarations, priorities included, belong to the declarations every peer must
 agree on, so they go into the declaration hash.
 
-## Messages address a document's queue (2026-12-30)
+## Messages go to mailboxes (2026-12-30)
 
 **Decided** (user, 2026-12-30): messages are not declared as layers or channels. A message
-has a document's shape but is consumed once from a queue instead of changing state. A
-message in the document tree addresses the document's queue, not its state: every
-document has its state (the layers) and a queue.
+has a document's shape but is consumed once instead of changing state. A message does not
+address an unrelated document: a **mailbox** is set up explicitly for one message type, with
+its own id and its own place in the tree. Apps subscribe to a mailbox and get callbacks for
+its messages. Rights come from a grant naming the message type, rooted at or above the
+mailbox's place in the tree (exact types, like any grant).
+
+(An earlier version of this section, in the same session, had every document carry a queue
+addressed by messages; the user corrected that.)
 
 Consequences (inferred, to confirm when building):
 
-- Declared on the model class (e.g. `@message('obs_command')`) with the same field
-  declarations as a document; instances are queued at the receiver and handed once to a
-  handler, never kept in a replica.
-- Routing to where the addressed document's queue is consumed; rights by a grant on the
-  document listing the message type with a send right (exact types), so a peer can send
-  a command without being able to write the state.
-- Handlers per (document type, message type); requests reply along the same path
-  (`Collection.request` today). API close to the store vision: `col.send(id, msg)`,
-  `col.onMessage(type, handler)`.
-- Delivery properties (reliability, reply) sit on the message declaration; channels are
-  layers only, and the `message` channel type goes.
+- The message type is declared on a model class (same field declarations as a document);
+  a mailbox is a node in the tree for one message type; its parent decides where it sits,
+  and so which grants reach it.
+- Requests reply along the same path (`Collection.request` today).
+- Channels are layers only; the `message` channel type goes.
 - Streams are state, not messages (only the latest frame counts): a document with a lossy,
   unpersisted layer and no committed base.
 - Covers the command boilerplate item: the six command types repeat request, reply and
   cleanup because they are documents standing in for messages.
 
-Open: who consumes a queue. Proposed default: the addressed document's home (the peer
-that decides it), e.g. the server holding the OBS connection; broadcast left out until a
-case needs it (shared state with observers covers "everyone sees it").
+Open: several subscribers (each gets every message, or one consumes it); what happens to a
+message with no subscriber (dropped, or kept until one subscribes, with a limit); which
+peer hosts the mailbox's queue (inferred default: its home).
