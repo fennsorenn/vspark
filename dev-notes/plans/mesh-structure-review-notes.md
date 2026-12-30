@@ -311,3 +311,27 @@ them), and keep the queries public, grouped so they read as API (e.g. `peer.tree
 shortcut or folded in. Grouping renames methods vspark uses, so it goes into the next
 breaking release.
 
+
+## Smaller points from the store test
+
+**Decided** (user, 2026-12-30):
+
+- **Writes after an await inside a batch.** Batch membership stays bound when a write is
+  issued, and the mesh warns clearly when a write follows an await inside `batch()`.
+  How it can tell (inferred, for the build): `batch(fn)` sees `fn` return a promise, and
+  warns about it, and about writes issued before that promise settles.
+- **The undo guard compares per field.** Guarded undo compares only the paths the undo
+  entry wrote: a later write to other fields (an `undo: false` fill-in, a collaborator's
+  edit elsewhere) no longer cancels it; a write to the same field still does. This
+  removes the sharp edge documented under Undo / redo in
+  [modules/mesh.md](../modules/mesh.md#undo--redo-per-peer) and the reason the
+  VMC / iFacialMocap kinds carry the mapper defaults in `defaultConfig` (that workaround
+  can stay).
+- **A pathless preview is flattened to fields.** The mesh splits it into one overlay per
+  leaf field, so it never hides fields it did not touch. A type whose whole document is
+  the unit can declare that (vspark's `node_stream`).
+- **A batch across two homes is split per home.** The mesh sends one set per home, each
+  decided all or nothing by that home, and the batch stays one undo step locally.
+  Consequence (inferred): a refusal by one home does not take back the other home's part,
+  so the action can end half applied; the refusal is reported as for any write. This
+  answers open question Q2 of phase 3 of the home-tree plan.
