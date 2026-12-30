@@ -250,8 +250,14 @@ needed).
 - Sharing only an avatar (an object share) and sharing a full scene stay separate user
   actions.
 
-Open: who "the author" is for the default (on for the author only): the peer that created
-the element, or the home of the scene.
+**Decided** (user, 2026-12-30): a graph is active, by default, only on the peer that
+created it. No author is stored for this: the creating peer sets its own activation state
+on creation (a record in its own home); a peer without a record has it off.
+
+Consequences (inferred, for the build): existing graphs need an activation record at
+their home (everything existing was created there); every path that creates an element
+sets it — create, duplicate, paste, project import, undo of a delete. An element whose
+creator has left runs nowhere until another peer switches it on.
 
 Open: Q6 below.
 
