@@ -708,6 +708,9 @@ gives as its reason to exist.
 - A per-write opt-out (e.g. `{ quiet: true }`) for call sites that handle the outcome
   themselves, so they get no duplicate notice.
 - `ack` stays for awaiting one write.
+- With no observer registered, the default handler logs a `console.error`, so refusals
+  surface somewhere even if the app wired nothing (user, 2026-12-30). Inferred: a
+  registered observer replaces the default; a `quiet` write logs nothing.
 
 For vspark (inferred): one observer registered at start replaces `watch` and its call
 sites.
