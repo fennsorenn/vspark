@@ -87,10 +87,13 @@ The final state, grouped. Each line links to its reasoning.
    one that exists once per parent derives it from the parent with a type prefix
    (`pb:<clipId>`); the parent is never read out of the id.
    [Review](mesh-structure-review-notes.md#correction-to-q4)
-5. **Removing a document removes its whole subtree on every peer**, runtime and other
-   layer-only documents included. Committed descendants get stamped removes (undo
-   restores them); no rights over descendants are needed; a write arriving for a removed
-   parent is dropped.
+5. **Removing a document removes its whole subtree on every peer**: every document below
+   it, with all its layers, whatever channels its values sit on. There is no separate
+   kind of "runtime document": a document whose values only sit on non-persisted layers
+   (status, presence, streams) is an ordinary document. Removals are stamped; undo
+   restores the persisted layers, and values on non-persisted layers stay gone until their
+   writer sets them again. No rights over descendants are needed; a write arriving for a
+   removed parent is dropped.
    [Review](mesh-structure-review-notes.md#removal-takes-the-subtree-2026-12-30)
 
 ### Models, collections, subscriptions
@@ -182,8 +185,8 @@ The final state, grouped. Each line links to its reasoning.
     explicit unsubscribe; lossy channels may drop. The mailbox's home hosts the queue. A
     queue that must survive a restart sits on a persisted channel. Requests reply along
     the same path. [Review](mesh-structure-review-notes.md#messages-go-to-mailboxes-2026-12-30)
-24. **Streams are state:** a document with a lossy, unpersisted layer and no committed
-    base (only the latest frame counts).
+24. **Streams are state:** a document whose only values sit on a lossy, unpersisted
+    layer (only the latest frame counts).
 25. **Blob lifetime follows persisted references:** on the peer holding the document, a
     blob referenced from a persisted channel lives while a reference exists; the storage
     adapter keeps it. Otherwise a TTL, as today. Fetched copies are an LRU cache.
@@ -395,7 +398,8 @@ user.
   its node as parent, a lossy-layer document per decision 24), `shared/src/audioOutput.ts`
   and `models/output.ts` (`vp:` presence parented by the mesh, not read from its id), the
   `home` field stamped on server-written documents goes (default parent), app cleanup of
-  runtime documents goes (`clearStatusOf`, `clearAllForTarget`, manager cleanups).
+  documents below removed nodes goes (`clearStatusOf`, `clearAllForTarget`, manager
+  cleanups).
 - Tests: backend Vitest for streams and presence; e2e:mp for collab streaming.
 
 ### V3 — scenes, collections, units
