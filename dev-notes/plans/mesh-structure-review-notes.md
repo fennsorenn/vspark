@@ -561,8 +561,9 @@ non-lazy documents below it, down to the next lazy ones; a unit nothing holds
 
 Consequences (inferred, for the build):
 
-- Grants and subscriptions may name a base class and then cover every subtype, including
-  ones added later (removes most of `SCENE_TREE_TYPES` and the "list every type" rule).
+- ~~Grants and subscriptions may name a base class and then cover every subtype, including
+  ones added later.~~ Superseded for grants (see "Grants as documents": types in a grant
+  are exact); for subscriptions not decided.
 - The class hierarchy is part of the declarations, so it goes into the declaration hash
   and the version check.
 - Storage: the typed-tables adapter maps a base class to one table with the concrete
@@ -654,7 +655,10 @@ The plugin-name count stays app-side, as a rule over grant documents.
   peer that may not read the document is not verified (the decider needs the document,
   the writer may not hold it). Secrets are the test case.
 
-Open, raised by the "no all grant" reason: the earlier decision that a grant naming a base
-class covers subtypes added later has the same problem. Proposed: a base class in a grant
-is resolved to its concrete types at issue time (shorthand for the list); a new subtype
-needs a new grant.
+**Decided** (user, 2026-12-30): types in a grant are exact. A grant naming a base class
+does not cover its subclasses at all. This replaces the earlier consequence under
+"Opening, subscribing, and collections per class" that grants naming a base class cover
+every subtype. Consequence (inferred): with abstract base classes, a grant naming one
+would cover nothing, so the mesh refuses it with an error. Base classes stay useful as
+collection views (and possibly in subscriptions, not decided); the list helper can expand
+a base class to its current concrete types at issue time.
