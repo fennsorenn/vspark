@@ -315,6 +315,14 @@ The final state, grouped. Each line links to its reasoning.
   or alter the state it forwards. Full path independence means the home's messages are
   signed too, or each write carries its signature through to subscribers. Decide before
   M4.
+- Found in M2, already on dev before it (seed 94016): a tab adds a document without an
+  ack under a node being removed while the link between two servers drops; one server
+  keeps the document under a node that no longer exists. Fix before the 0.4 release.
+- Grants and subscriptions that name an undeclared type pass silently (M2 left it):
+  refuse them in M4 / M5.
+- For V1 (noted by the M2 session): a base class's `onCommitted` also reports the
+  documents of the types that extend it (`change.rtype` tells them apart), so a store
+  listening to every collection must not save them twice.
 - Whether lossy layers and streams are signed: measure verification cost at vspark's
   pose rate first (M8).
 - Windowed reading of very long sibling lists ("the last 50 children"): decision 10's
