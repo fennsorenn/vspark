@@ -772,3 +772,20 @@ What the channel declaration would carry (inferred, to confirm):
 Not every channel is a layer (inferred): `control` (commands, requests) and stream-only
 types (`node_stream`) have no document underneath, so channels are layer channels or
 message channels; today's retained flag roughly draws that line.
+
+**Background** (user, 2026-12-30) to the reversed "do not model `clip` as a channel": clips
+and their playback states are already synced documents, so a clip's resulting values are
+computed locally and not sent live over the mesh (sync inputs, derive outputs). It was
+not meant as a general principle against layers in the mesh.
+
+**Decided** (user, 2026-12-30): **local channels.** A channel can be declared local: never
+sent, with a place in the precedence like any other, and the same reads, observers and
+layer stack. Local code writes it (the clip player writes values it computes from the
+synced clip and playback documents). Values are pushed first (as the preview channel is
+during a drag); a pull provider evaluated on read can follow if per-frame notifications
+cost too much.
+
+The user's reading of Q5 (2026-12-30): a local channel does not violate it. A's values still
+exist; a local divergence is a layer on top. It may even be derived from a patch document
+in B's home, which makes the local channel the mechanism for the divergence Q5 leaves to
+the app, not an exception to it.
