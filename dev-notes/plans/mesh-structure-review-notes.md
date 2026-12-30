@@ -352,6 +352,22 @@ three cases Q4 was decided on: `pb:` (`shared/src/clipPlayback.ts`), `var:` / `r
 parent) and `node_stream` (_verified_ for `pb:`, `var:` / `rvar:`). Raised again with the
 user.
 
+**Decided** (user, 2026-12-30): Q4 stands. Sharing an id with what is really the
+document's parent is an antipattern; such documents get their own id. Stated as a rule
+for document types:
+
+- A companion document has its own id and never borrows its parent's.
+- One that exists once per parent derives its id from the parent with a type prefix
+  (`pb:<clipId>`), so two peers creating it at once write one document (the reason
+  given in `shared/src/clipPlayback.ts`).
+- The parent is always a field, never read back out of the id.
+
+Against that rule (inferred): `pb:`, `sc:`, `pn:` and `var:` / `rvar:` already follow it
+(the variable living in two collections is the one-retained-channel limit, a separate
+item); `node_stream` borrows its node's id (fix decided under Q4); `vp:` derives its
+parent from its id (`viewerPresenceHome`, `shared/src/models/output.ts`) and gets the
+page's home in a field instead.
+
 ### Mesh library
 
 - **Subscribing is separate from collections.** A collection never subscribed stays empty
