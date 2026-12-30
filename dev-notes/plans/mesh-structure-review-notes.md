@@ -527,3 +527,50 @@ Open: which right a reorder within the same parent needs (update on the child is
 natural one; a move to another parent keeps create at the new parent). Order inside a
 document (keyframes, lanes, keyed maps) stays app data unless the mesh gets an ordered
 map type.
+
+## Opening, subscribing, and collections per class (2026-12-30)
+
+Today a type's collection is opened by `peer.collection(rtype)`; an op for a declared type
+that is not open is dropped without an ack. Opening fetches nothing: data arrives through
+`peer.subscribe({ types, root? })` or lazy loading. vspark's tab subscribes server-wide to
+every type in `TAB_MODELS` at start and filters by project in its read hooks. `lazy`
+(`lazy.ts`) already defines a load unit: a document's nearest lazy ancestor-or-self and the
+non-lazy documents below it, down to the next lazy ones; a unit nothing holds
+(subscriptions, observers, pending writes, retains) can be unloaded.
+
+**Decided** (user, 2026-12-30):
+
+- **Every declared model is opened when the peer is created.** Opening registers an empty
+  collection (checks, channels) and loads no data; the silent drop goes, and tab grants
+  no longer depend on which types are open.
+- **Subscription units are the lazy units.** Lazy boundaries define the chunks, and
+  everything inside one is subscribed as a unit. A read that touches a document subscribes
+  its unit; inside a held unit reads are synchronous. Standing scopes cover what a peer
+  always holds (a tab's server-level documents). Boundaries are good by default and
+  better if tuned: where declared boundaries are too coarse, the mesh may later split
+  units by a heuristic (size at the serving peer).
+- **One collection per model class, including base classes.** Every document has one
+  concrete (leaf) class, which sets its lazy boundary, storage and identity. A base
+  class's collection is a view over all documents whose class extends it: one document,
+  one replica entry, seen by every collection that contains it. A write can be issued
+  through any of them and happens once. Creates name a concrete class.
+- **vspark: scenes and scene nodes become separate mesh types** sharing an app base class
+  (e.g. `SceneModel` and `SceneNodeModel` extending a stage-object base), so `scene` can
+  be a lazy boundary and vspark still reads them as one family through the base
+  collection.
+
+Consequences (inferred, for the build):
+
+- Grants and subscriptions may name a base class and then cover every subtype, including
+  ones added later (removes most of `SCENE_TREE_TYPES` and the "list every type" rule).
+- The class hierarchy is part of the declarations, so it goes into the declaration hash
+  and the version check.
+- Storage: the typed-tables adapter maps a base class to one table with the concrete
+  type as discriminator (vspark keeps `scene_nodes`, told apart by `kind`).
+- Base classes are abstract (only leaf classes have documents) — proposed, simplest.
+- Changing a document's concrete class (a node into a scene) is a new document; the
+  generic `PATCH` on scene nodes would refuse a `kind` change across that line. Not
+  verified that nothing relies on such a change.
+- What `get()` returns is the composed document; assigning to it writes nothing (as in
+  0.3.0). Writes go through `set` / `update`.
+- Async remains at the edge of a unit not yet held (e.g. opening another project).
