@@ -847,3 +847,13 @@ To settle when building (inferred): with no timeout, a subscriber that never ret
 messages forever, so a subscription needs an explicit end (unsubscribe) that releases its
 position; a queue that must survive a restart sits on a persisted channel, so the storage
 adapter keeps it.
+
+## Default parent (2026-12-30)
+
+**Decided** (user, 2026-12-30): a create that names no parent puts the document under the
+writing peer's home. Reason: concise, and home is the right default for everything where
+the hierarchy does not matter. (Option weighed and not taken: a required parent.)
+
+Inferred: models that declare allowed parent types still refuse a create whose default
+home is not among them, so a forgotten parent on such a type is an error, not a silent
+misplacement.
