@@ -292,6 +292,23 @@ The final state, grouped. Each line links to its reasoning.
     rejected outcome (decision 27) instead of returning `true`; a document that is not an
     object is refused.
 
+
+### Settled during M2 (2026-12-31)
+
+42. **Types are declared only as `@model` classes.** Record declarations and opening an
+    undeclared type go; an undeclared type throws. rpg_manager and volleyball turn their
+    records into classes when they move to 0.4.
+43. **Peer-local checks are a subclass in `models`.** A subclass without its own `@model`
+    is a local refinement of its parent's type (same type name and collection, not in the
+    declaration hash, adds only `validate`); a subclass with its own `@model('name')` is a
+    new type (decision 8). vspark's backend checks become such subclasses in V1.
+44. **The declaration hash covers the declared fields** (name and kind) besides types,
+    bases, parents, channels, order, lazy and clock fields; an optional app version stays
+    for changes the hash can't see. Strict equality is fine for now (user); treating
+    added fields as compatible is a later option, best looked at with M8's wire shapes.
+45. **Every base class with a collection is a named `@model`**, optionally
+    `{ abstract: true }` (no documents of its own; creating one is refused).
+
 **Open:**
 
 - Whether signing covers both directions: a relay could also forge an ack or a refusal,
