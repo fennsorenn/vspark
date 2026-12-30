@@ -4,15 +4,12 @@
  * Importing this module registers every resource (rtype → load/scope/class) via
  * {@link defineResource}. Imported for side effects from the server entrypoint.
  *
- * Phase 1: the five CRUD document types. Each `load` returns the SAME canonical
- * camelCase DTO the REST `getScenes` mappers produce, so the client can store it
- * directly with no per-message mapper. Fields land in Phase 2, streams Phase 3.
- *
- * `save` / `remove` are idempotent persistence helpers used by the generic
- * applyRemote path (step 1 of the mesh refactor). The logic is adapted from
- * the bespoke writers in multiplayer/collabScene.ts and
- * multiplayer/sceneNodeWrite.ts — those modules are intentionally left intact
- * until a later refactor step rewires them.
+ * One resource per stored document type. Each `load` returns the canonical
+ * camelCase DTO (the same shape the REST mappers produce), and `save` /
+ * `remove` are the idempotent persistence helpers the mesh persistence tap
+ * (backend/src/mesh/index.ts) calls for committed changes. Some of the logic
+ * was adapted from the bespoke writers in multiplayer/collabScene.ts and
+ * multiplayer/sceneNodeWrite.ts, which still exist.
  *
  * Round-trip guarantee: load(id) after save(dto) returns a DTO deep-equal to
  * dto for all document fields (server-managed timestamps createdAt/updatedAt

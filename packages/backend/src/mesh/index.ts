@@ -1,21 +1,23 @@
 /**
- * Backend mesh peer — parallel-run scaffold.
+ * Backend mesh peer.
  *
- * Creates this server's @fennsorenn/mesh peer: collections for the five document
- * rtypes (persisted through the resource registry's generic save/remove via
- * the onCommitted tap), hydration from SQLite, a WS transport on /mesh for
- * the server's own browser tabs, and standing grants for those tabs, rooted
- * at this server's home (grantee = this server's peer id covers every
- * `${peerId}#tab` via granteeCandidates).
+ * Creates this server's @fennsorenn/mesh peer: one collection per `@stored`
+ * class (the generated list in stored.autoload.generated.ts), persisted to
+ * SQLite through the resource registry's save/remove by the onCommitted tap,
+ * hydration from SQLite (own rows) and mesh_cache (cached documents of
+ * mounted shares), a WS transport on /mesh for the server's own browser tabs,
+ * and standing grants for those tabs, rooted at this server's home (grantee =
+ * this server's peer id covers every `${peerId}#tab` via granteeCandidates).
+ * The runtime, status, plugin and command modules open their collections from
+ * initBackendMesh.
  *
- * Runs ALONGSIDE the legacy multiplayer/sync system — nothing is unplugged
- * yet. Migration plan: dev-notes/plans/mesh-sync-refactor.md §8.
+ * The tap also echoes committed changes through the legacy sync hub (`/ws`);
+ * that bridge goes with mesh-sole-channel W7.
  *
- * Bootstrap stamps: rows hydrate with HLC stamps derived from their
+ * Bootstrap stamps: own rows hydrate with HLC stamps derived from their
  * updated_at (second granularity, c=0, n=serverPeerId), falling back to
- * created_at / 0 where a table has no timestamp. Real end-to-end HLC
- * persistence (a sync_v column) lands with the reconcile step; until then a
- * restart re-derives the same deterministic ordering.
+ * created_at / 0 where a table has no timestamp, and without per-field
+ * stamps; cached documents keep theirs in mesh_cache.
  */
 import type { IncomingMessage } from 'http';
 import {

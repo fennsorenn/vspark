@@ -103,11 +103,10 @@ let _handles: MeshHandles | null = null;
 
 // --- undo/redo (tab peer) ----------------------------------------------------
 //
-// Mesh-native undo lives on the peer that AUTHORS the committed write. Once a UI
-// write path flows through this tab peer's collections (the open "writes →
-// collection.set" migration), the action is logged here and undo/redo work with
-// no extra wiring. Until then canUndo/canRedo stay false and the TopBar buttons
-// are (correctly) disabled — the plumbing below is what those writes light up.
+// Mesh-native undo lives on the peer that AUTHORS the committed write. UI writes
+// go through this tab peer's collections, so each action is logged here and the
+// TopBar's undo / redo follow the status below. A write the server authors (a
+// REST route) is not on this tab's stack.
 
 let _undoStatus: UndoStatus = { canUndo: false, canRedo: false };
 const _undoObservers = new Set<(s: UndoStatus) => void>();
@@ -125,8 +124,8 @@ export function meshRedo(): boolean {
 /** Run `fn`, grouping every committed mesh write it makes into ONE undo
  *  action. Use for edits that are conceptually single but structurally
  *  several — deleting a node together with its descendants, or detaching
- *  children before removing their parent. No-op wrapper when the peer isn't
- *  up yet (those writes fall back to REST and aren't undoable anyway). */
+ *  children before removing their parent. Without a peer (before `initMeshPeer`) `fn`
+ *  simply runs. */
 export function meshBatch<T>(fn: () => T): T {
   const peer = _handles?.peer;
   return peer ? peer.batch(fn) : fn();

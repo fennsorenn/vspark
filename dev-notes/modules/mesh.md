@@ -821,18 +821,23 @@ Tests: `packages/backend/test/mesh.txGuards.test.ts`, `mesh.docGuards.test.ts`.
 that touch two homes in one batch are refused whole — examples are theme from
 elements in a mounted scene, removing a look together with element writes, and a
 multi-edit across a mounted scene and an own scene. Whether they should split
-into one batch per home is open (question Q2 of phase 3).
+into one batch per home was open (question Q2 of phase 3); **decided** (user,
+2026-12-30, [mesh structure review](../plans/mesh-structure-review-notes.md#smaller-points-from-the-store-test)):
+the mesh will split such a batch per home, each part decided whole by its home,
+one undo step locally. Not built yet; today the refusal above still applies.
 
 ## Structural writes — a subtree delete must remove descendants explicitly
 
-Deleting a document that has children is **not** one write. `commitDocDelete`
-in `frontend/src/mesh/writes.ts` calls `col.removeTree(id)`, which removes
+Deleting a document that has children is **not** one write. `removeDoc` in
+`frontend/src/mesh/docs.ts` (called by `commitNodeDelete`,
+`commitSceneDelete` and the other delete helpers) calls `peer.removeTree(id)`,
+which removes
 every document in the cross-type containment subtree — child docs and the
 behaviors, effects, clips, graphs and animation clips hanging off them — each
 before its own parent, as one undo action:
 
 ```ts
-const outcomes = await Promise.all(col.removeTree(id).map((h) => h.ack));
+const outcomes = await Promise.all(peer.removeTree(id).map((h) => h.ack));
 ```
 
 The server side follows the same rule: the backend persistence tap calls
@@ -846,7 +851,8 @@ the rows do disappear — but only the root gets a `col.remove`, so only the roo
 gets a tombstone and only the root gets an undo entry. Undo would then restore a
 parent whose children are gone from the database for good, and gone from every
 other peer's replica with no tombstone to explain it. The same rule covers the
-"delete but keep children" variant (`commitDocDeleteKeepChildren`): reparent the
+"delete but keep children" variants (`commitNodeDeleteKeepChildren`,
+`commitLayerDeleteKeepChildren`): reparent the
 children, then remove the doc, all in one batch so the reparents don't unwind
 separately.
 
