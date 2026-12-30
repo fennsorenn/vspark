@@ -568,7 +568,10 @@ Consequences (inferred, for the build):
   and the version check.
 - Storage: the typed-tables adapter maps a base class to one table with the concrete
   type as discriminator (vspark keeps `scene_nodes`, told apart by `kind`).
-- Base classes are abstract (only leaf classes have documents) — proposed, simplest.
+- ~~Base classes are abstract (only leaf classes have documents) — proposed, simplest.~~
+  **Decided** (user, 2026-12-30): non-abstract inheritance is allowed. A base class may
+  have documents of its own; a document's type is the class it was created as (its
+  `rtype`), and a base-class collection shows its own documents plus its subclasses'.
 - Changing a document's concrete class (a node into a scene) is a new document; the
   generic `PATCH` on scene nodes would refuse a `kind` change across that line. Not
   verified that nothing relies on such a change.
@@ -658,7 +661,7 @@ The plugin-name count stays app-side, as a rule over grant documents.
 **Decided** (user, 2026-12-30): types in a grant are exact. A grant naming a base class
 does not cover its subclasses at all. This replaces the earlier consequence under
 "Opening, subscribing, and collections per class" that grants naming a base class cover
-every subtype. Consequence (inferred): with abstract base classes, a grant naming one
-would cover nothing, so the mesh refuses it with an error. Base classes stay useful as
+every subtype. With non-abstract inheritance (decided below the class section), a grant naming a base
+class covers the documents created as that class, nothing more. Base classes stay useful as
 collection views (and possibly in subscriptions, not decided); the list helper can expand
 a base class to its current concrete types at issue time.
