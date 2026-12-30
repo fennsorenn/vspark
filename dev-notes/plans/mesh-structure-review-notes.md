@@ -470,8 +470,9 @@ a typed array.
 - **App annotations sit next to the mesh's on the model class.** The mesh's decorators are
   standard decorators writing under the mesh's key in `context.metadata` (`model.ts`);
   the app adds its own (e.g. for the runtime-value-layers plan's live, animatable,
-  min/max, kinds) under its own key. One declaration per field, and the mesh stays free
-  of layer semantics.
+  min/max, kinds) under its own key. One declaration per field. (The original note said
+  "and the mesh stays free of layer semantics"; superseded, see "Layers are a mesh
+  feature".)
 - **Mount stamps return as bookkeeping in the mesh.** The mesh keeps when a share was
   mounted, never reconciled against (the old `mounted_at` problem was reconciling against
   it). A storage adapter maps it once there is one; vspark does not persist it until
@@ -611,9 +612,10 @@ variable lives in `variable` or `runtime_variable`, the writer removes the other
   (top value wins) is one function over it, and a custom resolver can be passed where
   needed; shortcuts for `effective`, `saved` and `isLive`. Example: the properties panel
   shows the persisted value of a field a graph set temporarily, with the "Live" marker
-  (already decided in the runtime-value-layers plan). Per that plan, this lives in
-  vspark's resolver module, not in the mesh (layers are an app convention); it mirrors the
-  mesh's own `readDoc` / `committedDoc` split for previews.
+  (already decided in the runtime-value-layers plan). ~~Per that plan, this lives in
+  vspark's resolver module, not in the mesh (layers are an app convention)~~ superseded:
+  it lives in the mesh (see "Layers are a mesh feature"). It mirrors the mesh's own
+  `readDoc` / `committedDoc` split for previews.
 
 For the runtime-value-layers plan (inferred): a short-lived variable that was never saved
 is a layer with no base document; the resolver accepts that, the layer being the value.
@@ -714,3 +716,38 @@ gives as its reason to exist.
 
 For vspark (inferred): one observer registered at start replaces `watch` and its call
 sites.
+
+## Layers are a mesh feature (2026-12-30)
+
+**Decided** (user, 2026-12-30), reversing an earlier decision: layers are a mesh feature,
+not an app convention. A layer is not a full document; it is a patch (a version) attached
+to the real document, one per layer.
+
+This reverses the constraint recorded in the runtime-value-layers plan (branch
+`feature/runtime-layer-plan`, f8c032da, citing `mesh-sync-refactor.md` §8 item 5 and
+§8.12): "Layers are an app convention on sub-paths … The mesh package stays free of layer
+semantics." That plan needs updating; the earlier notes in this file that relied on it
+are marked superseded.
+
+Consequences (inferred): a layer goes with its document (it cannot outlive it), grants,
+routing and units apply as they are; the mesh gives the effective value, the layer stack
+and custom resolvers; previews look like one more layer (lossy, not persisted, cleared by
+the commit), so the preview-ending rules may become layer rules.
+
+Open: how layers are declared (per model or peer-wide, precedence); per layer
+reliability, persistence and lifetime (does a runtime layer go with its writer's link?);
+whether writing a layer is its own right in a grant; stamps per (layer, path).
+
+## Removal takes the subtree (2026-12-30)
+
+Today `removeTree` (`peer.ts`) removes only documents on an acked retained channel and
+skips runtime documents ("cleaned up by whoever authored it"), so runtime documents below
+a removed node (presence, routes, statuses, `spawn`, `data_field`, …) stay with a parent
+that is gone.
+
+**Decided** (user, 2026-12-30): runtime documents are real documents with real parents and
+are removed with them. Inferred mechanism: removing a document removes its whole subtree
+on every peer; committed descendants get stamped removes (undo restores them), runtime
+descendants are dropped locally; no rights over the descendants are needed (the home's
+decision on the parent counts); a runtime write arriving for a parent already gone is
+dropped.
