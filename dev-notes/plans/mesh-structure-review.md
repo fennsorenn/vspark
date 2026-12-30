@@ -1,6 +1,6 @@
 # Plan: in-depth review of the mesh structure
 
-> **Status:** WIP (review running since 2026-12-29)
+> **Status:** review done 2026-12-30; decisions in [mesh-structure-review-notes.md](mesh-structure-review-notes.md) (summary at the top). Implementation plan to follow.
 
 > Branch: `feature/mesh-review-2` (from dev at 33c2568d: vspark on `@fennsorenn/mesh`
 > 0.3.0 with class models; the audit rounds are merged). The first branch,

@@ -6,6 +6,111 @@
 > marked **Decided** (user, date). Evidence from volleyball and rpg_manager is provisional:
 > their 0.3 migration is not finished (user, 2026-12-29).
 
+## Summary — the final state of every decision
+
+Several decisions below were refined or reversed later in the same review; the sections
+keep that history. This list is the final state (all decided by the user, 2026-12-29/30).
+Items marked _open_ are not decided.
+
+**Persistence and declaration**
+
+- Persistence is a storage adapter outside the mesh core; the core states on every change
+  what an adapter needs (missing today: a cached document's share, field stamps). Two
+  adapters: generic JSON table and typed tables. [Q1](#q1--persistence)
+- The model class declares the whole document; collections are typed by it.
+  _Open:_ whether the row mapping and `persists` derive from the class.
+  [Q2](#q2--one-shape-declaration)
+- App annotations sit next to the mesh's on the model class (own metadata key).
+  [Wire encoding](#wire-encoding-field-annotations-mount-stamps-2026-12-30)
+- Mount time is kept by the mesh as bookkeeping only, never reconciled against.
+  [Wire encoding](#wire-encoding-field-annotations-mount-stamps-2026-12-30)
+
+**Tree, ids, order**
+
+- The parent is mesh-managed (`{ rtype, id }` outside app fields), set at create, changed
+  by a move, read through accessors; models declare allowed parent types; parent
+  functions go. [One parent field](#one-parent-field-inside-the-mesh-2026-12-30)
+- A create without a parent goes under the writer's home (allowed-parent types still
+  apply). [Default parent](#default-parent-2026-12-30)
+- Sibling order is in the mesh: one fractional order across all children of a parent,
+  on by default, off for preview-only types; moves take a position.
+  _Open:_ the right a reorder within one parent needs.
+  [One parent field](#one-parent-field-inside-the-mesh-2026-12-30)
+- The containment index keeps id-only keying, enforced with a clear error. Companion
+  documents have their own id (derived with a type prefix if one per parent); the parent
+  is never read out of the id (`vp:` and `node_stream` change).
+  [Q4](#q4--the-containment-index-keys-by-id-alone), [Correction to Q4](#correction-to-q4)
+- Removing a document removes its whole subtree on every peer, runtime documents
+  included. [Removal](#removal-takes-the-subtree-2026-12-30)
+
+**Models, collections, subscriptions**
+
+- Every declared model is opened at peer creation.
+- One collection per model class, base classes included (a view over its own and its
+  subclasses' documents); inheritance may be non-abstract; a document's type is the class
+  it was created as. vspark: `scene` and `scene_node` become separate types with a shared
+  base.
+- Subscription units are the lazy units; reads subscribe their unit; standing scopes for
+  what a peer always holds; heuristic splitting later. Types in subscriptions are exact.
+  [Opening, subscribing](#opening-subscribing-and-collections-per-class-2026-12-30)
+
+**Grants**
+
+- A tab is a peer its server sends a strong grant to; no static grants, no implicit
+  access. [Q3](#q3--tab-rights)
+- Grants are built-in documents on the issuing side (mirror of `share`): writing one
+  issues, changes or revokes the grant; visibility by the type filter like any document.
+- Types in a grant are exact (no "all" grant, a base class does not cover subclasses);
+  a helper builds a full list. Several grants per root, with different rights
+  (secrets: write-only, to be verified). [Grants](#grants-as-documents-2026-12-30)
+
+**Channels, layers, previews**
+
+- A channel is a layer of the document; layers are a mesh feature (patches on the
+  document, one per channel), with the effective value, the layer stack and custom
+  resolvers readable.
+- A channel declaration has a type (a template) and overrides: precedence (declaration
+  order, optional priority), reliability, persistence, what clears it, lifetime, rights
+  per channel in grants, stamps per (channel, path). Local channels are never sent
+  (clip values, local divergence from a patch document).
+  _Open:_ whether a runtime layer goes with its writer's link; how grants express the
+  right to write a given channel (proposed: rights per channel).
+  [Layers](#layers-are-a-mesh-feature-2026-12-30)
+- Variables become one committed document plus a runtime layer.
+- Keys are removed by a sentinel or an explicit method (`undefined` is not a remove);
+  dots in paths are escaped by a helper. [Paths](#paths-key-removal-and-layers-2026-12-30)
+- Previews end by an explicit cancel, by their origin's link dropping, and by a generous
+  timeout. [Ending previews](#ending-previews-2026-12-30)
+- A pathless preview is flattened to fields. [Smaller points](#smaller-points-from-the-store-test)
+- Graph output on mounted content is shared truth; divergence is explicit (now via a
+  local channel). [Q5](#q5--shared-truth-and-state-that-diverges)
+- A graph's `enabled` is its home's state; other peers keep their own record, default off;
+  the creator turns it on at creation. [Graph activation](#graph-activation-per-peer)
+
+**Messages, streams, wire**
+
+- Messages go to explicit mailboxes (one message type, own id and place in the tree);
+  every subscriber gets every message; delivery follows channel settings (reliable: kept
+  with a timeout, which may be unlimited; per-subscriber position); the mailbox's home
+  hosts the queue. [Mailboxes](#messages-go-to-mailboxes-2026-12-30)
+- Streams are state: a document with a lossy unpersisted layer and no committed base.
+- The transport negotiates binary shapes (convex hull, JSON as the floor), with optional
+  precision and mode annotations; key order is dropped unless flagged; relays forward
+  without unpacking. [Wire encoding](#wire-encoding-field-annotations-mount-stamps-2026-12-30)
+- Blob lifetime follows persisted references; otherwise a TTL.
+  [Blobs](#blob-lifetime-2026-12-30)
+
+**API**
+
+- `PeerCore` bookkeeping is hidden; tree queries grouped (`peer.tree.*`).
+  [Q6](#q6--the-public-surface-of-meshpeer)
+- Three tiers: app API at the root, an integration subpath, the rest hidden.
+  _Open:_ the sorting of each name. [Public surface](#public-surface-2026-12-30)
+- A peer-wide write-outcome observer, `console.error` by default, `quiet` per write.
+  [Write outcomes](#write-outcomes-peer-wide-2026-12-30)
+- Writes after an await inside `batch` warn; the undo guard compares per field; a batch
+  across two homes is split per home. [Smaller points](#smaller-points-from-the-store-test)
+
 ## Step 1 — the store test
 
 The question per task: what must app code know beyond "put a document in, bind a field,
