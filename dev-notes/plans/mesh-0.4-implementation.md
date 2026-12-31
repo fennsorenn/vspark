@@ -383,6 +383,17 @@ them.
     signature; M8 carries writer signatures to subscribers, signs the home's acks,
     corrections, state and snapshots, sets the encoding and measures lossy layers.
 
+60. **Grant issuing (M4, accepted):** a server's own tabs may issue grants for it, only
+    for rights they hold; changing or revoking a grant needs the normal right on the
+    grant type; other servers never write grants there (no re-sharing). Grant changes are
+    not undoable. Grant ids are mesh-unique. Grants the mesh derives (a tab's grant on its
+    own home, a server's narrowing grants) are not documents. Moves and removals of
+    unsaved documents are signed too.
+61. **A grant without a key is pinned once (trust on first direct link):** the grantee's
+    key is written into the grant document at its first direct link, never from a relayed
+    message; afterwards a different key is refused. (M4 built "accept the key shown on the
+    link" each time, which leaves identity to the transport.) Built at the start of M5.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
