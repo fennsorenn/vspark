@@ -437,6 +437,18 @@ them.
     message, set a position, drop messages), tested with an in-memory store; M9's adapter
     implements it.
 
+74. **M6 as built (accepted):** messages have their own queue and wire messages (not
+    documents); sending needs create on the message type, subscribing needs read, at or
+    above the mailbox; the first reply counts, only a current subscriber may reply;
+    sending to an unreachable home fails at once with `unreachable` (nothing waits at the
+    sender); a mailbox's type and channel are fixed; default timeout 60 s, unlimited on a
+    persisted channel; lossy mailboxes deliver only to connected subscribers; mail goes
+    through the server, not sibling tab links (later topic: direct-path mail); blobs in a
+    message stay fetchable 10 minutes.
+75. **M7 starts with two M6 follow-ups:** clock fields in replies are converted to the
+    receiver's clock; an unlimited mailbox without subscribers warns past a configurable
+    size (never drops).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
