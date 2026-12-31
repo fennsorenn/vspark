@@ -460,6 +460,18 @@ them.
     M7); a refused removal followed by reuse of the id for another type in another home
     leaves acks hanging; an undo that times out keeps its redo step.
 
+79. **Signing scope (M8):** every channel is signed by default, lossy ones included; a
+    channel flag `signed: false` skips it, documented as "such values are only as
+    trustworthy as the servers they pass through". vspark sets it on its pose and
+    blendshape stream channels in V1; previews stay signed. Measured by the M8 session,
+    per avatar at 60 Hz pose + 60 Hz blendshapes: checking costs a Node server 0.9% of a
+    core, a browser 4%, a slow laptop's browser 17%; a signature adds 64 bytes per frame
+    (7% on pose, 28% on blendshapes). Reliable unsaved channels (runtime, status) are
+    signed, one signature per message.
+80. **Snapshots:** a subscribing server checks the home's signature; its tabs check their
+    own server's signature on the snapshot it builds for them (a tab already relies on its
+    server for its key and grants). Live writes keep the original writer's signature.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
