@@ -424,6 +424,19 @@ them.
     their contents**, so a rooted type subscription on a loading server (vspark: listing
     scenes under a project, V3) does not load whole subtrees.
 
+70. **Mailboxes are a built-in document type** (`mailbox`: id, message type, channel,
+    timeout), like `share` and `grant`, made with e.g. `peer.mailboxes.create(Msg, {...})`;
+    the message class's `parents` say where its mailboxes may sit.
+71. **Delivery is at least once:** a subscriber's position moves past a message after its
+    callback finishes; each message has an id to recognise repeats; a throwing callback is
+    logged and the message counts as delivered.
+72. **A position's lifetime is per subscription, not per peer kind:** a keep time after
+    the subscriber's link drops (default 60 s, `Infinity` allowed, then persisted); an
+    explicit unsubscribe always ends it.
+73. **Persisted queues use a small store interface defined in M6** (load a queue, add a
+    message, set a position, drop messages), tested with an in-memory store; M9's adapter
+    implements it.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
