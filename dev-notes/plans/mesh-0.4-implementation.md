@@ -309,6 +309,30 @@ The final state, grouped. Each line links to its reasoning.
 45. **Every base class with a collection is a named `@model`**, optionally
     `{ abstract: true }` (no documents of its own; creating one is refused).
 
+
+### Settled during M3 (2026-12-31)
+
+46. **Layer order is per model:** a model's channel list is its stack, bottom to top; a
+    channel's priority overrides, equal priorities go by the list. Channels shared across
+    models are constants the models list (user: layers exist per model, so their order
+    does too). A type that extends another takes over its parent's channel list and may
+    add channels but not reorder the inherited ones (inferred, agreed by the user).
+47. **Rights per channel are a list per right:** `{ read: true, update: ['runtime'] }`;
+    each right is `true` (all channels) or a list; create and delete stay whole-document.
+    Write-only is `update` without `read`.
+48. **Every document has a base channel:** the channel it was created on, which decides
+    its persistence and lifetime (user: plenty of documents are never persisted, e.g. a
+    variable a graph creates, a whole-document preview of something being dragged in,
+    documents created by graph or clip output). Saving it later promotes the base to
+    `committed` (same id, layers above stay); a dropped preview becomes the saved
+    document or is discarded. Place, removal and rights do not depend on the base
+    channel. Changes on non-persisted channels are not undoable. A layer write for a
+    document that does not exist is refused.
+49. **A document whose base channel has the lifetime flag goes with its creator's link**,
+    with its subtree; the creator keeps it and re-sends it after reconnecting. A channel
+    without the flag keeps its documents. A document on a persisted base cannot be placed
+    below one whose base goes with its creator's link.
+
 **Open:**
 
 - Whether signing covers both directions: a relay could also forge an ack or a refusal,
