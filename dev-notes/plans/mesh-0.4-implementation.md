@@ -449,6 +449,17 @@ them.
     receiver's clock; an unlimited mailbox without subscribers warns past a configurable
     size (never drops).
 
+76. **M7 as built (accepted):** without an observer, refused and reverted writes are
+    logged, corrected ones are not; refused mailbox sends are reported, requests are not
+    (the caller gets the outcome); the batch-await warning appears once per batch; a write
+    whose home is unknown refuses the whole batch; a part confirmed after its undo becomes
+    its own undo step; changing a document that is not here is refused with `not-found`.
+77. **A tap's write made because of a write that is then refused is taken back**, for a
+    peer's own writes as for incoming ones. First commit of M8.
+78. **For M11 (from M7):** about 1 in 100 random batch runs diverge (same seeds before
+    M7); a refused removal followed by reuse of the id for another type in another home
+    leaves acks hanging; an undo that times out keeps its redo step.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
