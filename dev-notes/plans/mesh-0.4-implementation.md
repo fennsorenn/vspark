@@ -364,6 +364,25 @@ them.
 55. **Windowed reading of very long sibling lists is out of scope for 0.4** (no vspark
     or rpg_manager need); a documented limit.
 
+56. **Undoing a save of a document that began as a preview removes it** (decision 50
+    applies to channels a commit does not clear). Built as a small commit on M4's branch.
+57. **Ed25519 through `@noble/curves`**, a new runtime dependency of the mesh (synchronous;
+    WebCrypto is async and missing on plain-HTTP LAN pages, which vspark uses). A host can
+    pass its own sign / verify, e.g. `node:crypto` (about 10x faster), as it can for the
+    blob hasher. Measured by the M3/M4 session in Node, 400-byte message: noble 0.29 ms
+    sign / 1.2 ms verify; node:crypto 0.03 / 0.09 ms.
+58. **Tab keys come from key statements signed by their server:** a tab makes a key pair
+    at start and gives the public key to its server; the server signs "tab T has key K"
+    (tab id, key, issue time, expiry renewed while connected) and sends it with its
+    grants. A peer accepts it only if T is one of that server's own tabs and the
+    signature checks against the key in the server's grant. Anyone may forward a
+    statement; writes signed before it expires stay valid. One grant to a server still
+    covers its tabs.
+59. **Signing is split M4 / M8:** M4 builds keys, key statements, writer signatures on
+    every acked write (as the writer sent it) and the home refusing a missing or wrong
+    signature; M8 carries writer signatures to subscribers, signs the home's acks,
+    corrections, state and snapshots, sets the encoding and measures lossy layers.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
