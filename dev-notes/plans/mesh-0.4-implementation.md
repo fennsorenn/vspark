@@ -472,6 +472,17 @@ them.
     own server's signature on the snapshot it builds for them (a tab already relies on its
     server for its key and grants). Live writes keep the original writer's signature.
 
+81. **Signature reach narrows decision 54** (supervising session, with the user's explicit
+    permission for this answer, 2026-12-31): the home checks every write (signed whatever
+    path it took); a peer accepts a home's documents, acks and snapshots only from that
+    home, or for a tab from its own server. Signatures are not carried on to subscribers
+    and the home does not sign. Reason: for state there are no forwarders (a third server
+    is never a relay; a tab's own server is its trust anchor, decision 80); the one gap
+    found (a server granting access to a tree it only caches was accepted as a source) is
+    closed by the rule. **Precondition, decided:** relays or offline sources of a home's
+    documents require home-signed documents first; the signing code keeps an
+    algorithm-named signature slot on documents so that needs no protocol break.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
