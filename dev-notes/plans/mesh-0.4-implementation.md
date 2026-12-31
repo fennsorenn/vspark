@@ -530,6 +530,17 @@ them.
 93. **M9 merged.** For M11 (from M9): a write from another home already on its way when
     the last mount of its share is removed leaves that document in memory until a restart.
 
+94. **Repair runs on reconnect, after a server caught up with the home, and on a live link
+    once it has been quiet after changes** (about 2 s, configurable). Reason: all known
+    scripted divergences happen on links that never drop, and one comparison heals them
+    all. Every comparison that finds a difference is counted and reported at debug level
+    and exposed to tests, so divergences repair hides stay visible.
+95. **Unsaved values are re-sent by their writer** during the comparison when newer by
+    stamp; the home checks grants as usual; a refused one is dropped at the writer.
+96. **The comparison is one hash per subscription, then a list of ids with short hashes,
+    then the differing documents.** Per-document hashes are kept up to date on write and
+    combined per subscription order-independently; partial grants filter them.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
