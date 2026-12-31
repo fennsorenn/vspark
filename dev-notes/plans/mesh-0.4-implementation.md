@@ -513,6 +513,20 @@ them.
     peer keeps its copy and resolves the home first. (M8 believed the source; this
     tightens decision 81.) Early in M9.
 
+89. **Decision 32 settled: the typed-tables mapping is derived from the model class's
+    fields** (camelCase → snake_case, booleans 0/1, objects as JSON); a type may rename
+    columns or supply its own load / save / delete (vspark's track clips). These settings
+    live on the server side (adapter or backend subclass), not on the shared class.
+90. **What is stored follows the mesh's facts, no per-type rule:** saved documents of this
+    server's home go to their type's table, mounted ones to the cache table, anything else
+    is not stored. An app that wants a document refused does it in its check.
+91. **One package, `@fennsorenn/mesh-storage`,** with subpaths `/json` and `/typed` over a
+    shared part, built like `mesh-transports`.
+92. **Adapters talk to the database through a small SQL interface** the app passes (run,
+    query, transaction; sync or async; dialect SQLite or Postgres); the adapter writes the
+    SQL and ships table definitions as SQL for the app's migrations. No Drizzle
+    dependency.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
