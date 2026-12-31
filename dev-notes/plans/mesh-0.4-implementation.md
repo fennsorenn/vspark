@@ -406,6 +406,24 @@ them.
     types `['scene']` rooted at the project).
 65. **Explicit hold:** `peer.subscribe({ unit: { rtype, id } })`, beside `{ types, root }`.
 
+66. **M5 as built (accepted):** a get of a present document does not subscribe; a miss,
+    listing or observer does; nothing is requested when a type subscription covers it or
+    the document is known removed; `isLoading` stays true until answered; creating or
+    moving into an unheld unit counts as reading it; `subscribe({ unit })` follows its
+    document across units; a server without a loader requests units too; grants to tabs
+    and to `'*'` are not pinned. **Ids are not confidential** (contents are): the source
+    tells a subscriber the ids above a unit within its grants; apps must not put secrets
+    in ids.
+67. **Undo after a unit was released re-subscribes the unit, then applies;** `undo()`
+    returns once the step is queued and a failure goes to the outcome observer. First
+    commit of M6.
+68. **M8: the source sends the ids of hidden parents**, so updates and creations below a
+    parent the subscriber may not see arrive live (the inherited snapshot-only case, which
+    also covers edits).
+69. **M9: a storage adapter answers "documents of type T under root R" without loading
+    their contents**, so a rooted type subscription on a loading server (vspark: listing
+    scenes under a project, V3) does not load whole subtrees.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
