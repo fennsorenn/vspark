@@ -483,6 +483,20 @@ them.
     documents require home-signed documents first; the signing code keeps an
     algorithm-named signature slot on documents so that needs no protocol break.
 
+82. **float32 is a field annotation that rounds only on unsaved channels** (streams,
+    previews, runtime), at write time so the signature covers what is sent; saved values
+    stay exact. Prototype sizes per frame (243 B header included), full / float32: pose
+    with 55 bones 2040 / 1160 B (JSON 7028), blendshapes 682 / 474 B (JSON 2248).
+83. **A server passing frames on decodes once for its own copy and forwards the received
+    value bytes unchanged** (only the readable header may be rewritten). Servers on the
+    path hold the document, so they consume every frame; decision 26's "relays don't
+    unpack" holds as "no re-encoding".
+84. **The encoder and schema cache live in the mesh core;** a transport gets one optional
+    method to send a frame of bytes (reliable or lossy); a transport without it keeps
+    JSON.
+85. **The handshake stays strict in 0.4** (decision 44); tolerating added fields can come
+    in a later release.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
