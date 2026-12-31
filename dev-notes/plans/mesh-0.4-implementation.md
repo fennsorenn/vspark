@@ -333,12 +333,40 @@ The final state, grouped. Each line links to its reasoning.
     without the flag keeps its documents. A document on a persisted base cannot be placed
     below one whose base goes with its creator's link.
 
+
+### Settled by the supervising session (delegated by the user, 2026-12-31)
+
+On 2026-12-31 the user handed the rest of the 0.4 process to the supervising session
+("lead it through the rest of the process autonomously"). The decisions below are that
+session's, made under that delegation, not the user's own; the user may reverse any of
+them.
+
+50. **Undoing a save returns the document to unsaved** (its previous base channel) while
+    its creator is still connected; only otherwise does it remove it. (M3 follow-up; M3
+    built "undo of a save removes the document".)
+51. **Lossy channels are validated unless the channel opts out** (a channel flag), so
+    previews are checked and streams can skip it. (M3 follow-up; M3 built "lossy
+    channels skip validation".)
+52. **The Svelte binding registers a field's cleanup itself** when created inside a
+    component, as React does. (M3 follow-up; M3 required a manual `field.cancel()`.)
+53. **Convergence gets its own phase, M11, before release prep:** repair on reconnect
+    (the two sides of a link compare document versions per share and resend what
+    differs), so a missed or stale value is fixed when a link comes back, not at the
+    next full sync. Reason: each phase's random tests fix some divergences and find new
+    ones (M3: 3–10% of layered runs with link drops diverge); one-off fixes do not
+    converge. M11 also takes the known gaps below (seed 94016, unacked writes crossing a
+    removal or refusal, both links down) and the hidden-parent snapshot-only case.
+54. **Signing covers both directions** (follows from decision 38's path independence):
+    each write carries its writer's signature through to every subscriber, who checks it
+    against the writer's grant; messages the home originates (acks, refusals, restated
+    state, snapshots) are signed by the home, a snapshot as a whole. Whether lossy layers
+    are signed is measured in M8.
+55. **Windowed reading of very long sibling lists is out of scope for 0.4** (no vspark
+    or rpg_manager need); a documented limit.
+
 **Open:**
 
-- Whether signing covers both directions: a relay could also forge an ack or a refusal,
-  or alter the state it forwards. Full path independence means the home's messages are
-  signed too, or each write carries its signature through to subscribers. Decide before
-  M4.
+- Signing in both directions: settled, decision 54.
 - Found in M2, already on dev before it (seed 94016): a tab adds a document without an
   ack under a node being removed while the link between two servers drops; one server
   keeps the document under a node that no longer exists. Fix before the 0.4 release.
@@ -349,8 +377,7 @@ The final state, grouped. Each line links to its reasoning.
   listening to every collection must not save them twice.
 - Whether lossy layers and streams are signed: measure verification cost at vspark's
   pose rate first (M8).
-- Windowed reading of very long sibling lists ("the last 50 children"): decision 10's
-  units are types and subtrees, not ranges. No vspark need; decide in M5.
+- Windowed reading: settled, decision 55.
 - Found by the M1 session, already in dev before 0.4: a document created below a parent
   the subscriber may not see arrives only with the next snapshot, not live (live when
   that parent is the grant's root). Look at it in M5 (subscriptions by unit).
@@ -470,6 +497,15 @@ user.
   (vspark) and asynchronous after the set (rpg_manager).
 - Tests: the adapters against an in-memory database; restart keeps field stamps; cached
   documents and their tombstones; grant documents and mount time round-trip.
+
+### M11 — convergence: repair on reconnect
+
+- Branch `feature/mesh-0.4-converge`. Decision 53. Needs M9 (stored stamps) and M4/M8
+  (what is compared is signed). Runs before M10.
+- On (re)link, both sides compare per-share document versions (a digest first, then the
+  differing documents) and resend what differs, layers included; the known divergence
+  seeds become named tests; the two-server random test with dropped links must reach
+  zero failures over a fixed seed range, with and without layers.
 
 ### M10 — public surface and release prep
 
