@@ -497,6 +497,22 @@ them.
 85. **The handshake stays strict in 0.4** (decision 44); tolerating added fields can come
     in a later release.
 
+86. **M8 as built (accepted):** wire shapes are kept per document, not per type (a shape
+    holds keys and constant values, so a per-type shape could leak one document's parts to
+    a reader of another); binary starts at the third frame with the same keys, with
+    longer waits after each new shape, and values under 3 columns, batches, mail and
+    snapshots stay JSON; only the writer encodes; the home downloads blobs it must keep up
+    to `maxBlobBytes`; blob stores get an optional `refer(doc, hashes)` that the M9
+    adapter stores. Measured: pose frame 5395 B JSON / 2042 B binary / 1161 B float32;
+    52 blendshapes 2231 / 677 / 469 B; a server passes a pose frame on in about 14 µs
+    (39 µs as JSON).
+87. **Blobs referenced by a removed subtree kept for undo stay while it is kept**; the 10
+    minute grace starts when nothing refers to a blob. (M8 built a flat 10 minutes; the
+    user decided undo restores from the home.) First commit of M9.
+88. **A document whose home is unknown is not changed on a non-home source's word**; the
+    peer keeps its copy and resolves the home first. (M8 believed the source; this
+    tightens decision 81.) Early in M9.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
