@@ -527,6 +527,9 @@ them.
     SQL and ships table definitions as SQL for the app's migrations. No Drizzle
     dependency.
 
+93. **M9 merged.** For M11 (from M9): a write from another home already on its way when
+    the last mount of its share is removed leaves that document in memory until a restart.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
