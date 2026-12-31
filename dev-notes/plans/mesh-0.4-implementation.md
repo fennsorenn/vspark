@@ -394,6 +394,18 @@ them.
     message; afterwards a different key is refused. (M4 built "accept the key shown on the
     link" each time, which leaves identity to the transport.) Built at the start of M5.
 
+62. **What subscribes a unit on a read (M5):** a read of a lazy type (or a type that can
+    sit below one) on a peer **without a loader** for that type subscribes its unit; a
+    peer with a loader loads from storage. Decided by the loader, not by peer kind (peers
+    stay equal). Servers keep getting other servers' documents through mounts.
+63. **A plain read holds its unit for a grace time** (configurable, 30 s default,
+    restarted by each read); observers, hooks and explicit subscriptions hold it while
+    they exist, with the same delay after the last holder.
+64. **`children` / `subtree` on a peer without a loader hold only that document's unit;**
+    lazy documents below are listed only when a subscription names their type (vspark:
+    types `['scene']` rooted at the project).
+65. **Explicit hold:** `peer.subscribe({ unit: { rtype, id } })`, beside `{ types, root }`.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
