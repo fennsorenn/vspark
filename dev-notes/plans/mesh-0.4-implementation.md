@@ -565,6 +565,16 @@ them.
     interfaces would be a redesign. Moved a few parts per commit, gates and short random
     runs green after each, test checks unchanged.
 
+100. **`peer.ts` is split into 29 parts** (9 commits, gates and random tests green after
+     each, public API identical, same speed); `peer.ts` itself is about 500 lines.
+101. **Surface names (decision 30):** `peer.decider.of / isSelf / reachable` replace
+     `homeOf`, `deciderFor`, `reachable` and `isOwnHome` (vspark renames 4 calls);
+     `connected(peer)` stays flat. vspark's old sync helpers (`evaluateAccess`,
+     `granteeCandidates`, `subscriptionMatches`, `ContainmentIndex`, `parseKey`,
+     `makeOffsetTracker`) are hidden; `compareHLC` goes to the integration entry. Root:
+     `path`, `getPath`, `setPath`, `REMOVE`; hidden: `deepEqual`, `flattenToLeaves`;
+     integration: `createLoopbackPair` (app tests change one import).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
