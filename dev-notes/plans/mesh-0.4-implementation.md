@@ -548,6 +548,15 @@ them.
     22,800); hiding `PeerCore` bookkeeping (decision 30) is easier once the parts are
     separate.
 
+98. **M11 merged.** Two-server random runs with dropped links: about 8% diverged before,
+    0 of 2,096 new seeds after (half with layers); about 3,000 other random runs clean;
+    every gap listed for M11 is a passing named test. Repair retries with growing waits
+    (up to 5 min), a difference counts as stuck from the 7th try, every repair is listed in
+    `peer.comparisons`. Limits: units and incomplete servers still send a full snapshot on
+    reconnect; direct tab links are not compared; a tab offline while its server drops a
+    cached part for good can keep its copy (from reading, test added in M10). The protocol
+    stays 7 (no 0.4 dev build is deployed).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
