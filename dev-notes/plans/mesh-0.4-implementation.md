@@ -557,6 +557,14 @@ them.
     cached part for good can keep its copy (from reading, test added in M10). The protocol
     stays 7 (no 0.4 dev build is deployed).
 
+99. **How `peer.ts` is split (decision 97):** about 12-15 internal part classes, one file
+    each, owning their methods and fields and reaching each other through one internal
+    object; `MeshPeer` becomes a small front with only the public API, which also hides
+    the `PeerCore` bookkeeping (decision 30). Measured first: about 440 methods and 110
+    fields in 30 sections, 959 calls across sections against 444 within, so narrow
+    interfaces would be a redesign. Moved a few parts per commit, gates and short random
+    runs green after each, test checks unchanged.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
