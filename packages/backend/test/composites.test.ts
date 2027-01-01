@@ -22,6 +22,7 @@ import {
   writeCssVar,
   type CompositeView,
 } from '@vspark/shared/composites';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 type Doc = Record<string, unknown>;
 
@@ -364,7 +365,7 @@ describe('composites — part protection', () => {
 
     // Deleting the whole thing removes its parts with it.
     const peer = (await import('../src/mesh/index.js')).getMeshPeer()!;
-    await Promise.all(peer.removeTree(rootId).map((h) => h.ack));
+    await removeTree(peer, rootId).ack;
     expect(layers().get(rootId)).toBeUndefined();
     expect(layers().get(parts.sound)).toBeUndefined();
   });
@@ -456,7 +457,7 @@ describe('placing a new widget on the server (audit 2026-12-22)', () => {
 
   it('a second goal gets its own variable, and the theme look', async () => {
     const target = await seed(app);
-    getMeshCollection('theme')!.create({
+    putDoc(getMeshCollection('theme')!, {
       id: 't1',
       projectId: target.projectId,
       name: 'Cozy',

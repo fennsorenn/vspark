@@ -13,18 +13,19 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
   type MeshPeer,
 } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
 import m074 from '../src/db/migrations/074_cache_tombstones.js';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -37,7 +38,6 @@ function attach(peerId: string) {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
-    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     models: MODELS,
     transports: [lb.b],
@@ -115,16 +115,18 @@ describe('a mounted scene is a cache in the replica', () => {
     const server = getMeshPeer()!;
     const author = attach(AUTHOR);
     // The author's project hangs off the author's home, as on a server.
-    author.peer
-      .collection<Dto>('project')
-      .create({ id: AUTHOR_PROJECT, name: 'Theirs', home: AUTHOR });
-    const authorNodes = author.peer.collection<Dto>('scene_node');
-    for (const d of sceneDocs()) authorNodes.create(d);
+    putDoc(typedCollection<Dto>(author.peer, 'project'), {
+      id: AUTHOR_PROJECT,
+      name: 'Theirs',
+      home: AUTHOR,
+    });
+    const authorNodes = typedCollection<Dto>(author.peer, 'scene_node');
+    for (const d of sceneDocs()) putDoc(authorNodes, d);
     author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
     const mountId = await createSceneMount(server, AUTHOR, SCENE, localProject);
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
-    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    const tabNodes = typedCollection<Dto>(tab.peer, 'scene_node');
     subscribeAll(tab.peer);
     const flush = async () => {
       for (let i = 0; i < 3; i++) {
@@ -141,7 +143,7 @@ describe('a mounted scene is a cache in the replica', () => {
 
   it("the author's delete inside the scene leaves no delete record", async () => {
     const x = await mounted();
-    x.author.peer.removeTree('inner');
+    removeTree(x.author.peer, 'inner');
     await x.flush();
     expect(cachedIds(SCENE)).toEqual([SCENE]);
     expect(getMeshCollection('scene_node')!.get('leaf')).toBeUndefined();
@@ -152,7 +154,7 @@ describe('a mounted scene is a cache in the replica', () => {
   it("the author's delete while we are offline is gone after the reconnect", async () => {
     const x = await mounted();
     x.author.lb.disconnect();
-    x.author.peer.removeTree('inner');
+    removeTree(x.author.peer, 'inner');
     x.authorNodes.update(SCENE, { name: 'Renamed offline' });
     await x.flush();
     // Still held while the author is away: the cache stays across a link drop.

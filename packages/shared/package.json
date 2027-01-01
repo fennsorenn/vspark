@@ -22,6 +22,8 @@
     "./trackingMix": "./src/trackingMix.ts",
     "./sync": "./src/sync.ts",
     "./models": "./src/models.ts",
+    "./orderKeys": "./src/orderKeys.ts",
+    "./legacyMesh": "./src/legacyMesh.ts",
     "./clipPlayback": "./src/clipPlayback.ts",
     "./spawn": "./src/spawn.ts",
     "./mediaPlayback": "./src/mediaPlayback.ts",
@@ -46,7 +48,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@fennsorenn/mesh": "^0.3.0",
+    "@fennsorenn/mesh": "^0.4.0",
     "@asteasolutions/zod-to-openapi": "^8.5.0",
     "zod": "^4.4.3"
   },

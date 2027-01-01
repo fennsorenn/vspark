@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import { renderWithProviders, userEvent } from './helpers/render';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import { useProjectStore } from '../src/store/projectStore';
 import { outputFor } from '../src/audio/output';
 import { audioEntities } from '../src/pages/AudioPage';
@@ -15,6 +15,8 @@ import type {
   AudioRouteDoc,
   ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
+import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const route = (r: Partial<AudioRouteDoc>): AudioRouteDoc => ({
   id: 'ar:P',
@@ -128,21 +130,18 @@ describe('Audio tab', () => {
   });
 
   const presence = (p: Partial<ViewerPresenceDoc>) =>
-    testPeer()
-      .collection<ViewerPresenceDoc>('viewer_presence')
-      .set(
-        p.id!,
-        '',
-        {
-          projectId: 'P',
-          page: 'compose',
-          sceneId: null,
-          source: 'browser',
-          obsActive: null,
-          ...p,
-        } as ViewerPresenceDoc,
-        { channel: 'runtime' }
-      );
+    putDoc(
+      typedCollection<ViewerPresenceDoc>(testPeer(), 'viewer_presence'),
+      {
+        projectId: 'P',
+        page: 'compose',
+        sceneId: null,
+        source: 'browser',
+        obsActive: null,
+        ...p,
+      } as ViewerPresenceDoc,
+      { channel: RUNTIME }
+    );
 
   it('lists output devices of output windows only', () => {
     expect(
@@ -155,17 +154,20 @@ describe('Audio tab', () => {
   });
 
   it('saves the mode and the device, and shows what plays', async () => {
+    hold('project', 'P');
     presence({
       id: 'vp:w',
       source: 'window',
       page: 'audio',
       devices: [{ id: 'd1', label: 'Virtual Cable' }],
     });
-    testPeer()
-      .collection<AudioRouteDoc>('audio_route')
-      .set('ar:P', '', route({ media: ['vp:w'], cues: 'vp:w' }), {
-        channel: 'runtime',
-      });
+    putDoc(
+      typedCollection<AudioRouteDoc>(testPeer(), 'audio_route'),
+      route({ media: ['vp:w'], cues: 'vp:w' }),
+      {
+        channel: RUNTIME,
+      }
+    );
     const { container } = renderWithProviders(<AudioPanel />);
     await userEvent.click(
       container.querySelector('.vs-audio-mode-app') as HTMLElement
@@ -184,7 +186,7 @@ describe('Audio tab', () => {
   });
 
   it('warns when several scenes are picked by hand', async () => {
-    testPeer().collection('compose_layer').create({
+    putDoc(testPeer().collection('compose_layer'), {
       id: 'S1',
       projectId: 'P',
       kind: 'compose_scene',
@@ -193,7 +195,7 @@ describe('Audio tab', () => {
       parentId: null,
       config: {},
     });
-    testPeer().collection('compose_layer').create({
+    putDoc(testPeer().collection('compose_layer'), {
       id: 'S2',
       projectId: 'P',
       kind: 'compose_scene',

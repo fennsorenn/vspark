@@ -10,9 +10,10 @@ import {
   elementsDeletePlan,
 } from '../src/mesh/elementBatch';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 type Doc = Record<string, unknown> & { id: string };
-const nodes = () => testPeer().collection<Doc>('scene_node');
+const nodes = () => typedCollection<Doc>(testPeer(), 'scene_node');
 
 const node = (
   id: string,

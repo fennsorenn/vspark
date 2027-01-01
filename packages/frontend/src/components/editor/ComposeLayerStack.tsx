@@ -7,7 +7,7 @@ import {
   subscribeCutoutInsets,
   type CutoutInsets,
 } from './composeCutout';
-import { compareByOrder } from '@fennsorenn/mesh';
+import { compareByOrder } from '@vspark/shared/orderKeys';
 import {
   createContext,
   useContext,

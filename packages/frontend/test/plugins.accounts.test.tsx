@@ -6,9 +6,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { useWindowsStore } from '../src/store/windowsStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 const sent: unknown[] = [];
 vi.mock('../src/mesh/pluginCommands', () => ({
   sendPluginCommand: vi.fn(async (cmd: unknown) => {
@@ -20,7 +22,7 @@ const { PluginAccountsSection, pluginAuthStartUrl } = await import('../src/compo
 
 const P = 'proj-acc';
 const v = (n: number) => ({ v: { t: n, c: 0, n: 'seed' } });
-const col = (rtype: string) => testPeer().collection<Record<string, unknown>>(rtype);
+const col = (rtype: string) => typedCollection<Record<string, unknown>>(testPeer(), rtype);
 
 const pluginDoc = (over: Partial<PluginDoc> = {}): PluginDoc =>
   ({
@@ -44,10 +46,7 @@ const pluginDoc = (over: Partial<PluginDoc> = {}): PluginDoc =>
   }) as PluginDoc;
 
 const account = (id: string, isDefault: boolean, n: number) =>
-  col('plugin_account').put(
-    { id, projectId: P, provider: 'demo:svc', label: `acc ${id}`, identity: {}, isDefault },
-    v(n)
-  );
+  loadDoc(col('plugin_account'), { id, projectId: P, provider: 'demo:svc', label: `acc ${id}`, identity: {}, isDefault }, v(n));
 
 const render = () =>
   renderWithProviders(
@@ -57,14 +56,15 @@ const render = () =>
   );
 
 beforeEach(() => {
-  col('plugin').put(pluginDoc() as never, v(1));
+  hold('project', P);
+  loadDoc(col('plugin'), pluginDoc() as never, v(1));
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe('plugin accounts section', () => {
   it('shows only providers of active plugins of our own server', () => {
-    col('plugin').put(pluginDoc({ id: 'peer:other', server: 'peer', pluginId: 'other' }) as never, v(2));
-    col('plugin').put(pluginDoc({ id: 'test-server:off', pluginId: 'off', status: 'failed' }) as never, v(3));
+    loadDoc(col('plugin'), pluginDoc({ id: 'peer:other', server: 'peer', pluginId: 'other' }) as never, v(2));
+    loadDoc(col('plugin'), pluginDoc({ id: 'test-server:off', pluginId: 'off', status: 'failed' }) as never, v(3));
     const { container } = render();
     expect(container.querySelectorAll('.vs-plugin-accounts')).toHaveLength(1);
     expect(container.querySelector('.vs-plugin-accounts-demo-svc')).not.toBeNull();
@@ -90,10 +90,7 @@ describe('plugin accounts section', () => {
   it('lists accounts with status; rename, default and delete are mesh writes', async () => {
     account('a1', true, 2);
     account('a2', false, 3);
-    col('server_status').put(
-      { id: 'plugin_account:a2', kind: 'plugin_account', key: 'a2', status: 'needs_reauth', message: 'expired' },
-      v(4)
-    );
+    loadDoc(col('server_status'), { id: 'plugin_account:a2', kind: 'plugin_account', key: 'a2', status: 'needs_reauth', message: 'expired' }, v(4));
     const user = userEvent.setup();
     vi.spyOn(window, 'open').mockReturnValue(null);
     const { container } = render();
@@ -123,8 +120,7 @@ describe('plugin accounts section', () => {
 
 describe('secret app fields', () => {
   it('sends the secret as a command, never shows it, and counts it for Connect', async () => {
-    col('plugin').put(
-      pluginDoc({
+    loadDoc(col('plugin'), pluginDoc({
         providers: [
           {
             id: 'demo:svc',
@@ -136,10 +132,8 @@ describe('secret app fields', () => {
             redirectUri: 'http://127.0.0.1:3001/api/plugin-auth/callback',
           },
         ],
-      }) as never,
-      v(5)
-    );
-    col('plugin_app').put({ id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: {} }, v(6));
+      }) as never, v(5));
+    loadDoc(col('plugin_app'), { id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: {} }, v(6));
     sent.length = 0;
     const user = userEvent.setup();
     const { container } = render();
@@ -153,7 +147,7 @@ describe('secret app fields', () => {
     );
     await waitFor(() => expect(input.value).toBe(''));
     // The server answers with the flag only.
-    col('plugin_app').put({ id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: { clientSecret: true } }, v(7));
+    loadDoc(col('plugin_app'), { id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: { clientSecret: true } }, v(7));
     await waitFor(() => expect(connect.disabled).toBe(false));
     expect(container.textContent).not.toContain('s3cr3t');
     expect(container.querySelector('.vs-plugin-app-secret-clear')).not.toBeNull();
@@ -179,7 +173,7 @@ describe('api_key providers', () => {
     });
   beforeEach(() => {
     sent.length = 0;
-    col('plugin').put(keyed() as never, v(5));
+    loadDoc(col('plugin'), keyed() as never, v(5));
   });
 
   it('adds an account through save_api_key_account; no sign-in, no redirect URI', async () => {
@@ -210,17 +204,14 @@ describe('api_key providers', () => {
 
   it('lists accounts with their non-secret values; Edit keeps an empty secret; Check re-runs the check', async () => {
     const user = userEvent.setup();
-    col('plugin_account').put(
-      {
+    loadDoc(col('plugin_account'), {
         id: 'k1',
         projectId: P,
         provider: 'demo:keyed',
         label: 'Keyed',
         identity: { fields: { baseUrl: 'https://x.test' }, hasSecret: { apiKey: true } },
         isDefault: true,
-      },
-      v(6)
-    );
+      }, v(6));
     const { container } = render();
     expect(container.textContent).toContain('https://x.test');
     expect(container.textContent).not.toContain('sk-');

@@ -11,11 +11,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  useCollection,
-  useMeshAll,
-  useMeshField,
-} from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshField } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import {
   defaultEmotions,
   normalizeEmotions,

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
+import { mirrorRow, putDoc } from './helpers/mesh.js';
 
 let app: Express;
 let db: typeof import('../src/db/index.js');
@@ -88,7 +89,7 @@ describe('project documents', () => {
   it('refuses a project without a name', async () => {
     const id = await newProject('Main');
     const col = mesh.getMeshCollection('project')!;
-    const out = await col.set(id, '', { id, name: '  ', active: true }).ack;
+    const out = await putDoc(col, { id, name: '  ', active: true }).ack;
     expect(out.status).toBe('rejected');
   });
 
@@ -208,6 +209,8 @@ describe('runtimes follow the switch', () => {
         "INSERT INTO track_clips (id, owner_node_id, name, duration, loop, autoplay) VALUES ('c1', ?, 'c', 2, 1, 1)"
       )
       .run(node);
+    await mirrorRow('scene_node', `${id}-root`, node);
+    await mirrorRow('track_clip', 'c1');
     const { reconcileProjectClips } =
       await import('../src/track_clips/lifecycle.js');
     const { playbackOf } = await import('../src/track_clips/playbackDoc.js');

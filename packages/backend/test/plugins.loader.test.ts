@@ -30,8 +30,9 @@ import {
   publishPlugins,
   releasePluginNameGrant,
 } from '../src/mesh/plugins.js';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createMeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS } from '@vspark/shared/models';
 import { pluginNameId } from '@vspark/shared';
 import { buildFixturePlugin } from './helpers/plugins.js';
 import { pullValue } from './helpers/nodeHarness.js';
@@ -292,7 +293,6 @@ describe('plugin mesh documents', () => {
     const remote = createMeshPeer({
       identity: { peerId: 'remote-1' },
       models: MODELS,
-      modelsVersion: MODELS_VERSION,
       transports: [lb.b],
     });
     const names = remote.collection('plugin_name');

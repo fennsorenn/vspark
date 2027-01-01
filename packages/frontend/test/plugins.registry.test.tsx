@@ -30,10 +30,13 @@ import {
 } from '../src/components/editor/composites/compositeModel';
 import type { ActionRecord } from '../src/mesh/actions';
 import { useActionsViewStore } from '../src/store/actionsViewStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const P = 'proj-plugins';
-const actions = () => testPeer().collection<ActionRecord>('action');
-const logic = () => testPeer().collection<Record<string, unknown>>('logic');
+const actions = () => typedCollection<ActionRecord>(testPeer(), 'action');
+const logic = () =>
+  typedCollection<Record<string, unknown>>(testPeer(), 'logic');
 const settingsOf = (id: string) =>
   actions().get(id)!.settings as Record<string, any>;
 
@@ -84,7 +87,8 @@ function seedStep(id: string, step: string) {
     trigger: { type: 'named_trigger', name: 'x' },
     steps: [{ type: step }],
   });
-  logic().put(
+  loadDoc(
+    logic(),
     {
       id: actionGraphId(id),
       ownerKind: 'action',
@@ -97,7 +101,8 @@ function seedStep(id: string, step: string) {
     },
     { v: { t: 1, c: 0, n: 'seed' } }
   );
-  actions().put(
+  loadDoc(
+    actions(),
     {
       id,
       projectId: P,
@@ -230,16 +235,15 @@ describe('plugin step type', () => {
 
 describe('action drawer', () => {
   it('a plugin type without a category gets a tab named after the plugin; one naming a built-in category joins it', async () => {
-    testPeer()
-      .collection<Record<string, unknown>>('plugin')
-      .put(
-        {
-          id: 'srv:demo',
-          pluginId: 'demo',
-          name: { en: 'Demo Plugin' },
-        } as never,
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+    loadDoc(
+      typedCollection<Record<string, unknown>>(testPeer(), 'plugin'),
+      {
+        id: 'srv:demo',
+        pluginId: 'demo',
+        name: { en: 'Demo Plugin' },
+      } as never,
+      { v: { t: 1, c: 0, n: 'seed' } }
+    );
     const user = userEvent.setup();
     const { container } = renderWithProviders(
       <DialogProvider>

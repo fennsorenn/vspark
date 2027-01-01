@@ -14,10 +14,13 @@ import {
   commitSceneMount,
 } from '../src/mesh/writes';
 import type { StageObject } from '../src/store/editorTypes';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 type Node = StageObject & Record<string, unknown>;
-const nodes = () => testPeer().collection<Node>('scene_node');
-const layers = () => testPeer().collection<{ id: string }>('compose_layer');
+const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
+const layers = () =>
+  typedCollection<{ id: string }>(testPeer(), 'compose_layer');
 const AUTHOR = 'author-peer';
 
 /** The author's scene S as our server caches it: unchanged, so it names the
@@ -28,7 +31,8 @@ function seedCachedScene() {
     { id: 'S', name: 'Shared', kind: 'scene', rootSceneNodeId: 'S' },
     { id: 'cam', name: 'Cam', kind: 'camera', rootSceneNodeId: 'S' },
   ])
-    nodes().put(
+    loadDoc(
+      nodes(),
       {
         ...d,
         projectId: 'author-project',

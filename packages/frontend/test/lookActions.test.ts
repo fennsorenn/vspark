@@ -28,6 +28,7 @@ import {
   saveAsLook,
 } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const theme = (id: string, order: string, extra: Partial<Theme> = {}) => ({
   id,
@@ -49,12 +50,10 @@ const frame = (id: string, look: object, config: object = {}) => ({
   config: { look, ...config },
 });
 const cfg = (id: string) =>
-  testPeer()
-    .collection<{
-      id: string;
-      config: Record<string, unknown>;
-    }>('compose_layer')
-    .get(id)!.config;
+  typedCollection<{
+    id: string;
+    config: Record<string, unknown>;
+  }>(testPeer(), 'compose_layer').get(id)!.config;
 
 describe('theme list', () => {
   it('a new theme goes on top; moving reorders', async () => {
@@ -304,12 +303,10 @@ describe('+ New colour set… (LOOKS-9)', () => {
       name: 'New colour set',
       ownThemeName: 'My looks',
       assign: (set) =>
-        testPeer()
-          .collection<{
-            id: string;
-            config: Record<string, unknown>;
-          }>('compose_layer')
-          .set('S', 'config.colours', { id: set }),
+        typedCollection<{
+          id: string;
+          config: Record<string, unknown>;
+        }>(testPeer(), 'compose_layer').set('S', 'config.colours', { id: set }),
     });
     // In the replica at once, before the writes are acknowledged.
     const set = looksNow().find((l) => l.id === id)!;

@@ -35,13 +35,16 @@ import { useLogicViewStore } from '../src/store/logicViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
 import { type Behavior } from '../src/store/editorTypes';
 import type { LogicRecord } from '../src/api/client';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../src/mesh/useCollection';
 import { useLogicRecord } from '../src/mesh/logicReads';
 import {
   buildMirror,
   buildNodes,
   nodeConfigOverridesOf,
 } from '../src/components/editor/signal/graphModel';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
@@ -110,9 +113,11 @@ const GRAPH: GraphDescriptor = {
 
 let clock = 0;
 const put = (rtype: string, doc: Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>(rtype)
-    .put(doc as { id: string }, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), rtype),
+    doc as { id: string },
+    { v: { t: ++clock, c: 0, n: 'seed' } }
+  );
 
 function seedGraph(over: Partial<LogicRecord> = {}) {
   const id = over.id ?? 'g1';
@@ -145,7 +150,9 @@ function recordSets(rtype: string): { id: string; path: string }[] {
 
 const defaultConfigOf = (logicId: string, nodeId: string) =>
   (
-    testPeer().collection<Record<string, unknown>>('logic').get(logicId) as {
+    typedCollection<Record<string, unknown>>(testPeer(), 'logic').get(
+      logicId
+    ) as {
       descriptor: {
         nodes: Record<string, { defaultConfig?: Record<string, unknown> }>;
       };

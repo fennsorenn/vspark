@@ -1,6 +1,6 @@
 /** The project document type this server stores (`@stored`,
  *  mesh/stored.ts). */
-import type { ValidateContext } from '@fennsorenn/mesh';
+import { HOME_RTYPE, type ValidateContext } from '@fennsorenn/mesh';
 import { ProjectModel } from '@vspark/shared/models';
 import { type Dto, stored, TAB_AUTHORED } from '../mesh/stored.js';
 import { getIdentity } from '../multiplayer/identity.js';
@@ -46,7 +46,12 @@ function sqliteNow(): string {
  *  one stops whatever of it ran. */
 @stored({ table: 'projects', clients: TAB_AUTHORED, withPrev: true })
 export class StoredProject extends ProjectModel {
-  static check(data: unknown, { prev }: ValidateContext<Dto>): Dto {
+  static validate(data: unknown, ctx: ValidateContext<Dto>): Dto {
+    const { prev, parent } = ctx;
+    // The mesh doesn't refuse a home it has never heard of; moved there, the
+    // project would no longer be this server's.
+    if (parent?.rtype === HOME_RTYPE && parent.id !== getIdentity().peerId)
+      throw new Error('A project stays on the server it was made on.');
     return guardProject(data as Dto, prev as Dto | undefined);
   }
 

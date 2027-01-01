@@ -29,6 +29,7 @@ import {
   type GraphDescriptor,
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Behaviors' stored, editable graphs (plan: actions.md Phase 4): the `logic`
@@ -115,7 +116,7 @@ describe('behavior graphs', () => {
   });
 
   it('a behavior authored on the mesh gets its graph on the next tick', async () => {
-    await behaviorsCol().set('b2', '', {
+    await putDoc(behaviorsCol(), {
       id: 'b2',
       nodeId,
       kind: 'breathing',
@@ -132,7 +133,7 @@ describe('behavior graphs', () => {
     // Undo re-creates the behavior and then its (hand-edited) graph; the
     // deferred creation must not overwrite the restored graph.
     const edited = withExtraNode(behaviorTemplateGraph('breathing', 'b3', {})!);
-    void behaviorsCol().set('b3', '', {
+    void putDoc(behaviorsCol(), {
       id: 'b3',
       nodeId,
       kind: 'breathing',
@@ -141,7 +142,7 @@ describe('behavior graphs', () => {
       sortOrder: 0,
       templateFingerprint: behaviorTemplateFingerprint('breathing', {}),
     }).ack;
-    await logicCol().set(gid('b3'), '', {
+    await putDoc(logicCol(), {
       id: gid('b3'),
       ownerKind: 'behavior',
       ownerId: 'b3',
@@ -273,7 +274,7 @@ describe('behavior graphs', () => {
     }).ack;
     expect(dangling.status).toBe('rejected');
     // Logic graphs keep their own rule: no settings node outside Actions.
-    const projectGraph = await logicCol().set('pg', '', {
+    const projectGraph = await putDoc(logicCol(), {
       id: 'pg',
       ownerKind: 'project',
       ownerId: 'nope',

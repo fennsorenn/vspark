@@ -8,14 +8,16 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import { type Behavior } from '../src/store/editorTypes';
 import { EmotionDetectionProps } from '../src/components/editor/EmotionDetectionProps';
 import { resetTestPeer, seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 let clock = 1000;
 const put = (rtype: string, doc: { id: string } & Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>(rtype)
-    .put(doc, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(typedCollection<{ id: string }>(testPeer(), rtype), doc, {
+    v: { t: ++clock, c: 0, n: 'seed' },
+  });
 const behavior = () =>
-  testPeer().collection<Behavior>('behavior').get('emo-1') as Behavior;
+  typedCollection<Behavior>(testPeer(), 'behavior').get('emo-1') as Behavior;
 
 beforeEach(() => resetTestPeer());
 
@@ -54,8 +56,9 @@ describe('Emotion Detection — profile name', () => {
     fireEvent.blur(input);
 
     expect(
-      testPeer().collection<{ name: string }>('emotion_profile').get('prof-1')!
-        .name
+      typedCollection<{ name: string }>(testPeer(), 'emotion_profile').get(
+        'prof-1'
+      )!.name
     ).toBe('Renamed elsewhere');
   });
 });

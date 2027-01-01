@@ -7,7 +7,8 @@
  * node's own: children are not locked with it (no inheritance).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type { StageObject } from '../../store/editorTypes';
 import { useProjectedNodesStore } from '../../store/projectedNodesStore';
 import { collectionOf } from '../../mesh/docs';

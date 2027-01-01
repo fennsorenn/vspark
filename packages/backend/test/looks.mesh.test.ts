@@ -13,6 +13,7 @@ import { getDb } from '../src/db/index.js';
 import migrate060 from '../src/db/migrations/060_frame_looks.js';
 import migrate061 from '../src/db/migrations/061_widget_looks.js';
 import { GOAL_LOOKS, writeCssVar } from '@vspark/shared/composites';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 describe('theme / look documents', () => {
   let app: Express;
@@ -28,7 +29,7 @@ describe('theme / look documents', () => {
       | undefined;
 
   it('persists a theme and its looks, JSON fields included', () => {
-    getMeshCollection('theme')!.create({
+    putDoc(getMeshCollection('theme')!, {
       id: 't1',
       projectId,
       name: 'Cozy',
@@ -40,7 +41,7 @@ describe('theme / look documents', () => {
       defaults: { frame: 'l1', video: null },
       assets: { a1: true },
     });
-    getMeshCollection('look')!.create({
+    putDoc(getMeshCollection('look')!, {
       id: 'l1',
       projectId,
       themeId: 't1',
@@ -106,7 +107,7 @@ describe('theme / look documents', () => {
   });
 
   it('removing a theme removes its looks', () => {
-    getMeshCollection('theme')!.create({
+    putDoc(getMeshCollection('theme')!, {
       id: 't2',
       projectId,
       name: 'X',
@@ -117,7 +118,7 @@ describe('theme / look documents', () => {
       vars: {},
       defaults: {},
     });
-    getMeshCollection('look')!.create({
+    putDoc(getMeshCollection('look')!, {
       id: 'l2',
       projectId,
       themeId: 't2',
@@ -128,7 +129,7 @@ describe('theme / look documents', () => {
       vars: {},
       order: 'a0',
     });
-    getMeshPeer()!.removeTree('t2');
+    removeTree(getMeshPeer()!, 't2');
     expect(getMeshCollection('look')!.get('l2')).toBeUndefined();
     expect(row('themes', 't2')).toBeUndefined();
     expect(row('looks', 'l2')).toBeUndefined();

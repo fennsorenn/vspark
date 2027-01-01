@@ -13,7 +13,8 @@
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../../mesh/useCollection';
 import type { NodePortMeta } from '@vspark/shared/signal';
 import type { LogicOwnerKind } from '@vspark/shared/types';
 import { useLogicViewStore } from '../../../store/logicViewStore';

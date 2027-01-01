@@ -36,6 +36,8 @@ import {
 import { FrameBudget } from '../src/components/frameBudget';
 import { ComposeLayerStack } from '../src/components/editor/ComposeLayerStack';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 // The R3F canvas can't render in jsdom: stand it in with a plain div, and
 // record what the camera view asks the scene tree for (the props of the
@@ -87,9 +89,8 @@ const setRuntime = (
   kind: 'scene_node' | 'compose_layer' = 'scene_node'
 ) => {
   const docId = `${kind}:${id}:${path}`;
-  testPeer().collection('runtime_override').set(
-    docId,
-    '',
+  putDoc(
+    testPeer().collection('runtime_override'),
     {
       id: docId,
       targetKind: kind,
@@ -97,7 +98,7 @@ const setRuntime = (
       paramPath: path,
       value,
     },
-    { channel: 'runtime' }
+    { channel: RUNTIME }
   );
 };
 

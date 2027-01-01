@@ -1,6 +1,6 @@
 /**
  * The short-lived half of the graph-variable store: `runtime_variable`
- * documents on the retained `runtime` channel — reliable, stamped, delivered
+ * documents on the runtime channel — reliable, stamped, delivered
  * to late joiners, never acked (so never on an undo stack) and never
  * persisted, so they are gone when this process restarts. The persistent half
  * is the `variable` collection, bound with a table in mesh/index.ts. Both are
@@ -8,6 +8,7 @@
  * variables/store.ts, which keeps each variable in exactly one of the two.
  */
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 export const RUNTIME_VARIABLE_RTYPE = 'runtime_variable';
 
@@ -27,7 +28,7 @@ let _col: Collection<VariableDoc> | null = null;
 /** Register the runtime-variable collection. Idempotent. */
 export function initRuntimeVariables(peer: MeshPeer): void {
   if (_col) return;
-  _col = peer.collection<VariableDoc>(RUNTIME_VARIABLE_RTYPE);
+  _col = typedCollection<VariableDoc>(peer, RUNTIME_VARIABLE_RTYPE);
   peer.grants.grant({
     // Our tabs read them, and write them too: a widget's Start / Pause
     // buttons put the timer state, and the nodes holding it react.

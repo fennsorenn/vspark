@@ -47,11 +47,13 @@ import {
   dataFieldCollection,
   dataFieldKey,
   dataFieldPatchKey,
+  isDataFieldPatch,
   RUNTIME_CHANNEL,
   runtimeHome,
   type DataFieldDoc,
 } from '../mesh/runtime.js';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
+import { putDoc } from '../mesh/stored.js';
 
 const OPTS = { channel: RUNTIME_CHANNEL } as const;
 
@@ -120,7 +122,7 @@ export class DataChannelManager {
     const kind = this._scopeKind(scope);
     if (!kind) return false;
     const peer = getMeshPeer();
-    return !!peer && !peer.isOwnHome(kind, scope);
+    return !!peer && !peer.decider.isSelf(kind, scope);
   }
 
   /** The id of our document for one field of a scope: a patch id when the
@@ -130,10 +132,6 @@ export class DataChannelManager {
     return home && this._crossHome(scope)
       ? dataFieldPatchKey(home, scope, field)
       : dataFieldKey(scope, field);
-  }
-
-  private _isPatch(d: DataFieldDoc): boolean {
-    return d.scope !== '' && d.home !== undefined;
   }
 
   /** Write one field document. `seeded` marks a patch written by `seed`
@@ -147,20 +145,23 @@ export class DataChannelManager {
   ): void {
     const id = this._key(scope, field);
     const patch = id !== dataFieldKey(scope, field);
-    // A global field and a patch hang off this server's home.
-    const home = scope === '' || patch ? runtimeHome() : null;
-    dataFieldCollection()?.set(
-      id,
-      '',
+    // A field of no entity (global, a project's) and a patch hang off this
+    // server's home, any other off its entity.
+    const scopeKind = this._scopeKind(scope);
+    const home = !scopeKind || patch ? runtimeHome() : null;
+    const col = dataFieldCollection();
+    if (!col) return;
+    putDoc(
+      col,
       {
         id,
         scope,
-        scopeKind: this._scopeKind(scope),
+        scopeKind,
         ...(home ? { home } : {}),
         ...(seeded && patch ? { seeded: true } : {}),
         field,
         value,
-      } as DataFieldDoc,
+      },
       OPTS
     );
   }
@@ -171,11 +172,9 @@ export class DataChannelManager {
     const all = (dataFieldCollection()?.all() ?? []).filter(
       (d) => d.scope === scope
     );
-    if (!this._crossHome(scope)) return all.filter((d) => !this._isPatch(d));
+    if (!this._crossHome(scope)) return all.filter((d) => !isDataFieldPatch(d));
     const home = runtimeHome();
-    return all.filter(
-      (d) => this._isPatch(d) && d.home === home && d.id.startsWith('~')
-    );
+    return all.filter((d) => isDataFieldPatch(d) && d.home === home);
   }
 
   /** Remove every patch of ours scoped to `scope`. Not routed through
@@ -250,7 +249,8 @@ export class DataChannelManager {
     if (!col) return;
     const peer = getMeshPeer();
     for (const d of col.all())
-      if (peer?.isOwnHome('data_field', d.id) !== false) col.remove(d.id, OPTS);
+      if (peer?.decider.isSelf('data_field', d.id) !== false)
+        col.remove(d.id, OPTS);
     this._scopeKinds.clear();
   }
 }

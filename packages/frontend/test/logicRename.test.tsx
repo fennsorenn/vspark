@@ -19,22 +19,23 @@ import { useLogicSelection } from '../src/hooks/useLogicSelection';
 import type { ContextMenuItem } from '../src/components/editor/ContextMenu';
 import { LogicRowName } from '../src/components/editor/RowNames';
 import { renameKey, useRenameStore } from '../src/store/renameStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 let clock = 0;
 function seedGraph(id: string, ownerKind: string, name: string) {
-  testPeer()
-    .collection<{ id: string }>('logic')
-    .put(
-      {
-        id,
-        ownerKind,
-        ownerId: 'owner-1',
-        name,
-        enabled: true,
-        descriptor: { id, label: name, readonly: false, nodes: {}, edges: {} },
-      } as { id: string },
-      { v: { t: ++clock, c: 0, n: 'seed' } }
-    );
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), 'logic'),
+    {
+      id,
+      ownerKind,
+      ownerId: 'owner-1',
+      name,
+      enabled: true,
+      descriptor: { id, label: name, readonly: false, nodes: {}, edges: {} },
+    } as { id: string },
+    { v: { t: ++clock, c: 0, n: 'seed' } }
+  );
 }
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -52,7 +53,8 @@ const renameItem = (items: ContextMenuItem[]) =>
 beforeEach(() => useRenameStore.getState().stop());
 
 const nameOf = (id: string) =>
-  testPeer().collection<{ id: string; name: string }>('logic').get(id)?.name;
+  typedCollection<{ id: string; name: string }>(testPeer(), 'logic').get(id)
+    ?.name;
 
 const renderName = (id: string, name: string, open: boolean) =>
   render(<LogicRowName id={id} name={name} open={open} />, { wrapper });

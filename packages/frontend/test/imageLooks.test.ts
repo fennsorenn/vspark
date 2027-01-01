@@ -9,6 +9,7 @@ import {
   removeLooksWithUses,
 } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const theme = (defaults: Theme['defaults']): Theme => ({
   id: 't',
@@ -64,12 +65,10 @@ describe('removing an image look in use', () => {
   it('switch: the built-in plain look', async () => {
     seed();
     await removeLooksWithUses({ lookId: 'icon' }, async () => 'switch');
-    const layer = testPeer()
-      .collection<{
-        id: string;
-        config: { look: { id: string } };
-      }>('compose_layer')
-      .get('im')!;
+    const layer = typedCollection<{
+      id: string;
+      config: { look: { id: string } };
+    }>(testPeer(), 'compose_layer').get('im')!;
     expect(layer.config.look.id).toBe(IMAGE_LOOK_IDS.plain);
   });
 });

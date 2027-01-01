@@ -14,7 +14,7 @@
 //
 // Groups are (project_id, root_compose_scene_id, parent_id); the project's
 // compose scenes themselves are the group with both ids null.
-import { keysBetween } from '@fennsorenn/mesh';
+import { keysBetween } from './orderKeys037.js';
 
 interface Db {
   prepare(sql: string): {

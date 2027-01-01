@@ -11,6 +11,8 @@ import {
   layerShownNow,
   layersAtClientPoint,
 } from '../src/components/editor/composeHitTest';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const L = (
   id: string,
@@ -41,9 +43,8 @@ const L = (
 /** A graph's `visible` override on a layer (the test peer is reset per test). */
 function graphShows(id: string, value: boolean) {
   const docId = `compose_layer:${id}:visible`;
-  testPeer().collection('runtime_override').set(
-    docId,
-    '',
+  putDoc(
+    testPeer().collection('runtime_override'),
     {
       id: docId,
       targetKind: 'compose_layer',
@@ -51,7 +52,7 @@ function graphShows(id: string, value: boolean) {
       paramPath: 'visible',
       value,
     },
-    { channel: 'runtime' }
+    { channel: RUNTIME }
   );
 }
 

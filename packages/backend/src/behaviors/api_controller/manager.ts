@@ -21,6 +21,7 @@ import {
   programChanged,
 } from '../storedGraph.js';
 import { noticeConfig } from '../configChange.js';
+import { putDoc } from '../../mesh/stored.js';
 
 /** The template's entry node (graph.ts). A user-edited graph without it
  *  simply receives nothing. */
@@ -298,7 +299,7 @@ export class ApiControllerManager {
       const isLast = i === clips.length - 1;
       const loop = isLast && loopMode === 'last';
       const id = randomUUID();
-      void col.set(id, '', {
+      void putDoc(col, {
         id,
         avatarNodeId,
         clipId: c.animationId,

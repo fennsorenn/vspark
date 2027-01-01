@@ -13,6 +13,8 @@ import {
   SignalNodeCard,
   type SignalNodeData,
 } from '../src/components/editor/signal/SignalNodeCard';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const deleteEdge = vi.fn();
 // What the cards ask the shared node-setting write to write.
@@ -126,19 +128,18 @@ describe('the property box of Set Object Property', () => {
 
   it('offers every property; a picked light only its own', () => {
     seedEditor({ projectId: 'p' });
-    testPeer()
-      .collection<Record<string, unknown>>('scene_node')
-      .put(
-        {
-          id: 'L1',
-          projectId: 'p',
-          sceneId: 's',
-          kind: 'light',
-          name: 'Key',
-          parentId: null,
-        },
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+    loadDoc(
+      typedCollection<Record<string, unknown>>(testPeer(), 'scene_node'),
+      {
+        id: 'L1',
+        projectId: 'p',
+        sceneId: 's',
+        kind: 'light',
+        name: 'Key',
+        parentId: null,
+      },
+      { v: { t: 1, c: 0, n: 'seed' } }
+    );
     const all = card({});
     expect(all).toContain('text.content');
     expect(all).toContain('light.color');

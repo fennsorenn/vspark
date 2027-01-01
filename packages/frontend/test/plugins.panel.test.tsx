@@ -7,6 +7,8 @@ import type { PluginCatalogDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const sent: unknown[] = [];
 vi.mock('../src/mesh/pluginCommands', () => ({
@@ -39,10 +41,8 @@ const base = (over: Partial<PluginCatalogDoc>): PluginCatalogDoc => ({
 });
 
 const seed = (docs: PluginCatalogDoc[], status: Record<string, unknown> = {}) => {
-  docs.forEach((d, i) => testPeer().collection<Record<string, unknown>>('plugin_catalog').put(d as never, v(i + 1)));
-  testPeer()
-    .collection<Record<string, unknown>>('server_status')
-    .put({ id: 'plugins:main', kind: 'plugins', key: 'main', registries: [], restartRequired: false, canRestart: true, ...status }, v(99));
+  docs.forEach((d, i) => loadDoc(typedCollection<Record<string, unknown>>(testPeer(), 'plugin_catalog'), d as never, v(i + 1)));
+  loadDoc(typedCollection<Record<string, unknown>>(testPeer(), 'server_status'), { id: 'plugins:main', kind: 'plugins', key: 'main', registries: [], restartRequired: false, canRestart: true, ...status }, v(99));
 };
 
 const render = () =>

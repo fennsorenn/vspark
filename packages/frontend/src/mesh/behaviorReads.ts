@@ -2,11 +2,8 @@
  * Behaviors and their receivers' live status, read from the replica (writes:
  * ./behaviorWrites; a behavior's stored graph: ./behaviorGraphs).
  */
-import {
-  useCollection,
-  useMeshAll,
-  useMeshChildren,
-} from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshChildren } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { Behavior } from '../store/editorTypes';
 
 /** The behaviors on a node, live from the replica. */

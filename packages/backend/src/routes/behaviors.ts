@@ -22,6 +22,7 @@ import {
   behaviorTemplateGraph,
 } from '../behaviors/templates.js';
 import { toDescriptorDoc } from '@vspark/shared/signal';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -82,7 +83,7 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
       .json({ ok: false, error: { message: 'store not ready' } });
   const compId = id ?? randomUUID();
   const resolvedConfig = config ?? _defaultConfigFor(kind);
-  const outcome = await col.set(compId, '', {
+  const outcome = await putDoc(col, {
     id: compId,
     nodeId: req.params.nodeId,
     kind,
@@ -91,7 +92,9 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
     sortOrder: sortOrder ?? 0,
   }).ack;
   if (outcome.status === 'rejected')
-    return res.status(500).json({ ok: false, error: { message: outcome.reason } });
+    return res
+      .status(500)
+      .json({ ok: false, error: { message: outcome.reason } });
   // The tap creates the behavior's graph on the next tick; do it now so the
   // caller can read it back as soon as this returns.
   behaviorGraphLifecycle.ensureGraph(compId);
@@ -132,13 +135,15 @@ router.put('/behaviors/:id', async (req, res) => {
     return res
       .status(404)
       .json({ ok: false, error: { message: 'behavior not found' } });
-  const outcome = await col.set(req.params.id, '', {
+  const outcome = await putDoc(col, {
     ...cur,
     ...(enabled != null ? { enabled: !!enabled } : {}),
     ...(config != null ? { config } : {}),
   }).ack;
   if (outcome.status === 'rejected')
-    return res.status(500).json({ ok: false, error: { message: outcome.reason } });
+    return res
+      .status(500)
+      .json({ ok: false, error: { message: outcome.reason } });
   res.json({ ok: true, data: { id: req.params.id } });
 });
 
@@ -162,7 +167,6 @@ router.delete('/behaviors/:id', async (req, res) => {
   await col.remove(req.params.id).ack;
   res.json({ ok: true, data: {} });
 });
-
 
 const notFound = (res: import('express').Response) =>
   res.status(404).json({ ok: false, error: { message: 'behavior not found' } });

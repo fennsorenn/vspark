@@ -37,10 +37,13 @@ import {
   commitActionSetting,
   type ActionRecord,
 } from '../src/mesh/actions';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const P = 'proj-actions';
-const actions = () => testPeer().collection<ActionRecord>('action');
-const logic = () => testPeer().collection<Record<string, unknown>>('logic');
+const actions = () => typedCollection<ActionRecord>(testPeer(), 'action');
+const logic = () =>
+  typedCollection<Record<string, unknown>>(testPeer(), 'logic');
 const graphOf = (id: string) =>
   toGraphDescriptor(logic().get(actionGraphId(id))?.descriptor as never);
 const settingsOf = (id: string) =>
@@ -73,9 +76,10 @@ function seedAction(
     ...over,
     settings,
   };
-  actions().put(a, { v: { t: 1, c: 0, n: 'seed' } });
+  loadDoc(actions(), a, { v: { t: 1, c: 0, n: 'seed' } });
   if (opts.graph !== false)
-    logic().put(
+    loadDoc(
+      logic(),
       {
         id: actionGraphId(id),
         ownerKind: 'action',

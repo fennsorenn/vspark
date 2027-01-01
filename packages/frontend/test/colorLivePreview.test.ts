@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { previewLayerPath, commitLayerPath } from '../src/mesh/layerWrites';
 import { previewSettingWrites } from '../src/mesh/composites';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const layer = {
   id: 'L1',
@@ -20,7 +21,10 @@ const layer = {
 describe('colour live preview', () => {
   it('a preview shows in the document without changing what is stored', () => {
     seedEditor({ composeLayers: [layer] });
-    const col = testPeer().collection<Record<string, unknown>>('compose_layer');
+    const col = typedCollection<Record<string, unknown>>(
+      testPeer(),
+      'compose_layer'
+    );
     previewLayerPath('L1', 'config.color', '#ff000080');
     expect((col.get('L1')?.config as { color: string }).color).toBe(
       '#ff000080'
@@ -40,7 +44,10 @@ describe('colour live preview', () => {
 
   it('a composite setting previews the writes it would commit', () => {
     seedEditor({ composeLayers: [{ ...layer, id: 'L2' }] });
-    const col = testPeer().collection<Record<string, unknown>>('compose_layer');
+    const col = typedCollection<Record<string, unknown>>(
+      testPeer(),
+      'compose_layer'
+    );
     previewSettingWrites([
       {
         rtype: 'compose_layer',

@@ -9,6 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { testPeer } from './helpers/mesh';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const NOW = 1_700_000_000_000;
 let frames: FrameRequestCallback[] = [];
@@ -21,16 +23,16 @@ const runFrames = (n: number) => {
 };
 
 const pb = () =>
-  testPeer().collection<Record<string, unknown>>('clip_playback');
+  typedCollection<Record<string, unknown>>(testPeer(), 'clip_playback');
 
 function seed(state: 'stopped' | 'playing'): void {
-  testPeer()
-    .collection<Record<string, unknown>>('track_clip')
-    .put(
-      { id: 'c1', name: 'Clip', duration: 1 },
-      { v: { t: 1, c: 0, n: 'seed' } }
-    );
-  pb().put(
+  loadDoc(
+    typedCollection<Record<string, unknown>>(testPeer(), 'track_clip'),
+    { id: 'c1', name: 'Clip', duration: 1 },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
+  loadDoc(
+    pb(),
     {
       id: 'pb:c1',
       clipId: 'c1',

@@ -7,7 +7,7 @@
  * Paint order is ascending `orderKey`, so index 0 is the back and the last
  * index the front. A move writes one key, not a renumbering of the group.
  */
-import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
+import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch } from '../../mesh/layerWrites';

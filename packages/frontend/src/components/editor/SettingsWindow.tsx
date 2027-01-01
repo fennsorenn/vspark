@@ -8,7 +8,8 @@
  */
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import { useMeshAll } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type { PluginCatalogDoc } from '@vspark/shared/types';
 import { useWindowsStore, type SettingsTab } from '../../store/windowsStore';
 import { useUpdateStore } from '../../store/updateStore';

@@ -21,7 +21,7 @@ export class StoredComposeLayer extends ComposeLayerModel {
    *  re-derived here instead. Collab peers are servers, not clients. A feed
    *  layer's template/css must compile whoever wrote it: refusing it nacks
    *  the write instead of storing markup that renders nothing. */
-  static check(
+  static validate(
     data: unknown,
     { origin, prev, decides, store }: ValidateContext<Dto>
   ): Dto {

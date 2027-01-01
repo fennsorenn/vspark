@@ -7,9 +7,10 @@
  * pages — Ctrl+Z in an editor must not delete the project it was opened from.
  */
 import { useSyncExternalStore } from 'react';
-import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { randomUUID } from '@fennsorenn/mesh';
-import { collectionOf } from './docs';
+import { collectionOf, putDoc } from './docs';
 import { getMeshHandles, onProjectsLoaded, projectsLoaded } from './peer';
 import {
   actionLabel,
@@ -68,7 +69,7 @@ export async function createProject(
     active: true,
     ...(home ? { home } : {}),
   };
-  const outcome = await col().set(doc.id, '', doc, OPTS).ack;
+  const outcome = await putDoc(col(), doc, OPTS).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel('project'), outcome.reason);
     throw new ReportedError(outcome.reason ?? 'project create refused');

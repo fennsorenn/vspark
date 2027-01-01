@@ -17,6 +17,7 @@ import {
   paramBaseValue,
   type ParamTargetKind,
 } from '@vspark/shared/paramPaths';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -235,7 +236,7 @@ async function insertClip(
   const col = clipsCol();
   if (!col) return null;
   const clipId = (id as string) ?? randomUUID();
-  await col.set(clipId, '', {
+  await putDoc(col, {
     id: clipId,
     ownerNodeId: 'ownerNodeId' in owner ? owner.ownerNodeId : null,
     ownerLayerId: 'ownerLayerId' in owner ? owner.ownerLayerId : null,
@@ -326,7 +327,7 @@ router.put('/track-clips/:id', async (req, res) => {
     changed = true;
   }
   if (changed) {
-    await col.set(id, '', next).ack;
+    await putDoc(col, next).ack;
     // Keep the transport document's `loop` in step with the clip's. Every peer
     // reads loop off the playback doc when deriving the playhead, so editing it
     // on the clip alone would leave them wrapping (or not) against the old value.

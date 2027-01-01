@@ -44,6 +44,7 @@ import {
 import { backupDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { logicManager } from '../logic/manager.js';
+import { putDoc } from '../mesh/stored.js';
 
 type Dto = Record<string, unknown>;
 
@@ -89,7 +90,7 @@ function writeGraph(a: ActionDoc): WriteHandle | undefined {
     buildActionGraph(a.kind, a.settings, id, a.name)
   );
   if (existing) return col.set(id, 'descriptor', descriptor);
-  return col.set(id, '', {
+  return putDoc(col, {
     id,
     ownerKind: 'action',
     ownerId: a.id,
@@ -190,7 +191,7 @@ export const actionLifecycle = {
       settings,
       templateFingerprint: templateFingerprint(a.kind, settings),
     };
-    const out = await col.set(a.id, '', doc as unknown as Dto).ack;
+    const out = await putDoc(col, doc as unknown as Dto).ack;
     if (out.status === 'rejected') return out.reason ?? 'rejected';
     const g = writeGraph(doc);
     const gOut = g ? await g.ack : undefined;
@@ -284,7 +285,7 @@ export const actionLifecycle = {
           dropped++;
           continue;
         }
-        col.set(a.id, '', { ...(raw as Dto), kind: ACTION_KIND, settings });
+        putDoc(col, { ...(raw as Dto), kind: ACTION_KIND, settings });
         converted++;
       } catch (e) {
         console.error(`[Actions] converting ${a.id} (${a.kind}) failed:`, e);

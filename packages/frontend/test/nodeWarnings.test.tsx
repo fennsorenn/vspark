@@ -12,6 +12,7 @@ import {
   kindHasWarnings,
   spawnClipWarnings,
 } from '../src/components/editor/signal/nodeWarnings';
+import { putDoc } from './helpers/mesh';
 
 const data = (
   over: Partial<{
@@ -27,7 +28,7 @@ const data = (
 });
 
 function seedClip(loop: boolean) {
-  testPeer().collection('track_clip').set('c1', '', {
+  putDoc(testPeer().collection('track_clip'), {
     id: 'c1',
     ownerNodeId: 'n1',
     ownerLayerId: null,

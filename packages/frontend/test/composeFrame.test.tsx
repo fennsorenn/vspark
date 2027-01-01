@@ -16,6 +16,7 @@ import {
 } from '../src/components/editor/composeFrame';
 import { LookView } from '../src/components/looks/LookView';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const layer = (id: string, config: Record<string, unknown>) => ({
   id,
@@ -27,12 +28,10 @@ const layer = (id: string, config: Record<string, unknown>) => ({
   config,
 });
 const cfg = (id: string) =>
-  testPeer()
-    .collection<{
-      id: string;
-      config: Record<string, unknown>;
-    }>('compose_layer')
-    .get(id)!.config;
+  typedCollection<{
+    id: string;
+    config: Record<string, unknown>;
+  }>(testPeer(), 'compose_layer').get(id)!.config;
 
 describe('frame helpers', () => {
   it('reads an old-shape frame as its look', () => {

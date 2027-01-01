@@ -1,27 +1,21 @@
 /**
- * Command requests name the server's home: plugin_command, hotkey_command and
- * project_archive requests carry `home` (the server peer id), which places
- * them under that home in the mesh tree (models.ts parents).
+ * Commands go to the mailbox of their type in the server's home, and come back
+ * as the handler's answer, or as why there is none.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testPeer } from './helpers/mesh';
+import { answerCommands, testPeer } from './helpers/mesh';
+import { requestCommand } from '../src/mesh/commands';
 import { runPluginCommand, sendPluginCommand } from '../src/mesh/pluginCommands';
 import { retryHotkeyHook } from '../src/mesh/hotkeyCommands';
 import { importProjectFile } from '../src/mesh/projectArchive';
 
-/** Spy on one collection's `request`, answering every call at once. */
-function observe(rtype: string) {
-  const col = testPeer().collection(rtype);
-  return vi
-    .spyOn(col, 'request')
-    .mockResolvedValue({ status: 'replied', data: { ok: true } } as never);
-}
+const ok = () => ({ ok: true });
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('command requests carry the server home', () => {
+describe("commands go to the server's mailboxes", () => {
   it('plugin_command (manage and run)', async () => {
-    const spy = observe('plugin_command');
+    const sent = answerCommands('plugin_command', ok);
     await sendPluginCommand({ action: 'uninstall', pluginId: 'p' });
     await runPluginCommand({
       pluginId: 'p',
@@ -29,31 +23,61 @@ describe('command requests carry the server home', () => {
       projectId: 'proj',
       values: {},
     });
-    expect(spy).toHaveBeenCalledTimes(2);
-    for (const [, body, opts] of spy.mock.calls) {
-      expect(body).toMatchObject({ home: 'test-server' });
-      expect(opts).toMatchObject({ to: 'test-server' });
-    }
-    expect(spy.mock.calls[1][1]).toMatchObject({ action: 'run' });
+    expect(sent).toMatchObject([
+      { cmd: { action: 'uninstall' } },
+      { cmd: { action: 'run', command: 'c' } },
+    ]);
+    for (const s of sent)
+      expect(s).toMatchObject({
+        mailbox: 'plugin_command@test-server',
+        home: 'test-server',
+      });
   });
 
   it('hotkey_command', async () => {
-    const spy = observe('hotkey_command');
-    await retryHotkeyHook();
-    expect(spy.mock.calls[0][1]).toMatchObject({
-      action: 'retry',
-      home: 'test-server',
-    });
+    const sent = answerCommands('hotkey_command', () => ({ state: 'ready' }));
+    expect(await retryHotkeyHook()).toBe('ready');
+    expect(sent).toEqual([
+      {
+        cmd: { action: 'retry' },
+        mailbox: 'hotkey_command@test-server',
+        home: 'test-server',
+      },
+    ]);
   });
 
   it('project_archive import', async () => {
-    const spy = observe('project_archive');
+    const sent = answerCommands('project_archive', ok);
     const file = { $blob: 'abc', mime: 'x', size: 1 };
     await importProjectFile(file);
-    expect(spy.mock.calls[0][1]).toMatchObject({
-      action: 'import',
-      file,
-      home: 'test-server',
+    expect(sent).toMatchObject([
+      { cmd: { action: 'import', file }, home: 'test-server' },
+    ]);
+  });
+});
+
+describe('a command that gets no answer', () => {
+  const outcome = (out: object) => {
+    vi.spyOn(testPeer().mailboxes, 'open').mockReturnValue({
+      request: async () => out,
+    } as never);
+    return requestCommand('obs_command', { action: 'x' }, 10);
+  };
+
+  it('says why', async () => {
+    expect(await outcome({ status: 'timeout' })).toEqual({ error: 'timeout' });
+    expect(await outcome({ status: 'unreachable' })).toEqual({
+      error: 'unreachable',
     });
+    expect(await outcome({ status: 'error', reason: 'boom' })).toEqual({
+      error: 'boom',
+    });
+  });
+
+  it('just failed, where the user is told', async () => {
+    await outcome({ status: 'timeout' });
+    expect(
+      await importProjectFile({ $blob: 'a', mime: 'x', size: 1 })
+    ).toEqual({ ok: false, error: 'failed' });
   });
 });

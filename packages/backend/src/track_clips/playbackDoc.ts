@@ -20,6 +20,7 @@ import {
 } from '@vspark/shared/clipPlayback';
 import { getMeshCollection } from '../mesh/index.js';
 import { getDb } from '../db/index.js';
+import { putDoc } from '../mesh/stored.js';
 
 /** Transport is a view action, not a document edit — never undoable. */
 const OPTS = { undo: false } as const;
@@ -53,7 +54,7 @@ function put(clipId: string, patch: Partial<ClipPlaybackDoc>): boolean {
     ...cur,
     ...patch,
   };
-  c.set(doc.id, '', doc, OPTS);
+  putDoc(c, doc, OPTS);
   return true;
 }
 

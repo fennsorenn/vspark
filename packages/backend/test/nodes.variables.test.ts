@@ -18,6 +18,7 @@ import {
   type VariableRef,
 } from '../src/variables/store.js';
 import { logicManager } from '../src/logic/manager.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Graph variables: the `variable` / `set_variable` / `increment_variable`
@@ -274,7 +275,7 @@ describe('graph-local variables (logic_id)', () => {
     const { app } = await makeTestApp({ mesh: true });
     const projectId = await newProject(app);
     const graphId = 'logic-1';
-    await getMeshCollection('logic')!.set(graphId, '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: graphId,
       ownerKind: 'project',
       ownerId: projectId,

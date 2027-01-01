@@ -3,7 +3,8 @@
  * (src/mesh/stored.autoload.generated.ts): every type the server stored
  * through the hand-kept `BINDINGS` array before the move to class models
  * (dev-notes/plans/mesh-0.3-class-models.md) is still stored, with the same
- * table, tab rights and hooks.
+ * table, tab rights and hooks. What only said "ours" (`persists`) is the tap's
+ * since mesh 0.4.
  */
 import { describe, expect, it } from 'vitest';
 import { SHARE_RTYPE } from '@fennsorenn/mesh';
@@ -11,13 +12,14 @@ import { ThemeModel } from '@vspark/shared/models';
 import { AUTOLOADED_STORED } from '../src/mesh/stored.autoload.generated.js';
 import {
   stored,
+  type StoredClass,
   storedBinding,
   TAB_AUTHORED,
   TAB_READ_DELETE,
 } from '../src/mesh/stored.js';
 
 type Hook =
-  | 'check'
+  | 'validate'
   | 'beforeSave'
   | 'persists'
   | 'onSaved'
@@ -28,32 +30,37 @@ const R = { read: true };
 
 /** rtype → [table, tab rights, withPrev, hooks], as BINDINGS had them. */
 const BEFORE: Record<string, [string, object, boolean, Hook[]]> = {
-  [SHARE_RTYPE]: ['mesh_shares', R, false, ['persists']],
+  [SHARE_RTYPE]: ['mesh_shares', R, false, []],
   scene_node: [
     'scene_nodes',
     TAB_AUTHORED,
     false,
-    ['check', 'persists', 'onSaved', 'onRemoving'],
+    ['validate', 'onSaved', 'onRemoving'],
   ],
   behavior: [
     'behaviors',
     TAB_AUTHORED,
     true,
-    ['check', 'persists', 'onSaved', 'onRemoved'],
+    ['validate', 'persists', 'onSaved', 'onRemoved'],
   ],
-  camera_effect: ['camera_effects', TAB_AUTHORED, false, ['check', 'persists']],
+  camera_effect: [
+    'camera_effects',
+    TAB_AUTHORED,
+    false,
+    ['validate', 'persists'],
+  ],
   compose_layer: [
     'compose_layers',
     TAB_AUTHORED,
     false,
-    ['check', 'persists', 'onRemoving'],
+    ['validate', 'persists', 'onRemoving'],
   ],
   track_clip: ['track_clips', TAB_AUTHORED, false, ['persists']],
   animation_clip: [
     'animation_clips',
     TAB_READ_DELETE,
     false,
-    ['check', 'persists'],
+    ['validate', 'persists'],
   ],
   scheduled_animation: [
     'scheduled_animations',
@@ -65,45 +72,35 @@ const BEFORE: Record<string, [string, object, boolean, Hook[]]> = {
     'logic',
     TAB_AUTHORED,
     false,
-    ['check', 'persists', 'onSaved', 'onRemoving', 'onRemoved'],
+    ['validate', 'persists', 'onSaved', 'onRemoving', 'onRemoved'],
   ],
-  action: ['actions', TAB_AUTHORED, true, ['check', 'persists', 'onSaved']],
-  variable: ['variables', TAB_AUTHORED, false, ['check', 'persists']],
-  emotion_profile: [
-    'emotion_profiles',
-    TAB_AUTHORED,
-    false,
-    ['check', 'persists'],
-  ],
+  action: ['actions', TAB_AUTHORED, true, ['validate', 'onSaved']],
+  variable: ['variables', TAB_AUTHORED, false, ['validate']],
+  emotion_profile: ['emotion_profiles', TAB_AUTHORED, false, ['validate']],
   plugin_account: [
     'plugin_accounts',
     RU_D,
     false,
-    ['check', 'persists', 'onSaved', 'onRemoving'],
+    ['validate', 'onSaved', 'onRemoving'],
   ],
-  plugin_app: ['plugin_apps', TAB_AUTHORED, false, ['check', 'persists']],
+  plugin_app: ['plugin_apps', TAB_AUTHORED, false, ['validate']],
   clip_playback: ['clip_playback', TAB_AUTHORED, false, ['persists']],
   media_playback: ['media_playback', TAB_READ_DELETE, false, ['persists']],
-  audio_settings: [
-    'audio_settings',
-    TAB_AUTHORED,
-    false,
-    ['check', 'persists'],
-  ],
+  audio_settings: ['audio_settings', TAB_AUTHORED, false, ['validate']],
   asset_file: ['asset_files', R, false, ['persists']],
-  video_settings: [
-    'video_settings',
-    TAB_AUTHORED,
-    false,
-    ['check', 'persists'],
-  ],
-  theme: ['themes', TAB_AUTHORED, false, ['persists']],
+  video_settings: ['video_settings', TAB_AUTHORED, false, ['validate']],
+  theme: ['themes', TAB_AUTHORED, false, []],
   look: ['looks', TAB_AUTHORED, false, ['persists']],
-  project: ['projects', TAB_AUTHORED, true, ['check', 'onSaved', 'onRemoved']],
+  project: [
+    'projects',
+    TAB_AUTHORED,
+    true,
+    ['validate', 'onSaved', 'onRemoved'],
+  ],
 };
 
 const HOOKS: Hook[] = [
-  'check',
+  'validate',
   'beforeSave',
   'persists',
   'onSaved',
@@ -120,16 +117,18 @@ describe('@stored', () => {
     );
   });
 
-  for (const b of bindings)
+  for (const cls of AUTOLOADED_STORED as StoredClass[]) {
+    const b = storedBinding(cls);
     it(b.rtype, () => {
       const [table, clients, withPrev, hooks] = BEFORE[b.rtype];
       expect(b.table).toBe(table);
       expect(b.clients).toEqual(clients);
       expect(b.withPrev).toBe(withPrev);
-      expect(HOOKS.filter((h) => b[h] !== undefined)).toEqual(
-        HOOKS.filter((h) => hooks.includes(h))
-      );
+      const has = (h: Hook) =>
+        (h === 'validate' ? cls.validate : b[h]) !== undefined;
+      expect(HOOKS.filter(has)).toEqual(HOOKS.filter((h) => hooks.includes(h)));
     });
+  }
 
   it('takes the type from the model it extends', () => {
     @stored({ table: 't', clients: R })

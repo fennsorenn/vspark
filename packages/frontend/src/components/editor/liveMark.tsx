@@ -11,7 +11,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import { HelpButton } from '../../help/HelpButton';
 import type { OverrideDoc } from '../../mesh/runtime';
 

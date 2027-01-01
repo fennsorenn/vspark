@@ -19,11 +19,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { pluginNameId } from '@vspark/shared';
+import { RUNTIME, typedCollection } from '@vspark/shared/models';
 import type { PluginDoc, PluginNameDoc } from '@vspark/shared/types';
 import type { LoadedPlugin } from '../plugins/loader.js';
 import { PROVIDERS } from '../plugins/accounts/store.js';
 import { oauthRedirectUri } from '../plugins/accounts/oauth.js';
 import { isRequired } from '../plugins/accounts/apiKey.js';
+import { putDoc } from './stored.js';
 
 export const PLUGIN_RTYPE = 'plugin';
 export const PLUGIN_NAME_RTYPE = 'plugin_name';
@@ -38,8 +40,8 @@ const homeOf = (peer: MeshPeer) => ({ rtype: 'home', id: peer.id });
 export function initMeshPlugins(peer: MeshPeer): void {
   if (_col) return;
   _peer = peer;
-  _col = peer.collection<PluginDoc>(PLUGIN_RTYPE);
-  _names = peer.collection<PluginNameDoc>(PLUGIN_NAME_RTYPE);
+  _col = typedCollection<PluginDoc>(peer, PLUGIN_RTYPE);
+  _names = typedCollection<PluginNameDoc>(peer, PLUGIN_NAME_RTYPE);
   peer.grants.grant({
     id: 'tabs:plugin',
     grantee: peer.id, // our tabs read; only we write
@@ -170,15 +172,13 @@ export function publishPlugins(plugins: LoadedPlugin[]): void {
     plugins.map((p) => pluginNameId(self, p.manifest.id))
   );
   for (const d of _col.all())
-    if (d.server === self && !want.has(d.id))
-      _col.remove(d.id, { channel: 'runtime' });
+    if (d.server === self && !want.has(d.id)) _col.remove(d.id);
   for (const d of _names.all())
-    if (d.server === self && !wantNames.has(d.id))
-      _names.remove(d.id, { channel: 'runtime' });
-  for (const [id, p] of want) {
-    _col.set(id, '', pluginDoc(self, p), { channel: 'runtime' });
+    if (d.server === self && !wantNames.has(d.id)) _names.remove(d.id);
+  for (const p of want.values()) {
+    putDoc(_col, pluginDoc(self, p), { channel: RUNTIME });
     const n = pluginNameDoc(self, p);
-    _names.set(n.id, '', n, { channel: 'runtime' });
+    putDoc(_names, n, { channel: RUNTIME });
   }
 }
 

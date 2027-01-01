@@ -1,12 +1,9 @@
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  makeClientParticipantId,
-} from '@fennsorenn/mesh';
+import { createMeshPeer, makeClientParticipantId } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer } from '../src/mesh/index.js';
 
@@ -43,7 +40,6 @@ describe('scene node lock', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       models: MODELS,
       identity: { peerId: tabId },
       transports: [lb.b],
@@ -58,7 +54,8 @@ describe('scene node lock', () => {
     // Projects too: the tab's grants are rooted at the server's home, which
     // a scene reaches through its project.
     tab.collection('project');
-    const nodes = tab.collection<Record<string, unknown> & { id: string }>(
+    const nodes = typedCollection<Record<string, unknown> & { id: string }>(
+      tab,
       'scene_node'
     );
     void tab.subscribe({ types: ['project'] });

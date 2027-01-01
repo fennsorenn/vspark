@@ -11,7 +11,8 @@
  * the settings AND the edited graph.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import {
   actionGraphId,
   actionGraphStatus,
@@ -27,6 +28,7 @@ import { toDescriptorDoc, type GraphDescriptor } from '@vspark/shared/signal';
 import {
   collectionOf,
   createDoc,
+  createUnder,
   patchDoc,
   previewField,
   removeDoc,
@@ -112,7 +114,7 @@ function writeGraph(a: ActionRecord, settings: ActionSettings): void {
   const col = collectionOf<RawLogic>('logic');
   const h = existing
     ? col.set(id, 'descriptor', descriptor)
-    : col.create({
+    : createUnder(col, {
         id,
         ownerKind: 'action',
         ownerId: a.id,

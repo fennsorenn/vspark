@@ -14,7 +14,11 @@ import { randomUUID } from 'node:crypto';
 import type { PluginAccountDoc } from '@vspark/shared/types';
 import { getDb } from '../../db/index.js';
 import { getMeshCollection } from '../../mesh/index.js';
-import { clearStatus, publishStatus, statusCollection } from '../../mesh/status.js';
+import {
+  clearStatus,
+  publishStatus,
+  statusCollection,
+} from '../../mesh/status.js';
 import { readApiKeyValues } from './apiKey.js';
 import type {
   AccountProviderDef,
@@ -23,8 +27,12 @@ import type {
   PluginAccount,
   PluginAccountsApi,
 } from './api.js';
+import { putDoc } from '../../mesh/stored.js';
 
-export type RegisteredProvider = AccountProviderDef & { pluginId: string; fullId: string };
+export type RegisteredProvider = AccountProviderDef & {
+  pluginId: string;
+  fullId: string;
+};
 
 /** `<pluginId>:<id>` → provider. */
 export const PROVIDERS = new Map<string, RegisteredProvider>();
@@ -34,16 +42,28 @@ export const PROVIDERS = new Map<string, RegisteredProvider>();
 export function appFieldsOf(provider: string): string[] | undefined {
   const def = PROVIDERS.get(provider);
   if (!def) return undefined;
-  return def.auth.kind === 'oauth_pkce' ? def.auth.appFields.filter((f) => !f.secret).map((f) => f.path) : [];
+  return def.auth.kind === 'oauth_pkce'
+    ? def.auth.appFields.filter((f) => !f.secret).map((f) => f.path)
+    : [];
 }
 
 /** A provider's app credentials in a project: the document's fields plus the
  *  server-only secrets. For the token endpoints only — never send this out. */
-export function appCredentials(projectId: string, provider: string): Record<string, string> {
+export function appCredentials(
+  projectId: string,
+  provider: string
+): Record<string, string> {
   const r = getDb()
-    .prepare('SELECT fields, secrets FROM plugin_apps WHERE project_id = ? AND provider = ?')
-    .get(projectId, provider) as { fields: string; secrets: string } | undefined;
-  return { ...parse<Record<string, string>>(r?.fields, {}), ...parse<Record<string, string>>(r?.secrets, {}) };
+    .prepare(
+      'SELECT fields, secrets FROM plugin_apps WHERE project_id = ? AND provider = ?'
+    )
+    .get(projectId, provider) as
+    | { fields: string; secrets: string }
+    | undefined;
+  return {
+    ...parse<Record<string, string>>(r?.fields, {}),
+    ...parse<Record<string, string>>(r?.secrets, {}),
+  };
 }
 
 /**
@@ -51,28 +71,57 @@ export function appCredentials(projectId: string, provider: string): Record<stri
  * server-only column; the `plugin_app` document is (re)written so readers see
  * `hasSecret` change. Stop-gap for mesh secrets (dev-notes/modules/plugins.md#secrets).
  */
-export async function setAppSecret(projectId: string, provider: string, field: string, value: string): Promise<{ ok: boolean; error?: string }> {
+export async function setAppSecret(
+  projectId: string,
+  provider: string,
+  field: string,
+  value: string
+): Promise<{ ok: boolean; error?: string }> {
   const def = PROVIDERS.get(provider);
   if (!def) return { ok: false, error: 'unknown_provider' };
-  if (def.auth.kind !== 'oauth_pkce' || !def.auth.appFields.some((f) => f.path === field && f.secret))
+  if (
+    def.auth.kind !== 'oauth_pkce' ||
+    !def.auth.appFields.some((f) => f.path === field && f.secret)
+  )
     return { ok: false, error: 'not_a_secret' };
-  if (!getDb().prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL').get(projectId))
+  if (
+    !getDb()
+      .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
+      .get(projectId)
+  )
     return { ok: false, error: 'unknown_project' };
   const col = getMeshCollection('plugin_app');
   if (!col) return { ok: false, error: 'not_ready' };
   const id = `${projectId}:${provider}`;
   if (!col.get(id)) {
-    const out = await col.create({ id, projectId, provider, fields: {}, hasSecret: {} } as never).ack;
-    if (out.status === 'rejected') return { ok: false, error: out.reason ?? 'rejected' };
+    const out = await putDoc(col, {
+      id,
+      projectId,
+      provider,
+      fields: {},
+      hasSecret: {},
+    }).ack;
+    if (out.status === 'rejected')
+      return { ok: false, error: out.reason ?? 'rejected' };
   }
-  const row = getDb().prepare('SELECT secrets FROM plugin_apps WHERE id = ?').get(id) as { secrets: string } | undefined;
+  const row = getDb()
+    .prepare('SELECT secrets FROM plugin_apps WHERE id = ?')
+    .get(id) as { secrets: string } | undefined;
   const secrets = parse<Record<string, string>>(row?.secrets, {});
   const v = value.trim();
   if (v) secrets[field] = v.slice(0, 2000);
   else delete secrets[field];
-  getDb().prepare("UPDATE plugin_apps SET secrets = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(secrets), id);
+  getDb()
+    .prepare(
+      "UPDATE plugin_apps SET secrets = ?, updated_at = datetime('now') WHERE id = ?"
+    )
+    .run(JSON.stringify(secrets), id);
   // Only the flag reaches the document (written as the server; tabs cannot).
-  col.set(id, 'hasSecret', Object.fromEntries(Object.keys(secrets).map((k) => [k, true])));
+  col.set(
+    id,
+    'hasSecret',
+    Object.fromEntries(Object.keys(secrets).map((k) => [k, true]))
+  );
   return { ok: true };
 }
 
@@ -110,25 +159,33 @@ function rowsOf(projectId: string, provider: string): PluginAccountDoc[] {
   if (col)
     return (col.all() as unknown as PluginAccountDoc[])
       .filter((d) => d.projectId === projectId && d.provider === provider)
-      .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
+      .sort((a, b) =>
+        String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))
+      );
   return [];
 }
 
 function readCredentials(id: string): OAuthTokens | undefined {
-  const r = getDb().prepare('SELECT credentials FROM plugin_accounts WHERE id = ?').get(id) as
-    | { credentials: string }
-    | undefined;
+  const r = getDb()
+    .prepare('SELECT credentials FROM plugin_accounts WHERE id = ?')
+    .get(id) as { credentials: string } | undefined;
   const c = parse<Partial<OAuthTokens>>(r?.credentials, {});
   return typeof c.accessToken === 'string' ? (c as OAuthTokens) : undefined;
 }
 
 export function writeCredentials(id: string, tokens: OAuthTokens): void {
   getDb()
-    .prepare("UPDATE plugin_accounts SET credentials = ?, updated_at = datetime('now') WHERE id = ?")
+    .prepare(
+      "UPDATE plugin_accounts SET credentials = ?, updated_at = datetime('now') WHERE id = ?"
+    )
     .run(JSON.stringify(tokens), id);
 }
 
-export function setAccountStatus(id: string, status: AccountStatus, message?: string): void {
+export function setAccountStatus(
+  id: string,
+  status: AccountStatus,
+  message?: string
+): void {
   publishStatus(
     'plugin_account',
     id,
@@ -148,7 +205,8 @@ export const pluginAccountLifecycle = {
     // One default per (project, provider): the newest default wins.
     if (doc.isDefault)
       for (const other of rowsOf(doc.projectId, doc.provider))
-        if (other.id !== doc.id && other.isDefault) accounts()?.set(other.id, 'isDefault', false);
+        if (other.id !== doc.id && other.isDefault)
+          accounts()?.set(other.id, 'isDefault', false);
     emitAccountsChanged(doc.provider, doc.projectId);
   },
   onRemoving(id: string): void {
@@ -158,7 +216,8 @@ export const pluginAccountLifecycle = {
       .get(id) as { project_id: string; provider: string } | undefined;
     clearStatus('plugin_account', id);
     pendingRefresh.delete(id);
-    if (row) setImmediate(() => emitAccountsChanged(row.provider, row.project_id));
+    if (row)
+      setImmediate(() => emitAccountsChanged(row.provider, row.project_id));
   },
 };
 
@@ -174,22 +233,22 @@ export function upsertAccount(opts: {
 }): string {
   const col = accounts();
   if (!col) throw new Error('mesh is not up');
-  const existing = opts.accountId ? (col.get(opts.accountId) as unknown as PluginAccountDoc | undefined) : undefined;
+  const existing = opts.accountId
+    ? (col.get(opts.accountId) as unknown as PluginAccountDoc | undefined)
+    : undefined;
   const id = existing?.id ?? randomUUID();
-  const isDefault = existing ? existing.isDefault : rowsOf(opts.projectId, opts.provider).length === 0;
-  col.set(
+  const isDefault = existing
+    ? existing.isDefault
+    : rowsOf(opts.projectId, opts.provider).length === 0;
+  putDoc(col, {
     id,
-    '',
-    {
-      id,
-      projectId: opts.projectId,
-      provider: opts.provider,
-      label: opts.label,
-      identity: opts.identity,
-      isDefault,
-      ...(existing?.createdAt ? { createdAt: existing.createdAt } : {}),
-    } as never
-  );
+    projectId: opts.projectId,
+    provider: opts.provider,
+    label: opts.label,
+    identity: opts.identity,
+    isDefault,
+    ...(existing?.createdAt ? { createdAt: existing.createdAt } : {}),
+  } as never);
   writeCredentials(id, opts.tokens);
   setAccountStatus(id, 'connected');
   return id;
@@ -207,10 +266,17 @@ export class ReauthRequired extends Error {
   }
 }
 
-async function refresh(account: PluginAccountDoc, tokens: OAuthTokens): Promise<OAuthTokens> {
+async function refresh(
+  account: PluginAccountDoc,
+  tokens: OAuthTokens
+): Promise<OAuthTokens> {
   const provider = PROVIDERS.get(account.provider);
-  if (!provider) throw new Error(`provider ${account.provider} is not available (plugin not running)`);
-  if (provider.auth.kind !== 'oauth_pkce') throw new Error(`provider ${account.provider} has no tokens`);
+  if (!provider)
+    throw new Error(
+      `provider ${account.provider} is not available (plugin not running)`
+    );
+  if (provider.auth.kind !== 'oauth_pkce')
+    throw new Error(`provider ${account.provider} has no tokens`);
   if (!tokens.refreshToken) throw new ReauthRequired('no refresh token');
   const app = appCredentials(account.projectId, account.provider);
   const body = new URLSearchParams({
@@ -224,7 +290,8 @@ async function refresh(account: PluginAccountDoc, tokens: OAuthTokens): Promise<
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
   });
-  if (res.status === 400 || res.status === 401) throw new ReauthRequired(`refresh refused (${res.status})`);
+  if (res.status === 400 || res.status === 401)
+    throw new ReauthRequired(`refresh refused (${res.status})`);
   if (!res.ok) throw new Error(`token refresh failed (${res.status})`);
   const j = (await res.json()) as {
     access_token: string;
@@ -244,7 +311,8 @@ async function refresh(account: PluginAccountDoc, tokens: OAuthTokens): Promise<
 }
 
 /** A refresh is due 60 s before expiry. */
-const expired = (t: OAuthTokens) => t.expiresAt !== undefined && t.expiresAt - 60_000 < Date.now();
+const expired = (t: OAuthTokens) =>
+  t.expiresAt !== undefined && t.expiresAt - 60_000 < Date.now();
 
 export function createAccountsApi(
   pluginId: string,
@@ -258,27 +326,41 @@ export function createAccountsApi(
   return {
     defineProvider(def) {
       const fullId = `${pluginId}:${def.id}`;
-      if (!/^[a-z][a-z0-9_]*$/.test(def.id)) throw new Error(`invalid provider id "${def.id}"`);
-      if (PROVIDERS.has(fullId)) throw new Error(`account provider "${fullId}" already exists`);
+      if (!/^[a-z][a-z0-9_]*$/.test(def.id))
+        throw new Error(`invalid provider id "${def.id}"`);
+      if (PROVIDERS.has(fullId))
+        throw new Error(`account provider "${fullId}" already exists`);
       const kind = (def.auth as { kind?: unknown } | undefined)?.kind;
       if (kind === 'oauth_pkce') {
         if (typeof def.fetchIdentity !== 'function')
-          throw new Error(`account provider "${fullId}": oauth_pkce needs fetchIdentity`);
+          throw new Error(
+            `account provider "${fullId}": oauth_pkce needs fetchIdentity`
+          );
       } else if (kind === 'api_key') {
         const fields = (def.auth as { fields?: unknown }).fields;
         if (!Array.isArray(fields) || fields.length === 0)
           throw new Error(`account provider "${fullId}": api_key needs fields`);
         const seen = new Set<string>();
         for (const f of fields as { path?: unknown }[]) {
-          if (typeof f?.path !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(f.path) || seen.has(f.path))
-            throw new Error(`account provider "${fullId}": invalid or duplicate field "${String(f?.path)}"`);
+          if (
+            typeof f?.path !== 'string' ||
+            !/^[A-Za-z][A-Za-z0-9_]*$/.test(f.path) ||
+            seen.has(f.path)
+          )
+            throw new Error(
+              `account provider "${fullId}": invalid or duplicate field "${String(f?.path)}"`
+            );
           seen.add(f.path);
         }
-      } else throw new Error(`account provider "${fullId}": unknown auth kind "${String(kind)}"`);
+      } else
+        throw new Error(
+          `account provider "${fullId}": unknown auth kind "${String(kind)}"`
+        );
       PROVIDERS.set(fullId, { ...def, pluginId, fullId });
       onDispose(() => PROVIDERS.delete(fullId));
     },
-    list: (projectId, provider) => (own(provider) ? rowsOf(projectId, provider).map(docToAccount) : []),
+    list: (projectId, provider) =>
+      own(provider) ? rowsOf(projectId, provider).map(docToAccount) : [],
     get: (id) => {
       const d = getDoc(id);
       return d ? docToAccount(d) : undefined;
@@ -304,7 +386,8 @@ export function createAccountsApi(
           tokens = await p;
           pendingRefresh.delete(id);
         } catch (e) {
-          if (e instanceof ReauthRequired) setAccountStatus(id, 'needs_reauth', e.message);
+          if (e instanceof ReauthRequired)
+            setAccountStatus(id, 'needs_reauth', e.message);
           throw e;
         }
       }

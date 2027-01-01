@@ -10,7 +10,7 @@
  * others are. It used to be a fire-and-forget `media_control` event that each
  * tab applied on its own, at its own moment.
  *
- * One-shot sounds (`sound_cue`) are still events: they have no entity.
+ * One-shot sounds (`sound_cue`) have no entity: they are messages.
  *
  * See dev-notes/modules/media.md.
  */
@@ -25,19 +25,18 @@ import {
 } from '@vspark/shared/mediaPlayback';
 import { getMeshCollection } from '../mesh/index.js';
 import {
-  CONTROL_CHANNEL,
   meshBlobs,
-  soundCueCollection,
-  type SoundCueDoc,
+  soundCueBox,
+  type SoundCueMessage,
 } from '../mesh/runtime.js';
 import {
-  soundCueId,
   type BlobRefValue,
   type MediaCommand,
   type MediaTargetKind,
 } from '@vspark/shared';
 import { getDb } from '../db/index.js';
-import { soundSharedLinks } from '../multiplayer/collabScene.js';
+import { soundSharedScenes } from '../multiplayer/collabScene.js';
+import { putDoc } from '../mesh/stored.js';
 
 /** Largest generated sound; bigger audio belongs in the collection. */
 export const GENERATED_AUDIO_MAX_BYTES = 50 * 1024 * 1024;
@@ -58,8 +57,14 @@ export function mediaPlaybackOf(
 /** Write an entity's playback document. Playback is a view action, not a
  *  document edit: never undoable (like clip transport). */
 export function putMediaPlayback(doc: MediaPlaybackDoc): void {
-  playbackCol()?.set(doc.id, '', doc as never, { undo: false });
+  const col = playbackCol();
+  if (col) putDoc(col, doc, { undo: false });
 }
+
+const volumeOf = (volume: number | undefined): { volume?: number } =>
+  typeof volume === 'number' && Number.isFinite(volume)
+    ? { volume: Math.max(0, Math.min(1, volume)) }
+    : {};
 
 export class MediaControlManager {
   /** Apply a media command to the target's shared playback state, as of
@@ -84,23 +89,10 @@ export class MediaControlManager {
    *  mesh is up. */
   playSound(projectId: string, assetId: string, volume?: number): void {
     if (!projectId || !assetId) return;
-    const col = soundCueCollection();
-    if (!col) return;
-    const cue = {
-      projectId,
-      ...(typeof volume === 'number' && Number.isFinite(volume)
-        ? { volume: Math.max(0, Math.min(1, volume)) }
-        : {}),
-      cueId: randomUUID(),
-    };
-    col.set(
-      soundCueId(projectId),
-      '',
-      { id: soundCueId(projectId), ...cue, assetId },
-      { channel: CONTROL_CHANNEL }
-    );
+    const cue = { projectId, ...volumeOf(volume), cueId: randomUUID() };
+    if (!this.toTabs({ ...cue, assetId })) return;
     // Collaborators don't have our asset: their copy carries its bytes.
-    this.toCollaborators(projectId, cue, () => {
+    this.toCollaborators(cue, () => {
       const audio = this.assetBlob(assetId);
       return audio ? { audio } : null;
     });
@@ -138,86 +130,51 @@ export class MediaControlManager {
     volume?: number
   ): string | null {
     if (!projectId) return null;
-    const col = soundCueCollection();
-    if (!col) return null;
     const audio = this.holdAudio(data, mime);
     if (!audio) return null;
-    const cueId = randomUUID();
-    col.set(
-      soundCueId(projectId),
-      '',
-      {
-        id: soundCueId(projectId),
-        projectId,
-        audio,
-        ...(typeof volume === 'number' && Number.isFinite(volume)
-          ? { volume: Math.max(0, Math.min(1, volume)) }
-          : {}),
-        cueId,
-      },
-      { channel: CONTROL_CHANNEL }
-    );
-    this.toCollaborators(
-      projectId,
-      {
-        projectId,
-        ...(typeof volume === 'number' && Number.isFinite(volume)
-          ? { volume: Math.max(0, Math.min(1, volume)) }
-          : {}),
-        cueId,
-      },
-      () => ({ audio })
-    );
-    return cueId;
+    const cue = { projectId, audio, ...volumeOf(volume), cueId: randomUUID() };
+    if (!this.toTabs(cue)) return null;
+    this.toCollaborators(cue);
+    return cue.cueId;
   }
 
   /** Stop an earlier cue in every tab still playing it. */
   stopCue(projectId: string, cueId: string): void {
     if (!projectId || !cueId) return;
-    soundCueCollection()?.set(
-      soundCueId(projectId),
-      '',
-      { id: soundCueId(projectId), projectId, action: 'stop', cueId },
-      { channel: CONTROL_CHANNEL }
-    );
-    this.toCollaborators(
-      projectId,
-      { projectId, action: 'stop', cueId },
-      () => ({})
-    );
+    const cue = { projectId, action: 'stop' as const, cueId };
+    if (this.toTabs(cue)) this.toCollaborators(cue);
   }
 
-  /** The copy of a cue for the peers that mount one of this project's shared
-   *  scenes, where the author turned that on for the link. Addressed to that
-   *  peer alone (`to`): the scene's collab grant covers every peer that mounts
-   *  it, so an unaddressed copy would reach the ones that have it off too. The
-   *  mounting server passes it on to its own tabs (relayCollaboratorCues).
-   *  `extra` adds what the copy plays; null skips it (nothing to send). */
+  /** Send a cue to the project's tabs. False before the mesh is up. */
+  private toTabs(cue: SoundCueMessage): boolean {
+    const box = soundCueBox({ rtype: 'project', id: cue.projectId });
+    box?.send({ ...cue }, { quiet: true });
+    return !!box;
+  }
+
+  /** The copy of a cue for the servers that mount one of this project's shared
+   *  scenes, in that scene's mailbox. Only the peers for which the author
+   *  turned sounds on may read it (mesh/collab.ts); each passes it on to its
+   *  own tabs (relayCollaboratorCues). `extra` adds what only the copy needs;
+   *  null skips it (nothing to send). */
   private toCollaborators(
-    projectId: string,
-    cue: Omit<SoundCueDoc, 'id'>,
-    extra: () => Partial<SoundCueDoc> | null
+    cue: SoundCueMessage,
+    extra: () => Partial<SoundCueMessage> | null = () => ({})
   ): void {
-    const col = soundCueCollection();
-    if (!col) return;
-    let links: { sceneId: string; peerId: string }[];
+    let scenes: string[];
     try {
-      links = soundSharedLinks(projectId);
+      scenes = soundSharedScenes(cue.projectId);
     } catch {
       return; // no database (yet): nothing is shared
     }
-    if (!links.length) return;
+    if (!scenes.length) return;
     const more = extra();
     if (!more) return;
-    for (const { sceneId, peerId } of links) {
-      const id = `${sceneId}:sound`;
-      col.set(
-        id,
-        '',
-        { ...cue, ...more, id, sceneId },
-        { channel: CONTROL_CHANNEL, to: peerId }
+    for (const id of scenes)
+      soundCueBox({ rtype: 'scene_node', id })?.send(
+        { ...cue, ...more },
+        { quiet: true }
       );
-    }
   }
 
   /** A collection sound as a mesh blob (for collaborators), or null when the

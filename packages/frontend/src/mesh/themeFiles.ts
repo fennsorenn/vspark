@@ -1,6 +1,6 @@
 /**
- * Theme files from the tab (themes plan phase 6): `theme_file` requests on
- * the control channel, addressed to this tab's server (backend
+ * Theme files from the tab (themes plan phase 6): `theme_file` requests
+ * to this tab's server (backend
  * mesh/themeFileCommands.ts) — it packs and unpacks the zip and its files;
  * which theme goes in, and what an imported one changes, is decided here.
  *
@@ -24,7 +24,7 @@ import {
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
 import { randomUUID } from '@fennsorenn/mesh';
 import { useProjectStore } from '../store/projectStore';
-import { collectionOf } from './docs';
+import { failedOr, requestCommand } from './commands';
 import { getMeshHandles, meshBatch } from './peer';
 import { offerFile, saveBlob } from './projectArchive';
 import {
@@ -42,26 +42,14 @@ import {
 } from './lookActions';
 
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
-let seq = 0;
-
 async function send(cmd: ThemeFileCommand): Promise<ThemeFileReply> {
-  const handles = getMeshHandles();
-  if (!handles) return { ok: false, error: 'offline' };
-  const id = `theme-${Date.now().toString(36)}-${(seq++).toString(36)}`;
-  const out = await collectionOf<{ id: string }>('theme_file').request(
-    id,
-    { id, ...cmd },
-    { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
+  const out = await requestCommand<ThemeFileReply>(
+    'theme_file',
+    cmd,
+    REQUEST_TIMEOUT_MS
   );
-  if (out.status !== 'replied')
-    return {
-      ok: false,
-      error: out.status === 'error' ? (out.reason ?? 'failed') : 'failed',
-    };
-  const { id: _id, ...reply } = (out.data ?? {}) as ThemeFileReply & {
-    id?: string;
-  };
-  return { ...reply, ok: reply.ok === true };
+  if ('error' in out) return { ok: false, error: failedOr(out.error) };
+  return { ...out.reply, ok: out.reply.ok === true };
 }
 
 /** Declarations without removed (null) entries. */

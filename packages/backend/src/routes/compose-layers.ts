@@ -5,11 +5,12 @@ import { getDb } from '../db/index.js';
 import { _ws } from './shared.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
-import { keyAfter } from '@fennsorenn/mesh';
+import { keyAfter } from '@vspark/shared/orderKeys';
 import {
   composeAnchorHSchema,
   composeAnchorVSchema,
 } from '@vspark/shared/schema';
+import { putDoc } from '../mesh/stored.js';
 
 /** `middle` is taken for `center` (an older caller's spelling). */
 const normAnchor = (a: unknown): unknown => (a === 'middle' ? 'center' : a);
@@ -171,7 +172,7 @@ router.post('/projects/:projectId/compose-scenes', async (req, res) => {
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
-  const outcome = await col.set(layerId, '', {
+  const outcome = await putDoc(col, {
     id: layerId,
     projectId,
     rootComposeSceneId: null,
@@ -316,7 +317,7 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
-  const outcome = await col.set(layerId, '', {
+  const outcome = await putDoc(col, {
     id: layerId,
     projectId: composeScene.project_id,
     rootComposeSceneId: composeSceneId,
@@ -451,7 +452,7 @@ router.put('/compose-layers/:id', async (req, res) => {
   }
   if (!changed) return res.json({ ok: true, data: { id } });
 
-  const outcome = await col.set(id, '', next).ack;
+  const outcome = await putDoc(col, next).ack;
   if (outcome.status === 'rejected')
     return res
       .status(refusalStatus(outcome.reason))

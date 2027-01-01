@@ -1,7 +1,7 @@
 /**
  * The tab's mesh peer: its replica IS the app's document store.
  *
- * Opens one collection per document type the tab holds (`TAB_MODELS`, declared
+ * Opens one collection per document type the tab holds (`TAB_TYPES`, declared
  * once in `@vspark/shared/models`) and subscribes to each over the /mesh
  * WebSocket. Components read through the typed hooks in this directory and
  * write through the `*Writes` modules; nothing mirrors the replica elsewhere.
@@ -12,7 +12,6 @@
  * `tabUuid`). Subscriptions re-arm automatically after reconnects.
  */
 import {
-  BlobObjectStore,
   type Collection,
   createMeshPeer,
   makeClientParticipantId,
@@ -22,9 +21,10 @@ import {
   type UndoStatus,
   type UndoStep,
 } from '@fennsorenn/mesh';
+import { BlobObjectStore } from '@fennsorenn/mesh/integration';
 import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
 import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
-import { MODELS, MODELS_VERSION, TAB_MODELS } from '@vspark/shared/models';
+import { MODELS, TAB_TYPES } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;
 
@@ -41,7 +41,7 @@ export interface MeshHandles {
  *  are declared once in `@vspark/shared/models`, shared with the backend.
  *  Plus the mesh's built-in `share` documents: what other servers share with
  *  ours ("Shared with you", mounts; see ./shares). */
-const RTYPES: readonly string[] = [...TAB_MODELS, SHARE_RTYPE];
+const RTYPES: readonly string[] = [...TAB_TYPES, SHARE_RTYPE];
 
 let _init: Promise<MeshHandles> | null = null;
 
@@ -249,7 +249,6 @@ async function doInit(): Promise<MeshHandles> {
   const peer = createMeshPeer({
     identity: { peerId: participantId },
     models: MODELS,
-    modelsVersion: MODELS_VERSION,
     blobStore,
     transports: [
       new WsBackendTransport({
@@ -281,7 +280,8 @@ async function doInit(): Promise<MeshHandles> {
   });
 
   const collections: Record<string, Collection<Dto>> = {};
-  for (const rtype of RTYPES) collections[rtype] = peer.collection<Dto>(rtype);
+  for (const rtype of RTYPES)
+    collections[rtype] = peer.collection(rtype) as unknown as Collection<Dto>;
 
   // Bridge the peer's undo/redo availability to the module-level observers the
   // TopBar/keybindings subscribe to.

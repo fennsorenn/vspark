@@ -1,6 +1,6 @@
 /**
- * Project export / import / duplicate from the tab: `project_archive` requests on the
- * control channel, addressed to this tab's server (backend
+ * Project export / import / duplicate from the tab: `project_archive` requests
+ * to this tab's server (backend
  * mesh/projectArchiveCommands.ts). The file moves as a streaming mesh blob
  * both ways — mesh principle 7, no REST
  * (dev-notes/plans/project-export-import.md).
@@ -10,7 +10,7 @@ import type {
   ProjectArchiveCommand,
   ProjectArchiveReply,
 } from '@vspark/shared/types';
-import { collectionOf } from './docs';
+import { failedOr, requestCommand } from './commands';
 import { getMeshHandles } from './peer';
 
 /** MIME of a .vspark file (the backend's ARCHIVE_MIME). */
@@ -21,26 +21,14 @@ const REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
 const HASH_BLOCK = 4 * 1024 * 1024;
 
-let seq = 0;
-
 async function send(cmd: ProjectArchiveCommand): Promise<ProjectArchiveReply> {
-  const handles = getMeshHandles();
-  if (!handles) return { ok: false, error: 'offline' };
-  const id = `archive-${Date.now().toString(36)}-${(seq++).toString(36)}`;
-  const out = await collectionOf<{ id: string }>('project_archive').request(
-    id,
-    { id, home: handles.serverPeerId, ...cmd },
-    { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
+  const out = await requestCommand<ProjectArchiveReply>(
+    'project_archive',
+    cmd,
+    REQUEST_TIMEOUT_MS
   );
-  if (out.status !== 'replied')
-    return {
-      ok: false,
-      error: out.status === 'error' ? (out.reason ?? 'failed') : 'failed',
-    };
-  const { id: _id, ...reply } = (out.data ?? {}) as ProjectArchiveReply & {
-    id?: string;
-  };
-  return { ...reply, ok: reply.ok === true };
+  if ('error' in out) return { ok: false, error: failedOr(out.error) };
+  return { ...out.reply, ok: out.reply.ok === true };
 }
 
 export interface ExportedFile {

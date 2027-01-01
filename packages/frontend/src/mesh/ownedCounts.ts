@@ -5,7 +5,8 @@
  * either.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { RawLogic } from '../api/client';
 import { trackClipRecordOf } from './clipReads';
 

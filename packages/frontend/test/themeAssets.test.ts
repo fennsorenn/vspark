@@ -17,6 +17,7 @@ import {
 import { planThemeImport, themeFileOf } from '../src/mesh/themeFiles';
 import { seedEditor, testPeer } from './helpers/mesh';
 import type { AssetFile } from '../src/api/client';
+import { typedCollection } from '@vspark/shared/models';
 
 const theme = (
   id: string,
@@ -38,7 +39,8 @@ const theme = (
 const file = (id: string): AssetFile =>
   ({ id, name: `${id}.svg`, url: `/uploads/p/images/${id}.svg` }) as AssetFile;
 
-const themeDoc = (id: string) => testPeer().collection<Theme>('theme').get(id)!;
+const themeDoc = (id: string) =>
+  typedCollection<Theme>(testPeer(), 'theme').get(id)!;
 
 describe('theme assets', () => {
   it('owners: a file belongs to the first theme that lists it', () => {

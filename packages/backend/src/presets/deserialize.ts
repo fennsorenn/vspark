@@ -33,13 +33,14 @@ import {
   type AimNode,
 } from '../transform/legacyLightAim.js';
 import { byId } from '@vspark/shared/idMap';
-import { keysBetween } from '@fennsorenn/mesh';
+import { keysBetween } from '@vspark/shared/orderKeys';
 import {
   toDescriptorDoc,
   toGraphDescriptor,
   wireSceneTapTargets,
   wireMocapSources,
 } from '@vspark/shared/signal';
+import { putDoc } from '../mesh/stored.js';
 
 interface PresetPayload {
   format: string;
@@ -180,7 +181,7 @@ async function commit(
 ): Promise<void> {
   const col = getMeshCollection(rtype);
   if (!col) throw new Error(`store not ready (${rtype})`);
-  const outcome = await col.set(id, '', doc).ack;
+  const outcome = await putDoc(col, doc).ack;
   if (outcome.status === 'rejected')
     throw new Error(`${rtype} ${id} rejected: ${outcome.reason}`);
 }

@@ -43,14 +43,16 @@ vi.mock('../src/particleTextures', () => ({
 
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const tp = (key: string) => i18n.t(key, { ns: 'properties' });
 
 let clock = 0;
 function putStatus(doc: Record<string, unknown> & { id: string }) {
-  testPeer()
-    .collection<{ id: string }>('server_status')
-    .put(doc, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(typedCollection<{ id: string }>(testPeer(), 'server_status'), doc, {
+    v: { t: ++clock, c: 0, n: 'seed' },
+  });
 }
 
 function seed(config: Record<string, unknown>) {

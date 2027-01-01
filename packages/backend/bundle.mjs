@@ -24,6 +24,8 @@ const SHARED_ALIAS = {
   '@vspark/shared/feedValidation': '../shared/src/feedValidation.ts',
   '@vspark/shared/sync': '../shared/src/sync.ts',
   '@vspark/shared/models': '../shared/src/models.ts',
+  '@vspark/shared/orderKeys': '../shared/src/orderKeys.ts',
+  '@vspark/shared/legacyMesh': '../shared/src/legacyMesh.ts',
   '@vspark/shared/clipPlayback': '../shared/src/clipPlayback.ts',
   '@vspark/shared/spawn': '../shared/src/spawn.ts',
   '@vspark/shared/mediaPlayback': '../shared/src/mediaPlayback.ts',

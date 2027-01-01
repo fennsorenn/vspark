@@ -1,7 +1,8 @@
 /**
  * Signal graphs (logic), read from the replica (writes: ./logicWrites).
  */
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { mapLogic, type LogicRecord, type RawLogic } from '../api/client';
 
 /** Document form → runtime form, once per document version: the replica hands

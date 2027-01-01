@@ -6,6 +6,7 @@ import { getMeshCollection } from '../src/mesh/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import { readVariable } from '../src/variables/store.js';
 import { MAX_TRIGGER_DEPTH, triggerRouter } from '../src/triggers/router.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Cross-graph triggers through running Logic graphs: `send_trigger` in one
@@ -36,7 +37,7 @@ async function graph(
   edges: E[]
 ): Promise<string> {
   const id = `g${++graphSeq}`;
-  await getMeshCollection('logic')!.set(id, '', {
+  await putDoc(getMeshCollection('logic')!, {
     id,
     ownerKind: 'project',
     ownerId: projectId,

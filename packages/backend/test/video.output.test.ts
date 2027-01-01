@@ -17,6 +17,8 @@ import {
   videoSettingsId,
   defaultVideoSettings,
 } from '@vspark/shared/videoOutput';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Project video output: compose scenes that are not on air render slowly
@@ -98,9 +100,8 @@ describe('video output', () => {
   });
 
   const present = (id: string, sceneId: string) =>
-    viewerPresenceCollection()!.set(
-      `vp:${id}`,
-      '',
+    putDoc(
+      viewerPresenceCollection()!,
       {
         id: `vp:${id}`,
         projectId,
@@ -109,7 +110,7 @@ describe('video output', () => {
         source: 'window',
         obsActive: null,
       },
-      { channel: 'runtime' }
+      { channel: RUNTIME }
     );
   const route = () => {
     routeAllVideo();
@@ -124,7 +125,7 @@ describe('video output', () => {
 
     const settings = getMeshCollection('video_settings')!;
     const id = videoSettingsId(projectId);
-    const out = await settings.create({
+    const out = await putDoc(settings, {
       id,
       projectId,
       offAirThrottle: true,
@@ -146,7 +147,7 @@ describe('video output', () => {
   });
 
   it('refuses settings of another id', async () => {
-    const out = await getMeshCollection('video_settings')!.create({
+    const out = await putDoc(getMeshCollection('video_settings')!, {
       id: 'vs:other',
       projectId,
       offAirThrottle: true,

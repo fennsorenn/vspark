@@ -1,9 +1,9 @@
 /**
- * One-shot sounds (`sound_cue` documents on the `control` channel): a graph's
+ * One-shot sounds (`sound_cue` messages in the project's mailbox): a graph's
  * Play Sound node — or an Action's "Play sound" response — plays a collection
  * sound in every tab of the project that may play audio, with no entity in the
- * scene. Like media commands these are events, not state: the collection keeps
- * nothing, so a tab that connects later never replays an old sound.
+ * scene. Like media commands these are events, not state: nothing
+ * keeps them, so a tab that connects later never replays an old sound.
  *
  * Mounted by the viewer page and the audio page (audible where the project's
  * audio route plays sounds — one page, see audio/output.ts) and the editor
@@ -15,7 +15,9 @@
  * A `stop` cue stops the earlier cue with that `cueId` if it is still playing.
  */
 import { useEffect, useRef } from 'react';
+import { participantServer } from '@fennsorenn/mesh';
 import { useMesh } from '@fennsorenn/mesh-react';
+import { soundCueId } from '@vspark/shared';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
 import { useMediaStore } from '../store/mediaStore';
 import { applySink } from '../audio/output';
@@ -102,7 +104,7 @@ export function stopSoundCue(cueId: string): void {
   releases.get(el)?.();
 }
 
-/** Apply one cue document: play, or stop (exported for tests). */
+/** Apply one cue: play, or stop (exported for tests). */
 export function applySoundCue(
   cue: SoundCue,
   audible: boolean,
@@ -122,9 +124,19 @@ export function useSoundCues(
   audibleRef.current = audible;
   useEffect(() => {
     if (!projectId) return;
-    return peer.collection<SoundCue>('sound_cue').observe('**', (c) => {
-      if (c.op === 'remove' || !c.doc || c.doc.projectId !== projectId) return;
-      applySoundCue(c.doc, audibleRef.current, (ref) => peer.blobs.fetch(ref));
-    });
+    const since = Date.now();
+    const sub = peer.mailboxes
+      .open('sound_cue', soundCueId(projectId), {
+        home: participantServer(peer.id),
+      })
+      .subscribe(({ at, data }) => {
+        // The mailbox keeps a cue for a few seconds: one from before this page
+        // listened isn't for it.
+        if (at < since) return;
+        applySoundCue(data as unknown as SoundCue, audibleRef.current, (ref) =>
+          peer.blobs.fetch(ref)
+        );
+      });
+    return () => sub.unsubscribe();
   }, [peer, projectId]);
 }

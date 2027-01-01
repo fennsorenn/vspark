@@ -18,11 +18,13 @@ import {
   updateProject,
   type ProjectDoc,
 } from '../src/mesh/projects';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
-const projects = () => testPeer().collection<ProjectDoc>('project');
+const projects = () => typedCollection<ProjectDoc>(testPeer(), 'project');
 
 function seed(doc: Partial<ProjectDoc> & { id: string }) {
-  projects().create({
+  putDoc(projects(), {
     name: doc.id,
     description: '',
     active: true,

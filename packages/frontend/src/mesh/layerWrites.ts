@@ -11,12 +11,12 @@
  *     tree. Deleting one is a subtree delete, like deleting a node with
  *     children.
  */
+import { randomUUID } from '@fennsorenn/mesh';
 import {
   compareByOrder,
   keyBetween,
   keysBetween,
-  randomUUID,
-} from '@fennsorenn/mesh';
+} from '@vspark/shared/orderKeys';
 import { topmostIds } from '../store/listSelection';
 import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
@@ -24,10 +24,13 @@ import { actionLabel, reportRejected, ReportedError } from './writeFeedback';
 import {
   collectionOf,
   createDoc,
+  createUnder,
   patchDoc,
   previewField,
   removeDoc,
+  setAndMove,
   setField,
+  updateAndMove,
 } from './docs';
 import { composeAllNow, composeScenesNow } from './compose';
 import {
@@ -75,7 +78,7 @@ export function orderKeyForIndex(
 /** In-flight gesture value, on the mesh's lossy `preview` channel: one
  *  overlay per path, so other tabs watch the gesture without it becoming model
  *  state, and the overlay clears when the committed write lands. A pathless
- *  ephemeral write would be a root overlay that replaces the whole document. */
+ *  preview would be a root overlay that replaces the whole document. */
 export function previewLayerFields(
   id: string,
   patch: Record<string, unknown>
@@ -141,7 +144,7 @@ export async function commitLayerDeleteKeepChildren(
   const composite = isCompositeRoot(RTYPE, id);
   const acks = meshBatch(() => [
     ...(composite ? [col.set(id, markerPath(RTYPE), null).ack] : []),
-    ...children.map((c) => col.set(c.id, 'parentId', newParentId).ack),
+    ...children.map((c) => setAndMove(col, c.id, 'parentId', newParentId).ack),
     col.remove(id).ack,
   ]);
   const outcomes = await Promise.all(acks);
@@ -258,10 +261,10 @@ export function commitGroupLayers(
 ): Promise<boolean> {
   const col = collectionOf(RTYPE);
   const acks = meshBatch(() => [
-    col.create(group as unknown as Record<string, unknown>).ack,
+    createUnder(col, group as unknown as Record<string, unknown>).ack,
     ...children.map(
       (c) =>
-        col.update(c.id, {
+        updateAndMove(col, c.id, {
           ...c.patch,
           parentId: group.id,
           orderKey: c.orderKey,
@@ -285,7 +288,7 @@ export function commitUngroupLayer(
     plans.flatMap((p) => [
       ...p.children.map(
         (c) =>
-          col.update(c.id, {
+          updateAndMove(col, c.id, {
             ...c.patch,
             parentId: p.parentId,
             orderKey: c.orderKey,
@@ -358,7 +361,7 @@ export async function commitPromoteLayerToNode(
     ...all().filter((l) => (l.parentId ?? null) === layerId),
   ].reverse();
   const acks = meshBatch(() => [
-    nodeCol.create(node as unknown as Record<string, unknown>).ack,
+    createUnder(nodeCol, node as unknown as Record<string, unknown>).ack,
     ...subtree.map((l) => layerCol.remove(l.id).ack),
     layerCol.remove(layerId).ack,
   ]);

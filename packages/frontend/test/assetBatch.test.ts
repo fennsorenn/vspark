@@ -8,33 +8,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Theme } from '@vspark/shared/looks';
 import type { LibraryCommand } from '@vspark/shared/types';
 import { copyAssets, deleteAssets, moveAssets } from '../src/mesh/themeAssets';
-import { seedEditor, testPeer } from './helpers/mesh';
+import { seedEditor, testPeer, answerCommands } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
-const sent: LibraryCommand[] = [];
-vi.mock('../src/mesh/docs', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../src/mesh/docs')>();
-  return {
-    ...real,
-    collectionOf: (rtype: string) =>
-      rtype === 'library_command'
-        ? {
-            request: async (
-              _id: string,
-              { id: _drop, ...cmd }: LibraryCommand & { id: string }
-            ) => {
-              sent.push(cmd as LibraryCommand);
-              return {
-                status: 'replied',
-                data:
-                  cmd.action === 'copy_assets'
-                    ? { ok: true, newIds: cmd.copies.map((c) => c.id) }
-                    : { ok: true },
-              };
-            },
-          }
-        : real.collectionOf(rtype as never),
-  };
-});
+let sent: { cmd: LibraryCommand }[] = [];
+const cmds = () => sent.map((s) => s.cmd);
 
 const theme = (id: string, assets: Theme['assets'] = {}): Theme => ({
   id,
@@ -50,11 +28,16 @@ const theme = (id: string, assets: Theme['assets'] = {}): Theme => ({
 });
 
 const assetsOf = (id: string) =>
-  testPeer().collection<Theme>('theme').get(id)!.assets ?? {};
+  typedCollection<Theme>(testPeer(), 'theme').get(id)!.assets ?? {};
 
 describe('files in a batch', () => {
   beforeEach(() => {
-    sent.length = 0;
+    vi.restoreAllMocks();
+    sent = answerCommands<LibraryCommand>('library_command', (cmd) =>
+      cmd.action === 'copy_assets'
+        ? { ok: true, newIds: cmd.copies.map((c) => c.id) }
+        : { ok: true }
+    );
   });
 
   it('moving several files is one undo step', () => {
@@ -76,7 +59,7 @@ describe('files in a batch', () => {
     seedEditor({ projectId: 'p', themes: [theme('a')] });
     const ids = await copyAssets(['x', 'y'], 'a');
     expect(ids).toHaveLength(2);
-    expect(sent).toEqual([
+    expect(cmds()).toEqual([
       {
         action: 'copy_assets',
         projectId: 'p',
@@ -89,7 +72,7 @@ describe('files in a batch', () => {
     expect(assetsOf('a')).toEqual({ [ids[0]]: true, [ids[1]]: true });
 
     expect(testPeer().undo()).toBe(true);
-    expect(sent[1]).toEqual({
+    expect(cmds()[1]).toEqual({
       action: 'delete_assets',
       projectId: 'p',
       assetIds: ids,
@@ -99,14 +82,14 @@ describe('files in a batch', () => {
 
     expect(testPeer().redo()).toBe(true);
     await Promise.resolve();
-    expect(sent[2]).toEqual(sent[0]);
+    expect(cmds()[2]).toEqual(cmds()[0]);
     expect(assetsOf('a')[ids[1]]).toBe(true);
   });
 
   it('deleting sends one command for all files', async () => {
     seedEditor({ projectId: 'p' });
     await deleteAssets(['x', 'y']);
-    expect(sent).toEqual([
+    expect(cmds()).toEqual([
       { action: 'delete_assets', projectId: 'p', assetIds: ['x', 'y'] },
     ]);
   });

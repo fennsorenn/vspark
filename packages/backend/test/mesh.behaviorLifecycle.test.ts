@@ -4,6 +4,7 @@ import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection } from '../src/mesh/index.js';
 import * as refresh from '../src/behaviors/refresh.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Attaching or detaching a behavior instantiates or tears down its signal graph.
@@ -43,7 +44,7 @@ describe('behavior lifecycle follows the committed write', () => {
     // The case the routes could never cover: no HTTP involved at all.
     const spy = spyRefresh();
     const col = getMeshCollection('behavior')!;
-    await col.set('b1', '', {
+    await putDoc(col, {
       id: 'b1',
       nodeId,
       kind: 'breathing',
@@ -57,7 +58,7 @@ describe('behavior lifecycle follows the committed write', () => {
 
   it('fires when a mesh-authored behavior is removed', async () => {
     const col = getMeshCollection('behavior')!;
-    await col.set('b1', '', {
+    await putDoc(col, {
       id: 'b1',
       nodeId,
       kind: 'breathing',
@@ -89,7 +90,7 @@ describe('behavior lifecycle follows the committed write', () => {
   it('does not fire for other rtypes', async () => {
     // The tap runs for every collection; only behaviors carry this side effect.
     const spy = spyRefresh();
-    await getMeshCollection('camera_effect')!.set('e1', '', {
+    await putDoc(getMeshCollection('camera_effect')!, {
       id: 'e1',
       nodeId,
       kind: 'bloom',
@@ -111,7 +112,7 @@ describe('behavior lifecycle follows the committed write', () => {
       .mockImplementation(() => {
         rowsAtRefresh = col.all();
       });
-    await col.set('b1', '', {
+    await putDoc(col, {
       id: 'b1',
       nodeId,
       kind: 'breathing',

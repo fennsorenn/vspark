@@ -2,7 +2,7 @@
  *  server (`@stored`, mesh/stored.ts). */
 import { EmotionProfileModel } from '@vspark/shared/models';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
-import { type Dto, homeHere, stored, TAB_AUTHORED } from '../../mesh/stored.js';
+import { type Dto, stored, TAB_AUTHORED } from '../../mesh/stored.js';
 
 /** An emotion profile as any writer may put it: of a project, with captures in
  *  their stored form (well-formed frames only, thinned and rounded, one capture
@@ -24,11 +24,7 @@ export function guardEmotionProfile(d: Dto): Dto {
  *  server's. */
 @stored({ table: 'emotion_profiles', clients: TAB_AUTHORED })
 export class StoredEmotionProfile extends EmotionProfileModel {
-  static check(data: unknown): Dto {
+  static validate(data: unknown): Dto {
     return guardEmotionProfile(data as Dto);
-  }
-
-  static persists(d: Dto): boolean {
-    return homeHere('emotion_profile', d.id);
   }
 }

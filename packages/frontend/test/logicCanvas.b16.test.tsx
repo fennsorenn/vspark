@@ -58,12 +58,16 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import { useLogicViewStore } from '../src/store/logicViewStore';
 import { renameKey, useRenameStore } from '../src/store/renameStore';
 import type { LogicRecord } from '../src/api/client';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 let clock = 0;
 const put = (rtype: string, doc: Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>(rtype)
-    .put(doc as { id: string }, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), rtype),
+    doc as { id: string },
+    { v: { t: ++clock, c: 0, n: 'seed' } }
+  );
 
 function record(over: Partial<LogicRecord>): LogicRecord {
   return {
@@ -183,16 +187,18 @@ describe('LogicGraphHeader', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() =>
       expect(
-        testPeer().collection<{ id: string; name: string }>('logic').get('g1')
-          ?.name
+        typedCollection<{ id: string; name: string }>(testPeer(), 'logic').get(
+          'g1'
+        )?.name
       ).toBe('Hug')
     );
     fireEvent.click(container.querySelector('.vs-logic-header-enable')!);
     await waitFor(() =>
       expect(
-        testPeer()
-          .collection<{ id: string; enabled: boolean }>('logic')
-          .get('g1')?.enabled
+        typedCollection<{ id: string; enabled: boolean }>(
+          testPeer(),
+          'logic'
+        ).get('g1')?.enabled
       ).toBe(false)
     );
     expect(
@@ -233,9 +239,10 @@ describe('LogicGraphHeader', () => {
     fireEvent.click(sw);
     await waitFor(() =>
       expect(
-        testPeer()
-          .collection<{ id: string; enabled: boolean }>('action')
-          .get('a1')?.enabled
+        typedCollection<{ id: string; enabled: boolean }>(
+          testPeer(),
+          'action'
+        ).get('a1')?.enabled
       ).toBe(true)
     );
   });

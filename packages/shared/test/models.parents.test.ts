@@ -6,11 +6,18 @@
 import { describe, expect, it } from 'vitest';
 import { modelOf } from '@fennsorenn/mesh';
 import {
+  COMMAND_TYPES,
+  commandMailboxId,
   MODELS,
-  MODELS_VERSION,
-  modelDecl,
+  nodeStreamId,
+  parentFromFields,
   remoteRefOf,
+  RUNTIME,
+  SCENE_TREE_TYPES,
+  STREAM,
+  TAB_TYPES,
   type ModelName,
+  TYPES_WITH_PARENT_FIELDS,
 } from '../src/models.js';
 import { soundCueId } from '../src/types.js';
 import { viewerPresenceHome, viewerPresenceId } from '../src/audioOutput.js';
@@ -23,9 +30,12 @@ const layer = (id: string): Ref => ({ rtype: 'compose_layer', id });
 
 /** [document, expected parent] cases per type. */
 const CASES: Record<
-  Exclude<ModelName, 'node_stream'>,
+  Exclude<ModelName, (typeof COMMAND_TYPES)[number] | 'sound_cue'>,
   [Record<string, unknown>, Ref][]
 > = {
+  node_stream: [
+    [{ id: nodeStreamId('n1', 'vmc_pose'), nodeId: 'n1' }, node('n1')],
+  ],
   scene_node: [
     [
       { id: 'n2', parentId: 'n1', rootSceneNodeId: 'r', projectId: 'p1' },
@@ -131,14 +141,10 @@ const CASES: Record<
     ],
   ],
   video_route: [[{ id: 'vr:p1', projectId: 'p1' }, project()]],
-  sound_cue: [
-    [{ id: soundCueId('p1'), projectId: 'p1', cueId: 'c' }, project()],
-    [{ id: 'r:sound', projectId: 'p1', sceneId: 'r', cueId: 'c' }, node('r')],
-  ],
   server_status: [
     [
-      { id: 'st', of: { rtype: 'scene_node', id: 'n1' }, home: 'S' },
-      node('n1'),
+      { id: 'st', of: { rtype: 'behavior', id: 'b1' }, home: 'S' },
+      { rtype: 'behavior', id: 'b1' },
     ],
     [{ id: 'st', home: 'S' }, home('S')],
   ],
@@ -154,61 +160,107 @@ const CASES: Record<
   plugin_account: [[{ id: 'pa', projectId: 'p1' }, project()]],
   plugin_app: [[{ id: 'p1:prov', projectId: 'p1' }, project()]],
   plugin_catalog: [[{ id: 'pl', pluginId: 'pl', home: 'S' }, home('S')]],
-  plugin_command: [[{ id: 'cmd', action: 'refresh', home: 'S' }, home('S')]],
   plugin_status: [[{ id: 'pl:s', pluginId: 'pl', home: 'S' }, home('S')]],
-  obs_command: [
-    [{ id: 'o', action: 'add_compose_scene', projectId: 'p1' }, project()],
-  ],
-  hotkey_command: [[{ id: 'h', action: 'retry', home: 'S' }, home('S')]],
-  project_archive: [
-    [{ id: 'x', action: 'export', projectId: 'p1', home: 'S' }, project()],
-    [
-      { id: 'x', action: 'import', targetProjectId: 'p2', home: 'S' },
-      project('p2'),
-    ],
-    [{ id: 'x', action: 'import', home: 'S' }, home('S')],
-  ],
-  theme_file: [[{ id: 'tf', action: 'import', projectId: 'p1' }, project()]],
-  library_command: [
-    [{ id: 'lc', action: 'copy_asset', projectId: 'p1' }, project()],
-  ],
 };
 
-const NAMES = MODELS.map((c) => modelOf(c).rtype as ModelName);
+const DECLS = new Map(
+  MODELS.map((c) => [modelOf(c).rtype as ModelName, modelOf(c).decl])
+);
+const messages = [...DECLS].filter(([, d]) => d.message).map(([t]) => t);
 
-const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
-  const model = modelDecl(name) as {
-    parent?: (d: Record<string, unknown>) => Ref;
-  };
-  return model.parent ? model.parent(doc) : null;
-};
+const parentOf = parentFromFields as (
+  name: ModelName,
+  doc: Record<string, unknown>
+) => Ref;
 
 describe('document parents (models.ts)', () => {
-  it('is version 6', () => {
-    expect(MODELS_VERSION).toBe(6);
-  });
-
-  it('covers every type but node_stream', () => {
-    expect(Object.keys(CASES).sort()).toEqual(
-      NAMES.filter((k) => k !== 'node_stream').sort()
-    );
+  it('covers every document type', () => {
+    const documents = [...DECLS.keys()].filter((t) => !messages.includes(t));
+    expect(Object.keys(CASES).sort()).toEqual(documents.sort());
+    expect([...TYPES_WITH_PARENT_FIELDS].sort()).toEqual(documents);
   });
 
   for (const [name, cases] of Object.entries(CASES))
     it(`${name}`, () => {
-      for (const [doc, expected] of cases)
+      for (const [doc, expected] of cases) {
         expect(parentOf(name as ModelName, doc), JSON.stringify(doc)).toEqual(
           expected
         );
+        // The mesh refuses a place the model doesn't list.
+        expect(DECLS.get(name as ModelName)!.parents).toContain(
+          expected!.rtype
+        );
+      }
     });
 
-  it('every type but node_stream declares a parent', () => {
-    for (const name of NAMES)
-      expect('parent' in modelDecl(name), name).toBe(name !== 'node_stream');
+  it('only what may sit at a home is allowed there by default', () => {
+    // A create that names no parent goes under the writer's own home; on a tab
+    // that home ends with the page. Every other type refuses such a create.
+    const atHome = [...DECLS]
+      .filter(([, d]) => !d.message && (d.parents ?? ['home']).includes('home'))
+      .map(([t]) => t);
+    expect(atHome.sort()).toEqual([
+      'data_field',
+      'plugin',
+      'plugin_catalog',
+      'plugin_name',
+      'plugin_status',
+      'project',
+      'server_status',
+      'spawn',
+      'viewer_presence',
+    ]);
   });
 
-  it('a stream frame has no parent: it is keyed by its subject node', () => {
-    expect(parentOf('node_stream', { id: 'n1', nodeId: 'n1' })).toBeNull();
+  it('what targets a spawned copy hangs off the spawn document', () => {
+    const o = { id: 'o', targetKind: 'scene_node', targetId: 'sp1' };
+    const rtypeOf = (id: string) => (id === 'sp1' ? 'spawn' : undefined);
+    expect(parentFromFields('runtime_override', o, rtypeOf)).toEqual({
+      rtype: 'spawn',
+      id: 'sp1',
+    });
+    expect(parentFromFields('runtime_override', o)).toEqual(node('sp1'));
+  });
+
+  it('commands and sound cues are messages, with a mailbox each', () => {
+    expect(messages.sort()).toEqual([...COMMAND_TYPES, 'sound_cue'].sort());
+    for (const t of COMMAND_TYPES) {
+      expect(DECLS.get(t)!.parents).toEqual(['home']);
+      expect(commandMailboxId(t, 'S')).toBe(`${t}@S`);
+    }
+    expect(DECLS.get('sound_cue')!.parents).toEqual(['project', 'scene_node']);
+  });
+
+  it('a scene grant leaves sound cues to a grant of their own', () => {
+    expect(SCENE_TREE_TYPES).not.toContain('sound_cue');
+    expect(SCENE_TREE_TYPES).toContain('node_stream');
+  });
+
+  it('a tab subscribes to every document type but the server streams', () => {
+    expect([...TAB_TYPES].sort()).toEqual(
+      Object.keys(CASES)
+        .filter((t) => t !== 'node_stream')
+        .sort()
+    );
+  });
+
+  it('pose and blendshape streams are not signed, all else is', () => {
+    expect(STREAM.props.signed).toBe(false);
+    expect(STREAM.props.transport).toBe('lossy');
+    expect(DECLS.get('node_stream')!.channels).toEqual([STREAM]);
+    expect(RUNTIME.props.signed).toBe(true);
+    for (const [t, d] of DECLS)
+      if (t !== 'node_stream') expect(d.channels ?? []).not.toContain(STREAM);
+  });
+
+  it('runtime state stays when its writer is offline (until V5)', () => {
+    expect(RUNTIME.props.endsWithWriter).toBe(false);
+    expect(RUNTIME.props.persisted).toBe(false);
+  });
+
+  it('no type keeps a sibling order in the mesh (until V7)', () => {
+    for (const [t, d] of DECLS)
+      if (!d.message) expect(d.ordered, t).toBe(false);
   });
 
   it('a malformed document has no parent', () => {
@@ -227,7 +279,7 @@ describe('document parents (models.ts)', () => {
   });
 
   it('a scene node with a remoteRef mounts the remote node it names', () => {
-    const mountOf = modelDecl('scene_node').mountOf!;
+    const mountOf = DECLS.get('scene_node')!.mountOf!;
     const mount = {
       id: 'm',
       kind: 'scene',

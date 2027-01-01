@@ -14,6 +14,7 @@ import { guardPluginAccount, guardPluginApp } from '../src/plugins/accounts/guar
 import { oauthRedirectUri, pkcePair } from '../src/plugins/accounts/oauth.js';
 import { pluginCollection, publishPlugins } from '../src/mesh/plugins.js';
 import { statusCollection } from '../src/mesh/status.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Plugin-system phase 3: provider accounts. The fixture plugin "hello"
@@ -61,7 +62,7 @@ afterEach(async () => {
 });
 
 async function setClientId(clientId: string) {
-  await getMeshCollection('plugin_app')!.set(`${projectId}:hello:svc`, '', {
+  await putDoc(getMeshCollection('plugin_app')!, {
     id: `${projectId}:hello:svc`,
     projectId,
     provider: 'hello:svc',
@@ -257,7 +258,7 @@ describe('secret app fields (stop-gap)', () => {
   it('the OAuth flow needs the secret and sends it to the token endpoint', async () => {
     defineConfidential();
     const { setAppSecret, PROVIDERS } = await import('../src/plugins/accounts/store.js');
-    await getMeshCollection('plugin_app')!.set(`${projectId}:hello:conf`, '', {
+    await putDoc(getMeshCollection('plugin_app')!, {
       id: `${projectId}:hello:conf`, projectId, provider: 'hello:conf', fields: { clientId: 'cid' },
     } as never).ack;
     const early = await request(app).get('/api/plugin-auth/start').query({ provider: 'hello:conf', projectId });

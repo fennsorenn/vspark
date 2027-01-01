@@ -1,3 +1,4 @@
+import { typedCollection } from '@vspark/shared/models';
 import * as THREE from 'three';
 import { useLiveViewStore } from './store/liveViewStore';
 import type { ComposeLayerRecord } from './api/client';
@@ -363,37 +364,39 @@ function touchesTransform(path: string | undefined): boolean {
  *  as its last sample, so the node or layer glides into its final position
  *  instead of snapping (the last preview may never have landed). */
 export function startPreviewSmoothing(peer: MeshPeer): () => void {
-  const offLayers = peer
-    .collection<Record<string, unknown>>('compose_layer')
-    .observe('**', (c) => {
-      if (c.origin === peer.id || !c.doc) return;
-      if (c.op === 'ephemeral')
-        smoothComposeLayer(
-          c.id,
-          c.path ? { [c.path]: getPath(c.doc, c.path) } : c.doc
-        );
-      else if (hasLayerTween(c.id)) smoothComposeLayer(c.id, c.doc);
-    });
-  const offNodes = peer
-    .collection<Record<string, unknown>>('scene_node')
-    .observe('**', (c) => {
-      if (!c.doc) return;
-      const own = c.origin === peer.id;
-      if (c.op === 'ephemeral') {
-        if (!own) applyNodePreview(c.id, c.doc, c.path);
-        return;
-      }
-      if (!touchesTransform(c.path)) return;
-      // Another tab's commit mid-tween: glide into it.
-      if (!own && hasNodeTween(c.id)) {
-        const t = transformFieldsOf(c.doc);
-        if (t) smoothNodeTransform(c.id, t);
-        return;
-      }
-      // A committed transform ends the gesture: the document shows it now.
-      if (!hasNodeTween(c.id) && useLiveViewStore.getState().liveNodes[c.id])
-        useLiveViewStore.getState().setLiveNode(c.id, null);
-    });
+  const offLayers = typedCollection<Record<string, unknown>>(
+    peer,
+    'compose_layer'
+  ).observe('**', (c) => {
+    if (c.origin === peer.id || !c.doc) return;
+    if (c.op === 'layer')
+      smoothComposeLayer(
+        c.id,
+        c.path ? { [c.path]: getPath(c.doc, c.path) } : c.doc
+      );
+    else if (hasLayerTween(c.id)) smoothComposeLayer(c.id, c.doc);
+  });
+  const offNodes = typedCollection<Record<string, unknown>>(
+    peer,
+    'scene_node'
+  ).observe('**', (c) => {
+    if (!c.doc) return;
+    const own = c.origin === peer.id;
+    if (c.op === 'layer') {
+      if (!own) applyNodePreview(c.id, c.doc, c.path);
+      return;
+    }
+    if (!touchesTransform(c.path)) return;
+    // Another tab's commit mid-tween: glide into it.
+    if (!own && hasNodeTween(c.id)) {
+      const t = transformFieldsOf(c.doc);
+      if (t) smoothNodeTransform(c.id, t);
+      return;
+    }
+    // A committed transform ends the gesture: the document shows it now.
+    if (!hasNodeTween(c.id) && useLiveViewStore.getState().liveNodes[c.id])
+      useLiveViewStore.getState().setLiveNode(c.id, null);
+  });
   return () => {
     offLayers();
     offNodes();

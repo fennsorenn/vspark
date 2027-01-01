@@ -4,7 +4,9 @@
  * dev-notes/plans/themes.md).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
+import { keyAfter, keyBefore, keyBetween } from '@vspark/shared/orderKeys';
 import {
   sortThemes,
   type Look,
@@ -12,7 +14,7 @@ import {
   type VarDecl,
   type VarValue,
 } from '@vspark/shared/looks';
-import { keyAfter, keyBefore, keyBetween, randomUUID } from '@fennsorenn/mesh';
+import { randomUUID } from '@fennsorenn/mesh';
 import {
   collectionOf,
   createDoc,

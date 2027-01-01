@@ -16,6 +16,7 @@ import {
   removeLooksWithUses,
 } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const theme = (defaults: Theme['defaults']): Theme => ({
   id: 't',
@@ -124,19 +125,15 @@ describe('removing a text look in use', () => {
   it('switch: the built-in plain look', async () => {
     seed();
     await removeLooksWithUses({ lookId: 'mine' }, async () => 'switch');
-    const layer = testPeer()
-      .collection<{
-        id: string;
-        config: { look: { id: string } };
-      }>('compose_layer')
-      .get('tx')!;
+    const layer = typedCollection<{
+      id: string;
+      config: { look: { id: string } };
+    }>(testPeer(), 'compose_layer').get('tx')!;
     expect(layer.config.look.id).toBe(TEXT_LOOK_IDS.plain);
-    const node = testPeer()
-      .collection<{
-        id: string;
-        components: { text: { look: { id: string } } };
-      }>('scene_node')
-      .get('n3')!;
+    const node = typedCollection<{
+      id: string;
+      components: { text: { look: { id: string } } };
+    }>(testPeer(), 'scene_node').get('n3')!;
     expect(node.components.text.look.id).toBe(TEXT_LOOK_IDS.plain);
   });
 });

@@ -39,23 +39,22 @@ vi.mock('../src/components/editor/PluginAccountsSection', () => ({
 
 import { AccountsPanel } from '../src/components/editor/AccountsPanel';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const status = (fields: Record<string, unknown>) =>
   act(() => {
-    testPeer()
-      .collection('server_status')
-      .set(
-        'obs_connection:c1',
-        '',
-        {
-          id: 'obs_connection:c1',
-          kind: 'obs_connection',
-          key: 'c1',
-          projectId: 'p1',
-          ...fields,
-        },
-        { channel: 'runtime' }
-      );
+    putDoc(
+      testPeer().collection('server_status'),
+      {
+        id: 'obs_connection:c1',
+        kind: 'obs_connection',
+        key: 'c1',
+        projectId: 'p1',
+        ...fields,
+      },
+      { channel: RUNTIME }
+    );
   });
 
 const ta = (key: string, opts?: Record<string, unknown>) =>

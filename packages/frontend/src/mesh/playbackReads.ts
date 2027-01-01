@@ -1,11 +1,8 @@
 /**
  * Track-clip transport state, read from the replica (writes: ./playbackWrites).
  */
-import {
-  useCollection,
-  useMeshDoc,
-  useMeshSelector,
-} from '@fennsorenn/mesh-react';
+import { useMeshDoc, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { ClipPlayback } from '../store/editorTypes';
 import { playbackDocId } from '@vspark/shared/clipPlayback';
 

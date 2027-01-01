@@ -26,6 +26,7 @@ import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { actionLifecycle, type ActionDoc } from '../actions/lifecycle.js';
 import { rowToAction, type ActionRow } from '../sync/resources.js';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -244,7 +245,7 @@ router.put('/actions/:id', async (req, res) => {
         }
       : {}),
   };
-  const out = await col.set(req.params.id, '', doc).ack;
+  const out = await putDoc(col, doc).ack;
   if (out.status === 'rejected')
     return fail(res, 400, out.reason ?? 'rejected');
   const row = rowOf(req.params.id);

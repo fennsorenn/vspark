@@ -64,8 +64,6 @@ vi.mock('../src/mesh/peer', () => ({
   getMeshHandles: () => ({
     peer: {
       collection: () => logicCollection,
-      // A graph has nothing hanging off it: the tree is the doc itself.
-      removeTree: (id: string) => [logicCollection.remove(id)],
     },
     serverPeerId: 'server',
     collections: { logic: logicCollection },

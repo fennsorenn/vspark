@@ -22,6 +22,7 @@ import {
 } from '@vspark/shared/composites';
 import { getParamPathSpec } from '@vspark/shared/paramPaths';
 import { mkEvent } from '@vspark/shared/signal';
+import { putDoc } from './helpers/mesh.js';
 
 const svgUrl = (fill: string) =>
   `data:image/svg+xml;base64,${Buffer.from(
@@ -41,7 +42,7 @@ describe('colour_set_colour', () => {
     const { app } = await makeTestApp({ mesh: true });
     projectId = (await request(app).post('/api/projects').send({ name: 'P' }))
       .body.data.id as string;
-    getMeshCollection('theme')!.create({
+    putDoc(getMeshCollection('theme')!, {
       id: 't1',
       projectId,
       name: 'Sets',
@@ -54,7 +55,7 @@ describe('colour_set_colour', () => {
       assets: {},
     });
     const set = (id: string, vars: Record<string, unknown>) =>
-      getMeshCollection('look')!.create({
+      putDoc(getMeshCollection('look')!, {
         id,
         projectId,
         themeId: 't1',

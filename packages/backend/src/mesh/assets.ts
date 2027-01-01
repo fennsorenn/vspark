@@ -40,6 +40,7 @@ import {
   shareOfDoc,
   sharedRoot,
 } from './mounts.js';
+import { putDoc } from './stored.js';
 
 type Dto = Record<string, unknown>;
 
@@ -170,7 +171,7 @@ function collabFollowUp(
             );
           const cur = col.get(docId);
           if (cur && cur[pathField] !== url)
-            await col.set(docId, '', { ...cur, [pathField]: url }).ack;
+            await putDoc(col, { ...cur, [pathField]: url }).ack;
           return;
         } catch (e) {
           console.warn(
@@ -191,7 +192,7 @@ export function initMeshAssets(peer: MeshPeer, col: Collection<Dto>): void {
   _peer = peer;
   _col = col;
   col.observe('**', (c) => {
-    if (!_transfer || c.op === 'ephemeral' || c.op === 'remove') return;
+    if (!_transfer || c.op === 'layer' || c.op === 'remove') return;
     if (c.origin === peer.id) return;
     const doc = c.doc;
     const filePath = doc?.filePath;

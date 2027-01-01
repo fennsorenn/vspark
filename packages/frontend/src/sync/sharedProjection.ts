@@ -19,7 +19,8 @@
  */
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import type { StageObject } from '../store/editorTypes';
-import { compareHLC, type HLC } from '@fennsorenn/mesh';
+import { type HLC } from '@fennsorenn/mesh';
+import { compareHLC } from '@fennsorenn/mesh/integration';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import { sceneNodesNow } from '../mesh/nodes';
 

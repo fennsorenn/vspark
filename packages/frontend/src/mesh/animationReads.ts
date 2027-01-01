@@ -2,11 +2,8 @@
  * Avatar animation, read from the replica: the imported animation clips and
  * each avatar's clip timeline (`scheduled_animation`).
  */
-import {
-  useCollection,
-  useMeshChildren,
-  useMeshSelector,
-} from '@fennsorenn/mesh-react';
+import { useMeshChildren, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type {
   AnimationClipMeta,
   ScheduledAnimation,

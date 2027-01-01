@@ -2,19 +2,22 @@
  * Camera-effect writes go straight onto the tab's peer — the store the app
  * reads — and land on its undo stack (helpers/mesh.ts gives each test one).
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   commitEffectCreate,
   commitEffectDelete,
   commitEffectPatch,
 } from '../src/mesh/effectWrites';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import type { CameraEffectRecord } from '../src/api/client';
+import { typedCollection } from '@vspark/shared/models';
 
 const effects = () =>
-  testPeer().collection<CameraEffectRecord>('camera_effect');
+  typedCollection<CameraEffectRecord>(testPeer(), 'camera_effect');
 
 describe('camera_effect writes', () => {
+  beforeEach(() => hold('scene_node', 'cam-1'));
+
   it('a created effect is in the store at once, and one undo removes it', async () => {
     const doc = await commitEffectCreate('cam-1', { kind: 'bloom' });
     expect(effects().get(doc.id)).toMatchObject({

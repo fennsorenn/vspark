@@ -1,34 +1,14 @@
 /**
  * Runtime state as mesh documents — graph-driven param overrides, and the
- * published data fields that feed templates — plus one-shot sound cues on the
- * unretained `control` channel.
+ * published data fields that feed templates — plus the mailboxes for one-shot
+ * sound cues.
  *
- * Both used to travel three transports at once: the local `/ws` broadcast
- * (`runtime_override_set` / `data_channel_set` / `_clear`, plus a `_snapshot`
- * replayed to each new client), the collab `runtime_control` relay, and the
- * object-share `_share_override` / `_share_datachannel` envelopes. Three
- * writers, three delivery guarantees, and a fourth copy of the state in each
- * manager's own map.
- *
- * They are STATE, not events: each manager held every live value (`_bySceneId`,
- * `_scopes`) precisely so it could replay them to a freshly-connected tab. That
- * is what a retained channel is, so the collections replace the maps — a
- * subscriber gets the current values in its subscription snapshot, and the
- * `_snapshot` messages have nothing left to do.
- *
- * ## Why this channel and not `committed` or `control`
- *
- * - `committed` acks through the collection authority, and an acked write is a
- *   logged one: a graph firing overrides at 60 Hz would bury the authoring
- *   tab's undo stack under writes the user never made. Only
- *   `ch.ack === 'authority'` writes are logged, so dropping `ack` drops them
- *   from undo — which is the intent, not an accident of configuration.
- * - `control` (used by clip/runtime events) is `retained: false`. Events are
- *   fine to lose if you weren't listening; an override is not. A late joiner
- *   would render the un-overridden value forever.
- *
- * So: reliable + stamped + retained, no ack. Stamped is not optional — LWW
- * needs versions, and the registry rejects a retained channel without it.
+ * Overrides and data fields are STATE, not events: a tab that connects later
+ * gets the current values with its subscription. They are on the runtime
+ * channel (@vspark/shared/models, RUNTIME): reliable, never saved, and never on
+ * an undo stack, so a graph that fires overrides at 60 Hz doesn't bury the
+ * author's undo steps. A sound cue is an EVENT: it is played once by whoever
+ * listens now, so it is a message.
  *
  * ## Keying (overrides)
  *
@@ -38,21 +18,32 @@
  * `targetId` is a uuid, so the two `indexOf` splits are unambiguous even though
  * a paramPath contains dots.
  *
- * Containment parent is the TARGET, so the existing scene-subtree grants route
- * overrides cross-type — the same trick track clips use to ride a scene grant.
- * A spawned copy's overrides target the spawn's id, and the containment index
- * keys by id across rtypes, so they hang off the `spawn` document (which hangs
- * off its source's scene) and ride the same scene grants.
+ * An override sits under its TARGET, so the scene-subtree grants carry it — the
+ * same way track clips ride a scene grant. A spawned copy's overrides target the
+ * spawn's id and hang off the `spawn` document (which hangs off its source's
+ * scene), so they ride the same grants.
  */
-import type { Collection, MeshBlobs, MeshPeer } from '@fennsorenn/mesh';
+import {
+  type Collection,
+  MAILBOX_RTYPE,
+  type Mailbox,
+  type MailSubscription,
+  type MeshBlobs,
+  type MeshPeer,
+  SHARE_RTYPE,
+  type ShareDoc,
+} from '@fennsorenn/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
-import { modelDecl } from '@vspark/shared/models';
+import { typedCollection } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';
 import { soundCueId } from '@vspark/shared';
+import {
+  mountProjectsOfShare,
+  mountsOfShare,
+  shareIdOfMount,
+} from './mounts.js';
 
-/** Built-in mesh channel: retained state that must reach late joiners, without
- *  an ack (and so without an undo entry). */
-export const RUNTIME_CHANNEL = 'runtime';
+export { RUNTIME as RUNTIME_CHANNEL } from '@vspark/shared/models';
 export const RUNTIME_OVERRIDE_RTYPE = 'runtime_override';
 
 export interface RuntimeOverrideDoc {
@@ -93,11 +84,6 @@ export function parseOverrideKey(key: string): {
   };
 }
 
-/** Containment: an override hangs off the entity it overrides, so a grant
- *  rooted at a scene whose types list `runtime_override` (SCENE_TREE_TYPES)
- *  covers every override inside it. Declared in `@vspark/shared/models`. */
-export const overrideParent = modelDecl('runtime_override').parent!;
-
 // --- data channels -----------------------------------------------------------
 
 export const DATA_FIELD_RTYPE = 'data_field';
@@ -115,11 +101,10 @@ export interface DataFieldDoc {
    *  contains a colon and the single split is unambiguous. */
   id: string;
   scope: string;
-  /** What `scope` names, so both peers derive the same containment parent
-   *  without a database lookup. `null` for the global scope, which belongs to
-   *  no entity. */
+  /** What `scope` names; `null` for the global scope, and for a project's,
+   *  which belong to no entity. */
   scopeKind: 'scene_node' | 'compose_layer' | null;
-  /** The writing server's peer id. Set on global-scope fields (scope ''),
+  /** The writing server's peer id. Set on fields that belong to no entity,
    *  and on writer-tree patches: a field this server publishes into a scope
    *  of another home's entity (a mounted scene's node or layer), keyed by
    *  {@link dataFieldPatchKey}. Both hang off that server's home document.
@@ -155,42 +140,41 @@ export function parseDataFieldKey(
   return { scope: key.slice(0, i), field: key.slice(i + 1) };
 }
 
-/** Containment: a scoped field hangs off the entity it is scoped to, so a
- *  share/collab subtree grant carries it. A global field belongs to no entity
- *  and hangs off the writing server's home (its `home` field); so does a
- *  writer-tree patch (a field scoped to another home's entity). Both reach
- *  our tabs through the grant rooted at that home. Declared in `@vspark/shared/models`. */
-export const dataFieldParent = modelDecl('data_field').parent!;
+/** Is it a writer-tree patch (see {@link dataFieldPatchKey})? */
+export const isDataFieldPatch = (d: { id: string }): boolean =>
+  d.id.startsWith('~');
 
 // --- sound cues ----------------------------------------------------------------
 
-/** Built-in mesh channel: commands that must not drop but are events, not
- *  state — never replayed to a participant that connects later. */
-export const CONTROL_CHANNEL = 'control';
-
-/** One-shot sounds for a whole project, on the unretained `control`
- *  channel. Keyed by project (`soundCueId(projectId)`: one live slot per
- *  project, so cues stay in order); a fresh `cueId` makes a repeat still a
- *  change. */
 export const SOUND_CUE_RTYPE = 'sound_cue';
-export type SoundCueDoc = SoundCue & { [k: string]: unknown };
+
+/** How long a cue waits in its mailbox: long enough for a tab whose link just
+ *  dropped, too short to be heard out of place. */
+export const SOUND_CUE_TIMEOUT_MS = 5000;
+
+/** A cue as it is sent; each copy is a message with an id of its own. */
+export type SoundCueMessage = Omit<SoundCue, 'id'>;
+type CueBox = Mailbox<Record<string, unknown>>;
 
 let _overrides: Collection<RuntimeOverrideDoc> | null = null;
 let _dataFields: Collection<DataFieldDoc> | null = null;
-let _sounds: Collection<SoundCueDoc> | null = null;
+let _peer: MeshPeer | null = null;
+let _unwatch: (() => void) | null = null;
 let _blobs: MeshBlobs | null = null;
 let _home: string | null = null;
 
 /** Register the runtime channel + collections. Idempotent. */
 export function initMeshRuntime(peer: MeshPeer): void {
   if (_overrides) return;
-  // `runtime` and `control` are built-in mesh channels. Tabs display these
-  // documents; only this server writes them.
-  _overrides = peer.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE);
-  _dataFields = peer.collection<DataFieldDoc>(DATA_FIELD_RTYPE);
-  _sounds = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
+  // Tabs display these; only this server writes them.
+  _overrides = typedCollection<RuntimeOverrideDoc>(
+    peer,
+    RUNTIME_OVERRIDE_RTYPE
+  );
+  _dataFields = typedCollection<DataFieldDoc>(peer, DATA_FIELD_RTYPE);
   _blobs = peer.blobs;
   _home = peer.id;
+  _peer = peer;
   for (const rtype of [
     RUNTIME_OVERRIDE_RTYPE,
     DATA_FIELD_RTYPE,
@@ -203,6 +187,7 @@ export function initMeshRuntime(peer: MeshPeer): void {
       types: [rtype],
       rights: { read: true },
     });
+  openProjectSoundBoxes(peer);
 }
 
 /** The override collection, or null before the mesh is up (tests that skip it,
@@ -225,32 +210,91 @@ export function runtimeHome(): string | null {
   return _home;
 }
 
-/** The sound-cue collection, or null before the mesh is up. */
-export function soundCueCollection(): Collection<SoundCueDoc> | null {
-  return _sounds;
+/** The mailbox for the sound cues of a project (its tabs play them) or of a
+ *  shared scene (the servers that mount it pass them on); made when it isn't
+ *  there. Null before the mesh is up. */
+export function soundCueBox(root: {
+  rtype: 'project' | 'scene_node';
+  id: string;
+}): CueBox | null {
+  const id = soundCueId(root.id);
+  if (!_peer) return null;
+  return _peer.collection(MAILBOX_RTYPE).get(id)
+    ? _peer.mailboxes.open(SOUND_CUE_RTYPE, id)
+    : _peer.mailboxes.create(SOUND_CUE_RTYPE, {
+        id,
+        parent: root,
+        timeoutMs: SOUND_CUE_TIMEOUT_MS,
+      });
 }
 
-/** Mounting server: an author's cue copy addressed to us (`sceneId`, a
- *  scene that author shared with us) becomes an ordinary cue of every project
- *  that mounts the scene (*inferred*, phase 5), so our tabs play it like any
- *  of its sounds. Rewritten, not passed on as is: hung off the shared scene
- *  it would also travel back to the author (who granted us writes there) and
- *  on to every other peer that mounts the scene. Returns the unsubscribe. */
+/** Every project has its mailbox from the start, so that its tabs are
+ *  subscribed when the first cue comes. */
+function openProjectSoundBoxes(peer: MeshPeer): void {
+  const projects = typedCollection<{ id: string }>(peer, 'project');
+  const open = (id: string) => soundCueBox({ rtype: 'project', id });
+  for (const p of projects.all()) open(p.id);
+  _unwatch = projects.observe('**', (c) => {
+    if (c.op !== 'remove' && c.doc && peer.decider.isSelf('project', c.id))
+      peer.afterCommit(() => open(c.id));
+  });
+}
+
+/** Mounting server: listen to the cues of every scene another server shares
+ *  with us that one of our projects mounts, and pass each on to the mailboxes
+ *  of those projects, so our tabs play it like any of their sounds. Whether the
+ *  author lets us hear them is a grant of theirs (./collab.ts): without it the
+ *  subscription waits. `boxOf`: a project's mailbox (a test runs several peers
+ *  in one process). Returns the unsubscribe. */
 export function relayCollaboratorCues(
   peer: MeshPeer,
-  mountProjects: (sceneId: string, authorPeerId: string) => string[]
+  boxOf = (projectId: string) =>
+    soundCueBox({ rtype: 'project', id: projectId })
 ): () => void {
-  const col = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
-  return col.observe('**', (c) => {
-    const doc = c.doc;
-    if (c.op === 'remove' || !doc || c.origin === peer.id) return;
-    if (typeof doc.sceneId !== 'string' || !doc.sceneId) return;
-    const { sceneId, ...cue } = doc;
-    for (const projectId of mountProjects(sceneId, c.origin)) {
-      const id = soundCueId(projectId);
-      col.set(id, '', { ...cue, id, projectId }, { channel: CONTROL_CHANNEL });
+  const heard = new Map<string, MailSubscription>();
+  const shares = typedCollection<ShareDoc>(peer, SHARE_RTYPE);
+  const listen = (share: ShareDoc): MailSubscription =>
+    peer.mailboxes
+      .open(SOUND_CUE_RTYPE, soundCueId(share.root.id), { home: share.home })
+      .subscribe(({ data }) => {
+        const { id: _, ...cue } = data;
+        for (const projectId of mountProjectsOfShare(peer, share.id))
+          boxOf(projectId)?.send({
+            ...cue,
+            projectId,
+          });
+      });
+  const update = (shareId: string): void => {
+    const share = shares.get(shareId);
+    const wanted =
+      !!share &&
+      share.root.rtype === 'scene_node' &&
+      mountsOfShare(peer, shareId).length > 0;
+    const sub = heard.get(shareId);
+    if (wanted && !sub) heard.set(shareId, listen(share));
+    else if (!wanted && sub) {
+      sub.unsubscribe();
+      heard.delete(shareId);
     }
-  });
+  };
+  for (const s of shares.all()) update(s.id);
+  const unwatch = [
+    shares.observe('**', (c) => update(c.id)),
+    typedCollection<Record<string, unknown>>(peer, 'scene_node').observe(
+      '**',
+      (c) => {
+        const mounts = shareIdOfMount(c.doc);
+        if (mounts) update(mounts);
+        else if (c.op === 'remove')
+          for (const id of [...heard.keys()]) update(id);
+      }
+    ),
+  ];
+  return () => {
+    for (const u of unwatch) u();
+    for (const s of heard.values()) s.unsubscribe();
+    heard.clear();
+  };
 }
 
 /** The mesh blob store (generated audio for sound cues), or null before the
@@ -265,6 +309,8 @@ export function resetMeshRuntime(): void {
   _overrides = null;
   _dataFields = null;
   _home = null;
-  _sounds = null;
+  _peer = null;
+  _unwatch?.();
+  _unwatch = null;
   _blobs = null;
 }

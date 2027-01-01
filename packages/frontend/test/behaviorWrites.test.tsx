@@ -15,17 +15,19 @@ import {
   useNodeBehaviors,
   useTrackingStatuses,
 } from '../src/mesh/behaviorReads';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import type { Behavior } from '../src/store/editorTypes';
+import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
-const behaviors = () => testPeer().collection<Behavior>('behavior');
+const behaviors = () => typedCollection<Behavior>(testPeer(), 'behavior');
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
 );
 
 describe('behavior writes', () => {
   it('a created behavior shows up on its node at once; one undo removes it', async () => {
-    testPeer().collection('scene_node').create({ id: 'n1', name: 'Avatar' });
+    putDoc(testPeer().collection('scene_node'), { id: 'n1', name: 'Avatar' });
     const { result } = renderHook(() => useNodeBehaviors('n1'), { wrapper });
     const b = await commitBehaviorCreate('n1', { kind: 'breathing' });
     expect(behaviors().get(b.id)?.kind).toBe('breathing');
@@ -35,6 +37,7 @@ describe('behavior writes', () => {
   });
 
   it('a config edit is one committed write, undone in one step', async () => {
+    hold('scene_node', 'n1');
     const b = await commitBehaviorCreate('n1', {
       kind: 'breathing',
       config: { rate: 1 },
@@ -46,6 +49,7 @@ describe('behavior writes', () => {
   });
 
   it('deleting removes it; undo restores it', async () => {
+    hold('scene_node', 'n1');
     const b = await commitBehaviorCreate('n1', { kind: 'breathing' });
     expect(await commitBehaviorDelete(b.id)).toBe(true);
     expect(behaviors().get(b.id)).toBeUndefined();
@@ -59,9 +63,8 @@ describe('tracking status', () => {
     const status = testPeer().collection('server_status');
     const { result } = renderHook(() => useTrackingStatuses(), { wrapper });
     act(() => {
-      status.set(
-        'tracking:b1',
-        '',
+      putDoc(
+        status,
         {
           id: 'tracking:b1',
           kind: 'tracking',
@@ -69,7 +72,7 @@ describe('tracking status', () => {
           connected: true,
           tracking: true,
         },
-        { channel: 'runtime' }
+        { channel: RUNTIME }
       );
     });
     expect(result.current.b1).toMatchObject({
@@ -78,7 +81,7 @@ describe('tracking status', () => {
     });
     // The server removes it with the behavior: no stale `tracking: true`.
     act(() => {
-      status.remove('tracking:b1', { channel: 'runtime' });
+      status.remove('tracking:b1', { channel: RUNTIME });
     });
     expect(result.current.b1).toBeUndefined();
   });

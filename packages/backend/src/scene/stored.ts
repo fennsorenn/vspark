@@ -14,7 +14,6 @@ import { getDb } from '../db/index.js';
 import {
   type Dto,
   getMeshCollection,
-  homeHere,
   rowExists,
   stored,
   storedPeer,
@@ -86,7 +85,7 @@ export class StoredSceneNode extends SceneNodeModel {
    * until the follow-up corrects it. This is the one remaining rewrite in
    * validate; it goes when documents reference blobs by hash (audit P#13).
    */
-  static check(
+  static validate(
     data: unknown,
     { origin, prev, decides, store, afterCommit }: ValidateContext<Dto>
   ): Dto {
@@ -121,13 +120,6 @@ export class StoredSceneNode extends SceneNodeModel {
     }
     return d;
   }
-
-  /** What we persist here is what this server is the home of (mounts
-   *  included). A cached scene or object of another home goes to
-   *  mesh_cache instead (see cacheShareOf in mesh/index.ts). */
-  static persists(d: Dto): boolean {
-    return homeHere('scene_node', d.id);
-  }
 }
 
 @stored({ table: 'camera_effects', clients: TAB_AUTHORED })
@@ -135,7 +127,7 @@ export class StoredCameraEffect extends CameraEffectModel {
   /** Tabs author effects directly now, so the route's owner check has to run
    *  here too — see guardClientNodeChild. Collab peers are servers, not
    *  clients, and their docs are gated by `persists` instead. */
-  static check(
+  static validate(
     data: unknown,
     { origin, decides, store }: ValidateContext<Dto>
   ): Dto {
@@ -169,7 +161,7 @@ export class StoredAnimationClip extends AnimationClipModel {
    *    URL) or content we lack — in which case the asset follow-up fetches
    *    it and re-points the row once the blob lands.
    */
-  static check(
+  static validate(
     data: unknown,
     { prev, store, afterCommit }: ValidateContext<Dto>
   ): Dto {

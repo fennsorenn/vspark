@@ -51,7 +51,8 @@ import {
   resolvedToPortMeta,
 } from './graphModel';
 import { behaviorIdOfGraph } from './logicHeaderModel';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../../mesh/useCollection';
 export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';

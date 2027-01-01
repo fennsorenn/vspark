@@ -22,7 +22,8 @@
  *     saved values are what is written (as Arrange does).
  */
 import i18n from 'i18next';
-import { compareByOrder, keysBetween, randomUUID } from '@fennsorenn/mesh';
+import { randomUUID } from '@fennsorenn/mesh';
+import { compareByOrder, keysBetween } from '@vspark/shared/orderKeys';
 import { useProjectStore } from '../../store/projectStore';
 import { useSelectionStore } from '../../store/selectionStore';
 import { type ComposeLayerRecord } from '../../api/client';

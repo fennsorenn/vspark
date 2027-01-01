@@ -15,6 +15,8 @@ import {
   ProjectArchiveModel,
   ThemeFileModel,
   LibraryCommandModel,
+  PluginCommandModel,
+  SoundCueModel,
 } from './models/commands.js';
 import { ComposeLayerModel } from './models/compose.js';
 import { EmotionProfileModel } from './models/emotion.js';
@@ -33,7 +35,6 @@ import {
   PluginAccountModel,
   PluginAppModel,
   PluginCatalogModel,
-  PluginCommandModel,
   PluginStatusModel,
 } from './models/plugins.js';
 import { ProjectModel, AssetFileModel } from './models/projects.js';
@@ -41,7 +42,6 @@ import {
   RuntimeOverrideModel,
   SpawnModel,
   DataFieldModel,
-  SoundCueModel,
   ServerStatusModel,
   NodeStreamModel,
 } from './models/runtime.js';
@@ -63,6 +63,8 @@ export const AUTOLOADED_MODELS = [
   ProjectArchiveModel,
   ThemeFileModel,
   LibraryCommandModel,
+  PluginCommandModel,
+  SoundCueModel,
   ComposeLayerModel,
   EmotionProfileModel,
   LogicModel,
@@ -79,14 +81,12 @@ export const AUTOLOADED_MODELS = [
   PluginAccountModel,
   PluginAppModel,
   PluginCatalogModel,
-  PluginCommandModel,
   PluginStatusModel,
   ProjectModel,
   AssetFileModel,
   RuntimeOverrideModel,
   SpawnModel,
   DataFieldModel,
-  SoundCueModel,
   ServerStatusModel,
   NodeStreamModel,
   SceneNodeModel,
@@ -107,6 +107,8 @@ export {
   ProjectArchiveModel,
   ThemeFileModel,
   LibraryCommandModel,
+  PluginCommandModel,
+  SoundCueModel,
   ComposeLayerModel,
   EmotionProfileModel,
   LogicModel,
@@ -123,14 +125,12 @@ export {
   PluginAccountModel,
   PluginAppModel,
   PluginCatalogModel,
-  PluginCommandModel,
   PluginStatusModel,
   ProjectModel,
   AssetFileModel,
   RuntimeOverrideModel,
   SpawnModel,
   DataFieldModel,
-  SoundCueModel,
   ServerStatusModel,
   NodeStreamModel,
   SceneNodeModel,
@@ -151,6 +151,8 @@ export type AutoloadedModelName =
   | 'project_archive'
   | 'theme_file'
   | 'library_command'
+  | 'plugin_command'
+  | 'sound_cue'
   | 'compose_layer'
   | 'emotion_profile'
   | 'logic'
@@ -167,14 +169,12 @@ export type AutoloadedModelName =
   | 'plugin_account'
   | 'plugin_app'
   | 'plugin_catalog'
-  | 'plugin_command'
   | 'plugin_status'
   | 'project'
   | 'asset_file'
   | 'runtime_override'
   | 'spawn'
   | 'data_field'
-  | 'sound_cue'
   | 'server_status'
   | 'node_stream'
   | 'scene_node'

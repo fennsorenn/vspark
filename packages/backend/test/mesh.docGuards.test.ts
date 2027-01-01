@@ -1,12 +1,9 @@
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  makeClientParticipantId,
-} from '@fennsorenn/mesh';
+import { createMeshPeer, makeClientParticipantId } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer, resetBackendMesh } from '../src/mesh/index.js';
 import { runtimeOverrideManager } from '../src/runtime_overrides/manager.js';
@@ -284,7 +281,6 @@ describe('scene-node guards on single-field edits from a tab', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       models: MODELS,
       identity: { peerId: tabId },
       transports: [lb.b],
@@ -292,7 +288,8 @@ describe('scene-node guards on single-field edits from a tab', () => {
     });
     // The node's tree (its project) is the server's: the tab doesn't hold
     // the project, so its write goes up to the server, which decides it.
-    const nodes = tab.collection<Record<string, unknown> & { id: string }>(
+    const nodes = typedCollection<Record<string, unknown> & { id: string }>(
+      tab,
       'scene_node'
     );
     await lb.flush();

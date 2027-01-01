@@ -27,20 +27,20 @@ import {
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
+import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const te = (key: string) => i18n.t(key, { ns: 'editor' });
 
 const project = (createdAt: string) =>
   act(() => {
-    testPeer()
-      .collection<ProjectDoc>('project')
-      .create({
-        id: 'p1',
-        name: 'Fresh',
-        description: '',
-        active: true,
-        createdAt,
-      } as ProjectDoc);
+    putDoc(typedCollection<ProjectDoc>(testPeer(), 'project'), {
+      id: 'p1',
+      name: 'Fresh',
+      description: '',
+      active: true,
+      createdAt,
+    } as ProjectDoc);
   });
 
 const node = (id: string, kind: string, filePath: string | null = null) => ({
@@ -56,9 +56,8 @@ const node = (id: string, kind: string, filePath: string | null = null) => ({
 
 const obsConnected = () =>
   act(() => {
-    testPeer().collection('server_status').set(
-      'obs_connection:c1',
-      '',
+    putDoc(
+      testPeer().collection('server_status'),
       {
         id: 'obs_connection:c1',
         kind: 'obs_connection',
@@ -67,7 +66,7 @@ const obsConnected = () =>
         status: 'connected',
         message: null,
       },
-      { channel: 'runtime' }
+      { channel: RUNTIME }
     );
   });
 

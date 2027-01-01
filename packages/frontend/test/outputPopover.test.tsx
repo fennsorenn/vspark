@@ -27,6 +27,8 @@ vi.mock('../src/mesh/obsCommands', () => ({
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { OutputButton } from '../src/components/editor/OutputPopover';
 import { useWindowsStore } from '../src/store/windowsStore';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const tt = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'topbar', ...opts });
@@ -40,21 +42,18 @@ const obsStatus = (
   message: string | null = null
 ) =>
   act(() => {
-    testPeer()
-      .collection('server_status')
-      .set(
-        `obs_connection:${key}`,
-        '',
-        {
-          id: `obs_connection:${key}`,
-          kind: 'obs_connection',
-          key,
-          projectId,
-          status,
-          message,
-        },
-        { channel: 'runtime' }
-      );
+    putDoc(
+      testPeer().collection('server_status'),
+      {
+        id: `obs_connection:${key}`,
+        kind: 'obs_connection',
+        key,
+        projectId,
+        status,
+        message,
+      },
+      { channel: RUNTIME }
+    );
   });
 
 const layer = (id: string, extra = {}) => ({

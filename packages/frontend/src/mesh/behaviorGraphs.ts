@@ -14,10 +14,11 @@
  * template's STRUCTURE depends on (`shapeFields`) changes — none does today.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { graphFingerprint } from '@vspark/shared/actions';
 import type { GraphDescriptorDoc } from '@vspark/shared/signal';
-import { collectionOf } from './docs';
+import { collectionOf, createUnder } from './docs';
 import { meshBatch } from './peer';
 import { logicRecordOf } from './logicReads';
 import { actionLabel, watch } from './writeFeedback';
@@ -137,7 +138,7 @@ export function commitBehaviorGraphReset(
   meshBatch(() => {
     const h = existing
       ? logic.set(id, 'descriptor', descriptor)
-      : logic.create({
+      : createUnder(logic, {
           id,
           ownerKind: 'behavior',
           ownerId: behavior.id,

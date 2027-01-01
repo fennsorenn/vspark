@@ -9,8 +9,16 @@
  * {@link ./writeFeedback}). Components read through the `@fennsorenn/mesh-react`
  * hooks; this module is for the imperative side (event handlers, actions).
  */
-import type { Collection, WriteHandle } from '@fennsorenn/mesh';
-import { getMeshHandles } from './peer';
+import {
+  type Collection,
+  type DocPatch,
+  type NodeRef,
+  setPath,
+  type WriteHandle,
+  type WriteOpts,
+} from '@fennsorenn/mesh';
+import { parentFromFields, typedCollection } from '@vspark/shared/models';
+import { getMeshHandles, meshBatch } from './peer';
 import {
   actionLabel,
   reportRejected,
@@ -26,8 +34,88 @@ export function collectionOf<T extends object = Record<string, unknown>>(
 ): Collection<T> {
   const handles = getMeshHandles();
   if (!handles) throw new Error('mesh: the tab peer is not up');
-  return handles.peer.collection<T>(rtype);
+  return typedCollection<T>(handles.peer, rtype);
 }
+
+// --- where a document sits ---------------------------------------------------
+//
+// TEMP(mesh-0.4, V1b): the mesh manages a document's parent, but the documents
+// still name it in fields of their own too. These write both, in one set: the
+// server refuses a write that leaves them apart.
+
+const fieldsParent = (rtype: string, doc: object): NodeRef | null =>
+  parentFromFields(rtype, doc as Record<string, unknown>, (id) =>
+    collectionOf('spawn').get(id) ? 'spawn' : undefined
+  );
+
+/** Create `doc` where its fields say it sits. */
+export function createUnder<T extends object>(
+  col: Collection<T>,
+  doc: T,
+  opts: WriteOpts = {}
+): WriteHandle {
+  const parent = fieldsParent(col.rtype, doc);
+  return col.create(doc, { ...opts, ...(parent ? { parent } : {}) });
+}
+
+/** Write a whole document: replace it, or create it where its fields say. */
+export const putDoc = <T extends { id: string }>(
+  col: Collection<T>,
+  doc: T,
+  opts: WriteOpts = {}
+): WriteHandle =>
+  col.get(doc.id)
+    ? col.set(doc.id, '', doc, opts)
+    : createUnder(col, doc, opts);
+
+/** Make a change that leaves document `id` as `next`; when that names another
+ *  parent, move the document there with it. The change's handle: a set is
+ *  decided whole, so it stands for both. */
+function moving<T extends object>(
+  col: Collection<T>,
+  id: string,
+  next: (doc: T) => object,
+  write: () => WriteHandle,
+  opts?: { undo?: boolean }
+): WriteHandle {
+  const doc = col.get(id);
+  const from = doc && fieldsParent(col.rtype, doc);
+  const to = doc && fieldsParent(col.rtype, next(doc));
+  if (!to || (from?.id === to.id && from.rtype === to.rtype)) return write();
+  return meshBatch(() => {
+    col.move(id, { parent: to }, opts);
+    return write();
+  });
+}
+
+/** Set one field, and move the document when that names another parent. */
+export const setAndMove = <T extends object>(
+  col: Collection<T>,
+  id: string,
+  path: string,
+  value: unknown,
+  opts?: { undo?: boolean }
+): WriteHandle =>
+  moving(
+    col,
+    id,
+    (d) => setPath(d, path, value) as object,
+    () => (opts ? col.set(id, path, value, opts) : col.set(id, path, value)),
+    opts
+  );
+
+/** Set several fields, and move the document when they name another parent. */
+export const updateAndMove = <T extends object>(
+  col: Collection<T>,
+  id: string,
+  patch: object
+): WriteHandle =>
+  moving(
+    col,
+    id,
+    (d) => ({ ...d, ...patch }),
+    () => col.update(id, patch as DocPatch<T>)
+  );
 
 /** One document, or undefined. */
 export function readDoc<T extends object>(
@@ -45,7 +133,7 @@ export function committedDoc<T extends object>(
 ): T | undefined {
   const handles = getMeshHandles();
   if (!handles) throw new Error('mesh: the tab peer is not up');
-  return handles.peer.store().get<T>(rtype, id);
+  return handles.peer.store().get(rtype, id) as T | undefined;
 }
 
 /** Edit one field (a dotted path) — one undo step, unless `opts.undo` is
@@ -59,7 +147,7 @@ export function setField(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = opts ? col.set(id, path, value, opts) : col.set(id, path, value);
+  const h = setAndMove(col, id, path, value, opts);
   watch(h.ack, actionLabel(rtype));
   return h;
 }
@@ -96,7 +184,7 @@ export function patchDoc(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = col.update(id, patch);
+  const h = updateAndMove(col, id, patch);
   watch(h.ack, actionLabel(rtype));
   return h;
 }
@@ -107,7 +195,7 @@ export async function createDoc<T extends Doc>(
   rtype: string,
   doc: T
 ): Promise<T> {
-  const outcome = await collectionOf<T>(rtype).create(doc).ack;
+  const outcome = await createUnder(collectionOf<T>(rtype), doc).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel(rtype), outcome.reason);
     throw new ReportedError(outcome.reason ?? `${rtype} create refused`);
@@ -117,17 +205,12 @@ export async function createDoc<T extends Doc>(
 
 /** Delete a document and everything contained in it (child documents, and
  *  the behaviors, effects, clips and graphs hanging off them) as one undo
- *  action. Resolves false when any part was refused. */
+ *  action. Resolves false when it was refused. */
 export async function removeDoc(rtype: string, id: string): Promise<boolean> {
   const col = collectionOf(rtype);
   if (!col.get(id)) return false;
-  const outcomes = await Promise.all(
-    getMeshHandles()!
-      .peer.removeTree(id)
-      .map((h) => h.ack)
-  );
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(rtype), refused.reason);
-  return !refused;
+  const outcome = await col.remove(id).ack;
+  if (outcome.status !== 'rejected') return true;
+  reportRejected(actionLabel(rtype), outcome.reason);
+  return false;
 }

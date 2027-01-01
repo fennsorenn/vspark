@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { testPeer, seedEditor } from './helpers/mesh';
+import { testPeer, seedEditor, hold } from './helpers/mesh';
 import {
   commitNodeCreate,
   commitNodeDelete,
@@ -23,6 +23,7 @@ import { useSceneNode } from '../src/mesh/nodes';
 import { useProjectStore } from '../src/store/projectStore';
 import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
 import { type StageObject } from '../src/store/editorTypes';
+import { typedCollection } from '@vspark/shared/models';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
@@ -33,7 +34,7 @@ vi.mock('../src/api/client', async (importOriginal) => ({
 }));
 
 type Node = StageObject & Record<string, unknown>;
-const nodes = () => testPeer().collection<Node>('scene_node');
+const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
 const node = (id: string, extra: Partial<StageObject> = {}): StageObject => ({
   id,
   rootSceneNodeId: 's1',
@@ -110,6 +111,7 @@ describe('commitNodePath / commitNodePatch', () => {
 describe('creating and deleting', () => {
   it('a created node is in the store at once; one undo removes it', async () => {
     useProjectStore.setState({ projectId: 'p1' });
+    hold('scene_node', 's1');
     const made = await commitNodeCreate('s1', { name: 'New', kind: 'group' });
     expect(nodes().get(made.id)?.name).toBe('New');
     testPeer().undo();

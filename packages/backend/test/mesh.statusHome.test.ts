@@ -5,7 +5,7 @@
  * status about a document hangs off that document and carries no `home`.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MODELS } from '@vspark/shared/models';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
 import type { PluginCatalogDoc, PluginHostStatus } from '@vspark/shared/types';
 import {
@@ -20,6 +20,7 @@ import {
   publishCatalog,
   resetMeshPluginCatalog,
 } from '../src/mesh/pluginCatalog.js';
+import { seedBehavior } from './helpers/mesh.js';
 
 let peer: MeshPeer;
 
@@ -41,11 +42,11 @@ describe('server_status in the tree', () => {
     const doc = statusCollection()!.get('hotkeys:main')!;
     expect(doc.home).toBe('srv');
     expect(doc.of).toBeNull();
-    expect(peer.parentIdOf('hotkeys:main')).toBe('srv');
+    expect(peer.tree.parentOf('hotkeys:main')?.id).toBe('srv');
   });
 
   it('a status that later names a document drops its home and moves under it', () => {
-    peer.collection<{ id: string; kind: string }>('behavior');
+    seedBehavior(peer, 'b1', 'n1');
     publishStatus('tracking', 'b1', { connected: false });
     expect(statusCollection()!.get('tracking:b1')!.home).toBe('srv');
 
@@ -86,7 +87,7 @@ describe('plugin_catalog in the tree', () => {
     } as unknown as Omit<PluginCatalogDoc, 'home'>;
     publishCatalog([doc], {} as PluginHostStatus);
     expect(pluginCatalogCollection()!.get('demo')!.home).toBe('srv');
-    expect(peer.parentIdOf('demo')).toBe('srv');
+    expect(peer.tree.parentOf('demo')?.id).toBe('srv');
     // The host status rides along as a home-level server status.
     expect(statusCollection()!.get('plugins:main')!.home).toBe('srv');
   });

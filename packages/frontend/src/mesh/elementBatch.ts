@@ -5,8 +5,8 @@
  * `parentId`; a composite's part goes only with its composite
  * (mesh/composites.ts), so parts are left out rather than refused one by one.
  */
-import { collectionOf, patchDoc } from './docs';
-import { getMeshHandles, meshBatch } from './peer';
+import { collectionOf, patchDoc, setAndMove } from './docs';
+import { meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
 import { isCompositeRoot, markerPath, owningCompositeId } from './composites';
 import type { CompositeRootRtype } from '@vspark/shared/composites';
@@ -62,12 +62,11 @@ export async function commitElementsDelete(
   const dead = new Set(ids.filter((id) => col.get(id)));
   if (dead.size === 0) return false;
   const parentOf = parentIn(rtype);
-  const handles = getMeshHandles();
   const acks = meshBatch(() => {
     const out: Promise<{ status: string; reason?: unknown }>[] = [];
     if (!keepChildren) {
       for (const id of topmostIds([...dead], parentOf))
-        for (const h of handles?.peer.removeTree(id) ?? []) out.push(h.ack);
+        out.push(col.remove(id).ack);
       return out;
     }
     const docs = docsOf(rtype);
@@ -82,7 +81,7 @@ export async function commitElementsDelete(
       const to = keeper(id);
       for (const c of docs)
         if (c.parentId === id && !dead.has(c.id))
-          out.push(col.set(c.id, 'parentId', to).ack);
+          out.push(setAndMove(col, c.id, 'parentId', to).ack);
     }
     for (const id of dead) out.push(col.remove(id).ack);
     return out;

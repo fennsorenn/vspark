@@ -29,7 +29,7 @@
 // therefore "scene_order is gone", and every step before the rebuild tolerates
 // having run already. Prepared statements are single-use (db/index.ts
 // finalizes after each call), so the backfill prepares one per row.
-import { keysBetween } from '@fennsorenn/mesh';
+import { keysBetween } from './orderKeys037.js';
 
 interface Db {
   exec(sql: string): void;

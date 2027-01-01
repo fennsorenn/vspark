@@ -4,6 +4,7 @@ import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { guardClientNodeChild } from '../src/mesh/docGuards.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Guarding client-authored camera effects.
@@ -50,14 +51,14 @@ describe('camera_effect client guard', () => {
 
   it('accepts an effect on a node this server has', async () => {
     const col = getMeshCollection('camera_effect')!;
-    const out = await col.set('e1', '', effect()).ack;
+    const out = await putDoc(col, effect()).ack;
     expect(out.status).not.toBe('rejected');
     expect(col.get('e1')).toBeDefined();
   });
 
   it('persists an accepted effect', async () => {
     const col = getMeshCollection('camera_effect')!;
-    await col.set('e1', '', effect()).ack;
+    await putDoc(col, effect()).ack;
     const list = await request(app).get(`/api/scene-nodes/${nodeId}/effects`);
     expect(list.body.data.map((e: { id: string }) => e.id)).toContain('e1');
   });

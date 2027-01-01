@@ -10,16 +10,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  type MeshPeer,
-} from '@fennsorenn/mesh';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { MODELS, TAB_MODELS } from '@vspark/shared/models';
+import {
+  MODELS,
+  TAB_TYPES,
+  typedCollection,
+  RUNTIME,
+} from '@vspark/shared/models';
 import { useWithSpawns } from '../src/mesh/spawns';
 import { useSceneNodes } from '../src/mesh/nodes';
 import { useProjectStore } from '../src/store/projectStore';
+import { putDoc, loadDoc } from './helpers/mesh';
 
 const PROJECT = 'proj-restart';
 const ALL = { read: true, update: true, create: true, delete: true };
@@ -50,21 +53,24 @@ function bootServer(
     clockHandshakeTimeoutMs: 50,
     now,
   });
-  for (const rtype of TAB_MODELS) srv.collection(rtype);
+  for (const rtype of TAB_TYPES) srv.collection(rtype);
   // Its tabs may do everything under its home (a grant to the server covers
   // its participants).
   srv.grants.grant({
     grantee: 'srv',
     root: { rtype: 'home', id: 'srv' },
-    types: TAB_MODELS,
+    types: TAB_TYPES,
     rights: ALL,
   });
   // The project hangs the scene off the server's home.
-  srv
-    .collection<{ id: string }>('project')
-    .put({ id: PROJECT, name: 'P', home: 'srv' } as { id: string }, SEED);
-  const nodes = srv.collection<{ id: string }>('scene_node');
-  nodes.put(
+  loadDoc(
+    typedCollection<{ id: string }>(srv, 'project'),
+    { id: PROJECT, name: 'P', home: 'srv' } as { id: string },
+    SEED
+  );
+  const nodes = typedCollection<{ id: string }>(srv, 'scene_node');
+  loadDoc(
+    nodes,
     {
       id: 'scene-1',
       kind: 'scene',
@@ -76,7 +82,8 @@ function bootServer(
     } as { id: string },
     SEED
   );
-  nodes.put(
+  loadDoc(
+    nodes,
     {
       id: 'card',
       kind: 'group',
@@ -118,7 +125,7 @@ describe('spawned copies across a server restart', () => {
       clockHandshakeTimeoutMs: 50,
     });
     peers.push(tab);
-    for (const rtype of TAB_MODELS) {
+    for (const rtype of TAB_TYPES) {
       tab.collection(rtype);
       void tab.subscribe({ types: [rtype] });
     }
@@ -133,9 +140,8 @@ describe('spawned copies across a server restart', () => {
     );
 
     // The server's graph spawns a copy of the card.
-    srv.collection('spawn').set(
-      '__spawn:a',
-      '',
+    putDoc(
+      srv.collection('spawn'),
       {
         id: '__spawn:a',
         kind: 'scene_node',
@@ -146,7 +152,7 @@ describe('spawned copies across a server restart', () => {
         startedAt: Date.now(),
         endsAt: null,
       },
-      { channel: 'runtime' }
+      { channel: RUNTIME }
     );
     await act(settle);
     expect(result.current.map((n) => n.id)).toContain('__spawn:a');
@@ -191,14 +197,14 @@ describe('spawned copies across a server restart', () => {
       clockHandshakeTimeoutMs: 50,
     });
     peers.push(tab);
-    for (const rtype of TAB_MODELS) {
+    for (const rtype of TAB_TYPES) {
       tab.collection(rtype);
       void tab.subscribe({ types: [rtype] });
     }
     await settle();
-    srv
-      .collection('runtime_override')
-      .set('ro:card:hidden', '', override(1), { channel: 'runtime' });
+    putDoc(srv.collection('runtime_override'), override(1), {
+      channel: RUNTIME,
+    });
     await settle();
     expect(
       tab.collection('runtime_override').get('ro:card:hidden')
@@ -210,9 +216,9 @@ describe('spawned copies across a server restart', () => {
     srv.close();
     srv = bootServer(after.a, () => Date.now() - 60_000);
     peers.push(srv);
-    srv
-      .collection('runtime_override')
-      .set('ro:card:hidden', '', override(2), { channel: 'runtime' });
+    putDoc(srv.collection('runtime_override'), override(2), {
+      channel: RUNTIME,
+    });
     await settle();
     expect(
       tab.collection('runtime_override').get('ro:card:hidden')

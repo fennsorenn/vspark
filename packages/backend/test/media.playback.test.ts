@@ -20,6 +20,7 @@ import {
   mediaSpecOf,
   stopAutoplayAnchor,
 } from '../src/media_control/autoplay.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Shared media playback: media commands, clip event lanes and the autoplay
@@ -165,7 +166,7 @@ describe('media_playback collection', () => {
       e1: { id: 'e1', ...marker(0.5), targetId: nodeId, payload: null },
     });
     const now = Date.now();
-    getMeshCollection('clip_playback')!.set(`pb:${clipId}`, '', {
+    putDoc(getMeshCollection('clip_playback')!, {
       id: `pb:${clipId}`,
       clipId,
       state: 'playing',

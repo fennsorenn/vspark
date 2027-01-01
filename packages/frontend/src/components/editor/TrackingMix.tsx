@@ -20,7 +20,8 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TrackingMix } from '@vspark/shared';
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import {
   ANIMATION_SOURCE,
   MIX_FACE_GROUPS,

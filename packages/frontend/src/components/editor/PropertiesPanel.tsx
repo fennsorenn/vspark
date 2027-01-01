@@ -112,7 +112,8 @@ import {
 import { GazeSection } from './EyeRangeSettings';
 import { CAMERA_EFFECT_ICON, CAMERA_EFFECT_FALLBACK } from '../icons';
 import { Check, Clapperboard } from 'lucide-react';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import { useCameraEffects } from '../../mesh/effectReads';
 import { useLogicRecord } from '../../mesh/logicReads';
 import { useServerCapabilities } from '../../mesh/runtime';

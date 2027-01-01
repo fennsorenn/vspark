@@ -20,31 +20,22 @@ import { useProjectStore } from '../store/projectStore';
 import * as api from '../api/client';
 import type { AssetFile } from '../api/client';
 import { collectionOf } from './docs';
-import { getMeshHandles, meshBatch, meshRecordUndoStep } from './peer';
+import { failedOr, requestCommand } from './commands';
+import { meshBatch, meshRecordUndoStep } from './peer';
 import { setThemeField, themesNow } from './looks';
 
 /** Where a file or preset lives: a theme's id, or null for the project. */
 export type Place = string | null;
 
 const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
-let seq = 0;
-
 export async function sendLibrary(cmd: LibraryCommand): Promise<LibraryReply> {
-  const handles = getMeshHandles();
-  if (!handles) return { ok: false, error: 'offline' };
-  const id = `lib-${Date.now().toString(36)}-${(seq++).toString(36)}`;
-  const out = await collectionOf<{ id: string }>('library_command').request(
-    id,
-    { id, ...cmd },
-    { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
+  const out = await requestCommand<LibraryReply>(
+    'library_command',
+    cmd,
+    REQUEST_TIMEOUT_MS
   );
-  if (out.status !== 'replied')
-    return {
-      ok: false,
-      error: out.status === 'error' ? (out.reason ?? 'failed') : 'failed',
-    };
-  const reply = (out.data ?? {}) as LibraryReply;
-  return { ...reply, ok: reply.ok === true };
+  if ('error' in out) return { ok: false, error: failedOr(out.error) };
+  return { ...out.reply, ok: out.reply.ok === true };
 }
 
 // ── Files ───────────────────────────────────────────────────────────────────

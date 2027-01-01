@@ -14,7 +14,8 @@
  * not offers and are left out of `useOffers`.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { SHARE_RTYPE, type ShareDoc, shareIdFor } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 

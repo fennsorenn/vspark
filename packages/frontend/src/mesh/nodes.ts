@@ -26,7 +26,8 @@
  *     node (sync/sharedProjection.ts, Phase 6 — goes with W7).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
@@ -144,7 +145,7 @@ const NO_LIVE: Record<string, Record<string, number>> = {};
  *  it — at a drag's rate (one op per field every 33ms) recomputing them
  *  re-rendered the whole editor many times a second. */
 const transformPreview = (c: AppliedChange<StageObject>) =>
-  c.op === 'ephemeral' && !!c.path?.startsWith('components.transform.');
+  c.op === 'layer' && !!c.path?.startsWith('components.transform.');
 const LIST_OPTS = { skip: transformPreview };
 
 /** The open project's nodes (every scene's, not the scene roots), plus the
@@ -236,7 +237,9 @@ export function sceneContentRoot(
 ): string | null {
   if (!sceneId) return null;
   // Pure helpers call this too; without a peer nothing is mounted.
-  const d = getMeshHandles()?.peer.collection<StageObject>(RTYPE).get(sceneId);
+  const d = getMeshHandles()
+    ? collectionOf<StageObject>(RTYPE).get(sceneId)
+    : undefined;
   return d ? contentRootOf(d) : sceneId;
 }
 

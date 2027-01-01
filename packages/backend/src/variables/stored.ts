@@ -7,13 +7,7 @@ import {
   runtimeVariableId,
   variableRef,
 } from '@vspark/shared/variables';
-import {
-  type Dto,
-  homeHere,
-  rowExists,
-  stored,
-  TAB_AUTHORED,
-} from '../mesh/stored.js';
+import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
 
 /** A variable document as any writer may put it: its id is the one its
  *  (project, scope, name) names, in the collection's id scheme, and it
@@ -36,11 +30,7 @@ export function guardVariable(d: Dto, prefix: 'var' | 'rvar'): Dto {
  *  project. */
 @stored({ table: 'variables', clients: TAB_AUTHORED })
 export class StoredVariable extends VariableModel {
-  static check(data: unknown): Dto {
+  static validate(data: unknown): Dto {
     return guardVariable(data as Dto, 'var');
-  }
-
-  static persists(d: Dto): boolean {
-    return homeHere('variable', d.id);
   }
 }

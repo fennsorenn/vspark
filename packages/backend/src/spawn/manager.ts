@@ -33,6 +33,7 @@ import { spawnCollection } from '../mesh/spawns.js';
 import { onClipStopped, onSweep } from '../track_clips/lifecycle.js';
 import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import { nodeWorldTransform } from './worldTransform.js';
+import { putDoc } from '../mesh/stored.js';
 
 export type SpawnedKind = SpawnKind;
 
@@ -126,7 +127,7 @@ export class SpawnManager {
     // phase 6). Without a mesh peer it is treated as our own, as before.
     const peer = getMeshPeer();
     const home =
-      peer && !peer.isOwnHome(kind, placed.sceneId) ? runtimeHome() : null;
+      peer && !peer.decider.isSelf(kind, placed.sceneId) ? runtimeHome() : null;
     const doc: SpawnDoc = {
       id,
       kind,
@@ -144,7 +145,7 @@ export class SpawnManager {
     // its scene without a database row.
     runtimeOverrideManager.registerTarget(id, placed.sceneId);
     this._mine.add(id);
-    col.set(id, '', doc, OPTS);
+    putDoc(col, doc, OPTS);
     return { tmpNodeId: id, tmpClipId: id, kind };
   }
 

@@ -1,5 +1,5 @@
 /**
- * `project_archive` requests (control channel) that our tabs send: export a
+ * `project_archive` requests (./commands.ts) that our tabs send: export a
  * project to a `.vspark` file or import one. The file travels as a mesh blob
  * both ways (mesh principle 7 — no REST; streaming blobs carry files of any
  * size up to the blob cap). Zips are made and read in projectArchive/.
@@ -15,7 +15,7 @@
  */
 import { open } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
-import { BlobError, type Collection, type MeshPeer } from '@fennsorenn/mesh';
+import { BlobError, type MeshPeer } from '@fennsorenn/mesh';
 import type {
   BlobRefValue,
   ProjectArchiveCommand,
@@ -28,37 +28,18 @@ import {
   importArchive,
 } from '../projectArchive/archive.js';
 import { getDb } from '../db/index.js';
+import { serveCommands } from './commands.js';
 
-export const PROJECT_ARCHIVE_RTYPE = 'project_archive';
 /** An export stays fetchable this long. */
 const EXPORT_TTL_MS = 30 * 60 * 1000;
 
-let _commands: Collection<{ id: string } & Record<string, unknown>> | null =
-  null;
-
 export function initMeshProjectArchive(peer: MeshPeer): void {
-  if (_commands) return;
-  _commands = peer.collection(PROJECT_ARCHIVE_RTYPE);
-  // Our tabs may send requests (a request is a write on the control channel).
-  peer.grants.grant({
-    id: 'tabs:' + PROJECT_ARCHIVE_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [PROJECT_ARCHIVE_RTYPE],
-    rights: { read: true, create: true, update: true },
-  });
-  const commands = _commands;
-  commands.observe('**', (change) => {
-    if (!change.request) return;
-    const cmd = change.doc as unknown as ProjectArchiveCommand | undefined;
-    void runCommand(peer, cmd)
-      .catch((e: unknown) => failure(e))
-      .then((reply) => commands.reply(change, { id: change.id, ...reply }));
-  });
-}
-
-export function resetMeshProjectArchive(): void {
-  _commands = null;
+  serveCommands<ProjectArchiveCommand, ProjectArchiveReply>(
+    peer,
+    'project_archive',
+    (cmd) => runCommand(peer, cmd),
+    failure
+  );
 }
 
 export async function runCommand(

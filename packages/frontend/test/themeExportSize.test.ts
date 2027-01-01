@@ -3,30 +3,18 @@
  * only when the file is large); the server's packed size decides, before
  * the file is fetched.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import type { Theme } from '@vspark/shared/looks';
 import { exportTheme, LARGE_THEME_BYTES } from '../src/mesh/themeFiles';
-import { seedEditor, testPeer } from './helpers/mesh';
+import { seedEditor, testPeer, answerCommands } from './helpers/mesh';
 
 let packedSize = 0;
-vi.mock('../src/mesh/docs', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../src/mesh/docs')>();
-  return {
-    ...real,
-    collectionOf: (rtype: string) =>
-      rtype === 'theme_file'
-        ? {
-            request: async () => ({
-              status: 'replied',
-              data: {
-                ok: true,
-                file: { $blob: 'b', mime: 'application/zip', size: packedSize },
-                filename: 'T.vstheme',
-              },
-            }),
-          }
-        : real.collectionOf(rtype as never),
-  };
+beforeEach(() => {
+  answerCommands('theme_file', () => ({
+    ok: true,
+    file: { $blob: 'b', mime: 'application/zip', size: packedSize },
+    filename: 'T.vstheme',
+  }));
 });
 
 const theme: Theme = {

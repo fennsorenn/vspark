@@ -10,7 +10,8 @@
  * backend (commands, clip event lanes, autoplay); players never write it.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import {
   driftCorrection,
   mediaPlaybackDocId,

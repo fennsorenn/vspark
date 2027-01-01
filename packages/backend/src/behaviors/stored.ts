@@ -28,7 +28,7 @@ export class StoredBehavior extends BehaviorModel {
   /** Tabs author behaviors directly now, so the route's owner check runs
    *  here — and it matters more than for effects, because a committed
    *  behavior doc makes the persistence tap instantiate its signal graph. */
-  static check(
+  static validate(
     data: unknown,
     { origin, decides, store }: ValidateContext<Dto>
   ): Dto {

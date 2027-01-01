@@ -14,7 +14,8 @@
  */
 import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../mesh/useCollection';
 import { audioRouteId, type AudioRouteDoc } from '@vspark/shared/audioOutput';
 import { useAudioOutput, useElementSink } from '../audio/output';
 import { useSoundCues } from '../mesh/soundCues';

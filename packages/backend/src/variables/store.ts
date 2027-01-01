@@ -39,6 +39,7 @@ import {
   variableRef,
   type VariableRef,
 } from '@vspark/shared/variables';
+import { putDoc } from '../mesh/stored.js';
 
 // Naming lives in @vspark/shared/variables (the editor addresses the same
 // documents); re-exported for existing importers.
@@ -114,10 +115,10 @@ export function writeVariable(
     value: v,
   });
   if (persistent) {
-    c.persistent.set(pid, '', doc(pid), { undo: false });
+    putDoc(c.persistent, doc(pid), { undo: false });
     if (c.runtime.get(rid)) c.runtime.remove(rid);
   } else {
-    c.runtime.set(rid, '', doc(rid));
+    putDoc(c.runtime, doc(rid));
     if (c.persistent.get(pid)) c.persistent.remove(pid, { undo: false });
   }
 }

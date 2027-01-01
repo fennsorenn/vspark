@@ -5,12 +5,13 @@ import { useMemo } from 'react';
  * (backend mesh/runtime.ts and mesh/status.ts). Only the server writes these.
  */
 import {
-  useCollection,
   useMeshAll,
   useMeshDoc,
   useMeshSelector,
 } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { AppliedChange } from '@fennsorenn/mesh';
+import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
 import type { RuntimeOverrideMap } from '../store/editorTypes';
 
@@ -92,15 +93,18 @@ export function useRuntimeOverrides(
   );
 }
 
+/** The overrides, or undefined before the tab's mesh peer is up. */
+const overridesNow = () =>
+  getMeshHandles() ? collectionOf<OverrideDoc>('runtime_override') : undefined;
+
 /** {@link useRuntimeOverrides} right now, outside React; undefined when none
  *  (or before the tab's mesh peer is up). */
 export function runtimeOverridesNow(
   kind: OverrideDoc['targetKind'],
   targetId: string
 ): RuntimeOverrideMap | undefined {
-  const mine = getMeshHandles()
-    ?.peer.collection<OverrideDoc>('runtime_override')
-    .children(targetId)
+  const mine = overridesNow()
+    ?.children(targetId)
     .filter((d) => d.targetKind === kind && d.targetId === targetId);
   return mine?.length
     ? Object.fromEntries(mine.map((d) => [d.paramPath, d.value]))
@@ -158,9 +162,7 @@ export function visibleOverrideNow(
   kind: OverrideDoc['targetKind'],
   id: string
 ): boolean | undefined {
-  const v = getMeshHandles()
-    ?.peer.collection<OverrideDoc>('runtime_override')
-    .get(`${kind}:${id}:visible`)?.value;
+  const v = overridesNow()?.get(`${kind}:${id}:visible`)?.value;
   return typeof v === 'boolean' ? v : undefined;
 }
 
@@ -206,8 +208,7 @@ export function numericOverridesNow(
   id: string,
   paths: readonly string[]
 ): Record<string, number> | undefined {
-  const col =
-    getMeshHandles()?.peer.collection<OverrideDoc>('runtime_override');
+  const col = overridesNow();
   if (!col) return undefined;
   let out: Record<string, number> | undefined;
   for (const p of paths) {

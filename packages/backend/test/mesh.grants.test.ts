@@ -8,19 +8,19 @@
  */
 import {
   MODELS,
-  MODELS_VERSION,
   SCENE_TREE_TYPES,
+  typedCollection,
 } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
   type Collection,
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
   type MeshPeer,
 } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
@@ -29,6 +29,7 @@ import {
   resetBackendMesh,
 } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
+import { putDoc } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -45,7 +46,6 @@ function attach(peerId: string): {
   server.addTransport(lb.a);
   const peer = createMeshPeer({
     models: MODELS,
-    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     transports: [lb.b],
     ackTimeoutMs: 200,
@@ -92,9 +92,7 @@ describe('tab rights are what each collection declares', () => {
       'animation_clip',
       'runtime_override',
     ]) {
-      peer.collection(rtype, {
-        channels: channelsOf(rtype),
-      });
+      peer.collection(rtype);
       await expect(peer.subscribe(everything(rtype))).resolves.toBeDefined();
     }
   });
@@ -102,7 +100,7 @@ describe('tab rights are what each collection declares', () => {
   it('a tab cannot subscribe to server-to-server collections', async () => {
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    peer.collection('node_stream', { channels: ['preview'] });
+    peer.collection('node_stream');
     expect(await servedBy(peer, everything('node_stream'), flush)).toEqual([]);
   });
 
@@ -121,9 +119,9 @@ describe('tab rights are what each collection declares', () => {
   it('a tab cannot write a collection it may only read', async () => {
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const clips = peer.collection<Dto>('animation_clip', {});
+    const clips = typedCollection<Dto>(peer, 'animation_clip');
     await peer.subscribe(everything('animation_clip'));
-    const res = await clips.create({ id: 'clip-x', name: 'forged' }).ack;
+    const res = await putDoc(clips, { id: 'clip-x', name: 'forged' }).ack;
     expect(res.status).toBe('rejected');
     const row = getDb()
       .prepare('SELECT 1 FROM animation_clips WHERE id = ?')
@@ -141,7 +139,7 @@ describe('tab rights are what each collection declares', () => {
     ).body.data;
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node');
+    const nodes = typedCollection<Dto>(peer, 'scene_node');
     await peer.subscribe(everything('scene_node'));
     await flush();
     const res = await nodes.set(scene.id, 'name', 'Renamed by tab').ack;
@@ -215,14 +213,7 @@ async function deleteThenRestartAndSubscribe(
 
     // The collab peer still holds the node from before the delete.
     const { peer } = attach('collab-peer');
-    const nodes: Collection<Dto> = peer.collection<Dto>('scene_node', {
-      parent: (d) =>
-        typeof d.parentId === 'string'
-          ? { rtype: 'scene_node', id: d.parentId as string }
-          : typeof d.rootSceneNodeId === 'string' && d.rootSceneNodeId !== d.id
-            ? { rtype: 'scene_node', id: d.rootSceneNodeId as string }
-            : null,
-    });
+    const nodes: Collection<Dto> = typedCollection<Dto>(peer, 'scene_node');
     nodes.put(
       {
         id: node.id,
@@ -277,13 +268,8 @@ describe('removing a node through the mesh', () => {
 
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node');
-    const behaviors = peer.collection<Dto>('behavior', {
-      parent: (d) =>
-        typeof d.nodeId === 'string'
-          ? { rtype: 'scene_node', id: d.nodeId }
-          : null,
-    });
+    const nodes = typedCollection<Dto>(peer, 'scene_node');
+    const behaviors = typedCollection<Dto>(peer, 'behavior');
     await peer.subscribe(everything('scene_node'));
     await peer.subscribe(everything('behavior'));
     expect(behaviors.get(beh.id)).toBeDefined();
@@ -328,7 +314,7 @@ describe('compose layer guard', () => {
 
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const layers = peer.collection<Dto>('compose_layer', {});
+    const layers = typedCollection<Dto>(peer, 'compose_layer');
     await peer.subscribe(everything('compose_layer'));
 
     const bad = await layers.set(layer.id, 'config.template', '<div>${(</div>')
@@ -380,14 +366,12 @@ describe('server status documents', () => {
 
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const status = peer.collection<Dto>('server_status', {
-      channels: ['runtime'],
-    });
+    const status = typedCollection<Dto>(peer, 'server_status');
     // A status about a behavior hangs off it: the tab places it under the
     // server's home through the behavior, its node and the scene, as a real
     // tab (which opens all of them) does.
-    peer.collection<Dto>('scene_node');
-    peer.collection<Dto>('behavior');
+    typedCollection<Dto>(peer, 'scene_node');
+    typedCollection<Dto>(peer, 'behavior');
     await peer.subscribe(everything('scene_node'));
     await peer.subscribe(everything('behavior'));
     await peer.subscribe(everything('server_status'));

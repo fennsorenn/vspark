@@ -1,4 +1,4 @@
-import { compareByOrder } from '@fennsorenn/mesh';
+import { compareByOrder } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';

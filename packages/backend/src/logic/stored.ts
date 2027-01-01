@@ -55,7 +55,7 @@ export class StoredLogic extends LogicModel {
    *  whole document. A behavior's graph is checked on its own terms (it must
    *  also be buildable); both hold the nodes to their kind's `owners`
    *  metadata. */
-  static check(data: unknown, { prev }: ValidateContext<Dto>): Dto {
+  static validate(data: unknown, { prev }: ValidateContext<Dto>): Dto {
     const d = data as Dto;
     if (d.descriptor) {
       const descriptor = toGraphDescriptor(d.descriptor as GraphDescriptorDoc);

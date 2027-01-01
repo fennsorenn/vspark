@@ -49,12 +49,15 @@ import {
 } from '@vspark/shared/variables';
 import i18n from '../src/i18n';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
-  testPeer().collection<Doc & { id: string }>('compose_layer');
-const nodes = () => testPeer().collection<Doc & { id: string }>('scene_node');
-const graphs = () => testPeer().collection<Doc & { id: string }>('logic');
+  typedCollection<Doc & { id: string }>(testPeer(), 'compose_layer');
+const nodes = () =>
+  typedCollection<Doc & { id: string }>(testPeer(), 'scene_node');
+const graphs = () => typedCollection<Doc & { id: string }>(testPeer(), 'logic');
 
 const layer = (id: string, parentId: string | null, extra: Doc = {}) => ({
   id,
@@ -122,44 +125,43 @@ function seedAlert() {
     ],
     events: [],
   });
-  testPeer()
-    .collection<{ id: string }>('logic')
-    .put(
-      {
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), 'logic'),
+    {
+      id: 'g',
+      ownerKind: 'compose_layer',
+      ownerId: 'root',
+      name: 'Alert Queue',
+      enabled: true,
+      descriptor: {
         id: 'g',
-        ownerKind: 'compose_layer',
-        ownerId: 'root',
-        name: 'Alert Queue',
-        enabled: true,
-        descriptor: {
-          id: 'g',
-          label: 'q',
-          readonly: false,
-          nodes: {
-            ev: {
-              id: 'ev',
-              kind: 'overlive_raid',
-              position: { x: 0, y: 0 },
-              defaultConfig: { account: '' },
-            },
-            fmt: {
-              id: 'fmt',
-              kind: 'text_format',
-              position: { x: 0, y: 0 },
-              defaultConfig: { template: 'Hi', fields: ['payload'] },
-            },
-            clock: {
-              id: 'clock',
-              kind: 'clock',
-              position: { x: 0, y: 0 },
-              defaultConfig: { hz: 0.2 },
-            },
+        label: 'q',
+        readonly: false,
+        nodes: {
+          ev: {
+            id: 'ev',
+            kind: 'overlive_raid',
+            position: { x: 0, y: 0 },
+            defaultConfig: { account: '' },
           },
-          edges: {},
+          fmt: {
+            id: 'fmt',
+            kind: 'text_format',
+            position: { x: 0, y: 0 },
+            defaultConfig: { template: 'Hi', fields: ['payload'] },
+          },
+          clock: {
+            id: 'clock',
+            kind: 'clock',
+            position: { x: 0, y: 0 },
+            defaultConfig: { hz: 0.2 },
+          },
         },
-      } as { id: string },
-      { v: { t: 1e6, c: 0, n: 'seed' } }
-    );
+        edges: {},
+      },
+    } as { id: string },
+    { v: { t: 1e6, c: 0, n: 'seed' } }
+  );
 }
 
 const lastToast = () => useToastStore.getState().toasts.at(-1)?.message;
@@ -624,63 +626,63 @@ describe('widget controls', () => {
         }),
       ],
     });
-    testPeer()
-      .collection<{ id: string }>('logic')
-      .put(
-        {
+    loadDoc(
+      typedCollection<{ id: string }>(testPeer(), 'logic'),
+      {
+        id: 'tg',
+        ownerKind: 'compose_layer',
+        ownerId: 'cd',
+        name: 'Countdown',
+        enabled: true,
+        descriptor: {
           id: 'tg',
-          ownerKind: 'compose_layer',
-          ownerId: 'cd',
-          name: 'Countdown',
-          enabled: true,
-          descriptor: {
-            id: 'tg',
-            label: 'c',
-            readonly: false,
-            nodes: {
-              lid: { id: 'lid', kind: 'logic_id', position: { x: 0, y: 0 } },
-              dl: {
-                id: 'dl',
-                kind: 'deadline',
-                position: { x: 0, y: 0 },
-                defaultConfig: {
-                  name: 'countdown',
-                  persistent: true,
-                  duration: 300,
-                },
-              },
-              dt: {
-                id: 'dt',
-                kind: 'date_time',
-                position: { x: 0, y: 0 },
-                defaultConfig: { text: '20:00' },
+          label: 'c',
+          readonly: false,
+          nodes: {
+            lid: { id: 'lid', kind: 'logic_id', position: { x: 0, y: 0 } },
+            dl: {
+              id: 'dl',
+              kind: 'deadline',
+              position: { x: 0, y: 0 },
+              defaultConfig: {
+                name: 'countdown',
+                persistent: true,
+                duration: 300,
               },
             },
-            edges: {
-              'lid:id:dl:scope': {
-                fromNodeId: 'lid',
-                fromPort: 'id',
-                toNodeId: 'dl',
-                toPort: 'scope',
-                kind: 'value',
-              },
+            dt: {
+              id: 'dt',
+              kind: 'date_time',
+              position: { x: 0, y: 0 },
+              defaultConfig: { text: '20:00' },
             },
           },
-        } as { id: string },
-        { v: { t: 1e6, c: 0, n: 'seed' } }
-      );
+          edges: {
+            'lid:id:dl:scope': {
+              fromNodeId: 'lid',
+              fromPort: 'id',
+              toNodeId: 'dl',
+              toPort: 'scope',
+              kind: 'value',
+            },
+          },
+        },
+      } as { id: string },
+      { v: { t: 1e6, c: 0, n: 'seed' } }
+    );
   });
 
   const timerDoc = () =>
-    testPeer()
-      .collection<{ id: string; value: DeadlineState }>('variable')
-      .get(
-        persistentVariableId({
-          projectId: 'p1',
-          scope: 'tg',
-          name: 'countdown',
-        })
-      );
+    typedCollection<{ id: string; value: DeadlineState }>(
+      testPeer(),
+      'variable'
+    ).get(
+      persistentVariableId({
+        projectId: 'p1',
+        scope: 'tg',
+        name: 'countdown',
+      })
+    );
 
   it('Start / Pause / Resume / Reset write the timer state into its variable', async () => {
     render(

@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { overrideCollection } from '../src/mesh/runtime.js';
 import { runtimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import { persistToDocument } from '../src/runtime_overrides/persist.js';
@@ -100,6 +100,13 @@ describe('set-param persist', () => {
   it('keeps an override for an entity with nothing saved (a spawned copy)', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     runtimeOverrideManager.registerTarget('tmp-1', 'scene-x');
+    const parent = { rtype: 'scene_node', id: lightId };
+    getMeshPeer()!
+      .collection('spawn')
+      .put({ id: 'tmp-1', kind: 'scene_node', source: lightId } as never, {
+        v: { t: 1, c: 0, n: 'seed' },
+        place: { parent, order: '' },
+      });
     runtimeOverrideManager.set('scene_node', 'tmp-1', 'opacity', 0.5, {
       persist: true,
     });

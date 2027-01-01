@@ -28,6 +28,7 @@ import {
   patchDoc,
   previewField,
   removeDoc,
+  setAndMove,
   setField,
 } from './docs';
 import { actionLabel, reportRejected } from './writeFeedback';
@@ -182,7 +183,7 @@ export async function commitNodeDeleteKeepChildren(
   const composite = isCompositeRoot(RTYPE, nodeId);
   const acks = meshBatch(() => [
     ...(composite ? [col.set(nodeId, markerPath(RTYPE), null).ack] : []),
-    ...children.map((c) => col.set(c.id, 'parentId', newParentId).ack),
+    ...children.map((c) => setAndMove(col, c.id, 'parentId', newParentId).ack),
     col.remove(nodeId).ack,
   ]);
   const outcomes = await Promise.all(acks);
@@ -313,7 +314,7 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
       ...views
         .filter((l) => layersCol.get(l.id))
         .map((l) => layersCol.remove(l.id)),
-      ...nodesCol.removeTree(sceneId),
+      nodesCol.remove(sceneId),
     ]).map((h) => h.ack)
   );
   const refused = outcomes.find((o) => o.status === 'rejected');

@@ -9,11 +9,8 @@
  * composeLayerInteractions).
  */
 import { useMemo } from 'react';
-import {
-  useCollection,
-  useMeshDoc,
-  useMeshSelector,
-} from '@fennsorenn/mesh-react';
+import { useMeshDoc, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { collectionOf } from './docs';
 import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';

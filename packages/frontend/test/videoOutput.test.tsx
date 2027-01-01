@@ -9,7 +9,7 @@ import { renderHook } from '@testing-library/react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import type { ReactNode } from 'react';
 import { renderWithProviders, userEvent, act } from './helpers/render';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import { useProjectStore } from '../src/store/projectStore';
 import {
   videoRouteId,
@@ -17,6 +17,8 @@ import {
   type VideoRouteDoc,
   type VideoSettingsDoc,
 } from '@vspark/shared/videoOutput';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 // The page's asset-loading state (drei's useProgress, fed by THREE's loading
 // manager), driven by hand here.
@@ -36,14 +38,16 @@ const P = 'proj-video';
 
 describe('VideoPanel', () => {
   it('switches the off-air setting on, off the undo stack', async () => {
+    hold('project', P);
     useProjectStore.setState({ projectId: P });
     renderWithProviders(<VideoPanel />);
     const box = document.querySelector<HTMLInputElement>('.vs-video-off-air')!;
     expect(box.checked).toBe(false);
     await userEvent.click(box);
-    const doc = testPeer()
-      .collection<VideoSettingsDoc>('video_settings')
-      .get(videoSettingsId(P));
+    const doc = typedCollection<VideoSettingsDoc>(
+      testPeer(),
+      'video_settings'
+    ).get(videoSettingsId(P));
     expect(doc).toMatchObject({ offAirThrottle: true, offAirFps: 2 });
     expect(testPeer().undo()).toBe(false);
     expect(document.querySelector('.vs-video-off-air-status')).toBeTruthy();
@@ -77,9 +81,10 @@ describe('off-air frame cap', () => {
     );
     const hook = renderHook(() => useOffAirFrameCap(P), { wrapper });
     act(() => {
-      peer
-        .collection<VideoRouteDoc>('video_route')
-        .create(route([`vp:${peer.id}`], 3));
+      putDoc(
+        typedCollection<VideoRouteDoc>(peer, 'video_route'),
+        route([`vp:${peer.id}`], 3)
+      );
     });
     return hook;
   }

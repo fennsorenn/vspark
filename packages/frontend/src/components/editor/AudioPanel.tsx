@@ -4,9 +4,11 @@
  * output device are the project's `audio_settings` document; what plays right
  * now is the server's `audio_route`, shown from the open pages' presence.
  */
+import { putDoc } from '../../mesh/docs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import {
   AUDIO_MODES,
   audioRouteId,
@@ -62,7 +64,7 @@ export function AudioPanel() {
 
   const write = (patch: Partial<AudioSettingsDoc>) => {
     const next = { ...settings, ...patch };
-    settingsCol.set(next.id, '', next, { undo: false });
+    putDoc(settingsCol, next, { undo: false });
   };
   const toggleScene = (id: string) =>
     write({

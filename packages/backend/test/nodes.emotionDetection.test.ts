@@ -14,7 +14,7 @@ import {
 import { makeTestApp } from './helpers/testApp.js';
 import { loneNode, pullValue } from './helpers/nodeHarness.js';
 import { getDb } from '../src/db/index.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { arkitShapesRegistry } from '../src/signal/arkit_shapes_registry.js';
 import { blendshapeInterceptorRegistry } from '../src/signal/blendshape_interceptor_registry.js';
 import { broadcastBus } from '../src/broadcast/bus.js';
@@ -22,6 +22,7 @@ import { statusCollection, statusId } from '../src/mesh/status.js';
 import { EmotionDetectionManager } from '../src/behaviors/emotion_detection/manager.js';
 import { behaviorKindOf } from '../src/behaviors/emotion_detection/source.js';
 import type { EmotionCaptureState } from '../src/signal/nodes/emotion_capture.js';
+import { putDoc, seedBehavior } from './helpers/mesh.js';
 
 const bs = (rec: Record<string, number>) => Blendshapes.fromRecord(rec);
 
@@ -69,7 +70,7 @@ const profiles = () => getMeshCollection('emotion_profile')!;
 const profile = (id = 'p1') =>
   profiles().get(id) as unknown as EmotionProfileDoc;
 const newProfile = (id = 'p1', source = '') =>
-  profiles().set(id, '', { id, projectId, name: 'Face', source, captures: [] });
+  putDoc(profiles(), { id, projectId, name: 'Face', source, captures: [] });
 
 const sync = (config: Record<string, unknown>, enabled = true) =>
   manager.syncBehaviors([
@@ -179,6 +180,7 @@ describe('EmotionDetectionManager', () => {
     expect(status.holding).toBe(false);
 
     // Published for the editor, once per change.
+    seedBehavior(getMeshPeer()!, 'b1', 'avatar-1');
     const before = statusCollection()!.get(statusId('emotion', 'b1'));
     expect(before).toBeUndefined();
     manager.publishStatuses();
@@ -209,7 +211,7 @@ describe('EmotionDetectionManager', () => {
     sync(BASE);
     capture('r1', null);
     // The request stays in the settings, as it would after a restart.
-    profiles().set('p1', '', { ...profile(), captures: [] });
+    putDoc(profiles(), { ...profile(), captures: [] });
     for (let i = 0; i < 40; i++) {
       face('neutral');
       now += 100;

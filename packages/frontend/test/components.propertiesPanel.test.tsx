@@ -48,6 +48,7 @@ vi.mock('../src/particleTextures', () => ({
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 import { foldOpen } from '../src/lib/folds';
+import { putDoc } from './helpers/mesh';
 
 /** Open the Stylized Tracking rig section unless it is open already (it
  *  remembers its state between renders, lib/folds.ts). */
@@ -144,22 +145,20 @@ describe('PropertiesPanel — selection branches', () => {
 
   it('graphs tab: one selected logic node shows the node inspector', () => {
     seed({ leftTab: 'graphs', activeLogicId: 'g1' });
-    testPeer()
-      .collection('logic')
-      .create({
+    putDoc(testPeer().collection('logic'), {
+      id: 'g1',
+      ownerKind: 'project',
+      ownerId: 'proj-1',
+      name: 'Hug',
+      enabled: true,
+      descriptor: {
         id: 'g1',
-        ownerKind: 'project',
-        ownerId: 'proj-1',
-        name: 'Hug',
-        enabled: true,
-        descriptor: {
-          id: 'g1',
-          label: 'Hug',
-          readonly: false,
-          nodes: { a: { id: 'a', kind: 'demo', position: { x: 0, y: 0 } } },
-          edges: {},
-        },
-      });
+        label: 'Hug',
+        readonly: false,
+        nodes: { a: { id: 'a', kind: 'demo', position: { x: 0, y: 0 } } },
+        edges: {},
+      },
+    });
     useLogicViewStore.setState({ selectedSignalNodeId: 'a' });
     const { container } = renderWithProviders(<PropertiesPanel />);
     expect(container.querySelector('.vs-signal-inspector')).toBeTruthy();

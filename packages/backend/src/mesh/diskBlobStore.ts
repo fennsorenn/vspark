@@ -28,13 +28,12 @@ import {
   type FileHandle,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { BlobError, type Hasher } from '@fennsorenn/mesh';
 import {
-  BlobError,
   LruStore,
   type BlobStore,
   type BlobWriter,
-  type Hasher,
-} from '@fennsorenn/mesh';
+} from '@fennsorenn/mesh/integration';
 
 /** Blobs up to this size are kept in memory instead of on disk. */
 const INLINE_BYTES = 1024 * 1024;

@@ -7,13 +7,7 @@ import {
   audioSettingsId,
   type AudioMode,
 } from '@vspark/shared/audioOutput';
-import {
-  type Dto,
-  homeHere,
-  rowExists,
-  stored,
-  TAB_AUTHORED,
-} from '../mesh/stored.js';
+import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
 
 /** Audio settings as any writer may put them: of an existing project, under
  *  its derived id, with a known mode and a list of scene ids. */
@@ -38,11 +32,7 @@ export function guardAudioSettings(d: Dto): Dto {
 /** Edited by tabs. */
 @stored({ table: 'audio_settings', clients: TAB_AUTHORED })
 export class StoredAudioSettings extends AudioSettingsModel {
-  static check(data: unknown): Dto {
+  static validate(data: unknown): Dto {
     return guardAudioSettings(data as Dto);
-  }
-
-  static persists(d: Dto): boolean {
-    return homeHere('audio_settings', d.id);
   }
 }

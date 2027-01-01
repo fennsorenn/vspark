@@ -10,11 +10,12 @@ import {
   layersDeletePlan,
 } from '../src/mesh/layerWrites';
 import { topmostIds } from '../src/store/listSelection';
-import { compareByOrder } from '@fennsorenn/mesh';
+import { compareByOrder } from '@vspark/shared/orderKeys';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 type Doc = Record<string, unknown> & { id: string };
-const layers = () => testPeer().collection<Doc>('compose_layer');
+const layers = () => typedCollection<Doc>(testPeer(), 'compose_layer');
 
 const layer = (
   id: string,

@@ -11,6 +11,8 @@ import { useLayoutStore } from '../src/store/layoutStore';
 import { useMediaStore } from '../src/store/mediaStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 // The bar asks the backend for update and multiplayer state on mount; neither
 // is under test here.
@@ -36,10 +38,10 @@ vi.mock('../src/components/MediaInputWindow', () => ({
 
 const { TopBar } = await import('../src/components/editor/TopBar');
 
-const projects = () => testPeer().collection<ProjectDoc>('project');
+const projects = () => typedCollection<ProjectDoc>(testPeer(), 'project');
 
 beforeEach(() => {
-  projects().create({
+  putDoc(projects(), {
     id: 'p1',
     name: 'My Stream',
     description: '',
@@ -170,7 +172,7 @@ describe('TopBar Media button', () => {
   type Doc = { id: string } & Record<string, unknown>;
   const seedMediaBehavior = (kind = 'lipsync_processor', enabled = true) => {
     act(() => {
-      testPeer().collection<Doc>('scene_node').create({
+      putDoc(typedCollection<Doc>(testPeer(), 'scene_node'), {
         id: 'n1',
         kind: 'avatar',
         name: 'Avatar',
@@ -180,9 +182,13 @@ describe('TopBar Media button', () => {
         components: {},
         properties: {},
       });
-      testPeer()
-        .collection<Doc>('behavior')
-        .create({ id: 'b1', nodeId: 'n1', kind, enabled, config: {} });
+      putDoc(typedCollection<Doc>(testPeer(), 'behavior'), {
+        id: 'b1',
+        nodeId: 'n1',
+        kind,
+        enabled,
+        config: {},
+      });
     });
   };
   const mediaBtn = () =>

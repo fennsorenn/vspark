@@ -15,6 +15,7 @@
  * See dev-notes/modules/runtime-overrides.md.
  */
 import { getDb } from '../db/index.js';
+import { putDoc } from '../mesh/stored.js';
 import {
   overrideCollection,
   overrideKey,
@@ -122,9 +123,10 @@ export class RuntimeOverrideManager {
         );
       }
     }
-    overrideCollection()?.set(
-      id,
-      '',
+    const col = overrideCollection();
+    if (!col) return;
+    putDoc(
+      col,
       { id, targetKind, targetId, paramPath, value: coerced },
       { channel: RUNTIME_CHANNEL }
     );

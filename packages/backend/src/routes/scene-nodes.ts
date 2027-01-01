@@ -5,6 +5,7 @@ import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { assertSceneInstanceValid } from '../mesh/docGuards.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -34,8 +35,7 @@ router.get('/scenes/:sceneId/nodes', (req, res) => {
     !db.prepare('SELECT 1 FROM scene_nodes WHERE id = ?').get(rootId)
   ) {
     const store = peer.store();
-    const data = peer
-      .collection<Record<string, unknown>>('scene_node')
+    const data = getMeshCollection('scene_node')!
       .all()
       .map((d) =>
         store.get<Record<string, unknown>>('scene_node', d.id as string)
@@ -117,9 +117,7 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
   const rootSceneNodeId = peer
     ? contentRootOf(peer, req.params.sceneId)
     : req.params.sceneId;
-  const rootDoc = peer
-    ?.collection<Record<string, unknown>>('scene_node')
-    .get(rootSceneNodeId);
+  const rootDoc = getMeshCollection('scene_node')?.get(rootSceneNodeId);
   const sceneRow =
     rootDoc?.kind === 'scene' && typeof rootDoc.projectId === 'string'
       ? { project_id: rootDoc.projectId }
@@ -175,7 +173,7 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
     components: components ?? {},
     properties: properties ?? {},
   };
-  const outcome = await col.set(id, '', {
+  const outcome = await putDoc(col, {
     ...node,
     projectId: sceneRow.project_id,
     hidden: false,
@@ -237,7 +235,7 @@ router.put('/scene-nodes/:id', async (req, res) => {
     next.properties = mergedProperties;
   }
 
-  const outcome = await col.set(req.params.id, '', next).ack;
+  const outcome = await putDoc(col, next).ack;
   if (outcome.status === 'rejected')
     return res
       .status(refusalStatus(outcome.reason))
@@ -284,14 +282,13 @@ router.delete('/scene-nodes/:id', async (req, res) => {
       ok: false,
       error: { status: 409, message: refused, code: 'COMPOSITE_PART' },
     });
-  const outcomes = await Promise.all(
-    peer.removeTree(req.params.id).map((h) => h.ack)
-  );
+  const outcome = nodes?.get(req.params.id)
+    ? await nodes.remove(req.params.id).ack
+    : undefined; // already gone
   // Refused (e.g. the root of a scene another server shares with us: its
   // grant never covers deleting it; a mount of it is what goes instead).
-  const refusal = outcomes.find((o) => o.status === 'rejected');
-  if (refusal) {
-    const reason = (refusal as { reason?: string }).reason;
+  if (outcome?.status === 'rejected') {
+    const { reason } = outcome;
     const status = refusalStatus(reason);
     return res.status(status === 409 ? 409 : 403).json({
       ok: false,
@@ -366,7 +363,7 @@ router.post('/scene-nodes/:nodeId/clips', async (req, res) => {
     )
     .get(nodeId, sourceFilePath, clipIndex ?? 0) as { id: string } | undefined;
   const id = existing?.id ?? randomUUID();
-  const outcome = await col.set(id, '', {
+  const outcome = await putDoc(col, {
     id,
     name,
     sourceNodeId: nodeId,

@@ -2,7 +2,7 @@
  *  mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { ActionModel } from '@vspark/shared/models';
-import { type Dto, homeHere, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import { type Dto, stored, TAB_AUTHORED } from '../mesh/stored.js';
 import { actionLifecycle, guardAction } from './lifecycle.js';
 
 /** Value edits reach the running graph live; a shape edit rebuilds an
@@ -14,7 +14,7 @@ import { actionLifecycle, guardAction } from './lifecycle.js';
 export class StoredAction extends ActionModel {
   /** Settings are normalized for every writer (a correction when they were
    *  not), an unknown kind or a foreign project is refused. */
-  static check(
+  static validate(
     data: unknown,
     { origin, decides, store }: ValidateContext<Dto>
   ): Dto {
@@ -27,9 +27,5 @@ export class StoredAction extends ActionModel {
 
   static onSaved(d: Dto, prev?: Dto): void {
     actionLifecycle.onCommitted(d, prev);
-  }
-
-  static persists(d: Dto): boolean {
-    return homeHere('action', d.id);
   }
 }

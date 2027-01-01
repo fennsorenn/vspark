@@ -50,6 +50,7 @@ import {
   behaviorTemplateFingerprint,
   behaviorTemplateGraph,
 } from './templates.js';
+import { putDoc } from '../mesh/stored.js';
 
 type Dto = Record<string, unknown>;
 
@@ -100,7 +101,7 @@ function writeGraph(b: BehaviorDoc): WriteHandle | undefined {
   const id = (existing?.id as string | undefined) ?? tpl.id;
   const descriptor = toDescriptorDoc({ ...tpl, id });
   if (existing) return col.set(id, 'descriptor', descriptor);
-  return col.set(id, '', {
+  return putDoc(col, {
     id,
     ownerKind: 'behavior',
     ownerId: b.id,

@@ -9,8 +9,10 @@
  *     overlay over the committed document) and only the release commits.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import * as w from '../src/mesh/playbackWrites';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const NOW = 1_700_000_000_000;
 type Pb = {
@@ -22,12 +24,14 @@ type Pb = {
   speed: number;
   loop: boolean;
 };
-const col = () => testPeer().collection<Pb>('clip_playback');
+const col = () => typedCollection<Pb>(testPeer(), 'clip_playback');
 
 function setup(state?: Partial<Pb>): void {
+  hold('track_clip', 'c1');
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   if (state)
-    col().put(
+    loadDoc(
+      col(),
       {
         id: 'pb:c1',
         clipId: 'c1',

@@ -10,7 +10,7 @@ import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
-import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
+import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import {
   commitLayerDelete,
   commitLayerPatch,

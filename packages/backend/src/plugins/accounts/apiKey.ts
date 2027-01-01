@@ -16,6 +16,7 @@ import { getDb } from '../../db/index.js';
 import { getMeshCollection } from '../../mesh/index.js';
 import type { AccountField, ApiKeyAuth } from './api.js';
 import { PROVIDERS, emitAccountsChanged, setAccountStatus } from './store.js';
+import { putDoc } from '../../mesh/stored.js';
 
 /** Secret fields are required unless they say otherwise; others are not. */
 export const isRequired = (f: AccountField): boolean =>
@@ -162,7 +163,7 @@ export async function saveApiKeyAccount(cmd: {
     : !(col.all() as unknown as PluginAccountDoc[]).some(
         (d) => d.projectId === cmd.projectId && d.provider === cmd.provider
       );
-  const out = await col.set(id, '', {
+  const out = await putDoc(col, {
     id,
     projectId: cmd.projectId,
     provider: cmd.provider,

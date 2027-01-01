@@ -18,6 +18,8 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import type { SharedByMe } from '../src/api/client';
 import { useProjectStore } from '../src/store/projectStore';
 import { useConnectionsStore } from '../src/store/connectionsStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const AUTHOR = 'author-peer';
 const peerUnsubscribe = vi.fn(async () => ({}));
@@ -48,7 +50,7 @@ vi.mock('../src/sync/shareDirect', async (importOriginal) => ({
 }));
 
 type Node = { id: string; kind: string; components?: Record<string, unknown> };
-const nodes = () => testPeer().collection<Node>('scene_node');
+const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
 
 async function openShared() {
   renderWithProviders(
@@ -150,8 +152,7 @@ describe('Connections — Shared with you', () => {
       activeSceneId: 'm1',
       scenes: [{ id: 's1', name: 'Own' }],
     });
-    nodes().put(
-      {
+    loadDoc(nodes(), {
         id: 'm1',
         kind: 'scene',
         projectId: 'p1',
@@ -162,9 +163,7 @@ describe('Connections — Shared with you', () => {
         components: {
           remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S' },
         },
-      } as Node,
-      { v: { t: 1_000_000, c: 0, n: 'seed' } }
-    );
+      } as Node, { v: { t: 1_000_000, c: 0, n: 'seed' } });
     await openShared();
     await screen.findByText('Crate');
     const place = document.querySelector('.vs-share-place') as HTMLButtonElement;

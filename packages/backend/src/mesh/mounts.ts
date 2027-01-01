@@ -4,7 +4,7 @@
  *
  * A share document (@fennsorenn/mesh share.ts) is what another home shared with
  * this server: the mesh writes one per (remote home, shared root) from grant
- * delivery and places the cached subtree under it in its containment index.
+ * delivery and places the cached subtree under it in its tree.
  * A mount document is a scene node of one of our projects that points at
  * such a subtree through `components.remoteRef`: a collab scene mount (kind
  * 'scene') or a placed object (kind 'remote_object'). The mesh keeps a share
@@ -19,13 +19,13 @@ import {
   type MeshPeer,
   type ShareDoc,
 } from '@fennsorenn/mesh';
-import { remoteRefOf } from '@vspark/shared/models';
+import { remoteRefOf, typedCollection } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;
 
 /** The share whose cached subtree holds the document `id`: the first share
- *  document on its way up the containment index (the mesh places a shared
- *  root under its share once the share is held). Undefined for our own
+ *  document on its way up the tree (the mesh places a shared root under its
+ *  share once the share is held). Undefined for our own
  *  documents, for a share document itself, and for a cached document whose
  *  share is not here (yet). */
 export function shareOfDoc(
@@ -34,16 +34,8 @@ export function shareOfDoc(
   id: string
 ): ShareDoc | undefined {
   if (rtype === SHARE_RTYPE) return undefined;
-  const shares = peer.collection<ShareDoc>(SHARE_RTYPE);
-  const seen = new Set<string>();
-  let cur: string | null = peer.parentIdOf(id);
-  while (cur !== null && !seen.has(cur)) {
-    seen.add(cur);
-    const share = shares.get(cur);
-    if (share) return share;
-    cur = peer.parentIdOf(cur);
-  }
-  return undefined;
+  const at = peer.tree.ancestors(id).find((a) => a.rtype === SHARE_RTYPE);
+  return at && typedCollection<ShareDoc>(peer, SHARE_RTYPE).get(at.id);
 }
 
 /** The share whose root is `rootId`, if one is held. */
@@ -51,8 +43,7 @@ export function sharedRoot(
   peer: MeshPeer,
   rootId: string
 ): ShareDoc | undefined {
-  return peer
-    .collection<ShareDoc>(SHARE_RTYPE)
+  return typedCollection<ShareDoc>(peer, SHARE_RTYPE)
     .all()
     .find((s) => s.holder === peer.id && s.root.id === rootId);
 }
@@ -66,11 +57,11 @@ export function shareIdOfMount(doc: Dto | undefined): string | undefined {
 
 /** Our scene nodes that mount share `shareId`. */
 export function mountsOfShare(peer: MeshPeer, shareId: string): Dto[] {
-  return peer
-    .collection<Dto & { id: string }>('scene_node')
+  return typedCollection<Dto & { id: string }>(peer, 'scene_node')
     .all()
     .filter(
-      (d) => shareIdOfMount(d) === shareId && peer.isOwnHome('scene_node', d.id)
+      (d) =>
+        shareIdOfMount(d) === shareId && peer.decider.isSelf('scene_node', d.id)
     );
 }
 
@@ -89,7 +80,7 @@ export function mountProjectsOfShare(
 /** What a scene id shows: for a mount, the remote root it points at; for
  *  anything else, the id itself. */
 export function contentRootOf(peer: MeshPeer, sceneId: string): string {
-  const doc = peer.collection<Dto>('scene_node').get(sceneId);
+  const doc = typedCollection<Dto>(peer, 'scene_node').get(sceneId);
   const ref = doc ? remoteRefOf(doc) : null;
   return ref?.remoteObjectId ?? sceneId;
 }
@@ -99,7 +90,8 @@ export function contentRootOf(peer: MeshPeer, sceneId: string): string {
 export function isSceneShare(peer: MeshPeer, share: ShareDoc): boolean {
   if (share.offer?.kind !== undefined) return share.offer.kind === 'scene';
   return (
-    peer.collection<Dto>('scene_node').get(share.root.id)?.kind === 'scene'
+    typedCollection<Dto>(peer, 'scene_node').get(share.root.id)?.kind ===
+    'scene'
   );
 }
 
@@ -125,14 +117,16 @@ export async function createSceneMount(
   sceneId: string,
   projectId: string
 ): Promise<string> {
-  const share = peer
-    .collection<ShareDoc>(SHARE_RTYPE)
-    .get(shareIdFor(ownerPeerId, sceneId));
+  const share = typedCollection<ShareDoc>(peer, SHARE_RTYPE).get(
+    shareIdFor(ownerPeerId, sceneId)
+  );
   const name = share?.offer?.name ?? sceneId;
   const id = randomUUID();
-  const outcome = await peer
-    .collection<Dto & { id: string }>('scene_node')
-    .create({
+  const outcome = await typedCollection<Dto & { id: string }>(
+    peer,
+    'scene_node'
+  ).create(
+    {
       id,
       rootSceneNodeId: id,
       projectId,
@@ -146,7 +140,9 @@ export async function createSceneMount(
       },
       properties: {},
       hidden: false,
-    }).ack;
+    },
+    { parent: { rtype: 'project', id: projectId } }
+  ).ack;
   if (outcome.status === 'rejected') throw new Error(outcome.reason);
   return id;
 }

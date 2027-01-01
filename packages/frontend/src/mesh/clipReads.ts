@@ -2,7 +2,8 @@
  * Track clips, read from the replica (writes: ./clipWrites; transport state:
  * ./playbackReads).
  */
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { mapTrackClip, type TrackClipRecord } from '../api/client';
 
 /** Clip document (children keyed by id) → the ordered record the timeline and

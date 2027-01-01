@@ -7,6 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { testPeer } from './helpers/mesh';
 import { useOverridesStore } from '../src/store/overridesStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 vi.mock('../src/mesh/nodes', () => ({
   sceneNodesNow: () => [
@@ -57,40 +59,38 @@ const lane = (
 });
 
 function seed(): void {
-  testPeer()
-    .collection<Record<string, unknown>>('track_clip')
-    .put(
-      {
-        id: 'c1',
-        name: 'Clip',
-        duration: 10,
-        mode: 'relative',
-        lanes: {
-          a: lane('a', 'scene_node', 'n1', 'scale.x', 2, 2.5),
-          // no saved scale → the registry default 1
-          b: lane('b', 'scene_node', 'n2', 'scale.y', 1, 1.25),
-          c: lane('c', 'compose_layer', 'l1', 'x', 40, 50),
-          d: lane('d', 'compose_layer', 'l1', 'opacity', 0.5, 0.25),
-          // not an animatable Float path → skipped
-          e: lane('e', 'scene_node', 'n1', 'text.content', 0, 9),
-        },
+  loadDoc(
+    typedCollection<Record<string, unknown>>(testPeer(), 'track_clip'),
+    {
+      id: 'c1',
+      name: 'Clip',
+      duration: 10,
+      mode: 'relative',
+      lanes: {
+        a: lane('a', 'scene_node', 'n1', 'scale.x', 2, 2.5),
+        // no saved scale → the registry default 1
+        b: lane('b', 'scene_node', 'n2', 'scale.y', 1, 1.25),
+        c: lane('c', 'compose_layer', 'l1', 'x', 40, 50),
+        d: lane('d', 'compose_layer', 'l1', 'opacity', 0.5, 0.25),
+        // not an animatable Float path → skipped
+        e: lane('e', 'scene_node', 'n1', 'text.content', 0, 9),
       },
-      { v: { t: 1, c: 0, n: 'seed' } }
-    );
-  testPeer()
-    .collection<Record<string, unknown>>('clip_playback')
-    .put(
-      {
-        id: 'pb:c1',
-        clipId: 'c1',
-        state: 'playing',
-        startEpoch: NOW - 1000,
-        pausedAtT: null,
-        speed: 1,
-        loop: false,
-      },
-      { v: { t: 1, c: 0, n: 'seed' } }
-    );
+    },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
+  loadDoc(
+    typedCollection<Record<string, unknown>>(testPeer(), 'clip_playback'),
+    {
+      id: 'pb:c1',
+      clipId: 'c1',
+      state: 'playing',
+      startEpoch: NOW - 1000,
+      pausedAtT: null,
+      speed: 1,
+      loop: false,
+    },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
 }
 
 describe('track clip evaluator base values', () => {

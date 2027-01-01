@@ -1,107 +1,70 @@
 /**
- * vspark's mesh document types and channels, declared once.
+ * vspark's mesh document types, messages and channels, declared once.
  *
  * Each type is a `@model` class living with its domain (`./models/*.ts`);
  * `MODELS` is the list of them, generated from the annotations by
  * `scripts/autoload.mjs` (`./models.autoload.generated.ts`). Backend and
- * frontend both open their collections from it
- * (`createMeshPeer({ models: MODELS })`), so a parent function or channel list
- * can no longer differ between the two sides. That mismatch used to make the
- * peers' containment indexes diverge silently. What only one side contributes
- * stays with that side: the backend adds persistence (`@stored`), its own
- * checks and its grants. Who decides a write is the home of the document's
- * tree (mesh `deciderFor`), the same on both sides.
+ * frontend give it to their peer (`createMeshPeer({ models })`), which opens all
+ * of them. A link between two peers compares a hash of these declarations, so a
+ * peer with other ones is told apart without a version to raise. What only one
+ * side adds stays with that side: the backend lists its own subclasses with
+ * checks and persistence (`@stored`) in place of the shared ones. Who decides a
+ * write is the home of the document's tree (mesh `peer.decider`), the same on
+ * both sides.
  *
  * Plans: dev-notes/plans/mesh-store-surface.md, step 1;
- * dev-notes/plans/mesh-0.3-class-models.md.
+ * dev-notes/plans/mesh-0.3-class-models.md; dev-notes/plans/mesh-0.4-switch.md.
  */
 
-import { type ModelDecl, modelOf } from '@fennsorenn/mesh';
+import { type Collection, type MeshPeer, modelOf } from '@fennsorenn/mesh';
 import {
   AUTOLOADED_MODELS,
   type AutoloadedModelName,
 } from './models.autoload.generated.js';
 
+export { RUNTIME, STREAM } from './models/channels.js';
+export {
+  COMMAND_TYPES,
+  commandMailboxId,
+  type CommandType,
+} from './models/commands.js';
+export {
+  parentFromFields,
+  TYPES_WITH_PARENT_FIELDS,
+} from './models/parentFields.js';
+export { nodeStreamId } from './models/runtime.js';
 export { remoteRefOf } from './models/scene.js';
 /** The model classes, by name (for backend subclasses and tests). */
 export * from './models.autoload.generated.js';
 
-/** Version of the declarations below, stated by every peer on link setup
- *  (`MeshPeerConfig.modelsVersion`): two peers with different versions don't
- *  talk. **Bump it** whenever a change to a model class — a type added or
- *  removed, a parent, a channel, a document shape another peer relies on —
- *  would be misread by a peer running the previous version. Peers upgrade
- *  together (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 6;
-
-/** Every vspark document type, as every peer sees it. */
+/** Every vspark document and message type, as every peer sees it. */
 export const MODELS = AUTOLOADED_MODELS;
 
 export type ModelName = AutoloadedModelName;
 
-const DECLS = new Map<string, ModelDecl<any>>(
-  MODELS.map((cls) => {
-    const { rtype, decl } = modelOf(cls);
-    return [rtype, decl];
-  })
-);
+/** The document types a browser tab subscribes to: all but the streams that
+ *  only go between servers (a tab gets those frames over /ws). */
+export const TAB_TYPES: readonly ModelName[] = MODELS.map(modelOf)
+  .filter(({ rtype, decl }) => !decl.message && rtype !== 'node_stream')
+  .map(({ rtype }) => rtype as ModelName);
 
-/** The compiled declaration of one type (its parent, channels, clock
- *  fields, mount), for code that asks it directly. */
-export function modelDecl(rtype: ModelName): ModelDecl<any> {
-  return DECLS.get(rtype)!;
+/** The collection of `rtype`, its documents typed `T`.
+ *
+ *  TEMP(mesh-0.4, decision 6): the model classes don't declare all fields of
+ *  their documents yet; the full shapes are the types in ./types. Once they do,
+ *  `peer.collection(Class)` is typed by itself and this goes. */
+export function typedCollection<T extends object>(
+  peer: MeshPeer,
+  rtype: string
+): Collection<T> {
+  return peer.collection(rtype) as unknown as Collection<T>;
 }
-
-/** The document types a browser tab opens. */
-export const TAB_MODELS: readonly ModelName[] = [
-  'project',
-  'scene_node',
-  'behavior',
-  'camera_effect',
-  'compose_layer',
-  'track_clip',
-  'animation_clip',
-  'scheduled_animation',
-  'clip_playback',
-  'logic',
-  'action',
-  'runtime_override',
-  'spawn',
-  'data_field',
-  'media_playback',
-  'viewer_presence',
-  'audio_settings',
-  'audio_route',
-  'asset_file',
-  'theme',
-  'look',
-  'video_settings',
-  'video_route',
-  'sound_cue',
-  'server_status',
-  // Graph variables: widgets show and control the timers and counts kept in
-  // them (Start / Pause, a goal set by hand).
-  'variable',
-  'runtime_variable',
-  'emotion_profile',
-  'plugin',
-  'plugin_name',
-  'plugin_account',
-  'plugin_app',
-  'plugin_catalog',
-  'plugin_command',
-  'plugin_status',
-  'obs_command',
-  'hotkey_command',
-  'project_archive',
-  'theme_file',
-  'library_command',
-];
 
 /** The document types that can sit in a scene subtree today: what a grant or
  *  subscription rooted at a scene or a scene object lists. The list is
  *  written out rather than derived; a new type that can sit below a scene
- *  node is added here too, or scene grants won't cover it. */
+ *  node is added here too, or scene grants won't cover it. Sound cues are left
+ *  out on purpose: they have a grant of their own (backend mesh/collab.ts). */
 export const SCENE_TREE_TYPES: readonly ModelName[] = [
   'scene_node',
   'behavior',
@@ -116,7 +79,6 @@ export const SCENE_TREE_TYPES: readonly ModelName[] = [
   'spawn',
   'data_field',
   'media_playback',
-  'sound_cue',
   'server_status',
   'node_stream',
 ];
