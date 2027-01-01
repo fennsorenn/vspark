@@ -581,6 +581,15 @@ them.
      example; version 0.4.0; 1,460 mesh tests. The limit "a tab offline while its server
      drops a cached part keeps its copy" is confirmed by an expected-to-fail test.
 
+103. **All mesh phases merged into mesh dev (a3c9f99), not released.** Notes for the V
+     phases and the other apps, from the M10 report: every peer upgrades together
+     (protocol 7 does not talk to 0.3); there is no converter for stored data (each stored
+     document needs its place on load, or it lands under the loading peer's home: V8 and
+     the rpg_manager migration must handle this); with an asynchronous database a crash
+     loses acked writes still waiting to be stored (rpg_manager); key creation needs
+     Node 20 or later (`engines` added before release). Moving real 0.3 data to 0.4 is
+     untested.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
