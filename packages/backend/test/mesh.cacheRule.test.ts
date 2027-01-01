@@ -20,7 +20,12 @@ import {
 import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { MODELS, typedCollection } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
+import {
+  getMeshCollection,
+  getMeshPeer,
+  initBackendMesh,
+  resetBackendMesh,
+} from '../src/mesh/index.js';
 import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
@@ -173,6 +178,31 @@ describe('a mounted scene is a cache in the replica', () => {
     expect(x.tabNodes.get('leaf')).toBeUndefined();
     expect(x.tabNodes.get(SCENE)?.name).toBe('Renamed offline');
     expect(tombstoneRows()).toEqual([]);
+  });
+
+  it('a restart puts cached documents back where they sat, also from rows of before mesh 0.4', async () => {
+    const x = await mounted();
+    const meta = () =>
+      getDb()
+        .prepare(
+          "SELECT id, meta FROM mesh_cache WHERE id IN ('inner', 'leaf')"
+        )
+        .all() as { id: string; meta: string }[];
+    for (const r of meta()) expect(JSON.parse(r.meta).place).toBeTruthy();
+    // Mesh 0.3 saved no place: then the fields say it.
+    const leaf = JSON.parse(meta().find((r) => r.id === 'leaf')!.meta);
+    delete leaf.place;
+    getDb()
+      .prepare("UPDATE mesh_cache SET meta = ? WHERE id = 'leaf'")
+      .run(JSON.stringify(leaf));
+    x.author.peer.close();
+    x.tab.peer.close();
+    resetBackendMesh();
+    initBackendMesh();
+    const again = getMeshPeer()!;
+    expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
+    expect(again.tree.parentOf('inner')?.id).toBe(SCENE);
+    expect(again.tree.parentOf('leaf')?.id).toBe('inner');
   });
 
   it('deleting the mount drops the cache, here and at our tabs', async () => {
