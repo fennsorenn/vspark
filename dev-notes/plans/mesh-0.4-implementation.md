@@ -541,6 +541,13 @@ them.
     then the differing documents.** Per-document hashes are kept up to date on write and
     combined per subscription order-independently; partial grants filter them.
 
+97. **M10 splits `peer.ts` into modules** before the surface work, without changing
+    behaviour (same tests, same public API), e.g. tree / placement, writes and outcomes,
+    repair, grants and signing, units, mailboxes, link handling. Reason: `peer.ts` grew
+    from about 5,300 lines before 0.4 to about 11,900 after M11 (the whole core is about
+    22,800); hiding `PeerCore` bookkeeping (decision 30) is easier once the parts are
+    separate.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
