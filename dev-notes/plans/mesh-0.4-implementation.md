@@ -590,6 +590,25 @@ them.
      Node 20 or later (`engines` added before release). Moving real 0.3 data to 0.4 is
      untested.
 
+104. **V1 is split in two gated parts** (user, 2027-01-02). V1a switches vspark to 0.4
+     while documents keep `parentId` and similar as a temporary copy, written in the same
+     batch as a move; the server refuses a write where copy and tree disagree. V1b removes
+     the copies type by type and reads the parent through the accessors. All gates incl.
+     e2e after each part. This bends decision 1 (no mirrored field) only until V1b.
+     Reason: after the version bump 128 files failed the type check and about 850 field
+     reads need checking one by one.
+105. **Also for V1** (user, 2027-01-02, on the session's recommendations):
+     - The mailbox half of V6 moves into V1 (0.4 removed `control`, `request`, `reply`,
+       which vspark's commands use); V6 keeps only the write-outcome observer.
+     - Sound cues go to one mailbox per project and per shared scene; `sound_cue` leaves the
+       scene's type list, and the collab link's sound switch issues or revokes its own grant
+       for it, so peers with sounds off never receive cues.
+     - vspark stores a separate mesh signing key next to the identity key in
+       `server_identity` (one migration), so login-challenge and write signatures stay apart.
+     - Temporary, to keep behaviour unchanged: `ordered: false` on all types plus a local
+       copy of the order-key helpers until V7; `endsWithWriter: false` on the runtime
+       channel until V5.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
