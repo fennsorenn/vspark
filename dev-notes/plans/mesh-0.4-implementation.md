@@ -575,6 +575,12 @@ them.
      `path`, `getPath`, `setPath`, `REMOVE`; hidden: `deepEqual`, `flattenToLeaves`;
      integration: `createLoopbackPair` (app tests change one import).
 
+102. **M10 done:** 26 parts around a shared core (`incoming.ts` about 1,500 lines is the
+     largest); three export tiers; `Collection.replica` stays public read-only (used by
+     mesh-react, mesh-svelte, mesh-storage); README covers storage with a tested
+     example; version 0.4.0; 1,460 mesh tests. The limit "a tab offline while its server
+     drops a cached part keeps its copy" is confirmed by an expected-to-fail test.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
