@@ -23,9 +23,9 @@ Public surface:
 
 Why the override is dropped rather than also kept (the semantics before `7792ec08` were "additionally writes through"): an override equal to the saved value would only hide later edits of that field. This is the implementer's reasoning recorded with the commit, not a user decision.
 
-**Transport.** One retained mesh channel, no WS kinds. See [mesh.md](mesh.md) for the channel; the short version:
+**Transport.** One mesh channel, no WS kinds. See [mesh.md](mesh.md) for the channel; the short version:
 
-- The `runtime` channel is reliable + stamped + **retained**, with **no ack**. Retained because an override is durable state — a tab that connects later must see the current value, which is what the deleted `runtime_override_snapshot` message used to arrange by hand. No ack because an acked write is a logged one, and a graph firing overrides would otherwise consume the user's undo stack.
+- The `RUNTIME` channel (`@vspark/shared/models`) is reliable, **sent to late joiners**, and has **no ack**. Sent to late joiners because an override is durable state — a tab that connects later must see the current value, which is what the deleted `runtime_override_snapshot` message used to arrange by hand. No ack because an acked write is a logged one, and a graph firing overrides would otherwise consume the user's undo stack.
 - Containment parent is the target, so overrides ride the existing scene-subtree grants to collab peers and object-share subscribers. The `_share_override` envelope and the collab `runtime_control` tap that used to carry them are deleted.
 - Mounted content (phase 6 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)): an override on a spawned copy of a mounted scene's clip hangs off the spawn, which the mounting server writes into its own home (a writer-tree patch, see [spawn.md](spawn.md#collab)), so the override follows the spawn into the writer's tree and needs no id scheme of its own. An override on a mounted **real** node or layer is still refused: `_resolveSceneId` reads SQLite, where a mounted scene's nodes have no rows, so `set` reports the target as not found in any scene. Allowing it would be a new feature (a writer-tree `runtime_override` plus merged readers; open question Q3 in the plan).
 - A clear is a document **remove**, including the whole-target form — which the receiver sees as one remove per path, not a single message with an optional `paramPath`.
@@ -71,8 +71,8 @@ A graph's `visible` override (param path `visible`) wins over the saved flag (`h
 - `packages/backend/src/runtime_overrides/persist.ts` — `persistToDocument`, the persist hook (writes `docPath` through the mesh)
 - `packages/frontend/src/components/editor/liveMark.tsx` — `LiveMark`, the Properties-panel live-value line
 - `packages/backend/test/runtimeOverrides.persist.test.ts` — persist tests
-- `packages/backend/src/mesh/runtime.ts` — the `runtime` channel + the `runtime_override` collection, keying and containment
+- `packages/backend/src/mesh/runtime.ts` — the `runtime_override` collection and its keying (the channel is declared in `packages/shared/src/models/channels.ts`)
 - `packages/frontend/src/mesh/runtime.ts` — the `runtime_override` read hooks
-- `packages/frontend/src/mesh/peer.ts` — the tab's channel + rtype registration
+- `packages/frontend/src/mesh/peer.ts` — the tab's peer, which opens every document type
 - `packages/frontend/src/components/editor/Viewport.tsx` — `useTransformWithOverride`, `useApplyOpacity`
 - `packages/frontend/src/components/editor/ComposeLayerStack.tsx` — `LayerView` merge

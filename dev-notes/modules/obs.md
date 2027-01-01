@@ -109,17 +109,16 @@ OBS** for a compose scene.
 
 ```
 AddToObsSection (compose scene settings)
-  → frontend mesh/obsCommands.ts sendObsCommand → obs_command request (control channel)
+  → frontend mesh/obsCommands.ts sendObsCommand → obs_command request (mailbox)
     to the tab's own server
   → backend mesh/obsCommands.ts (initMeshObsCommands / setObsCommandHandler)
   → obs/add_compose_scene.ts handleObsCommand → addComposeSceneToObs
   → ObsWsManager.clientFor(projectId) → obs-websocket requests → reply ObsCommandReply
 ```
 
-- **Transport.** `obs_command` is a mesh collection on the `control` channel
-  (`packages/shared/src/models/commands.ts`, in `TAB_MODELS`); the backend grants it to its
-  own tabs only. Same pattern as `plugin_command` (mesh principle 7: the mesh
-  carries all client↔server traffic). Shared types `ObsCommand`,
+- **Transport.** `obs_command` is a request to a mailbox in the server's home; only
+  the server's own tabs may send it. Same pattern as every command, see
+  [mesh.md § Commands and messages](mesh.md#commands-and-messages-mailboxes). Shared types `ObsCommand`,
   `ObsCommandError`, `ObsCommandReply` in `packages/shared/src/types/obs.ts`. The
   handler is registered in backend `index.ts` after `initObsWsManager`.
 - **`ObsWsManager.clientFor(projectId)`** is the public accessor for the

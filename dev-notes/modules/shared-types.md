@@ -4,19 +4,21 @@
 
 ## Adding a subpath
 
-A new `@vspark/shared/<name>` subpath has to be registered in every resolver, and
-`pnpm lint` (tsc) only proves one of them:
+A new `@vspark/shared/<name>` subpath needs five entries. `pnpm lint` (tsc) only
+checks one of them, so a missing one shows up only in the build, the tests or the
+packaged app:
 
 1. `packages/shared/package.json` `exports`
-2. `packages/backend/tsconfig.json` `paths`
-3. `packages/backend/bundle.mjs` alias (the release bundle step fails without it)
-4. `packages/frontend/tsconfig.json` `paths`
-5. `packages/frontend/vite.config.ts` alias
-6. `packages/frontend/vitest.config.ts` alias (frontend tests fail to resolve it
-   without this)
+2. `packages/frontend/tsconfig.json` `paths`
+3. `packages/frontend/vite.config.ts` alias
+4. `packages/frontend/vitest.config.ts` alias
+5. `packages/backend/bundle.mjs` alias (the desktop bundle)
 
-`@vspark/shared/placement` (branch `bugfix/core-audit-bugs`) is a recent example
-that touched all six; see [composites.md](composites.md#placement-defaults).
+`packages/backend/tsconfig.json` `paths` lists some subpaths too, but needs no
+entry: the newer ones (`models`, `orderKeys`, `legacyMesh`) resolve through the
+package exports.
+
+`@vspark/shared/placement` (branch `bugfix/core-audit-bugs`) is an example; see [composites.md](composites.md#placement-defaults).
 
 ## Layout: `signal.ts` and `types.ts` are barrels
 
@@ -119,8 +121,7 @@ Pure, dependency-free maths of the Emotion Detection behavior, exported via the
 `EmotionHoldOptions` / `EmotionHoldState`; functions `fitEmotionModel`,
 `emotionStrengths`, `unfamiliarityOf`, `emotionHoldStep`, `emotionOverrides`,
 `normalizeEmotions`, `normalizeEmotionProfileDoc`, `defaultEmotions`,
-`toFaceVector`. The `emotion_profile` document type is declared in `models/emotion.ts`
-(also in `TAB_MODELS`). See [emotion-detection.md](emotion-detection.md). Released in
+`toFaceVector`. The `emotion_profile` document type is declared in `models/emotion.ts`. See [emotion-detection.md](emotion-detection.md). Released in
 v0.18.0.
 
 ## `cameraEffects.ts` — Camera effect catalog

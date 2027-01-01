@@ -58,10 +58,11 @@ of two collections (both declared in `packages/shared/src/models/variables.ts`):
 | rtype | channel | persisted | id |
 |---|---|---|---|
 | `variable` | `committed` | yes — `variables` table (migration 046) through the generic persistence tap (`@stored` class in `variables/stored.ts`, resource in `sync/resources.ts`) | `var:<projectId>:<enc(scope)>:<enc(name)>` |
-| `runtime_variable` | `runtime` (retained, no ack) | no — gone on restart | `rvar:<projectId>:<enc(scope)>:<enc(name)>` |
+| `runtime_variable` | `RUNTIME` (late joiners get it, no ack) | no — gone on restart | `rvar:<projectId>:<enc(scope)>:<enc(name)>` |
 
-- Two collections because a mesh collection allows at most one retained channel, and
-  `committed` and `runtime` are both retained. (The plan proposed "persistent ones
+- Two collections because a mesh 0.3 collection allowed at most one retained channel,
+  and `committed` and `runtime` were both retained. V5 of the mesh 0.4 work (planned)
+  makes them one document with a runtime layer. (The plan proposed "persistent ones
   committed and persisted, short-lived ones on the runtime channel"; this is that
   proposal under that constraint.)
 - The writer's `persistent` input decides where the variable lives **on every write**:
@@ -75,11 +76,11 @@ of two collections (both declared in `packages/shared/src/models/variables.ts`):
 - Ids encode scope and name (`encodeURIComponent`) so the separators are unambiguous;
   the two prefixes keep the collections' ids apart, because the mesh containment index
   keys ids across every rtype.
-- Both collections hang off the `project` document (`inProject()`, see
+- Both collections hang off the `project` document (see
   [mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); no scene/collab grant
   carries them (they are not under a scene).
-- Deleting a project removes its variable documents through the mesh (the project's
-  `removeTree`, a tombstone each) before `variables.project_id` cascades in SQLite.
+- Deleting a project removes its variable documents through the mesh (they go with the
+  project, a tombstone each for the persistent ones) before `variables.project_id` cascades in SQLite.
   Before mesh phase 1 the replica copy lingered until restart.
 
 ### Writes
@@ -105,10 +106,9 @@ no-op unsubscribe.
   timer buttons (Start / Pause / Resume / Reset) and a goal count set by hand put the
   variable document directly; the nodes holding the variable react through
   `onVariableChange`.
-- `variable` and `runtime_variable` are in `TAB_MODELS` (`packages/shared/src/models.ts`),
-  so tabs open both collections.
+- Tabs open both collections, like every document type (`TAB_TYPES`).
 - `variable` stored class (`StoredVariable`, `variables/stored.ts`): `clients: TAB_AUTHORED`, with
-  `static check` = `guardVariable(data, 'var')` — the document's id must be the one its
+  `static validate` = `guardVariable(data, 'var')` — the document's id must be the one its
   (project, scope, name) gives in that collection's scheme, and the project must
   exist; otherwise the write is rejected.
 - `runtime_variable` (`mesh/variables.ts`): the tab grant is read + create + update +

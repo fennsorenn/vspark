@@ -1,6 +1,6 @@
 # Multiplayer / Mesh
 
-> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
+> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
 
 Peer-to-peer connectivity between vspark instances: server↔server WebRTC, a
 signaling relay for browser clients, object sharing over the mesh, a
@@ -20,8 +20,9 @@ Design context: [plans/multiplayer-phase5.md](../plans/multiplayer-phase5.md),
 
 | File | Role |
 |------|------|
-| `identity.ts` | Per-install Ed25519 identity; `peerId` (also the HLC `origin`), `signBytes`. |
+| `identity.ts` | Per-install Ed25519 identity; `peerId` (also the HLC `origin`), `signBytes`. Also holds the mesh's own key pair (`getMeshKeys`, migration 077; see [mesh.md](mesh.md#signing-key)). |
 | `peers.ts` | Known-peers DAO + prompt-once session grants (`grantSession`/`hasActiveGrant`/`revokeSessionGrant`). |
+| `nodeEd25519.ts` | The mesh's Ed25519 signatures through `node:crypto`. |
 | `rendezvous_client.ts` | Pairing + presence + TURN creds against the rendezvous server. |
 | `mesh.ts` | `ServerMesh` — server↔server WebRTC. Opens `doc`+`stream` channels, waits for `doc`. Events: `incomingOffer`, `peerConnected`, `peerDisconnected`, `streamFrame`, `envelope`. |
 | `browserMesh.ts` | **`BrowserPeerMesh`** — backend↔remote-browser WebRTC edge (see below). |
@@ -518,7 +519,7 @@ mount-document tests and `e2e/tests-mp/collab.spec.ts`):
   delete-only `mounted:` tab grant (`letTabsRemoveMountedScene`) is gone: a
   tab removes its server's mount document under its ordinary grant.
 - **A scene we mounted, deleted here.** The tab deletes the mount
-  (`commitSceneDelete` → one `meshBatch` of `removeTree(mountId)` plus the
+  (`commitSceneDelete` → one `meshBatch`: remove the mount, plus the
   camera views in our compose layers that use cameras of the mounted scene,
   when no other mount in the project points at the same share —
   *inferred*). Our server decides it like any own document. The mesh sees

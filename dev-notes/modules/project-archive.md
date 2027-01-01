@@ -28,7 +28,7 @@ install. The zip travels tab ↔ server as one streaming mesh blob
 | `packages/backend/src/projectArchive/remap.ts` | `planRemap` / `remapper` / `remapRows` — the id remap |
 | `packages/backend/src/projectArchive/archive.ts` | `exportProject` (→ temp zip), `importArchive`, `ArchiveError` |
 | `packages/backend/src/mesh/projectArchiveCommands.ts` | the `project_archive` command handler |
-| `packages/shared/src/models/commands.ts`, `types/projectArchive.ts` | `project_archive` model (control channel, in `TAB_MODELS`); `ProjectArchiveCommand` / `Reply` / `Error` |
+| `packages/shared/src/models/commands.ts`, `types/projectArchive.ts` | `project_archive` message type; `ProjectArchiveCommand` / `Reply` / `Error` |
 | `packages/frontend/src/mesh/projectArchive.ts` | `exportProjectFile`, `importProjectFile`, `offerFile`, `saveBlob` |
 | `packages/frontend/src/components/ProjectArchive.tsx` | `ExportProjectPanel`, `ImportProjectButton` (wired in `Home.tsx`) |
 
@@ -99,8 +99,8 @@ get `-2`, `-3`…, Live2D bundles are renamed as a whole; then `discoverAssets`.
 
 ## Mesh command
 
-`project_archive` is a tab → own-server request on the control channel
-([mesh.md § Addressing and request/reply](mesh.md#addressing-and-requestreply)).
+`project_archive` is a tab → own-server mailbox request
+([mesh.md § Commands and messages](mesh.md#commands-and-messages-mailboxes)).
 - **Export:** the backend writes the zip, `putStream`s it with a 30 min TTL, and
   replies with the `BlobRef`; the tab fetches it and saves it (`saveBlob`).
 - **Import:** the tab hashes the chosen `File` and keeps it in its

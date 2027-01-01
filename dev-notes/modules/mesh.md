@@ -9,14 +9,19 @@ rtype ([Undo / redo](#undo--redo-per-peer)), direct tab↔tab links
 ([Direct links (tabs)](#direct-links-tabs)). See [Remaining](#remaining) for
 the rest.
 
+**Mesh 0.4:** part V1a (the switch from 0.3) is implemented on
+`feature/mesh-0.4-switch`. V1b to V8 are planned. What V1a leaves in place only
+for a while is listed in [Mesh 0.4: phases and temporary
+parts](#mesh-04-phases-and-temporary-parts).
+
 This document covers **vspark's side**: where the packages come from, the
 principles vspark holds the mesh to, vspark's models, grants and collections,
 and the backend / frontend wiring. The mesh's own internals (peer, collection,
 replica, channels, grants, caches, `tx`, blobs, transports) are described in
 the mesh repo's design doc, referred to below as **the mesh doc**:
-[github.com/fennsorenn/mesh — `dev-notes/modules/mesh.md`](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md)
-(branch `feature/vspark-redesign` until it is merged into that repo's `dev`;
-local checkout: `/home/fennsorenn/projects/mesh-wt/vspark-redesign`). Where a
+[github.com/fennsorenn/mesh — `dev-notes/modules/mesh.md`](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md)
+(branch `dev`; local checkout of 0.4:
+`/home/fennsorenn/projects/mesh-wt/mesh-0.4-surface`). Where a
 section here keeps text about mesh internals, it names the package and the file
 in its `src/`.
 
@@ -25,22 +30,21 @@ in its `src/`.
 - **Packages.** `@fennsorenn/mesh` (core: `MeshPeer`, `Collection`, `Replica`,
   channels, grants, blobs), `@fennsorenn/mesh-react` (hooks), and
   `@fennsorenn/mesh-transports` (WS pair, `WebRtcTransport`, `BinaryPacer`),
-  all `^0.2.0`, public on npmjs. The backend depends on `mesh` and
-  `mesh-transports`, the frontend on all three. Source:
+  all `^0.4.0`, public on npmjs. The backend depends on `mesh` and
+  `mesh-transports`, the frontend on all three, `@vspark/shared` on `mesh`. Source:
   github.com/fennsorenn/mesh. The former `packages/mesh`,
   `packages/mesh-transports` and `packages/mesh-react` workspace packages are
   gone from this repo.
-- **What 0.2.0 is.** The same code as vspark's former copy (including the
+- _History:_ 0.2.0 was the same code as vspark's former copy (including the
   home-tree redesign, phases 0–6), plus: blob fetch cancellation
   (`EnsureOptions.signal`), the `WebRtcTransport` option `maxRedialMs`,
   `MeshPeerConfig.delegateGrants`, and `peer.grants.batch(fn)`.
 - **vspark's configuration of it.** The tab's `WebRtcTransport` gets
   `maxRedialMs: 10_000` (`packages/frontend/src/mesh/peer.ts`; **Decided**,
   user, 2026-12-24: a failed direct link is retried at least every 10 s, not
-  the package default of 60 s). Both peers pass `modelsVersion: MODELS_VERSION`
-  ([Compatibility check](#compatibility-check-version-message)); the backend
-  passes `node:crypto` as the hasher and a `DiskBlobStore`, the tab a
-  `BlobObjectStore` ([Blobs](#blobs)).
+  the package default of 60 s). The backend passes its stored key pair and
+  `node:crypto` signatures ([Signing key](#signing-key)), `node:crypto` as the
+  hasher and a `DiskBlobStore`; the tab a `BlobObjectStore` ([Blobs](#blobs)).
 - **Local development against a mesh checkout.** Build the mesh repo, then
   `pnpm link` its package directories into vspark — the steps are in
   [plans/mesh-standalone-switch.md](../plans/mesh-standalone-switch.md) step 3.
@@ -51,16 +55,48 @@ in its `src/`.
   The vspark-specific `scheduledAnimationClock` test moved out of the old mesh
   package to `packages/backend/test/mesh.scheduledAnimationClock.test.ts`.
 
-**The mesh model comes from the package only** (**Decided:** user,
-2026-12-25). vspark imports the mesh model (`HLC`, `compareHLC`, participant
-ids, `randomUUID`, addressing keys, `Grant` and the grant functions,
-`shareIdFor`, `Subscription`, `subscriptionMatches`, `ContainmentIndex`, the
-fractional-index helpers) from `@fennsorenn/mesh` directly. `@vspark/shared/sync`
-keeps only vspark's legacy envelope bus (`SyncEnvelope`, `SyncOp`,
-`ResourceClass`, `SYNC_MESSAGE_KIND`, `makeHlcClock`, `keyMatches`,
-`grantCoversSubscription`, `SubscriptionHub`); `@vspark/shared` depends on
-`@fennsorenn/mesh` for the types it builds on. shared's own copies of
-`containment.ts` and `fracIndex.ts` are deleted.
+**The mesh model comes from the package** (**Decided:** user, 2026-12-25).
+vspark imports `HLC`, participant ids, `randomUUID`, `Grant`, `shareIdFor` and
+the like from `@fennsorenn/mesh` directly. `@vspark/shared/sync` keeps only
+vspark's legacy envelope bus (`SyncEnvelope`, `SyncOp`, `ResourceClass`,
+`SYNC_MESSAGE_KIND`, `makeHlcClock`, `keyMatches`, `grantCoversSubscription`,
+`SubscriptionHub`).
+
+Mesh 0.4 no longer exports some helpers vspark still needs. Two shared files
+hold copies, both temporary:
+
+- `@vspark/shared/orderKeys`: `keyBetween`, `keyAfter`, `keyBefore`,
+  `keysBetween`, `compareOrderKey`, `compareByOrder`. Goes in V7. Migrations 037
+  and 052 have their own copy (`db/migrations/orderKeys037.ts`).
+- `@vspark/shared/legacyMesh`: `ContainmentIndex`, `evaluateAccess`,
+  `subscriptionMatches`, `makeOffsetTracker` and related helpers, for the
+  object-share relay and the client mesh's clock. Nothing on the mesh itself may
+  use it. Goes with those paths (W7 of
+  [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md)).
+
+### Mesh 0.4: phases and temporary parts
+
+The switch is split into phases; decisions and the table of temporary settings
+are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
+
+| Phase | Status | What |
+| --- | --- | --- |
+| V1a | implemented | vspark runs on 0.4; documents keep their parent fields as a copy |
+| V1b | planned | the parent fields go, type by type; code reads the parent from the tree |
+| V2 | planned | ids and removal: app cleanups below a removed document go |
+| V3 | planned | scenes as a type of their own; a tab subscribes per project |
+| V4 | planned | grants issued in one place; collab and object shares as grant documents |
+| V5 | planned | runtime values as layers of their document |
+| V6 | planned | one observer for write outcomes (its mailbox half was done in V1a) |
+| V7 | planned | sibling order kept by the mesh |
+| V8 | planned | the mesh's storage adapter replaces the persistence tap |
+
+Temporary code carries `TEMP(mesh-0.4, <phase>)`. A phase is not done while
+`grep -rn "TEMP(mesh-0.4, V1b)" packages` (with its name) still finds
+something. In short: parent fields as a copy (V1b), `ordered: false` on every
+document model and the order-key helpers (V7), `endsWithWriter: false` on `RUNTIME` (V5),
+the place worked out from today's columns when rows load (V8), and the casts
+`typedCollection` / `useCollection` (no phase yet).
 
 ### Which plan is which
 
@@ -77,6 +113,7 @@ is the index into that chain:
 | [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer.                                                                                                                                                                                                                                                                                                                                                                                  |
 | [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)                                                                                             | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a mesh-transports WebRTC transport (step 4, done).                                                                                                                                                                                                                                   |
 | [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)                   | The redesign: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phases 0–6 are built; their generic parts are described in the mesh doc, vspark's parts below.                                                                                                                                                                                           |
+| [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md) | vspark on mesh 0.4: what was settled for V1 and what is temporary. |
 | [plans/mesh-standalone-switch.md](../plans/mesh-standalone-switch.md)                                                                                     | Moving vspark onto the standalone mesh repo and its published packages (step 3: linking a local checkout).                                                                                                                                                                                                                                                                                                                                              |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
@@ -92,7 +129,7 @@ read hooks (`frontend/src/mesh/`) — never by what a comment next to it asserts
 may be built, and reversing one needs the user's agreement. Everything else in
 this document describes how the code behaves today and may be changed by whoever
 has a reason to. The full text of each principle, in its generic form, is in the
-mesh doc ([Core principles](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#core-principles));
+mesh doc ([Core principles](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#core-principles));
 below are the titles and what is specific to vspark.
 
 ### 1. Sync the inputs, derive the outputs
@@ -113,12 +150,10 @@ view takes a local copy or writes a local patch document merged at render time.
 are a cache placed under a `share` document and stored untouched in the generic
 `mesh_cache` table; the peer-owned project rows are deleted (migration 076) and
 a mounted scene is found through its mount document (`mesh/nodes.ts`), see
-[Shares and mounts](#shares-and-mounts). Every backend `persists` predicate
-reads "this peer is the document's home, or the document is in a persisted
-cache" (`MeshPeer.isOwnHome`, wrapped as `homeHere` in
-`backend/src/mesh/index.ts`); the domain tables keep only documents whose home
-is this server, and a cached document is written to `mesh_cache`
-(`cacheShareOf`).
+[Shares and mounts](#shares-and-mounts). The domain tables keep only documents
+whose home is this server; the persistence tap writes a cached document to
+`mesh_cache` instead (`AppliedChange.cached`), so a `persists` predicate never
+sees one.
 
 _History:_ migration 040 stored a mounted tree with its author's `project_id`
 and gave the receiver a **peer-owned project row** (`projects.owner_peer_id`)
@@ -241,9 +276,9 @@ are in the mesh doc under the same headings.
 ### Authority
 
 Who decides a committed write is the **home of the document's tree**
-(`MeshPeer.deciderFor`; **Decided**, user, phase 3 of
+(`peer.decider`; `peer.decider.isSelf(rtype, id)` asks whether it is this peer; **Decided**, user, phase 3 of
 [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)). Mechanics: mesh doc,
-[Authority](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#authority).
+[Authority](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#authority).
 
 In vspark's two-server collab case (A authors scene S in its project P, B mounts
 S, T is B's tab, TA is A's tab):
@@ -266,44 +301,67 @@ document matching its peer address, and every document is a child of its home
 or a descendant of it — directly, or through the project its content belongs
 to. The built-in `home` type (`@fennsorenn/mesh`, `src/home.ts`) is described in
 the mesh doc,
-[Homes and the tree](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#homes-and-the-tree).
+[Homes and the tree](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#homes-and-the-tree).
 Neither the backend nor the tab passes a `displayName`, so homes have no display
 name yet (open question in the plan).
 
-**Declaring parents in vspark.** Each type is a `@model` class (mesh 0.3) in
-`packages/shared/src/models/<domain>.ts`. A parent that is "the id in this field,
-if non-empty" is a `@parent(rtype) @field(kind)` field; one that depends on the
-document, or that accepts an empty string, is a static `parent(doc)` built from
-the helpers in `models/parents.ts` (`homeOf(field)`, `inProject(field =
-'projectId')`, `either(...)`, `stringRef`, `scopedTo`). `MODELS` is the class
-list `scripts/autoload.mjs` generates from the annotations
-(`models.autoload.generated.ts`); `modelDecl(rtype)` gives a compiled
-declaration. Plan: [mesh-0.3-class-models.md](../plans/mesh-0.3-class-models.md).
+**Where a document sits is the mesh's business** (mesh 0.4,
+[Placement](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#placement)).
+The parent is not read from the document. A create names it
+(`col.create(doc, { parent })`), `col.move(id, { parent })` changes it, and
+`peer.tree` reads it (`parentOf`, `children`, `subtree`, `ancestors`). A create
+without a parent lands under the writer's own home.
 
-**Where each model hangs** (classes in `packages/shared/src/models/`, `MODELS_VERSION` in `models.ts`
-6 since phase 6 put writer-tree patches (`spawn` and scoped `data_field`
-with `home`) under the writer's home; 5 when phase 5 added `mountOf` to
-`scene_node`; 4 when phase 4 dropped the `presence` flag; test
-`packages/shared/test/models.parents.test.ts`):
+**Declaring parents in vspark.** Each type is a `@model` class in
+`packages/shared/src/models/<domain>.ts` and lists the types it may sit under:
+`@model('behavior', { parents: ['scene_node'], ordered: false })`. `MODELS` is
+the class list `scripts/autoload.mjs` generates from the annotations
+(`models.autoload.generated.ts`). `ordered: false` stands on every document model until
+V7, because sibling order is still app data (`orderKey`, `order`, `sort_order`).
 
-| under                        | types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| its home                     | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); writer-tree patches: a `spawn` or a scoped `data_field` that carries `home` (`home` is checked first, see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
-| its project                  | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import)                                                                                                                                                                                     |
-| an entity                    | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| nothing                      | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+**Parent fields are a copy until V1b (temporary).** Documents still carry
+`parentId`, `nodeId`, `projectId`, `ownerId` and the like, and most of the code
+reads them. Fields and place must name the same parent:
 
-Design point 4 (**decided**, user): routes and project commands under the
-project; `plugin_command` and `hotkey_command` under the server home —
-commands sit in the tree of the peer that receives them. The other rows follow
-the review notes' table, also accepted by the user.
+- `parentFromFields(rtype, doc, rtypeOf?)` (`models/parentFields.ts`) says which
+  parent the fields name. Every stored type needs an entry there.
+- **Tab** (`frontend/src/mesh/docs.ts`): `createUnder` and `putDoc` create a
+  document where its fields say. `setAndMove` and `updateAndMove` change fields
+  and, when they name another parent, move the document in the same batch.
+  `setField`, `patchDoc` and `createDoc` use them. `putDoc` on a document that is
+  there only replaces it; it does not move it.
+- **Backend** (`backend/src/mesh/stored.ts`): `putDoc` writes a whole document,
+  new or not, and moves it if its fields name another parent. `placeFromRow` gives
+  the place of a document loaded from SQLite (until V8).
+- **The check.** At the end of each set `checkPlaces` (`backend/src/mesh/index.ts`)
+  compares both for every stored document of this server's home
+  (`parentMismatch`). A mismatch refuses the whole set with
+  `parent-fields: ...`. So a move and the fields that copy it go in one batch.
+  Runtime types and cached documents are not checked.
+
+**Whole-document writes go through `putDoc`.** Mesh 0.4 refuses
+`set(id, '', doc)` on a document that isn't there (`not-found`).
+
+**Where each type hangs** (test `packages/shared/test/models.parents.test.ts`):
+
+| under | types |
+| --- | --- |
+| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status` (`home`); `data_field` of no entity (global, or a project's) and `server_status` without `of`; writer-tree patches: a `spawn` or scoped `data_field` that carries `home` (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
+| its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
+| an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses with `of`, looks, `node_stream` (its node), a shared scene's sound mailbox |
+| its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
+| nothing | `home` (the root) |
+
+Design point 4 (**decided**, user): routes under the project; commands sit in
+the tree of the peer that receives them. Since V1a all command mailboxes are in
+the server's home; the project a command is about is in its fields. The other
+rows follow the review notes' table, also accepted by the user.
 
 **How a project names its home** (_inferred_, no migration): the value is
 derived, not stored. Only this server's own projects are documents, so the
 project resource's `load` (`backend/src/sync/resources.ts`) sets `home` to this
-server's peer id, and `guardProject` (`backend/src/mesh/index.ts`) sets it on
-every write, whatever the writer sent. A tab creating a project sends its
+server's peer id, and `validate` in `backend/src/projects/stored.ts` sets it on
+every write, whatever the writer sent, and refuses a move to another home. A tab creating a project sends its
 server's peer id. A mounted scene root names its author's project, which the
 mounting peer doesn't hold; it is placed under its share document in the
 mounting peer's index.
@@ -317,7 +375,7 @@ backfilled (see [Grants](#grants), tombstone ancestry).
 Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (design point
 2, **Decided**, user, 2026-12-23). The built-in `share` type and the lazy
 subscription per share are described in the mesh doc,
-[Shares and mounts](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#shares-and-mounts).
+[Shares and mounts](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#shares-and-mounts).
 
 ```
 Server B (receiving peer)                         Server A (author, home of S)
@@ -362,7 +420,7 @@ if it is the document's home or a subscription covers it; a snapshot from the
 home is complete for its scope; a cache keeps no lasting delete records for
 documents of other homes. The full rule set and how it is built are in the mesh
 doc,
-[Caches follow their subscriptions](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#caches-follow-their-subscriptions).
+[Caches follow their subscriptions](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#caches-follow-their-subscriptions).
 
 _History:_ this replaced "Resubscribe drops runtime documents" (**Decided**,
 user, 2026-12-22, audit round 2, P#2 "stale copies after a server restart",
@@ -410,9 +468,9 @@ case for this; it is vspark's model declarations and managers.
 
 How it is built (_inferred_, the spec's choices, refinable):
 
-- **Parent.** A patch carries `home` = the writer's peer id, and its model's
-  parent is `either(homeOf('home'), …)` with `home` checked first (`spawn` and
-  `data_field` in `models/runtime.ts`). Not the mount document (one share can be
+- **Parent.** A patch carries `home` = the writer's peer id and is created under
+  that home (`spawn` and `data_field` in `models/parentFields.ts` look at `home`
+  first). Not the mount document (one share can be
   mounted several times, and `spawn_clip` / `set_data` have no project
   context) and not the share document (its children resolve to the author's
   home).
@@ -437,15 +495,14 @@ true` for a forget) and the manager ends its patches of that target
 - **Visibility.** Only the writer and its tabs hold the patches (open question
   Q1 in the plan).
 
-`MODELS_VERSION` 6 refuses a link to a peer that would parent cross-home spawns
-and fields to the author. Tests: `packages/backend/test/mesh.runtimePatches.test.ts`,
+Tests: `packages/backend/test/mesh.runtimePatches.test.ts`,
 `packages/shared/test/models.parents.test.ts`.
 
 ### Clock fields
 
 vspark declares `clockFields: ['startEpoch']` on `scheduled_animation` and
 `clip_playback`; each peer translates them onto its own clock per hop (mesh doc,
-[Clock fields](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#clock-fields)).
+[Clock fields](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#clock-fields)).
 A browser tab reads `startEpoch` against its own `Date.now()`, whatever the
 clock of the machine its server runs on. **Decided** (user, 2026-12-11): the
 backend's clock is the reference for shared playback (`startEpoch` written in
@@ -457,9 +514,9 @@ backend time). Test: `packages/backend/test/mesh.scheduledAnimationClock.test.ts
 [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)): presence is a document
 in the tree of the page's own home; its server caches it while the page is
 linked (mesh doc,
-[Presence documents](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#presence-documents)).
+[Presence documents](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#presence-documents)).
 
-vspark's user: `viewer_presence` (runtime channel) — each viewer and audio page
+vspark's user: `viewer_presence` (`RUNTIME` channel) — each viewer and audio page
 publishes one under its own home (its id `vp:<address>` names it,
 `viewerPresenceHome`), and the backend routes the project's audio from them. A
 page may publish only its own (`guardPresence`, which runs on the server's
@@ -471,19 +528,16 @@ cache: `decides: false`, origin = the tab). The server's grant to its tabs on
 **Decided** (user, 2026-12-23; [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)
 design point 3): peers upgrade together, and compatibility is checked as a mesh
 concept — a version message on link setup carrying the package's
-`MESH_PROTOCOL` and the app's models version (mesh doc,
-[Compatibility check](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#compatibility-check-version-message)).
+`MESH_PROTOCOL` and a hash of the declared models and channels (mesh doc,
+[Compatibility check](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#compatibility-check-version-message)).
 
-- **vspark's models version.** `MODELS_VERSION` from `@vspark/shared/models`,
-  passed as `modelsVersion` by the backend (`backend/src/mesh/index.ts`) and the
-  tab (`frontend/src/mesh/peer.ts`).
-- **Bumping `MODELS_VERSION`.** The comment beside it in `models.ts` asks for a
-  bump whenever a change to the declarations (a type, a parent, a channel, a
-  document shape another peer relies on) would be misread by a peer on the
-  previous version. A hash of the declarations was not used because it can't
-  cover parent functions (plan, design point 3). `MESH_PROTOCOL` belongs to
-  `@fennsorenn/mesh` (`src/wire.ts`) and changes with the package, not with an
-  app type.
+- **No version to raise.** The hash covers every declared type, field, parent and
+  channel setting, so any change to the declarations tells peers apart by itself.
+  vspark passes no `modelsVersion` (the former `MODELS_VERSION` is gone). The hash
+  can't see code: if `validate`, `mountOf` or the meaning of a value changes in a
+  way an older peer would misread, set `modelsVersion` on both peers.
+- The backend's own subclasses (`@stored`) differ only in checks and storage, which
+  are not in the hash.
 - **Stale tab.** `frontend/src/mesh/staleTab.tsx` `watchStaleTab(peer,
 serverPeerId)`, started in `main.tsx` right after `initMeshPeer`: when the
   tab's own server is in `MeshStatus.incompatible`, a full-page "This page is
@@ -503,7 +557,7 @@ app wires a link up: discovery is by core rosters (**Decided**, user,
 subscriptions the tab already holds gain the other tab as a source if its server
 granted ours read. Transport behaviour (who dials, redial, data channels):
 mesh doc,
-[Direct links (tabs)](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#direct-links-tabs).
+[Direct links (tabs)](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#direct-links-tabs).
 
 vspark's side:
 
@@ -527,35 +581,83 @@ vspark's side:
   connections until then. The legacy `/ws` `mesh_roster` still drives
   `clientMesh`.
 
-### Addressing and request/reply
+<a id="addressing-and-requestreply"></a>
 
-Mechanics: mesh doc,
-[Addressing and request/reply](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#addressing-and-requestreply).
-vspark's users (each a tab → own-server command, answered by the server, granted
-to the server's own tabs only): `plugin_command` (Settings → Plugins tab, see
-[plugins.md](plugins.md)), `obs_command` (Add to OBS, see
-[obs.md](obs.md#3-tab--obs-commands--obs_command)), `hotkey_command`
-(`backend/src/mesh/hotkeyCommands.ts`), `library_command`, `theme_file` and
-`project_archive` (project export / import, see
-[project-archive.md](project-archive.md)).
+### Commands and messages (mailboxes)
+
+What should happen once is a message in a mailbox, not a document (mesh doc,
+[Mailboxes](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#mailboxes)).
+Mesh 0.4 has no `control` channel any more. Message types are models with
+`message: true` in `packages/shared/src/models/commands.ts`; they have no
+collection.
+
+**Commands** are requests from a tab to its own server. Each type has one mailbox
+in the server's home, `commandMailboxId(type, serverPeerId)`
+(`<type>@<peerId>`). `COMMAND_TYPES` lists them:
+
+| Type | For |
+| --- | --- |
+| `plugin_command` | Settings → Plugins tab ([plugins.md](plugins.md)) |
+| `obs_command` | Add to OBS ([obs.md](obs.md#3-tab--obs-commands--obs_command)) |
+| `hotkey_command` | Retry for the global keyboard hook ([hotkeys.md](hotkeys.md)) |
+| `library_command` | copy files, make presets ([looks.md](looks.md)) |
+| `theme_file` | theme files ([looks.md](looks.md)) |
+| `project_archive` | project export / import ([project-archive.md](project-archive.md)) |
+
+- **Backend:** `serveCommands(peer, type, run, failed)` (`mesh/commands.ts`) opens
+  the mailbox, lets this server's own tabs send to it (`create` on the type, no one
+  else), and replies with what `run` returns, or `failed(error)` if it throws.
+- **Frontend:** `requestCommand(type, cmd, timeoutMs)` (`mesh/commands.ts`) returns
+  `{ reply }` or `{ error }` (`offline`, `unreachable`, `timeout`, or what the
+  server threw).
+- **A new command:** a `message: true` model with `parents: ['home']`, its name in
+  `COMMAND_TYPES`, `pnpm autoload`, a `serveCommands` call started from
+  `initBackendMesh`, and a frontend wrapper over `requestCommand`.
+- Test: `packages/backend/test/mesh.commandMailboxes.test.ts`.
+
+**Sound cues** (`sound_cue`) go to one mailbox per project and one per shared
+scene (`soundCueId(rootId)` = `sc:<rootId>`, `soundCueBox` in `mesh/runtime.ts`).
+A mailbox keeps a cue for 5 s (`SOUND_CUE_TIMEOUT_MS`), so a tab whose link just
+dropped still hears it; a page ignores cues from before it listened
+(`frontend/src/mesh/soundCues.ts`). Cues for collaborators need a grant of their
+own, see [Grants](#grants) and
+[media.md](media.md#sound-cues-for-collaborators).
+
+### Signing key
+
+Mesh 0.4 signs writes on their way to a document's home (mesh doc,
+[Signed writes](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#signed-writes)).
+The server has a key pair for this alone: `getMeshKeys()` in
+`backend/src/multiplayer/identity.ts`, made on first use and stored in
+`server_identity` (`mesh_public_key`, `mesh_secret_key`, migration 077). It must
+survive restarts, because other servers name this one in grants by it. It is
+apart from the identity key, which signs challenges that come from others
+(**Decided**, user, 2027-01-02). `nodeEd25519` (`multiplayer/nodeEd25519.ts`) signs
+and checks with `node:crypto`, which is faster than the package's JavaScript. A tab
+gets a new pair per page load. Test: `packages/backend/test/mesh.keys.test.ts`.
 
 ### Grants
 
 Mechanics (shape, root rule, delegation chains, admission, egress, tombstone
 ancestry): mesh doc,
-[Grants](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#grants).
+[Grants](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#grants).
 Plan: [mesh-home-tree.md](../plans/mesh-home-tree.md) phase 2. Backend test:
 `packages/backend/test/mesh.grants.test.ts`.
 
 **Where vspark's grants come from.**
 
 - **Tab rights.** The backend grants its own id (which covers its tabs) grants
-  rooted at its home with lists of types, per binding and per runtime collection
+  rooted at its home with lists of types, per binding, per runtime collection and
+  per command type
   (`packages/backend/src/mesh/index.ts` and the modules it wires).
 - **Collab scenes** (`mesh/collab.ts`): the author issues the mounting peer one
   grant rooted at the scene with the scene-subtree types (`SCENE_TREE_TYPES` in
   `@vspark/shared/models`) and every right; by the root rule that leaves out
   deleting the scene (**Decided**, user, 2026-12-22, audit P#1).
+- **Collab sounds** (`grantCollabSounds` in `mesh/collab.ts`): `sound_cue` is not in
+  `SCENE_TREE_TYPES`. While a link's sound switch is on, its peer has a second
+  grant, `collab-sounds:<peer>:<scene>`, read on `sound_cue` at the scene. Turning
+  the switch off revokes it.
 - **Object shares** (`mesh/shares.ts`): the owner mirrors each stored share as a
   grant rooted at the shared object. "Everyone connected" stores a `'*'` grantee
   (`addShare(…, '*')`). _Inferred_ (open question for the user): phase 2 keeps
@@ -578,7 +680,7 @@ rooted at or below an id the chain holds (_inferred_, no backfill).
 
 Content-addressed bytes on the mesh links (`@fennsorenn/mesh`, `src/blobs.ts`):
 API, access, routing, wire, flow control in the mesh doc,
-[Blobs](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#blobs).
+[Blobs](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#blobs).
 Released in vspark v0.17.0 (W5 core of
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
 [plans/mesh-blobs.md](../plans/mesh-blobs.md)); streaming, disk-backed blobs
@@ -622,7 +724,7 @@ Undo/redo is a primitive of the peer (`MeshPeer` in `@fennsorenn/mesh`,
 `src/peer.ts`): every committed write this peer authors is logged, `batch(fn)`
 groups writes into one action, and the guarded policy skips an inverse when a
 collaborator changed the document since. Mechanics: mesh doc,
-[Undo / redo](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#undo--redo-per-peer).
+[Undo / redo](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#undo--redo-per-peer).
 Design: [plans/mesh-native-undo.md](../plans/mesh-native-undo.md).
 
 - **Opting out.** `WriteOpts.undo: false` keeps a committed write off the stack.
@@ -633,11 +735,11 @@ Design: [plans/mesh-native-undo.md](../plans/mesh-native-undo.md).
   an `undo: false` write guards the document against its own earlier entries.
   Second user: `fillBehaviorPath` (`frontend/src/mesh/behaviorWrites.ts`), the
   Properties panel's fill-in of a missing VMC / iFacialMocap mapper config
-  (**Decided**, user 2026-12-27: not an undo step). That write does hit the sharp
-  edge: guarded undo compares the whole doc, so an `undo: false` write on a doc
-  with a fresh undo entry (a receiver just added) makes that undo a silent no-op.
-  This is why the receiver kinds carry the mapper defaults in `defaultConfig` —
-  the fill-in then finds nothing to write after a create. See
+  (**Decided**, user 2026-12-27: not an undo step). Up to mesh 0.3 that
+  write did hit the sharp edge, because guarded undo compared the whole document;
+  this is why the receiver kinds carry the mapper defaults in `defaultConfig`. Since
+  0.4 undo compares field by field, so an `undo: false` write only blocks earlier
+  entries that wrote the same field. See
   [frontend.md](frontend.md#multi-selection--storelistselectionts).
 - **Issue inside the batch, await afterwards.** Group membership is bound at
   issue time, so awaiting one write's ack before issuing the next puts them in
@@ -696,7 +798,7 @@ Every tab authenticates before it joins its server's mesh (principle 9). The
 handshake itself (`{ t: 'hello', participantId, token }` → `{ t: 'welcome' }` or
 close code **4401**) is part of `@fennsorenn/mesh-transports`
 (`WsServerTransport` / `WsBackendTransport`); see the mesh doc,
-[Client authentication](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#client-authentication-ws-transport).
+[Client authentication](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#client-authentication-ws-transport).
 
 - **Server side.** The backend's `authenticate` callback is
   `verifyClientToken` (`initBackendMesh`).
@@ -742,21 +844,21 @@ close code **4401**) is part of `@fennsorenn/mesh-transports`
 ## Committed vs preview — the channel is the discriminator
 
 Every user-visible edit exists in two forms on two channels: `committed`
-(reliable, stamped, retained, acked, persisted, undoable) and `preview` (lossy,
-unstamped, a per-key overlay, never persisted or logged). The channel a write
+(reliable, acked, persisted, undoable) and `preview` (lossy, a layer over the
+document, never persisted or logged). The channel a write
 arrived on is what it means — do not re-derive intent from the payload. Replica
-mechanics (overlays, the root-overlay trap): mesh doc,
-[Committed vs preview](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#committed-vs-preview--the-channel-is-the-discriminator).
+mechanics: mesh doc,
+[Committed vs preview](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#committed-vs-preview--the-channel-is-the-discriminator).
 
 In vspark, `frontend/src/previewSmoother.ts` (`startPreviewSmoothing`, started
-from `main.tsx`) routes an `op === 'ephemeral'` change from another peer into
-the tween (`smoothComposeLayer`, `applyNodePreview`), while a retained op is
+from `main.tsx`) routes an `op === 'layer'` change from another peer into
+the tween (`smoothComposeLayer`, `applyNodePreview`), while any other op is
 model state and the read hooks show it straight from the replica. _(Before
 mesh-store-surface step 3 this split lived in the store feeder,
 `sync/meshStoreFeeder.ts`, now deleted.)_
 
-- **A cold page load cannot animate.** Snapshots only carry retained channels,
-  so nothing arriving at mount can be mistaken for a gesture.
+- **A page that loads mid-gesture** gets the preview under way with its snapshot, as
+  a `layer` change after the document (new in mesh 0.4).
 - **Nodes play back from a short buffer** (`previewSmoother.ts`): each node
   keeps its recent preview samples, spaced evenly in time (half to one and a
   half sample intervals apart, as close to arrival as that allows), and is
@@ -774,10 +876,10 @@ mesh-store-surface step 3 this split lived in the store feeder,
   / `liveNodes` store slices until it ends. A node's `liveNodes` entry stays
   after its tween ends and is cleared by the next committed transform (any
   origin), because the node lists do not show transform previews.
-- **One overlay per field.** A pathless preview is a root overlay that replaces
-  the whole composed document, so vspark writes previews one field at a time
-  (`previewLayerFields` in `mesh/layerWrites.ts`). The root form is used only
-  where the whole document is the unit (`node_stream`).
+- **One layer value per field.** vspark writes previews one field at a time
+  (`previewLayerFields` in `mesh/layerWrites.ts`), so a commit clears only the
+  fields it lands on. Only `node_stream` writes the whole document as one value
+  (`unit: 'document'`).
 
 ## Writes that travel together (`tx`)
 
@@ -787,11 +889,12 @@ writes made inside one `peer.batch()` travel as ONE wire message, a `tx` is
 checked and applied all or nothing, the server hands collection hooks the
 whole set before applying or relaying anything. **Decided** (user, phase 3 of
 [plans/mesh-home-tree.md](../plans/mesh-home-tree.md), accepted as direction):
-a batch goes to its home as one message and is decided whole by it; a batch
-across two homes is refused when it is written (`cross-home`). Mechanics
+a batch goes to its home as one message and is decided whole by it. Since mesh
+0.4 a batch over documents of several homes is one set for each home, so it can
+end half applied. Mechanics
 (`OpenSet`, `commitSet`, `ValidateContext` with `store` / `decides` /
 `afterCommit`): mesh doc,
-[Writes that travel together](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#writes-that-travel-together-tx).
+[Writes that travel together](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#writes-that-travel-together-tx).
 
 **Decided** (user, phase 3): `validate` only checks and corrects, and side
 effects go after commit. One rewrite remains in vspark: localizing a file path.
@@ -817,49 +920,39 @@ The backend side (`backend/src/mesh/index.ts`, `docGuards.ts`):
 
 Tests: `packages/backend/test/mesh.txGuards.test.ts`, `mesh.docGuards.test.ts`.
 
-**A `cross-home` refusal from app actions** (descriptive, not decided): actions
-that touch two homes in one batch are refused whole — examples are theme from
-elements in a mounted scene, removing a look together with element writes, and a
-multi-edit across a mounted scene and an own scene. Whether they should split
-into one batch per home is open (question Q2 of phase 3).
+**App actions that touch two homes in one batch** (theme from elements in a mounted
+scene, removing a look together with element writes, a multi-edit across a mounted
+scene and an own scene) used to be refused whole (`cross-home`). Since mesh 0.4
+each home decides its part, and undo takes back what was accepted. `cross-home` now
+means a document would be moved out of its home's tree.
 
-## Structural writes — a subtree delete must remove descendants explicitly
+## Structural writes — a removal takes the subtree
 
-Deleting a document that has children is **not** one write. `commitDocDelete`
-in `frontend/src/mesh/writes.ts` calls `col.removeTree(id)`, which removes
-every document in the cross-type containment subtree — child docs and the
-behaviors, effects, clips, graphs and animation clips hanging off them — each
-before its own parent, as one undo action:
+Removing a document is **one** write: `col.remove(id)` takes everything below it, of every
+type and channel, and returns one handle. It is one undo step. `peer.removeTree`
+and `col.removeTree` are gone. Mechanics: mesh doc,
+[Moving and removing subtrees](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#moving-and-removing-subtrees).
 
-```ts
-const outcomes = await Promise.all(col.removeTree(id).map((h) => h.ack));
-```
+The home expands the removal, children first, and the persistence tap hears of
+each document. So every row goes through its own collection, with its own
+tombstone, before the row it hangs off. The tap needs no sweep of its own.
 
-The server side follows the same rule: the backend persistence tap calls
-`peer.removeTree(c.id)` on every committed remove before deleting the row, so a
-delete from REST, a tab, an undo or a collab peer sweeps dependents through
-their collections (each with a tombstone). The node and scene DELETE routes
-call `removeTree` too. A tab's subtree delete reaches its server as one `tx`.
-
-Leaving the children to the server's SQL foreign-key cascade **looks** correct —
-the rows do disappear — but only the root gets a `col.remove`, so only the root
-gets a tombstone and only the root gets an undo entry. Undo would then restore a
-parent whose children are gone from the database for good, and gone from every
-other peer's replica with no tombstone to explain it. The same rule covers the
-"delete but keep children" variant (`commitDocDeleteKeepChildren`): reparent the
-children, then remove the doc, all in one batch so the reparents don't unwind
-separately.
+Don't delete rows behind the mesh's back and leave the children to SQLite's
+foreign-key cascade: they would vanish without tombstones, and undo could not
+bring them back. To delete a document but keep its children
+(`commitDocDeleteKeepChildren`), move the children out first, then remove the
+document, all in one batch.
 
 **Deleting a project goes through the mesh** since phase 1 of the home-tree
-plan. A project's content hangs off the project document, so the tap's
-`removeTree(projectId)` walks its whole subtree — scene roots with their
+plan. A project's content hangs off the project document, so removing the project
+takes its whole subtree — scene roots with their
 subtrees, compose scenes, actions and their graphs, project logic, variables,
 emotion profiles, plugin accounts and apps, settings — besides the files,
 themes and looks. Each is removed through its own collection (taps, a tombstone
 each), so tabs and collaborators drop them; a collaborator mounting one of the
 project's shared scenes sees it removed, as when the author deletes that scene.
-Runtime documents (`runtime_variable`, routes) are skipped, as for any
-`removeTree`. Before, SQLite's `ON DELETE CASCADE` removed those rows with no
+Since mesh 0.4 that includes runtime documents (`runtime_variable`, routes).
+Before, SQLite's `ON DELETE CASCADE` removed those rows with no
 mesh removes, and their documents stayed alive in every replica until reload.
 The whole subtree is one transaction; its cost on large projects is not
 measured yet. Test: `packages/backend/test/mesh.projectTree.test.ts`.
@@ -873,15 +966,20 @@ its shared model in its domain folder, e.g. `scene/stored.ts`,
 `audio_output/stored.ts`; listed in `mesh/stored.autoload.generated.ts` by
 `pnpm autoload`), among them:
 
-- `scene_node` (parent: owning scene)
+- `scene_node` (parent: its parent node, else the scene root; a root: its project)
 - `behavior` (parent: owning node)
-- `camera_effect` (parent: owning scene)
-- `compose_layer` (parent: owning scene)
-- `track_clip` (parent: owning scene)
+- `camera_effect` (parent: owning node)
+- `compose_layer` (parent: its parent layer, else the compose scene; a root: its project)
+- `track_clip` (parent: owning node or layer)
 - `scheduled_animation` (parent: owning avatar `scene_node`) — per-avatar clip timeline; see [animation.md](animation.md). `startEpoch` is a declared clock field (see [Clock fields](#clock-fields)).
 - `asset_file` (parent: its `project` document) — a project's files, server-written (`assets/store.ts`), tabs read only; `file_mtime` stays a server-only column outside the document. See [asset-management.md](asset-management.md#the-file-list-is-a-mesh-document-type-asset_file).
 
-**Hydration (boot):** each binding `put`s its rows with their stored HLC and
+The peer is created with these classes in place of the shared ones
+(`serverModels`), so their static `validate` is the mesh's check of every write. A
+type that is checked but not stored has a subclass too (`ServerViewerPresence`).
+
+**Hydration (boot):** each binding `put`s its rows with a stamp from the row's
+timestamp and the place its columns name (`placeFromRow`, until V8), and
 `putTombstone`s the stored tombstones (with ancestry), driven from the resource
 registry (`sync/resources.ts`).
 
@@ -892,19 +990,28 @@ migration 042) replaces the legacy `collab_tombstones`; tombstones are GC'd by
 age (30 days; an offline peer may resurrect a deletion — accepted policy). Since
 phase 4 only documents of this server's own home get a row there.
 
+**Node streams** (`streams.ts`, server to server only). Pose, blendshape and IK
+frames on collab nodes are `node_stream` documents on `STREAM`, one per node and
+kind, with an id of their own (`nodeStreamId(nodeId, kind)` =
+`stream:<nodeId>:<kind>`), under the node, so the scene's grant carries them. A
+server ends the streams it publishes when no frame came for 2 s
+(`STREAM_IDLE_MS`, checked every 2 s), so a peer that comes later isn't sent an old
+pose. Test: `mesh.streams.test.ts`.
+
 **Shares and mounts (phase 5).** The built-in `share` type is persisted
 like any other binding: table `mesh_shares` (migration 076; `holder` is not
 stored, it is this server's peer id; `StoredShare` in `mesh/shares.ts`), and
 readable by tabs. Hydration order doesn't matter: a mount counts for its share
 whether or not the share is held yet, and the share reconciles when it
-arrives (verified 2026-12-29, mesh 0.3 `noteMount` / `shareHeld`). Mounted caches persist (**Decided**,
+arrives (verified 2026-12-29 on mesh 0.3). Mounted caches persist (**Decided**,
 user, 2026-12-23): the domain tables hold only documents of this server's
 home, and the tap writes a cached document (one whose tree ends at a share
-document, `cacheShareOf`) to the generic `mesh_cache` table with its root and
-field stamps; its row goes when the mesh drops or removes it, and all rows of
+document: `c.cached`, `c.share`) to the generic `mesh_cache` table with its stamps
+and its place; its row goes when the mesh drops or removes it, and all rows of
 a share go with the share. `hydrateCaches` puts the rows of held, mounted
 shares back after every binding has hydrated, as cached documents
-(`Collection.put(doc, { v, paths })` restores the field stamps); rows of a share
+(`Collection.put(doc, { v, paths, place })`; a row cached before mesh 0.4 has no
+place, which then comes from its fields); rows of a share
 that is gone or unmounted are deleted then. A dropped cached document runs
 `onRemoving(id, true)`, so the `scene_node` binding keeps our camera views of a
 dropped camera (_inferred_). A mount is an ordinary `scene_node` row of this
@@ -917,8 +1024,8 @@ server's project. See [Shares and mounts](#shares-and-mounts) and
 (mesh over the legacy server↔server WebRTC channels, namespaced `_mesh2`),
 `streams.ts` (`node_stream`), `runtime.ts` / `status.ts` / `variables.ts` /
 `spawns.ts` (runtime collections), `assets.ts` (mid-session asset transfer),
-`diskBlobStore.ts`, `docGuards.ts`, `mounts.ts`, `incompatible.ts`, and the
-command handlers (`hotkeyCommands.ts`, `libraryCommands.ts`, `obsCommands.ts`,
+`diskBlobStore.ts`, `docGuards.ts`, `mounts.ts`, `incompatible.ts`, `commands.ts`
+(`serveCommands`), and the command handlers on it (`hotkeyCommands.ts`, `libraryCommands.ts`, `obsCommands.ts`,
 `projectArchiveCommands.ts`, `themeFileCommands.ts`, `pluginCatalog.ts`,
 `plugins.ts`).
 
@@ -933,8 +1040,8 @@ server's identity answers), starts `startPreviewSmoothing(peer)` and
 and there is no load window to guard. (`Editor.tsx` and `meshProjection.ts`
 still call `initMeshPeer()`; with the peer already up that is a no-op.) The peer
 is created with the shared `MODELS`, opens a collection per rtype in
-`TAB_MODELS` (`@vspark/shared/models`), and subscribes to each once
-(`{ types: [rtype] }`, no root). The mesh serves those subscriptions — from the
+`TAB_TYPES` (`@vspark/shared/models`: every document type except `node_stream`)
+plus `share`, and subscribes to each once (`{ types: [rtype] }`, no root). The mesh serves those subscriptions — from the
 server, and over direct links from tabs of servers that shared with ours — and
 renews them after a reconnect. Transports: `WsBackendTransport`
 (`@fennsorenn/mesh-transports/wsClient`) to the own server, `WebRtcTransport`
@@ -963,7 +1070,10 @@ the REST scene bundle; it renders what the subscription delivers.
 
 **Reads** — per-type hook modules in `packages/frontend/src/mesh/`, built on the
 generic `@fennsorenn/mesh-react` hooks (`useCollection`, `useMeshDoc`,
-`useMeshChildren`, `useMeshAll`, `useMeshSelector`). `compose.ts` and
+`useMeshChildren`, `useMeshAll`, `useMeshSelector`). `useCollection<T>(rtype)` is
+vspark's own (`mesh/useCollection.ts`), a typed cast like `typedCollection` in
+`@vspark/shared/models`: the model classes don't declare every field yet. Both are
+temporary, with no phase yet. `compose.ts` and
 `nodes.ts` also export `*Now()` twins for non-React callers (actions, event
 handlers); elsewhere non-React code reads through `mesh/docs.ts`
 (`collectionOf` / `readDoc`):
@@ -1006,8 +1116,9 @@ directly.
 **Primitives** — `mesh/docs.ts`, the imperative side: `collectionOf(rtype)`,
 `readDoc`, `setField` (one undo step), `previewField` (lossy `preview`
 channel, throttled to one per 33ms per field), `patchDoc` (merge-patch, one
-undo step), `createDoc`, `removeDoc` (the doc and everything contained in it,
-via `peer.removeTree`, as one undo action). Refusals are reported through
+undo step), `createDoc`, `putDoc`, `createUnder`, `setAndMove`, `updateAndMove`
+(see [Homes and the tree](#homes-and-the-tree)), `removeDoc` (the doc and
+everything contained in it, one `col.remove`, one undo action). Refusals are reported through
 `writeFeedback.ts`.
 
 **Writes** — `mesh/writes.ts` (scene nodes), `layerWrites.ts`, `clipWrites.ts`,
@@ -1065,13 +1176,13 @@ test peer, and `renderWithProviders` (`test/helpers/render.tsx`) wraps
 `fracIndex` failure mode: a module with passing unit tests that nothing can
 reach. The list below was re-derived by adding `clip_playback` end to end.
 
-Two failures worth knowing in advance, because neither announces itself:
+Two failures worth knowing in advance:
 
-- An rtype registered on only ONE peer: the receiving side drops the op and
-  sends no ack, so the write reverts ~4s later with nothing logged.
-- A collection missing from `TAB_MODELS`: `peer.collection(rtype)` still
-  opens it lazily when a hook asks, but the tab never subscribed to it, so it
-  stays empty. The panel renders nothing, not an error.
+- An rtype declared on only ONE peer: the two refuse to link (the hash of the
+  declarations differs), so nothing syncs at all.
+- A stored type without an entry in `models/parentFields.ts` (until V1b): its rows
+  load directly under this server's home, and every write to it is refused
+  (`parent-fields: ... its fields name nothing`).
 
 ### Backend
 
@@ -1090,43 +1201,38 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    `@stored({ table, clients, withPrev? })` (`mesh/stored.ts`): `clients` is
    the tab rights — `TAB_AUTHORED`, `TAB_READ_DELETE`, or narrower; required,
    and without a read right the tab's subscription is denied. Optional
-   statics: `check` (checks that need this server's data; it sees the composed
-   document of every write, after the shared declaration's), `persists`
+   statics: `validate` (checks that need this server's data; it sees the whole
+   document every write would leave, and `ctx.parent`), `persists`
    (which gates SQLite only — a doc that fails it still fans out to every
    replica), `beforeSave`, `onSaved`, `onRemoving`, `onRemoved`. Then
    `pnpm autoload` (also run by `pnpm dev`, but only when it starts: restart it
    or run `pnpm autoload` after adding a type; lint, test and build fail while
-   the generated list is stale). Parent, channels and clock fields come from
+   the generated list is stale). Allowed parents, channels and clock fields come from
    the shared model.
 
 ### Frontend
 
-5. **Model class** — an exported `@model(rtype, { channels })` class in
-   `packages/shared/src/models/<domain>.ts` with its parent (`@parent` field or
-   static `parent`), `@clockField()` fields, a static `mountOf` if it is a
-   mount, then `pnpm autoload`. Backend and frontend both read it, so the two
-   containment indexes can't diverge.
-   Declare a `parent` for every type: the entity it describes, else its
-   project (`inProject()`), else the home of the peer it belongs to
-   (`homeOf(field)`) — see [Homes and the tree](#homes-and-the-tree). No
-   declared type is left without one except `node_stream`.
-6. **`TAB_MODELS`** in `packages/shared/src/models.ts`, if tabs should open and subscribe to the
-   type.
-7. **Bump `MODELS_VERSION`** in `packages/shared/src/models.ts`. A peer on the previous version
-   doesn't know the new type (it drops its ops unacked), so peers on different
-   versions refuse to link instead — see
-   [Compatibility check](#compatibility-check-version-message). The same goes
-   for a changed parent, channel or document shape another peer relies on.
-   `MESH_PROTOCOL` (`@fennsorenn/mesh`, `src/wire.ts`) is the mesh package's own
-   version and is not bumped for an app type.
+5. **Model class** — an exported `@model(rtype, { channels, parents, ordered:
+   false })` class in `packages/shared/src/models/<domain>.ts` with its `@field`s,
+   `@clockField()` on wall-clock times, a static `mountOf` if it is a mount, then
+   `pnpm autoload`. Without `channels` a type has `committed` and `preview`;
+   others are `RUNTIME` and `STREAM` ([Channels](#runtime-state-the-runtime-channel)).
+   `parents` lists the types it may sit under: the entity it describes, else
+   `project`, else `home` — see [Homes and the tree](#homes-and-the-tree).
+   Tabs open and subscribe to every document type (`TAB_TYPES` is derived), so
+   there is no list to extend and no version to bump.
+6. **Parent fields** (until V1b) — every stored type needs a field that names its
+   parent and an entry in `PARENT` in `packages/shared/src/models/parentFields.ts`.
+7. **Scene subtree** — if it can sit below a scene node and collaborators should
+   get it, add it to `SCENE_TREE_TYPES` in `packages/shared/src/models.ts`.
 8. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
    (next to its `<domain>Writes.ts`; a new one for a new domain), or in
    `compose.ts` / `nodes.ts` / `runtime.ts`, built on
    `@fennsorenn/mesh-react`. No editor-store field: the replica is the store.
-   If received `ephemeral` ops need smoothing for this rtype, that goes in
+   If received `layer` ops need smoothing for this rtype, that goes in
    `previewSmoother.ts`.
 9. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`
-   primitives (`setField`, `patchDoc`, `createDoc`, `removeDoc`), rather than
+   primitives (`setField`, `patchDoc`, `createDoc`, `putDoc`, `removeDoc`), rather than
    REST calls, so the write is authored by the tab and lands on its undo stack.
    Bound form controls use `useMeshField`.
 
@@ -1140,15 +1246,14 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
   (`set` writes a key, it cannot remove one), and a map has no order, so order
   must come from the data (`t`) or a field (a fractional index). Persistence
   writes rows for the live elements only, so tombstones never reach SQLite.
-- **Ids are globally unique across rtypes.** The mesh's containment index keys
-  by id alone, so a doc must not reuse its parent's id — carry the parent as a
-  field instead. `clip_playback` has its own uuid plus a `clipId`, precisely
+- **Ids are globally unique across rtypes.** The mesh refuses a document whose id
+  another type uses (`id-in-use`), so a doc must not reuse its parent's id. `clip_playback` has its own uuid plus a `clipId`, precisely
   for this.
 - **Only the model class (`packages/shared/src/models/`) changes in
   shared.** `SyncEnvelope.rtype` is a free-form string; there is no rtype union
   or zod schema to extend. Nor is `backend/src/sync/containmentIndex.ts` a
-  registration point — that index serves the legacy object-share code, and
-  `MeshPeer` keeps its own private one.
+  registration point — that index serves the legacy object-share code; the mesh has its own
+  tree.
 
 ### Gate it
 
@@ -1160,12 +1265,26 @@ three catch every wiring break above; behaviour tests do not.
 ## Runtime state: the `runtime` channel
 
 Graph-driven param overrides, published data fields and server status are
-**state**, not events, and they never touch SQLite. They live on the built-in
-`runtime` channel (reliable, stamped, retained, no ack; collections registered
-in `packages/backend/src/mesh/runtime.ts` and `mesh/status.ts`). Both halves are
-load-bearing:
+**state**, not events, and they never touch SQLite. They live on vspark's
+`RUNTIME` channel (reliable, sent to late joiners, no ack; collections opened
+in `packages/backend/src/mesh/runtime.ts` and `mesh/status.ts`).
 
-- **retained** — a tab that connects an hour later must see the current
+vspark declares two channels in `packages/shared/src/models/channels.ts`. Use the
+constants, not the names:
+
+- **`RUNTIME`** (named `live_state` on the wire) is the mesh's `runtime` type with
+  `endsWithWriter: false`: a value stays when the link to its writer drops, so a
+  mounted scene keeps its overrides while its author is offline. Temporary until
+  V5, which decides how long this state should live.
+- **`STREAM`** (`stream`) is a lossy `preview` type for frames, used by
+  `node_stream`. It is not signed and not validated (`signed: false`,
+  `validated: false`), because a check per frame costs too much on slow machines.
+  Its values are only as trustworthy as the servers they pass through.
+
+In the tables of these docs "`runtime` channel" means `RUNTIME`. Two properties of
+it are load-bearing:
+
+- **kept for late joiners** — a tab that connects an hour later must see the current
   override, so the subscription snapshot carries it. This is what replaced the
   hand-rolled `runtime_override_snapshot` / `data_channel_snapshot` messages
   that were replayed per WS connect.
@@ -1179,12 +1298,12 @@ existing scene-subtree grants route them cross-type:
 | rtype              | key                                                           | notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runtime_override` | `${targetKind}:${targetId}:${paramPath}`                      | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove`                                                                                                                                                                                                                                                                                                                                                                      |
-| `data_field`       | `${scope}:${field}`                                           | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id). A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
+| `data_field`       | `${scope}:${field}`                                           | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id), and so does a project's. A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
 | `server_status`    | `${kind}:${key}`                                              | server-authored status (`mesh/status.ts`), see below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md)                                                                                                                                                                                                                                                                                                          |
 | `plugin`           | `${serverPeerId}:${pluginId}`                                 | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md)                                                                                                                                                                                                                                                                                                                                           |
 | `plugin_name`      | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`)             | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home (`server`) directly                                                                                                                                                                                                                                                                                                                       |
-| `plugin_catalog`   | plugin id                                                     | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server. Both hang off the server's home (`home`)                                                                                                                                                                                                                                                                                                                        |
+| `plugin_catalog`   | plugin id                                                     | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests to a mailbox. Both are in the server's home                                                                                                                                                                                                                                                                                                                        |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
 the server writes them.
@@ -1210,19 +1329,11 @@ with the document. All of these no-op before the mesh is up. The frontend reads
 them straight from the replica: `useServerStatus` / `useServerStatuses` in
 `mesh/runtime.ts`, `useTrackingStatuses` in `mesh/behaviorReads.ts`.
 
-**One-shot sound cues are the counter-example.** They are events, so they stay on
-the unretained `control` channel (`sound_cue`). A project-wide cue hangs off its
-project under the id `sc:<projectId>` (`soundCueId` in `@vspark/shared/types`;
-before phase 1 of the home-tree plan its id was the project id, which would now
-collide with the project's index entry); a collaborator copy keeps
-`${sceneId}:sound` and hangs off that scene. Retaining them would replay every
-past cue to each new tab — the opposite of what a late joiner wants. _(Media
+**One-shot sound cues are the counter-example.** They are events, so they are
+mailbox messages ([Commands and messages](#commands-and-messages-mailboxes)), not
+documents. Keeping them would replay every past cue to each new tab. _(Media
 commands used to be this example as `media_control` events; playback is now a
-retained `media_playback` document, see [media.md](media.md#shared-media-playback),
-and the `media_control` collection is gone.)_
-
-Nothing in vspark defines a channel of its own; it uses the four built in
-(`committed`, `preview`, `runtime`, `control`).
+`media_playback` document, see [media.md](media.md#shared-media-playback).)_
 
 ## Write outcomes are visible
 
@@ -1301,8 +1412,8 @@ The open work — making the mesh the only client↔server channel (principles
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md); that plan is the
 source of truth for what is left. In short: a general per-subscription path
 choice and direct links (foundation items F4/F6), unmigrated resources (W1),
-high-rate streams on `preview` (W3), commands on `control` (W4, incl.
-`server_update`), blobs (W5), the snapshot as the load path (W6) and the
+high-rate streams on `preview` (W3), remaining commands as mailbox requests (W4,
+incl. `server_update`), blobs (W5), the snapshot as the load path (W6) and the
 multiplayer legacy protocol (W7, incl. Phase-6 guarded writes and the
 advertise/offer flow; phase 5 of the home-tree plan replaced the offer list with
 share documents and removed the advertise sending).
@@ -1319,18 +1430,24 @@ Outside that plan:
   external; source and design doc in github.com/fennsorenn/mesh (see the mesh
   doc's Key files).
 - `packages/shared/src/models.ts` — vspark's model entry point (`MODELS`,
-  `modelDecl`, `TAB_MODELS`, `MODELS_VERSION`, `SCENE_TREE_TYPES`,
+  `TAB_TYPES`, `SCENE_TREE_TYPES`, `RUNTIME` / `STREAM`, `COMMAND_TYPES`,
+  `commandMailboxId`, `parentFromFields`, `nodeStreamId`, `typedCollection`,
   `remoteRefOf`, the model classes by name); the classes are in
   `packages/shared/src/models/`, listed in `models.autoload.generated.ts`.
 - `scripts/autoload.mjs` — writes / checks the generated class lists from the
   `@model` and `@stored` annotations.
-- `packages/shared/src/sync.ts` — legacy envelope bus plus a copy of mesh model
-  types (open question above); `containment.ts`, `fracIndex.ts`.
+- `packages/shared/src/sync.ts` — legacy envelope bus. `orderKeys.ts` (until V7)
+  and `legacyMesh.ts` (until W7) — helpers mesh 0.4 no longer exports.
 - `packages/backend/src/mesh/index.ts` — binding the stored types, hydration,
   persistence, tab grants, `commitSet`.
 - `packages/backend/src/mesh/stored.ts` — `@stored`, `TAB_AUTHORED` /
-  `TAB_READ_DELETE`, the helpers stored classes share (`rowExists`,
-  `homeHere`, `getMeshCollection`).
+  `TAB_READ_DELETE`, `serverModels`, the helpers stored classes share
+  (`rowExists`, `getMeshCollection`), and `putDoc`, `placeFromRow`,
+  `parentMismatch`.
+- `packages/backend/src/mesh/commands.ts`, `packages/frontend/src/mesh/commands.ts`
+  — `serveCommands` and `requestCommand`.
+- `packages/backend/src/multiplayer/identity.ts`, `nodeEd25519.ts` — the mesh's key
+  pair and its `node:crypto` signatures.
 - `packages/backend/src/mesh/docGuards.ts` — the checks the backend makes on tab
   writes it decides (`ctx.decides`), reading the mesh store (`ctx.store`).
 - `packages/backend/src/mesh/collab.ts`, `shares.ts`, `mounts.ts` — collab-scene
@@ -1338,8 +1455,9 @@ Outside that plan:
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection
   (server-to-server only). (The `runtime_control` collection was removed with the
   spawn relay, 2026-12-22; see [spawn.md](spawn.md).)
-- `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field`
-  and `sound_cue` collections. Registered from `initBackendMesh` so a mesh peer
+- `packages/backend/src/mesh/runtime.ts` — the `runtime_override` and
+  `data_field` collections, and the sound mailboxes (`soundCueBox`,
+  `relayCollaboratorCues`). Registered from `initBackendMesh` so a mesh peer
   cannot exist without them.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its
   `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.

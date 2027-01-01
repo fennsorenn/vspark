@@ -69,7 +69,7 @@ leaves others), `seed(scope, fields)` (merge only fields not already present),
 `clear(scope, field?)`, `clearAll()`.
 
 **Transport: the mesh `data_field` collection** (`packages/backend/src/mesh/runtime.ts`),
-on the retained `runtime` channel — see [mesh.md](mesh.md) and
+on the `RUNTIME` channel (late joiners get it, never saved) — see [mesh.md](mesh.md) and
 [runtime-overrides.md](runtime-overrides.md), which uses the same channel for
 the same reason.
 
@@ -108,12 +108,12 @@ of the plain document (the scheme below is *inferred*, refinable):
   own `<scope>:<field>` document (before phase 6 the two clobbered each other
   by LWW).
 - **Parent** the writer's home: the patch carries `home` (the writer's peer
-  id) as well as `scope` and `scopeKind`, and the model checks `home` first
-  (`either(homeOf('home'), scopedTo('scopeKind', 'scope'))`). The writer
+  id) as well as `scope` and `scopeKind`, and is created under that home
+  (`models/parentFields.ts` looks at `home` first). The writer
   decides and keeps it; its tabs read it through the `tabs:data_field` grant
   rooted at its home.
 - **Cross-home test** (`_crossHome`): a non-empty scope whose kind is known
-  and that `peer.isOwnHome` says is not ours. Project scopes are never
+  and that `peer.decider.isSelf` says is not ours. Project scopes are never
   cross-home.
 - **Precedence** on the writer's side: `useDataFields(scope)` merges a patch
   over the author's document for the same field (`fieldsOfScope` in

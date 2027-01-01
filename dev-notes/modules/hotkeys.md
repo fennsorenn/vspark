@@ -14,7 +14,7 @@ when vspark is not the focused window.
 | Init + LogicManager hook | `packages/backend/src/index.ts` |
 | Key code → name table | `packages/backend/src/hotkeys/keymap.ts` |
 | Global keyboard hook dep | `uiohook-napi` (in-process native addon; a regular `dependencies` entry, loaded through a guarded dynamic import and externalized in `bundle.mjs`) |
-| Retry command | backend `src/mesh/hotkeyCommands.ts`, frontend `src/mesh/hotkeyCommands.ts`; `hotkey_command` declared in shared `models/commands.ts` on the control channel |
+| Retry command | backend `src/mesh/hotkeyCommands.ts`, frontend `src/mesh/hotkeyCommands.ts`; `hotkey_command` is a mailbox request, see [mesh.md](mesh.md#commands-and-messages-mailboxes) |
 | Editor status note | `packages/frontend/src/components/editor/actions/HotkeyStatusNote.tsx` (under the Action Hotkey trigger, `TriggerForms.tsx`) |
 
 **Decided** (user, 2026-12-10): an in-process hook (`uiohook-napi`) instead of

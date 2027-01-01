@@ -971,8 +971,8 @@ preset assets) go under `files/presets/<sha256>` and are materialized on import,
 preset deserialize finds them by hash. Migration `062_theme_files` adds
 `looks.source_id` and `themes.presets` (JSON).
 
-- Backend `src/mesh/themeFileCommands.ts` — `theme_file` request collection on the
-  mesh control channel (same pattern as `project_archive`): `packTheme` /
+- Backend `src/mesh/themeFileCommands.ts` — `theme_file` mailbox requests
+  (same pattern as `project_archive`, see [mesh.md § Commands and messages](mesh.md#commands-and-messages-mailboxes)): `packTheme` /
   `unpackTheme` / `runThemeFileCommand`; files travel as mesh blobs. No REST route.
 - Frontend `src/mesh/themeFiles.ts`:
   - `themeFileOf` — look ids → sourceIds, gathers image asset ids.
@@ -1180,7 +1180,7 @@ delete option lists files that are still in use, found by `assetUses`.
 *Extension point:* a new document type that references assets has to be added to
 `assetUses` in `themeAssets.ts`, otherwise theme deletion does not list its uses.
 
-**Library commands.** Control-channel rtype `library_command`
+**Library commands.** Mailbox requests `library_command`
 (`backend/src/mesh/libraryCommands.ts`; shared `LibraryCommand`,
 `LibraryReply {ok, error?, message?, newId?, newIds?}`), own projects only:
 `copy_asset {projectId, assetId}` duplicates a file or Live2D folder;

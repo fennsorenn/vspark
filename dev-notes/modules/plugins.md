@@ -317,7 +317,7 @@ viewer-supplied text.
 | `plugin_account` | committed (`plugin_accounts`) | server creates; tabs rename / default / delete | own tabs | no tokens (server-only column) |
 | `plugin_app` | committed (`plugin_apps`) | tabs | own tabs | id `<projectId>:<provider>`; declared app fields only |
 | `plugin_catalog` | runtime | server | own tabs | Settings → Plugins tab rows (`mesh/pluginCatalog.ts`) |
-| `plugin_command` | control | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
+| `plugin_command` (a message, not a document) | mailbox | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
 | `plugin_status` | runtime | server | own tabs | id `<pluginId>:<statusId>`; field status circles (`ctx.status`) |
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
 | `server_status` `plugin_account:<id>` | runtime | server | own tabs | account status |
