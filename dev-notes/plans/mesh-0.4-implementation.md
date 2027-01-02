@@ -892,7 +892,7 @@ user.
 - *Superseded in part by decision 105:* the command modules already became mailboxes in
   V1a; V6 only registers the one outcome observer in `writeFeedback.ts`.
 - Branch `feature/mesh-0.4-messages`. Decisions 23, 27.
-- ~~The command modules become mailboxes~~ (done in V1a) The command modules become mailboxes (`backend/src/mesh/obsCommands.ts`,
+- (Done in V1a, kept for reference:) The command modules become mailboxes (`backend/src/mesh/obsCommands.ts`,
   `projectArchiveCommands.ts`, `themeFileCommands.ts`, `hotkeyCommands.ts`,
   `libraryCommands.ts`, plugin commands; their frontend counterparts in
   `frontend/src/mesh/`); `writeFeedback.ts` registers one outcome observer (`watch`,
