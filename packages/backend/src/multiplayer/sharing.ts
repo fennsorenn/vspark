@@ -260,7 +260,7 @@ export class SharingManager {
           }
         : { rtype: 'scene_node', id };
       if (!canAccess(from, target, need, isDesc)) return nak();
-      if (isRemove) applySceneNodeRemove(id, env.scope, env.route);
+      if (isRemove) applySceneNodeRemove(id);
       else if (isCreate) {
         if (!applySceneNodeCreate(env.data as SceneNodeDto)) return nak();
       } else applySceneNodeUpdate(env.data as SceneNodeDto);

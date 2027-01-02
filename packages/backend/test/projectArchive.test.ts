@@ -9,7 +9,7 @@ import { join } from 'path';
 import { open } from 'fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { makeTestApp } from './helpers/testApp.js';
-import { mirrorRow } from './helpers/mesh.js';
+import { takeInRows } from './helpers/mesh.js';
 
 type Row = Record<string, unknown>;
 
@@ -248,7 +248,7 @@ describe('project export / import', () => {
     db.getDb()
       .prepare('INSERT INTO projects (id, name) VALUES (?, ?)')
       .run(target, 'Other');
-    await mirrorRow('project', target);
+    await takeInRows();
     const { out, res } = await roundTrip(
       pid,
       { data: false, assets: true, secrets: false },

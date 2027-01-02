@@ -29,6 +29,7 @@ import {
   meshBlobs,
   soundCueBox,
   type SoundCueMessage,
+  RUNTIME_CHANNEL,
 } from '../mesh/runtime.js';
 import {
   type BlobRefValue,
@@ -62,15 +63,14 @@ export function putMediaPlayback(
   doc: MediaPlaybackDoc
 ): void {
   const col = playbackCol();
-  if (col)
-    putDoc(col, doc, {
-      undo: false,
-      // (A spawned copy's hangs off the spawn document.)
-      parent: {
-        rtype: isSpawnId(targetId) ? 'spawn' : doc.targetKind,
-        id: targetId,
-      },
-    });
+  if (!col) return;
+  // A spawned copy's hangs off the spawn document, and isn't saved either.
+  const spawned = isSpawnId(targetId);
+  putDoc(col, doc, {
+    undo: false,
+    parent: { rtype: spawned ? 'spawn' : doc.targetKind, id: targetId },
+    ...(spawned ? { channel: RUNTIME_CHANNEL } : {}),
+  });
 }
 
 const volumeOf = (volume: number | undefined): { volume?: number } =>

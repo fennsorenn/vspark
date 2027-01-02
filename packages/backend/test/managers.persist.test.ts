@@ -94,7 +94,7 @@ import {
   getMeshCollection,
   getMeshPeer,
 } from '../src/mesh/index.js';
-import { seedNodes } from './helpers/mesh.js';
+import { makeNodes, seedNodes } from './helpers/mesh.js';
 
 // ── Silence console during tests ─────────────────────────────────────────────
 beforeEach(() => {
@@ -441,7 +441,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('writes schedule entries into the mesh collection when clips are provided', () => {
-    seedNodes(getMeshPeer()!, 'avatar-node-1');
+    makeNodes(getMeshPeer()!, 'avatar-node-1');
     const col = getMeshCollection('scheduled_animation');
     expect(col).toBeDefined();
 
@@ -464,7 +464,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('clears existing entries for the same avatar before writing the new schedule', () => {
-    seedNodes(getMeshPeer()!, 'avatar-node-2');
+    makeNodes(getMeshPeer()!, 'avatar-node-2');
     const col = getMeshCollection('scheduled_animation')!;
 
     const addSchedule = (clipId: string) => {
@@ -495,7 +495,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('respects loopMode=last by setting loop=true on the final clip', () => {
-    seedNodes(getMeshPeer()!, 'avatar-node-3');
+    makeNodes(getMeshPeer()!, 'avatar-node-3');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'c1', sourceUrl: '/uploads/a.fbx', duration: 2 },
@@ -522,7 +522,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('loopMode=queue stamps every entry with one cycle over the whole list', () => {
-    seedNodes(getMeshPeer()!, 'avatar-node-q');
+    makeNodes(getMeshPeer()!, 'avatar-node-q');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'q1', sourceUrl: '/uploads/a.fbx', duration: 2 },
@@ -556,7 +556,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('loopMode=none writes no cycle and no looping entry', () => {
-    seedNodes(getMeshPeer()!, 'avatar-node-n');
+    makeNodes(getMeshPeer()!, 'avatar-node-n');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'n1', sourceUrl: '/uploads/a.fbx', duration: 2 },

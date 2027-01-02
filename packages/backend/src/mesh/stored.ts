@@ -23,7 +23,6 @@
  */
 import {
   type Collection,
-  GRANT_RTYPE,
   HOME_RTYPE,
   isModelClass,
   type MeshPeer,
@@ -53,9 +52,6 @@ export interface StoredOptions {
    *  effects that depend on what changed rather than on the new state
    *  alone. */
   withPrev?: boolean;
-  /** The type, for a mesh built-in type (`share`, `grant`) that has no model class
-   *  of vspark's to extend. Otherwise it comes from the model. */
-  rtype?: string;
 }
 
 /** The statics a stored class may carry. */
@@ -71,20 +67,10 @@ export interface StoredClass {
    *  documents go. Side effects go through `ctx.afterCommit`, so a refused
    *  write leaves none behind. */
   validate?(data: any, ctx: ValidateContext<any>): any;
-  /** Runs in the persistence tap right before the row is saved (a throw
-   *  nacks the write, like a failing save). For what the save itself needs
-   *  in SQLite (a row a foreign key points at), not for side effects: inside
-   *  a set it is rolled back with the set. */
-  beforeSave?(dto: Dto): void;
-  /** Whether a committed document of this server's home goes into the table
-   *  (default: yes). For a type whose row needs another row, which a foreign
-   *  key points at. A document of another home never gets here: the tap keeps
-   *  it in `mesh_cache`, so the tables hold only our own. */
-  persists?(dto: Dto): boolean;
-  /** Side effects of a committed document, whoever authored it (a REST
-   *  route, a tab, an undo, a collab peer) — they come from the persistence
-   *  tap, never from a route, or a write that bypasses the route would skip
-   *  them. `onRemoving` runs in the tap before the row is deleted; `onSaved`
+  /** Side effects of a committed document of ours, whoever authored it (a REST
+   *  route, a tab, an undo, a collab peer): they follow from the change, never
+   *  from a route, or a write that bypasses the route would skip them.
+   *  `onRemoving` runs before the row is deleted; `onSaved`
    *  and `onRemoved` run once the set the write is in has committed
    *  (`MeshPeer.afterCommit`), so a refused set triggers neither. */
   onSaved?(dto: Dto, prev?: Dto): void;
@@ -97,10 +83,9 @@ export interface StoredClass {
 /** A stored type as the persistence plumbing uses it. */
 export interface StoredBinding {
   rtype: string;
+  model: ModelClass;
   table: string;
   withPrev: boolean;
-  beforeSave?: (dto: Dto) => void;
-  persists?: (dto: Dto) => boolean;
   onSaved?: (dto: Dto, prev?: Dto) => void;
   onRemoving?: (id: string, dropped?: boolean) => void;
   onRemoved?: (id: string) => void;
@@ -120,20 +105,16 @@ export function storedBinding(cls: StoredClass): StoredBinding {
   const o = OPTIONS.get(cls);
   if (!o)
     throw new Error(`${cls.name || 'class'} is not decorated with @stored`);
-  let rtype = o.rtype;
-  if (rtype === undefined) {
-    if (!isModelClass(cls as never))
-      throw new Error(
-        `${(cls as Function).name}: @stored needs a model class to extend, or an rtype`
-      );
-    rtype = modelOf(cls as never).rtype;
-  }
+  if (!isModelClass(cls as never))
+    throw new Error(
+      `${(cls as Function).name}: @stored needs a model class to extend`
+    );
+  const model = cls as unknown as ModelClass;
   return {
-    rtype,
+    rtype: modelOf(model).rtype,
+    model,
     table: o.table,
     withPrev: o.withPrev ?? false,
-    beforeSave: cls.beforeSave && ((d) => cls.beforeSave!(d)),
-    persists: cls.persists && ((d) => cls.persists!(d)),
     onSaved: cls.onSaved && ((d, prev) => cls.onSaved!(d, prev)),
     onRemoving:
       cls.onRemoving && ((id, dropped) => cls.onRemoving!(id, dropped)),
@@ -204,21 +185,15 @@ export const sceneOrNode = (
   id,
 });
 
-/** TEMP(mesh-0.4, V8): the parent a row names (@vspark/shared/models, rows.ts).
- *  A project or a grant has no column for it: it is this server's. What plays on a spawned
- *  copy names the copy with the kind of the entity copied. */
+/** The parent a row names (@vspark/shared/models, rows.ts). A project has no
+ *  column for it: it is this server's. */
 function parentFromRow(rtype: string, row: object): NodeRef | null {
-  if (rtype === 'project' || rtype === GRANT_RTYPE)
+  if (rtype === 'project')
     return _homePeer && { rtype: HOME_RTYPE, id: _homePeer.id };
-  const p = parentOfRow(rtype, row, isSceneId);
-  return p &&
-    rtype === 'media_playback' &&
-    _homePeer?.collection('spawn').get(p.id)
-    ? { rtype: 'spawn', id: p.id }
-    : p;
+  return parentOfRow(rtype, row, isSceneId);
 }
 
-/** TEMP(mesh-0.4, V8): the place of a document that comes from a row. Undefined
+/** The place of a document that comes from a row. Undefined
  *  when it names none. */
 export const placeFromRow = (
   rtype: string,
@@ -228,8 +203,7 @@ export const placeFromRow = (
   return parent ? { parent, order: orderOfRow(rtype, row) } : undefined;
 };
 
-/** TEMP(mesh-0.4, V8): a document read from the mesh, as its row: what the
- *  tables keep and the REST API answers. Its order key is in it only if it is
+/** A document read from the mesh, as its row: what the REST API answers. Its order key is in it only if it is
  *  given. */
 export function rowOf<T = Dto>(
   rtype: string,
@@ -256,23 +230,6 @@ export const sceneRootOf = (rtype: string, id: string): string =>
         a.rtype === rtype || (rtype === 'scene_node' && a.rtype === 'scene')
     )?.id ?? id;
 
-/** Whether the parent of `doc` has a row (see {@link StoredClass.persists}). */
-export function parentHasRow(doc: object): boolean {
-  const p = parentOf(doc);
-  const table = p && TABLES[p.rtype];
-  return !!table && rowExists(table, p.id);
-}
-const TABLES: Record<string, string> = {
-  project: 'projects',
-  scene: 'scene_nodes',
-  scene_node: 'scene_nodes',
-  compose_layer: 'compose_layers',
-  behavior: 'behaviors',
-  action: 'actions',
-  theme: 'themes',
-  track_clip: 'track_clips',
-};
-
 /** Write a whole document, new or not: under `opts.parent`, else where it is
  *  (or was, for one read from the mesh and since removed), else at this
  *  server's home. */
@@ -293,7 +250,7 @@ export function putDoc<T extends object>(
   return col.create(doc as T, { ...rest, ...(parent ? { parent } : {}) });
 }
 
-/** TEMP(mesh-0.4, V8): write a document given as a row (the REST routes, a
+/** Write a document given as a row (the REST routes, a
  *  preset), under the parent the row names. A new one goes after its siblings. */
 export function putRow<T extends object>(
   col: Collection<T>,

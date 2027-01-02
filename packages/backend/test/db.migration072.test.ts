@@ -14,7 +14,7 @@ beforeEach(async () => {
   process.env.VSPARK_DB_PATH = ':memory:';
   closeDb();
   await runMigrations();
-  getDb().exec('DROP TABLE grants');
+  getDb().exec('DROP TABLE IF EXISTS grants');
   getDb().exec(sql030);
 });
 afterEach(() => closeDb());

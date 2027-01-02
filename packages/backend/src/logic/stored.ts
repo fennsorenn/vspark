@@ -8,7 +8,7 @@ import {
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
 import { getDb } from '../db/index.js';
-import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
+import { type Dto, stored } from '../mesh/stored.js';
 import { behaviorGraphLifecycle } from '../behaviors/graphLifecycle.js';
 import { validateBehaviorGraph } from '../behaviors/storedGraph.js';
 import { logicLifecycle } from './lifecycle.js';
@@ -76,9 +76,5 @@ export class StoredLogic extends LogicModel {
         );
     }
     return d;
-  }
-
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
   }
 }

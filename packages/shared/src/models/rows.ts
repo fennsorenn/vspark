@@ -1,12 +1,14 @@
 /**
- * TEMP(mesh-0.4, V8): documents and the SQLite rows they are kept in.
+ * Documents and the SQLite rows their fields are kept in.
  *
  * The mesh manages where a document sits (mesh 0.4, decision 1); no document
  * names its parent in a field of its own: `parentOf(doc)` says it. vspark's
- * tables still do, in the columns they always had (`parent_id`, `node_id`,
- * `project_id`, `owner_id` ...), and so do the records the REST API answers with.
- * A record in that form is called a row here. These functions turn one into the
- * other, until the storage adapter of V8 keeps the parent itself.
+ * tables do, in the columns they always had (`parent_id`, `node_id`,
+ * `project_id`, `owner_id` ...), for the SQL that joins over them and their foreign
+ * keys, and so do the records the REST API answers with and project archives. A
+ * record in that form is called a row here. These functions turn one into the
+ * other. (The mesh itself reads the parent from `mesh_docs`, backend
+ * mesh/storage.ts.)
  *
  * Scenes and nodes share a table: there a scene is a node of kind 'scene' that is
  * its own root. Rows that name a node by id may mean a scene, so whoever reads them

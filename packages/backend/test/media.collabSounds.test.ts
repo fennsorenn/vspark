@@ -15,7 +15,7 @@ import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { soundCueId } from '@vspark/shared';
 import { MODELS } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
-import { hearCues, mailTime, mirrorRow } from './helpers/mesh.js';
+import { hearCues, mailTime, takeInRows } from './helpers/mesh.js';
 
 let app: Express;
 let cues: Record<string, unknown>[];
@@ -34,8 +34,7 @@ async function setup() {
   db.prepare(
     "INSERT INTO scene_nodes (id, project_id, root_scene_node_id, name, kind, components) VALUES ('s1', 'p1', 's1', 'Shared', 'scene', '{}')"
   ).run();
-  await mirrorRow('project', 'p1');
-  await mirrorRow('scene', 's1');
+  await takeInRows();
   const { getMeshPeer } = await import('../src/mesh/index.js');
   const { soundCueBox } = await import('../src/mesh/runtime.js');
   const { shareCollabScene } = await import('../src/mesh/collab.js');

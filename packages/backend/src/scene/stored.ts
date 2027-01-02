@@ -15,7 +15,6 @@ import { getDb } from '../db/index.js';
 import {
   type Dto,
   getMeshCollection,
-  parentHasRow,
   stored,
   storedPeer,
 } from '../mesh/stored.js';
@@ -148,20 +147,12 @@ export class StoredCameraEffect extends CameraEffectModel {
       ? guardClientNodeChild(data as Dto, 'camera_effect', store)
       : (data as Dto);
   }
-
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
-  }
 }
 
 /** Tabs don't author clips, but deleting a node removes the clips imported
  *  from it (the subtree), and that delete is the tab's own action. */
 @stored({ table: 'animation_clips' })
 export class StoredAnimationClip extends AnimationClipModel {
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
-  }
-
   /**
    * Path localization. animation_clips has no project column, so foreignness
    * is discriminated by CONTENT resolvability instead (scene_node uses its
@@ -218,8 +209,4 @@ export class StoredAnimationClip extends AnimationClipModel {
  *  ours as they arrive, so our tabs read it against their clocks like a
  *  locally authored timeline. */
 @stored({ table: 'scheduled_animations' })
-export class StoredScheduledAnimation extends ScheduledAnimationModel {
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
-  }
-}
+export class StoredScheduledAnimation extends ScheduledAnimationModel {}

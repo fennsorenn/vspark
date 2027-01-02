@@ -18,7 +18,6 @@
  * Design: dev-notes/plans/unified-sync-layer.md
  */
 import { getDb } from '../db/index.js';
-import { getIdentity } from '../multiplayer/identity.js';
 import { defineResource } from './registry.js';
 import { rowToLayer, type LayerRow } from '../routes/compose-layers.js';
 import { loadClip } from '../routes/track-clips.js';
@@ -80,9 +79,8 @@ interface CameraEffectRow {
   config: string;
 }
 
-/** A row names its scene's root and its project, a document only its parent
- *  (TEMP(mesh-0.4, V8)). One that went to another scene or project takes the
- *  rows below it along. */
+/** A row names its scene's root and its project, a document only its parent.
+ *  One that went to another scene or project takes the rows below it along. */
 function moveRowsBelow(
   table: 'scene_nodes' | 'compose_layers',
   rootColumn: 'root_scene_node_id' | 'root_compose_scene_id',
@@ -1681,167 +1679,5 @@ defineResource({
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM asset_files WHERE id = ?').run(id);
-  },
-});
-
-interface MeshShareRow {
-  id: string;
-  home: string;
-  root_rtype: string;
-  root_id: string;
-  types: string;
-  rights: string;
-  grants: string;
-  offer: string | null;
-  link: string;
-}
-
-function parseShareJson<T>(s: string | null, fallback: T): T {
-  if (!s) return fallback;
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-/** A share another home made with this server (the built-in mesh `share`
- *  document, @fennsorenn/mesh share.ts; migration 076). The mesh writes it from
- *  grant delivery. Its holder is this server, derived rather than stored. */
-defineResource({
-  rtype: 'share',
-  cls: 'document',
-  load: (id) => {
-    const r = getDb()
-      .prepare('SELECT * FROM mesh_shares WHERE id = ?')
-      .get(id) as unknown as MeshShareRow | undefined;
-    if (!r) return undefined;
-    const offer = parseShareJson<Record<string, unknown> | null>(r.offer, null);
-    return {
-      id: r.id,
-      holder: getIdentity().peerId,
-      home: r.home,
-      root: { rtype: r.root_rtype, id: r.root_id },
-      types: parseShareJson<string[]>(r.types, []),
-      rights: parseShareJson<Record<string, boolean>>(r.rights, {}),
-      grants: parseShareJson<unknown[]>(r.grants, []),
-      ...(offer ? { offer } : {}),
-      link: r.link === 'up' ? 'up' : 'down',
-    };
-  },
-  save: (dto) => {
-    const d = dto as {
-      id: string;
-      home: string;
-      root: { rtype: string; id: string };
-      types?: string[];
-      rights?: Record<string, boolean>;
-      grants?: unknown[];
-      offer?: Record<string, unknown>;
-      link?: string;
-    };
-    getDb()
-      .prepare(
-        `INSERT INTO mesh_shares (id, home, root_rtype, root_id, types, rights, grants, offer, link)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           home       = excluded.home,
-           root_rtype = excluded.root_rtype,
-           root_id    = excluded.root_id,
-           types      = excluded.types,
-           rights     = excluded.rights,
-           grants     = excluded.grants,
-           offer      = excluded.offer,
-           link       = excluded.link,
-           updated_at = datetime('now')`
-      )
-      .run(
-        d.id,
-        d.home,
-        d.root.rtype,
-        d.root.id,
-        JSON.stringify(d.types ?? []),
-        JSON.stringify(d.rights ?? {}),
-        JSON.stringify(d.grants ?? []),
-        d.offer ? JSON.stringify(d.offer) : null,
-        d.link === 'up' ? 'up' : 'down'
-      );
-  },
-  remove: (id) => {
-    getDb().prepare('DELETE FROM mesh_shares WHERE id = ?').run(id);
-  },
-});
-
-interface GrantRow {
-  id: string;
-  grantee: string;
-  root_rtype: string;
-  root_id: string;
-  types: string;
-  rights: string;
-  offer: string | null;
-  key: string | null;
-}
-
-/** A share of ours with another server (the built-in mesh `grant` document;
- *  mesh/grants.ts, migration 079). Its issuer is this server, derived rather
- *  than stored. */
-defineResource({
-  rtype: 'grant',
-  cls: 'document',
-  load: (id) => {
-    const r = getDb()
-      .prepare('SELECT * FROM grants WHERE id = ?')
-      .get(id) as unknown as GrantRow | undefined;
-    if (!r) return undefined;
-    const offer = parseShareJson<Record<string, unknown> | null>(r.offer, null);
-    return {
-      id: r.id,
-      issuer: getIdentity().peerId,
-      grantee: r.grantee,
-      root: { rtype: r.root_rtype, id: r.root_id },
-      types: parseShareJson<string[]>(r.types, []),
-      rights: parseShareJson<Record<string, unknown>>(r.rights, {}),
-      ...(offer ? { offer } : {}),
-      ...(r.key ? { key: r.key } : {}),
-    };
-  },
-  save: (dto) => {
-    const d = dto as {
-      id: string;
-      grantee: string;
-      root: { rtype: string; id: string };
-      types: string[];
-      rights: Record<string, unknown>;
-      offer?: Record<string, unknown>;
-      key?: string;
-    };
-    getDb()
-      .prepare(
-        `INSERT INTO grants (id, grantee, root_rtype, root_id, types, rights, offer, key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           grantee    = excluded.grantee,
-           root_rtype = excluded.root_rtype,
-           root_id    = excluded.root_id,
-           types      = excluded.types,
-           rights     = excluded.rights,
-           offer      = excluded.offer,
-           key        = excluded.key,
-           updated_at = datetime('now')`
-      )
-      .run(
-        d.id,
-        d.grantee,
-        d.root.rtype,
-        d.root.id,
-        JSON.stringify(d.types),
-        JSON.stringify(d.rights),
-        d.offer ? JSON.stringify(d.offer) : null,
-        d.key ?? null
-      );
-  },
-  remove: (id) => {
-    getDb().prepare('DELETE FROM grants WHERE id = ?').run(id);
   },
 });

@@ -45,6 +45,9 @@ importers:
       '@fennsorenn/mesh':
         specifier: link:../../../../mesh-wt/next/packages/mesh
         version: link:../../../../mesh-wt/next/packages/mesh
+      '@fennsorenn/mesh-storage':
+        specifier: link:../../../../mesh-wt/next/packages/mesh-storage
+        version: link:../../../../mesh-wt/next/packages/mesh-storage
       '@fennsorenn/mesh-transports':
         specifier: link:../../../../mesh-wt/next/packages/mesh-transports
         version: link:../../../../mesh-wt/next/packages/mesh-transports

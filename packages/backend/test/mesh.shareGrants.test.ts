@@ -41,7 +41,11 @@ const restart = () => {
 };
 const rows = () =>
   (
-    getDb().prepare('SELECT id FROM grants ORDER BY id').all() as {
+    getDb()
+      .prepare(
+        `SELECT id FROM mesh_docs WHERE rtype = 'grant' AND removed_at IS NULL ORDER BY id`
+      )
+      .all() as {
       id: string;
     }[]
   ).map((r) => r.id);
@@ -71,7 +75,7 @@ describe('share grants', () => {
     ]);
   });
 
-  it('are the only ones stored; the others are issued anew', () => {
+  it('last over a restart; the others are issued anew, and none of an older version stays', () => {
     const peer = getMeshPeer()!;
     shareCollabScene(peer, 'B', sceneId);
     setCollabSounds(peer, 'B', sceneId, true);
@@ -81,10 +85,15 @@ describe('share grants', () => {
       `collab:B:${sceneId}`,
       `share:C:${nodeId}`,
     ];
-    expect(rows()).toEqual(kept);
+    expect(rows()).toEqual(expect.arrayContaining(kept));
     const before = peer.grants.list().map((g) => g.id);
     expect(before).toContain('plugin-names:B');
     expect(before).toContain('tabs:r');
+
+    peer.grants.grant({
+      ...peer.grants.list().find((g) => g.id === 'tabs:r')!,
+      id: 'tabs:old',
+    });
 
     restart();
     const again = getMeshPeer()!;
@@ -94,7 +103,7 @@ describe('share grants', () => {
         .map((g) => g.id)
         .sort()
     ).toEqual(before.sort());
-    expect(rows()).toEqual(kept);
+    expect(rows()).toEqual(before.sort());
     expect(collabLinks()).toEqual([
       { sceneId, peerId: 'B', role: 'author', projectId, shareSounds: true },
     ]);
@@ -106,7 +115,10 @@ describe('share grants', () => {
     addShare('object', nodeId, 'B');
     // As an older version left it.
     getDb()
-      .prepare('UPDATE grants SET types = ?')
+      .prepare(
+        `UPDATE mesh_docs SET data = json_set(data, '$.types', json(?))
+         WHERE id LIKE 'share:%'`
+      )
       .run(JSON.stringify(['scene_node', 'gone_type']));
     await request(app)
       .put(`/api/scene-nodes/${nodeId}`)

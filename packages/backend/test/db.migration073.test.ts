@@ -14,7 +14,7 @@ beforeEach(async () => {
   process.env.VSPARK_DB_PATH = ':memory:';
   closeDb();
   await runMigrations();
-  getDb().exec('DROP TABLE grants');
+  getDb().exec('DROP TABLE IF EXISTS grants');
   getDb().exec(sql030);
 });
 afterEach(() => closeDb());
@@ -24,7 +24,11 @@ const old = (
   grantee: string,
   entityRtype: string,
   entityId: string,
-  opts: { desc?: number; path?: string; rucd?: [number, number, number, number] } = {}
+  opts: {
+    desc?: number;
+    path?: string;
+    rucd?: [number, number, number, number];
+  } = {}
 ) => {
   const [r, u, c, d] = opts.rucd ?? [1, 0, 0, 0];
   getDb()
@@ -33,11 +37,22 @@ const old = (
          path_prefix, can_read, can_update, can_create, can_delete, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-01-02 03:04:05')`
     )
-    .run(id, grantee, entityRtype, entityId, opts.desc ?? 1, opts.path ?? '', r, u, c, d);
+    .run(
+      id,
+      grantee,
+      entityRtype,
+      entityId,
+      opts.desc ?? 1,
+      opts.path ?? '',
+      r,
+      u,
+      c,
+      d
+    );
 };
 
 describe('migration 073: grants rooted at a node', () => {
-  it('keeps subtree share rows (a \'*\' grantee too) with their ids and rights, drops impossible shapes', () => {
+  it("keeps subtree share rows (a '*' grantee too) with their ids and rights, drops impossible shapes", () => {
     // A scene share (072 left it read + update) and an object share with canWrite.
     old('g-scene', 'peerB', 'scene_node', 'scene1', { rucd: [1, 1, 0, 0] });
     old('g-object', 'peerB', 'scene_node', 'obj1', { rucd: [1, 1, 1, 1] });

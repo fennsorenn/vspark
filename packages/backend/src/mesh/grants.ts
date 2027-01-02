@@ -1,6 +1,6 @@
 /**
  * What this server shares with other servers: `grant` documents under its home
- * (mesh 0.4, decision 13), kept in the `grants` table. Writing one issues it,
+ * (mesh 0.4, decision 13). Writing one issues it,
  * removing it revokes it; the receiving server's mesh keeps a `share` document
  * for it, which its tabs list and its projects mount (./mounts.ts).
  *
@@ -35,7 +35,7 @@ import {
   granteeCandidates,
   type IsDescendant,
 } from '@vspark/shared/legacyMesh';
-import { type Dto, stored, storedPeer } from './stored.js';
+import { type Dto, storedPeer } from './stored.js';
 
 const KINDS = ['share', 'collab', 'collab-sounds'] as const;
 export type ShareGrantKind = (typeof KINDS)[number];
@@ -49,14 +49,6 @@ export const shareGrantId = (
 /** What a share grant is for; undefined for every other grant. */
 export const shareKindOf = (id: string): ShareGrantKind | undefined =>
   KINDS.find((k) => id.startsWith(k + ':'));
-
-/** The built-in mesh type; only what we share is kept. */
-@stored({ rtype: GRANT_RTYPE, table: 'grants' })
-export class StoredGrant {
-  static persists(d: Dto): boolean {
-    return shareKindOf(d.id as string) !== undefined;
-  }
-}
 
 /** Every share grant we issued, of `kind` if given. */
 export function shareGrants(
@@ -111,6 +103,15 @@ export function unshareObject(
   peer.grants.batch(() => {
     for (const kind of KINDS)
       peer.grants.revoke(shareGrantId(kind, grantee, rootId));
+  });
+}
+
+/** At start: the stored grants that follow from something else go, before they are
+ *  issued anew, so none of an older version's stays in force. */
+export function dropOldGrants(peer: MeshPeer): void {
+  peer.grants.batch(() => {
+    for (const g of peer.grants.list())
+      if (!shareKindOf(g.id)) peer.grants.revoke(g.id);
   });
 }
 

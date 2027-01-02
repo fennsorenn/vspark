@@ -147,8 +147,11 @@ describe('Migration runner — expected tables', () => {
     expect(getTables().has('emotion_profiles')).toBe(true);
   });
 
-  it('creates the mesh_tombstones table (migration 032)', () => {
-    expect(getTables().has('mesh_tombstones')).toBe(true);
+  it('keeps the documents in the tables of the storage adapter (081)', () => {
+    const tables = getTables();
+    expect(tables.has('mesh_docs')).toBe(true);
+    for (const t of ['mesh_tombstones', 'mesh_cache', 'mesh_shares', 'grants'])
+      expect(tables.has(t), t).toBe(false);
   });
 
   it('creates the obs_connections table (migration 036)', () => {
@@ -246,8 +249,8 @@ describe('Migration runner — idempotency', () => {
         cnt: number;
       }[]
     )[0].cnt;
-    // One row per registered migration; 080 is the latest.
-    expect(count).toBe(80);
+    // One row per registered migration; 081 is the latest.
+    expect(count).toBe(81);
   });
 
   it('each migration name appears exactly once in _migrations', () => {

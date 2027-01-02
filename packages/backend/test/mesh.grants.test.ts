@@ -191,13 +191,13 @@ async function deleteThenRestartAndSubscribe(
 
     const row = getDb()
       .prepare(
-        "SELECT ancestors FROM mesh_tombstones WHERE rtype = 'scene_node' AND id = ?"
+        "SELECT ancestors FROM mesh_docs WHERE rtype = 'scene_node' AND id = ? AND removed_at IS NOT NULL"
       )
       .get(node.id) as { ancestors: string | null } | undefined;
     expect(row?.ancestors && JSON.parse(row.ancestors)).toContain(scene.id);
     if (dropAncestry)
       getDb()
-        .prepare('UPDATE mesh_tombstones SET ancestors = NULL WHERE id = ?')
+        .prepare('UPDATE mesh_docs SET ancestors = NULL WHERE id = ?')
         .run(node.id);
 
     // Restart the mesh: tombstones re-hydrate from SQLite.

@@ -3,7 +3,7 @@
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { ComposeLayerModel } from '@vspark/shared/models';
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
-import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
+import { type Dto, stored } from '../mesh/stored.js';
 import { guardClientComposeLayer } from '../mesh/docGuards.js';
 import { guardPartMove } from '../composites/guard.js';
 
@@ -26,9 +26,5 @@ export class StoredComposeLayer extends ComposeLayerModel {
     const err = validateFeedConfig(d.config);
     if (err) throw new Error(err);
     return d;
-  }
-
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
   }
 }

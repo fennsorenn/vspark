@@ -15,7 +15,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { makeTestApp } from './helpers/testApp.js';
-import { mirrorRow } from './helpers/mesh.js';
+import { takeInRows } from './helpers/mesh.js';
 
 async function setup() {
   await makeTestApp({ mesh: true });
@@ -45,9 +45,7 @@ async function setupWithNode() {
               (?, ?, 'scene', NULL, 'TestNode', 'avatar', '{}', '{}', 0)`
     )
     .run(projectId, sceneNodeId, projectId);
-  await mirrorRow('project', projectId);
-  await mirrorRow('scene', 'scene');
-  await mirrorRow('scene_node', sceneNodeId);
+  await takeInRows();
 
   const shares = await import('../src/multiplayer/shares.js');
   return { shares, projectId, sceneNodeId, getDb };

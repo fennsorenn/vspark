@@ -39,7 +39,7 @@ import {
   discoverAssets,
   isSafeRelPath,
 } from '../routes/shared.js';
-import { mirrorIntoMesh } from '../mesh/index.js';
+import { takeInRows } from '../mesh/index.js';
 import { refreshAllBehaviorManagers } from '../behaviors/refresh.js';
 import { logicLifecycle } from '../logic/lifecycle.js';
 import { TABLES, paramCount } from './tables.js';
@@ -527,37 +527,10 @@ function aimArchivedLights(
   );
 }
 
-/** The bound documents into the mesh (parents before children), then the
- *  runtimes: behavior managers re-read their rows, Logic graphs reconcile. */
+/** The imported rows into the mesh, then the runtimes: behavior managers re-read
+ *  their rows, Logic graphs reconcile. */
 function mirrorImported(rows: Rows): void {
-  const byDepth = (list: Record<string, unknown>[]) => {
-    const parent = new Map(
-      list.map((r) => [r.id as string, r.parent_id as string | null])
-    );
-    const depth = (id: string) => {
-      let d = 0;
-      for (let p = parent.get(id); p && d < 1000; p = parent.get(p)) d++;
-      return d;
-    };
-    return [...list].sort(
-      (a, b) => depth(a.id as string) - depth(b.id as string)
-    );
-  };
-  for (const spec of TABLES) {
-    if (!spec.rtype) continue;
-    const list = rows[spec.table] ?? [];
-    const ordered =
-      spec.table === 'scene_nodes' || spec.table === 'compose_layers'
-        ? byDepth(list)
-        : list;
-    for (const r of ordered)
-      mirrorIntoMesh(
-        spec.table === 'scene_nodes' && r.kind === 'scene'
-          ? 'scene'
-          : spec.rtype,
-        String(r.id)
-      );
-  }
+  takeInRows();
   refreshAllBehaviorManagers();
   for (const r of rows.logic ?? [])
     if (r.owner_kind !== 'behavior') logicLifecycle.onCommitted(String(r.id));

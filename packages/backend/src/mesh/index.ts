@@ -1,21 +1,11 @@
 /**
- * Backend mesh peer — parallel-run scaffold.
+ * This server's mesh peer: its models, where its documents are kept
+ * (./storage.ts), a WebSocket on /mesh for the server's own browser tabs and the
+ * grants those tabs have, and what a stored document sets off (`@stored`,
+ * ./stored.ts).
  *
- * Creates this server's @fennsorenn/mesh peer: collections for the five document
- * rtypes (persisted through the resource registry's generic save/remove via
- * the onCommitted tap), hydration from SQLite, a WS transport on /mesh for
- * the server's own browser tabs, and standing grants for those tabs, rooted
- * at this server's home (grantee = this server's peer id covers every
- * `${peerId}#tab` via granteeCandidates).
- *
- * Runs ALONGSIDE the legacy multiplayer/sync system — nothing is unplugged
- * yet. Migration plan: dev-notes/plans/mesh-sync-refactor.md §8.
- *
- * Bootstrap stamps: rows hydrate with HLC stamps derived from their
- * updated_at (second granularity, c=0, n=serverPeerId), falling back to
- * created_at / 0 where a table has no timestamp. Real end-to-end HLC
- * persistence (a sync_v column) lands with the reconcile step; until then a
- * restart re-derives the same deterministic ordering.
+ * Every stored change is also announced on the old `/ws` sync hub, for what
+ * still listens there (dev-notes/plans/mesh-sole-channel.md, W7).
  */
 import type { IncomingMessage } from 'http';
 import {
@@ -28,15 +18,12 @@ import { getInstallDir } from '../routes/update.js';
 import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
-  type AppliedChange,
   type Collection,
   createMeshPeer,
   type HLC,
   isModelClass,
   type MeshPeer,
   type ModelClass,
-  type Place,
-  SHARE_RTYPE,
 } from '@fennsorenn/mesh';
 import { WsServerTransport } from '@fennsorenn/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -67,9 +54,8 @@ import {
 } from './hotkeyCommands.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
-import { refreshShareGrants } from './grants.js';
+import { dropOldGrants, refreshShareGrants } from './grants.js';
 import { grantTabs } from './tabRights.js';
-import { mountsOfShare } from './mounts.js';
 import { resetMeshStreams } from './streams.js';
 import { docOfRow, MODELS } from '@vspark/shared/models';
 import {
@@ -78,13 +64,12 @@ import {
   ServerViewerPresence,
 } from '../audio_output/manager.js';
 import { initVideoOutput, resetVideoOutput } from '../video_output/manager.js';
-import '../sync/resources.js'; // side effect: register the descriptors
+import type { SyncStorage } from '@fennsorenn/mesh-storage/typed';
+import { adoptRows, openStorage } from './storage.js';
 import {
   type Dto,
   getMeshCollection,
   placeFromRow,
-  rowExists,
-  rowOf,
   serverModels,
   setStoredCollection,
   setStoredPeer,
@@ -111,12 +96,8 @@ const ownModels = (): ModelClass[] => [
   ServerViewerPresence,
 ];
 
-/** Echo guard for the legacy bridge: ids currently being persisted from a
- *  mesh apply — the sync.onDocument mirror skips them so the tap's own
- *  legacy upsert can't loop back into the mesh. */
-const applyingFromMesh = new Set<string>();
-
 let _peer: MeshPeer | null = null;
+let _storage: SyncStorage | null = null;
 let _transport: WsServerTransport | null = null;
 /** ICE servers for our tabs' direct links (STUN, and TURN with short-lived
  *  credentials from the rendezvous); sent in the welcome and on refresh. */
@@ -127,168 +108,22 @@ export function setTabIceServers(ice: unknown[]): void {
   _tabIce = ice;
   _transport?.push({ iceServers: ice });
 }
-/** rtype → timestamp column used for bootstrap stamps (cached at bind time). */
-const TS_COLS = new Map<string, string | undefined>();
 
-/** Mirror one persisted row into the mesh replica with its row-derived
- *  stamp, for rows written to SQLite directly (a project archive import). */
-export function mirrorIntoMesh(rtype: string, id: string): void {
-  const col = getMeshCollection(rtype);
-  const b = storedTypes().find((x) => x.rtype === rtype);
-  const r = getResource(rtype);
-  if (!col || !b || !r?.load) return;
-  const row = r.load(id);
-  if (!row) return;
-  const tsCol = TS_COLS.get(rtype);
-  const stamp = tsCol
-    ? (getDb()
-        .prepare(
-          `SELECT strftime('%s', ${tsCol}) AS ts FROM ${b.table} WHERE id = ?`
-        )
-        .get(id) as { ts: string | number | null } | undefined)
-    : undefined;
-  const t = stamp?.ts ? Number(stamp.ts) * 1000 : 0;
-  col.put(docOfRow(rtype, row), {
-    v: { t, c: 0, n: getIdentity().peerId },
-    place: placeFromRow(rtype, row),
-  });
-}
-
-/** Resurrect window: tombstones older than this are pruned — a peer offline
- *  longer may resurrect a deletion on reconnect (accepted trade-off, §8.7). */
-const TOMBSTONE_MAX_AGE_DAYS = 30;
-
-/** Persist a tombstone with where the entity sat (`ancestors`, nearest first):
- *  subtree-scoped grants can only be checked against the old position, which
- *  the containment index forgets on removal (migration 042). */
-function saveTombstone(
-  rtype: string,
-  id: string,
-  v: HLC,
-  ancestors?: string[]
-): void {
-  getDb()
-    .prepare(
-      `INSERT INTO mesh_tombstones (rtype, id, v_t, v_c, v_n, ancestors)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(rtype, id) DO UPDATE SET
-         v_t = excluded.v_t, v_c = excluded.v_c, v_n = excluded.v_n,
-         ancestors = excluded.ancestors,
-         deleted_at = datetime('now')`
-    )
-    .run(
-      rtype,
-      id,
-      v.t,
-      v.c,
-      v.n,
-      ancestors?.length ? JSON.stringify(ancestors) : null
-    );
-}
-
-function clearTombstone(rtype: string, id: string): void {
-  getDb()
-    .prepare('DELETE FROM mesh_tombstones WHERE rtype = ? AND id = ?')
-    .run(rtype, id);
-}
-
-// --- persisted caches ----------------------------------------------------------
-//
-// Decided (user, 2026-12-23): mounted caches persist, so a mounted scene can
-// be shown (streamed) while its author is offline. A cache still ends with
-// its share (withdrawn) or its last mount: the mesh then drops its documents,
-// and the tap deletes their rows. Generic: one `mesh_cache` row per cached
-// document, with its stamps, under the share it is cached in.
-
-/** Keep a cached document as it is after `c`: its fields without layers, its
- *  stamps and its place, as `put` takes them back. */
-function saveCached(col: Collection<Dto>, c: AppliedChange<Dto>): void {
-  const doc = col.replica.raw(c.id);
-  if (doc === undefined || !c.stamps || !c.share) return;
-  getDb()
-    .prepare(
-      `INSERT INTO mesh_cache (rtype, id, share_id, doc, meta)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(rtype, id) DO UPDATE SET
-         share_id = excluded.share_id, doc = excluded.doc, meta = excluded.meta`
-    )
-    .run(
-      col.rtype,
-      c.id,
-      c.share,
-      JSON.stringify(doc),
-      JSON.stringify({ ...c.stamps, place: c.place })
-    );
-}
-
-function removeCached(rtype: string, id: string): void {
-  getDb()
-    .prepare('DELETE FROM mesh_cache WHERE rtype = ? AND id = ?')
-    .run(rtype, id);
-}
-
-function removeCacheOfShare(shareId: string): void {
-  getDb().prepare('DELETE FROM mesh_cache WHERE share_id = ?').run(shareId);
-}
-
-/** Boot: put the persisted caches back into the replica, as cached
- *  documents with the stamps they had. After every binding has hydrated, so
- *  the share documents place the shared roots under them and the mounts are
- *  known; the rows of a share that is gone or has no mount left go. The
- *  author's next complete snapshot brings the cache in line (phase 4 cache
- *  rule). */
-function hydrateCaches(peer: MeshPeer): void {
-  const db = getDb();
-  const shareIds = (
-    db.prepare('SELECT DISTINCT share_id FROM mesh_cache').all() as {
-      share_id: string;
-    }[]
-  ).map((r) => r.share_id);
-  const shares = getMeshCollection(SHARE_RTYPE);
-  let hydrated = 0;
-  for (const shareId of shareIds) {
-    if (!shares?.get(shareId) || !mountsOfShare(peer, shareId).length) {
-      removeCacheOfShare(shareId);
-      continue;
-    }
-    for (const row of db
-      .prepare(
-        'SELECT rtype, id, doc, meta FROM mesh_cache WHERE share_id = ? ORDER BY rowid'
-      )
-      .all(shareId) as {
-      rtype: string;
-      id: string;
-      doc: string;
-      meta: string;
-    }[]) {
-      const col = getMeshCollection(row.rtype);
-      if (!col) {
-        removeCached(row.rtype, row.id);
-        continue;
-      }
-      try {
-        const meta = JSON.parse(row.meta) as {
-          v: HLC;
-          paths?: Record<string, HLC>;
-          place?: Place;
-        };
-        const doc = JSON.parse(row.doc) as Dto;
-        col.put(docOfRow(row.rtype, doc), {
-          v: meta.v,
-          paths: meta.paths,
-          // Cached before mesh 0.4: its fields still say where.
-          place: meta.place ?? placeFromRow(row.rtype, doc),
-        });
-        hydrated++;
-      } catch (e) {
-        console.warn(
-          `[mesh] cached ${row.rtype}:${row.id} not restored: ${(e as Error).message}`
-        );
-        removeCached(row.rtype, row.id);
-      }
-    }
+/** Take rows written to SQLite directly (an imported project) into the mesh. */
+export function takeInRows(): void {
+  const { peerId } = getIdentity();
+  for (const { rtype, id } of adoptRows(storedTypes(), peerId)) {
+    const col = getMeshCollection(rtype);
+    const row = getResource(rtype)?.load?.(id);
+    const { meta } = getDb()
+      .prepare('SELECT meta FROM mesh_docs WHERE id = ?')
+      .get(id) as { meta: string };
+    if (col && row)
+      col.put(docOfRow(rtype, row), {
+        v: (JSON.parse(meta) as { v: HLC }).v,
+        place: placeFromRow(rtype, row),
+      });
   }
-  if (hydrated) console.log(`[mesh] hydrated ${hydrated} cached document(s)`);
 }
 
 /** Where the blob cache lives: `<install dir>/blob-cache/<pid>`, or under
@@ -308,58 +143,38 @@ function blobCacheBytes(): number {
   return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
 }
 
-/** The rows of one set this server decides are written as a unit: a
- *  savepoint around its taps, rolled back when one of them throws (the mesh
- *  then refuses the whole set). Savepoints, not BEGIN: sets nest (a tap's
- *  own writes, e.g. the camera views that go with a camera, join the set it
- *  runs in), and a route may already hold a transaction. */
-let setDepth = 0;
-function commitSet(apply: () => void): void {
-  const sp = `mesh_set_${setDepth++}`;
-  const db = getDb();
-  db.exec(`SAVEPOINT ${sp}`);
-  try {
-    apply();
-    db.exec(`RELEASE ${sp}`);
-  } catch (e) {
-    db.exec(`ROLLBACK TO ${sp}`);
-    db.exec(`RELEASE ${sp}`);
-    throw e;
-  } finally {
-    setDepth--;
-  }
-}
-
-/** Create + hydrate the backend mesh peer. Idempotent. */
+/** Create this server's peer with everything it has stored. Idempotent. */
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
-  getDb()
-    .prepare(
-      `DELETE FROM mesh_tombstones
-       WHERE deleted_at < datetime('now', '-${TOMBSTONE_MAX_AGE_DAYS} days')`
-    )
-    .run();
   _transport = new WsServerTransport(peerId, {
     // Only enrolled browsers join (principle 9; see auth/clients.ts).
     authenticate: ({ token }) => verifyClientToken(token) !== null,
     welcome: () => ({ iceServers: _tabIce }),
   });
+  const models = serverModels(MODELS, ownModels());
+  const storage = openStorage(models, storedTypes());
   const peer = createMeshPeer({
     identity: { peerId, keys: getMeshKeys() },
     signatures: [nodeEd25519],
-    models: serverModels(MODELS, ownModels()),
+    models,
     transports: [_transport],
     // Blobs on disk, hashed with node:crypto (streaming blobs; project
     // export / import moves files of any size up to the 4 GiB default cap).
     blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
     hasher: nodeSha256,
-    commitSet,
+    ...storage.config,
   });
   setStoredPeer(peer);
+  _storage = storage;
 
-  for (const b of storedTypes()) bindCollection(peer, peerId, b);
-  hydrateCaches(peer);
+  adoptRows(storedTypes(), peerId);
+  // The storage hears of a change between the two: what has to see the row as
+  // it was comes before it, what follows from the change after.
+  const effects = storedTypes().map((b) => bindEffects(peer, b));
+  storage.open(peer);
+  for (const bindAfter of effects) bindAfter();
+  dropOldGrants(peer);
   grantTabs(peer);
   refreshShareGrants(peer);
   // Runtime state (graph-driven param overrides) lives on its own
@@ -412,6 +227,8 @@ export { getMeshCollection };
  *  isolate per-test state (the peer is otherwise memoised for the process). */
 export function resetBackendMesh(): void {
   _peer?.close();
+  _storage?.close();
+  _storage = null;
   _peer = null;
   setStoredPeer(null);
   _transport = null;
@@ -437,154 +254,41 @@ export function meshUpgrade(
   _transport?.upgrade(req, socket, head);
 }
 
-function bindCollection(
-  peer: MeshPeer,
-  peerId: string,
-  b: StoredBinding
-): Collection<Dto> {
-  const r = getResource(b.rtype);
+/** Have what a type's `@stored` class says happen as its documents change. Only
+ *  for our own: a copy of another home's document sets off nothing here, but
+ *  that `onRemoving` hears of it. Returns what binds the part that comes after
+ *  the storage. */
+function bindEffects(peer: MeshPeer, b: StoredBinding): () => void {
   const col = peer.collection(b.rtype) as Collection<Dto>;
   setStoredCollection(b.rtype, col);
-  if (!r?.load) return col;
-
-  // Persistence tap: committed mesh state → SQLite, generically — then echo
-  // through the legacy sync hub so this backend's own (legacy) tabs see the
-  // change live. The guard keeps the bridge mirror from looping it back.
-  //
-  // A removal takes everything below the document, and the tap hears of each of
-  // those first, so every dependent row goes by its own collection (with its
-  // tombstone) before the row it hangs off. What this server is the home of
-  // also persists its HLC tombstone, so a restart can't resurrect entities
-  // deleted while a peer was offline; a document of another home (`cached`) is
-  // kept in mesh_cache instead of the type's table, without tombstones and
-  // without our side effects.
+  const load = getResource(b.rtype)?.load;
+  /** The document as it was before the change being stored. */
+  let prev: Dto | undefined;
   col.onCommitted((c) => {
-    const key = `${b.rtype}:${c.id}`;
-    // Side effects (the legacy echo, onSaved / onRemoved) wait until the set
-    // the write is in has committed: a set refused after this tap ran rolls
-    // its rows back, and leaves none of them behind. The echo guard is held
-    // again while they run.
-    const echoAfterCommit = (fn: () => void) =>
-      peer.afterCommit(() => {
-        applyingFromMesh.add(key);
-        try {
-          fn();
-        } finally {
-          applyingFromMesh.delete(key);
-        }
-      });
-    applyingFromMesh.add(key);
-    try {
-      if (c.op === 'remove') {
-        if (c.tombstoneCleared) {
-          // Only a delete record was forgotten (a complete snapshot for its
-          // scope, or a drop): its row goes too.
-          clearTombstone(b.rtype, c.id);
-          return;
-        }
-        // Its cache goes with a share (the mesh drops the documents too).
-        if (b.rtype === SHARE_RTYPE) removeCacheOfShare(c.id);
-        // Dropped: this server stopped holding a cached document (an
-        // unsubscribe, a lost grant, a complete snapshot that lacked it, a
-        // drop from where it came from). It lives on at its home, so no
-        // tombstone, and none left over from before.
-        b.onRemoving?.(c.id, c.dropped);
-        if (c.cached || c.dropped) removeCached(b.rtype, c.id);
-        if (b.persists && !rowExists(b.table, c.id)) return; // never persisted
-        r.remove?.(c.id);
-        if (c.dropped) clearTombstone(b.rtype, c.id);
-        else if (c.v && !c.cached)
-          saveTombstone(b.rtype, c.id, c.v, c.ancestors);
-        echoAfterCommit(() => {
-          sync.document.remove(b.rtype, c.id);
-          b.onRemoved?.(c.id);
-        });
-      } else if (c.cached && b.rtype !== SHARE_RTYPE) {
-        saveCached(col, c);
-      } else if (c.doc) {
-        if (b.persists && !b.persists(c.doc)) return;
-        const was = b.withPrev ? r.load?.(c.id) : undefined;
-        const prev = was && docOfRow(b.rtype, was);
-        // Before persisting: a throw here nacks the write and restores the
-        // pre-write state on the author.
-        b.beforeSave?.(c.doc);
-        r.save?.(rowOf(b.rtype, c.doc, c.place?.order));
-        clearTombstone(b.rtype, c.id);
-        const doc = c.doc;
-        echoAfterCommit(() => {
-          sync.document.upsert(b.rtype, c.id);
-          b.onSaved?.(doc, prev);
-        });
-      }
-    } finally {
-      applyingFromMesh.delete(key);
+    if (c.op === 'remove') {
+      // (Else only the record of a removal was forgotten.)
+      if (!c.tombstoneCleared) b.onRemoving?.(c.id, c.dropped);
+    } else if (b.withPrev && !c.cached) {
+      const row = load?.(c.id);
+      prev = row && docOfRow<Dto>(b.rtype, row);
     }
   });
-
-  // Legacy bridge (parallel-run keystone, §9.3): every legacy mutation
-  // (REST routes persist + emit sync.document) is mirrored into the mesh
-  // replica so it stays current and fans out to mesh subscribers. `put`
-  // skips the persistence tap — the row is already in SQLite. Legacy removes
-  // persist their tombstone too (the legacy reconcile path is being cut).
-  sync.onDocument((env) => {
-    if (env.rtype !== b.rtype) return;
-    if (applyingFromMesh.has(`${b.rtype}:${env.key}`)) return;
-    const v = env.v ?? { t: Date.now(), c: 0, n: peerId };
-    if (env.op === 'remove') {
-      col.putTombstone(env.key, v);
-      saveTombstone(b.rtype, env.key, v);
-    } else if (env.data)
-      col.put(docOfRow(b.rtype, env.data as Dto), {
-        v,
-        place: placeFromRow(b.rtype, env.data as Dto),
-      });
-  });
-
-  // Hydrate with stamps derived from the row's timestamp column.
-  const db = getDb();
-  const columns = db.prepare(`PRAGMA table_info(${b.table})`).all() as {
-    name: string;
-  }[];
-  const tsCol = ['updated_at', 'created_at'].find((name) =>
-    columns.some((c) => c.name === name)
-  );
-  TS_COLS.set(b.rtype, tsCol);
-  const rows = db
-    .prepare(
-      tsCol
-        ? `SELECT id, strftime('%s', ${tsCol}) AS ts FROM ${b.table}`
-        : `SELECT id, 0 AS ts FROM ${b.table}`
-    )
-    .all() as { id: string; ts: string | number | null }[];
-  let hydrated = 0;
-  for (const row of rows) {
-    const dto = r.load(row.id);
-    if (!dto) continue;
-    const t = row.ts ? Number(row.ts) * 1000 : 0;
-    col.put(docOfRow(b.rtype, dto), {
-      v: { t, c: 0, n: peerId },
-      place: placeFromRow(b.rtype, dto),
+  return () =>
+    void col.onCommitted((c) => {
+      if (c.cached || c.dropped || c.tombstoneCleared) return;
+      const { op, id, doc } = c;
+      const was = prev;
+      // Once the set the write is in has committed: a set refused after this
+      // leaves no side effect behind.
+      if (op === 'remove')
+        peer.afterCommit(() => {
+          sync.document.remove(b.rtype, id);
+          b.onRemoved?.(id);
+        });
+      else if (doc)
+        peer.afterCommit(() => {
+          sync.document.upsert(b.rtype, id);
+          b.onSaved?.(doc, was);
+        });
     });
-    hydrated++;
-  }
-  if (hydrated) console.log(`[mesh] hydrated ${hydrated} ${b.rtype} row(s)`);
-
-  // Re-hydrate persisted tombstones (order vs docs is irrelevant — LWW).
-  for (const t of db
-    .prepare(
-      'SELECT id, v_t, v_c, v_n, ancestors FROM mesh_tombstones WHERE rtype = ?'
-    )
-    .all(b.rtype) as {
-    id: string;
-    v_t: number;
-    v_c: number;
-    v_n: string;
-    ancestors: string | null;
-  }[])
-    col.putTombstone(
-      t.id,
-      { t: t.v_t, c: t.v_c, n: t.v_n },
-      t.ancestors ? (JSON.parse(t.ancestors) as string[]) : undefined
-    );
-  return col;
 }

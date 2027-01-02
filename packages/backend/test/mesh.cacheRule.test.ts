@@ -94,7 +94,10 @@ const cachedIds = (sceneId: string) =>
 
 const tombstoneRows = () =>
   getDb()
-    .prepare('SELECT id, ancestors FROM mesh_tombstones ORDER BY id')
+    .prepare(
+      `SELECT id, ancestors FROM mesh_docs
+       WHERE removed_at IS NOT NULL AND rtype != 'grant' ORDER BY id`
+    )
     .all() as { id: string; ancestors: string | null }[];
 
 const subscribeAll = (peer: MeshPeer) => {
@@ -190,23 +193,8 @@ describe('a mounted scene is a cache in the replica', () => {
     expect(tombstoneRows()).toEqual([]);
   });
 
-  it('a restart puts cached documents back where they sat, also from rows of before mesh 0.4', async () => {
+  it('a restart puts cached documents back where they sat', async () => {
     const x = await mounted();
-    const meta = () =>
-      getDb()
-        .prepare(
-          "SELECT id, meta FROM mesh_cache WHERE id IN ('inner', 'leaf')"
-        )
-        .all() as { id: string; meta: string }[];
-    for (const r of meta()) expect(JSON.parse(r.meta).place).toBeTruthy();
-    // Mesh 0.3 saved no place: then the fields say it.
-    const leaf = JSON.parse(meta().find((r) => r.id === 'leaf')!.meta);
-    delete leaf.place;
-    getDb()
-      .prepare(
-        "UPDATE mesh_cache SET meta = ?, doc = json_set(doc, '$.parentId', 'inner') WHERE id = 'leaf'"
-      )
-      .run(JSON.stringify(leaf));
     x.author.peer.close();
     x.tab.peer.close();
     resetBackendMesh();
@@ -280,9 +268,11 @@ describe('migration 074 (cache tombstones)', () => {
     tomb.run('inside-authored', JSON.stringify(['authored-scene']));
     tomb.run('no-ancestry', null);
     db.exec(m074);
-    expect(tombstoneRows().map((r) => r.id)).toEqual([
-      'inside-authored',
-      'no-ancestry',
-    ]);
+    expect(
+      db
+        .prepare('SELECT id FROM mesh_tombstones ORDER BY id')
+        .all()
+        .map((r) => r.id)
+    ).toEqual(['inside-authored', 'no-ancestry']);
   });
 });

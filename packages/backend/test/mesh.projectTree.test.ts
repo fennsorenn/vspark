@@ -218,7 +218,7 @@ describe('project in the mesh tree', () => {
     const tomb = (rtype: string, id: string) =>
       getDb()
         .prepare(
-          'SELECT ancestors FROM mesh_tombstones WHERE rtype = ? AND id = ?'
+          'SELECT ancestors FROM mesh_docs WHERE rtype = ? AND id = ? AND removed_at IS NOT NULL'
         )
         .get(rtype, id) as { ancestors: string | null } | undefined;
     for (const [rtype, id] of removed) {

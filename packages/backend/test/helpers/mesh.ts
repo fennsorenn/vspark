@@ -85,6 +85,25 @@ export function seedNodes(peer: MeshPeer, ...ids: string[]): void {
     );
 }
 
+/** Scene nodes of this server, saved: for what it saves below them. */
+export function makeNodes(peer: MeshPeer, ...ids: string[]): void {
+  const make = (rtype: string, doc: object, parent: object) =>
+    (peer.collection(rtype) as Collection<any>).create(doc, {
+      parent: parent as never,
+    });
+  const project = { rtype: 'project', id: `p-${ids[0]}` };
+  const scene = { rtype: 'scene', id: `s-${ids[0]}` };
+  const fields = { components: {}, properties: {} };
+  make(
+    'project',
+    { id: project.id, name: 'P' },
+    { rtype: 'home', id: peer.id }
+  );
+  make('scene', { id: scene.id, name: 'S', ...fields }, project);
+  for (const id of ids)
+    make('scene_node', { id, name: id, kind: 'group', ...fields }, scene);
+}
+
 /** A behavior the peer merely holds, on a seeded node. */
 export function seedBehavior(peer: MeshPeer, id: string, nodeId: string): void {
   seedNodes(peer, nodeId);
@@ -114,11 +133,10 @@ export function seedProject(peer: MeshPeer, id: string): void {
   );
 }
 
-/** Take a row a test wrote straight into SQLite into the mesh, as the routes
- *  that write rows themselves do. */
-export async function mirrorRow(rtype: string, ...ids: string[]) {
-  const { sync } = await import('../../src/sync/index.js');
-  for (const id of ids) sync.document.upsert(rtype, id);
+/** Take the rows a test wrote straight into SQLite into the mesh, as the import of
+ *  a project does. */
+export async function takeInRows() {
+  (await import('../../src/mesh/index.js')).takeInRows();
 }
 
 /** Mail reaches a mailbox's subscribers a moment after it is sent. */

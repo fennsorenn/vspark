@@ -1,5 +1,6 @@
 /** Clip document types: track clips, their transport state, and the shared
  *  playback state of video/audio entities. */
+import { RUNTIME } from './channels.js';
 import { SCENE_PARENTS } from './scene.js';
 import { clockField, field, model } from '@fennsorenn/mesh';
 
@@ -23,8 +24,10 @@ export class ClipPlaybackModel {
 
 /** A video/audio entity's shared playback state (@vspark/shared/
  *  mediaPlayback), hanging off the entity; the backend writes it, every
- *  player follows it. startEpoch is on the writer's clock. */
+ *  player follows it. startEpoch is on the writer's clock. That of a spawned
+ *  copy is on the runtime channel: it isn't saved, as the copy isn't. */
 @model('media_playback', {
+  channels: ['committed', RUNTIME],
   parents: [...SCENE_PARENTS, 'compose_layer', 'spawn'],
   ordered: false,
 })

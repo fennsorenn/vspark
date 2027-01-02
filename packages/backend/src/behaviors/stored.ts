@@ -2,7 +2,7 @@
  *  mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { BehaviorModel } from '@vspark/shared/models';
-import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
+import { type Dto, stored } from '../mesh/stored.js';
 import { guardClientNodeChild } from '../mesh/docGuards.js';
 import { behaviorGraphLifecycle } from './graphLifecycle.js';
 import { refreshAllBehaviorManagers } from './refresh.js';
@@ -35,9 +35,5 @@ export class StoredBehavior extends BehaviorModel {
     return decides && isClientParticipant(origin)
       ? guardClientNodeChild(data as Dto, 'behavior', store)
       : (data as Dto);
-  }
-
-  static persists(d: Dto): boolean {
-    return parentHasRow(d);
   }
 }

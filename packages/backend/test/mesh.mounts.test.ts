@@ -3,11 +3,11 @@
  * dev-notes/plans/mesh-home-tree.md, "Cache roots and mounts are documents").
  *
  * Receiving side: the author's grant is an offer, kept by this server's mesh
- * as a share document (persisted in mesh_shares). A mount document — a
+ * as a share document (saved in mesh_docs). A mount document — a
  * scene of one of our projects with components.remoteRef,
  * written by POST /connections/collab/mount — makes the mesh subscribe to
  * the shared scene; its content is cached in the replica and persisted in
- * mesh_cache (not as rows), so it survives a restart while the author is
+ * mesh_docs (not as rows), so it survives a restart while the author is
  * offline. Deleting the mount is an ordinary delete of our document: with no
  * mount left the cache goes and the share stays listed. Withdrawing the
  * grant removes the share and the cache; the mount stays.
@@ -153,7 +153,14 @@ describe('a scene shared with this server', () => {
     ).body.data.id as string;
   });
 
-  const shares = () => getMeshCollection('share')!;
+  const storedShares = () =>
+    getDb()
+      .prepare(
+        `SELECT id, data ->> '$.home' AS home, data ->> '$.link' AS link
+         FROM mesh_docs WHERE rtype = 'share' AND removed_at IS NULL`
+      )
+      .all();
+  const shares = () => getMeshPeer()!.collection('share') as Collection<Dto>;
   const nodes = () => getMeshCollection('scene_node')!;
 
   const mount = async (projectId = localProject): Promise<string> => {
@@ -219,9 +226,7 @@ describe('a scene shared with this server', () => {
       offer: { name: 'Shared', kind: 'scene' },
       link: 'up',
     });
-    expect(
-      getDb().prepare('SELECT id, home, link FROM mesh_shares').all()
-    ).toEqual([{ id: SHARE, home: AUTHOR, link: 'up' }]);
+    expect(storedShares()).toEqual([{ id: SHARE, home: AUTHOR, link: 'up' }]);
     expect(x.tab.peer.collection('share').get(SHARE)).toBeTruthy();
     expect(subs(x.atAuthor)).toEqual([]);
     expect(nodes().get('inner')).toBeUndefined();
@@ -373,7 +378,7 @@ describe('a scene shared with this server', () => {
     x.author.peer.grants.revoke(x.grantId);
     await x.flush();
     expect(shares().get(SHARE)).toBeUndefined();
-    expect(getDb().prepare('SELECT id FROM mesh_shares').all()).toEqual([]);
+    expect(storedShares()).toEqual([]);
     expect(nodes().get('inner')).toBeUndefined();
     expect(x.tabNodes.get('inner')).toBeUndefined();
     expect(x.tab.peer.collection('share').get(SHARE)).toBeUndefined();
@@ -384,11 +389,13 @@ describe('a scene shared with this server', () => {
   const cachedIds = () =>
     (
       getDb()
-        .prepare('SELECT id, share_id FROM mesh_cache ORDER BY id')
+        .prepare(
+          'SELECT id, share AS share_id FROM mesh_docs WHERE share IS NOT NULL ORDER BY id'
+        )
         .all() as { id: string; share_id: string }[]
     ).map((r) => `${r.share_id}/${r.id}`);
 
-  it('the cache persists in mesh_cache and comes back after a restart with the author offline', async () => {
+  it('the cache persists and comes back after a restart with the author offline', async () => {
     const x = await offered();
     const mountId = await mount();
     await x.flush();
@@ -418,7 +425,7 @@ describe('a scene shared with this server', () => {
     ).toBe('Edited');
 
     // The author, edited meanwhile, comes back: its snapshot brings the
-    // cache (and mesh_cache) in line.
+    // cache (and what is stored) in line.
     x.authorNodes.update('inner', { name: 'Later' });
     const lb = createLoopbackPair(server.id, AUTHOR);
     server.addTransport(lb.a);
@@ -429,7 +436,7 @@ describe('a scene shared with this server', () => {
     }
     expect(nodes().get('inner')?.name).toBe('Later');
     const row = getDb()
-      .prepare("SELECT doc FROM mesh_cache WHERE id = 'inner'")
+      .prepare("SELECT data AS doc FROM mesh_docs WHERE id = 'inner'")
       .get() as { doc: string };
     expect(JSON.parse(row.doc).name).toBe('Later');
   });
@@ -450,7 +457,7 @@ describe('a scene shared with this server', () => {
     expect(nodes().replica.pathStampsOf('inner')).toEqual(after);
   });
 
-  it('the cache is dropped from mesh_cache when the last mount goes', async () => {
+  it('the cache is dropped from the database when the last mount goes', async () => {
     const x = await offered();
     const a = await mount();
     const other = (
@@ -467,7 +474,7 @@ describe('a scene shared with this server', () => {
     expect(cachedIds()).toEqual([]);
   });
 
-  it('the cache is dropped from mesh_cache when the share is withdrawn', async () => {
+  it('the cache is dropped from the database when the share is withdrawn', async () => {
     const x = await offered();
     await mount();
     await x.flush();
