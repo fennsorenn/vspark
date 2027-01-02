@@ -10,7 +10,10 @@ import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import type { Express } from 'express';
-import type { GrantDoc } from '@fennsorenn/mesh';
+import { createMeshPeer, type GrantDoc } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { soundCueId } from '@vspark/shared';
+import { MODELS } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
 import { hearCues, mailTime, mirrorRow } from './helpers/mesh.js';
 
@@ -189,5 +192,70 @@ describe('collab sound sharing', () => {
     await mailTime();
     expect(cues).toHaveLength(1);
     expect(sent).toEqual([]);
+  });
+
+  it('a peer never gets a cue from while its sounds were off; the others miss none', async () => {
+    const { getDb } = await import('../src/db/index.js');
+    getDb()
+      .prepare(
+        "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerC', 'author', 'p1')"
+      )
+      .run();
+    const { getMeshPeer } = await import('../src/mesh/index.js');
+    const { mediaControlManager } =
+      await import('../src/media_control/manager.js');
+    const server = getMeshPeer()!;
+    const links = ['peerB', 'peerC'].map((id) => {
+      const lb = createLoopbackPair(server.id, id);
+      server.addTransport(lb.a);
+      const peer = createMeshPeer({
+        identity: { peerId: id },
+        models: MODELS,
+        transports: [lb.b],
+      });
+      const heard: unknown[] = [];
+      peer.mailboxes
+        .open('sound_cue', soundCueId('s1'), { home: server.id })
+        .subscribe((m) => void heard.push(m.data.cueId));
+      return { lb, peer, heard };
+    });
+    const [b, c] = links;
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) {
+        for (const l of links) await l.lb.flush();
+        await mailTime();
+      }
+    };
+    const sounds = (id: string, on: boolean) =>
+      request(app)
+        .put(`/api/connections/collab/s1/peers/${id}/sounds`)
+        .send({ on });
+    const play = async () => {
+      const id = mediaControlManager.playAudio(
+        'p1',
+        Buffer.from('RIFF fake'),
+        'audio/wav'
+      )!;
+      await flush();
+      return id;
+    };
+    await flush();
+    await sounds('peerC', true);
+    await flush();
+    const first = await play();
+    // At once, well within what the mailbox keeps.
+    await sounds('peerB', true);
+    await flush();
+    expect(b.heard).toEqual([]);
+    const second = await play();
+    await sounds('peerB', false);
+    await flush();
+    const third = await play();
+    await sounds('peerB', true);
+    await flush();
+    const fourth = await play();
+    expect(b.heard).toEqual([second, fourth]);
+    expect(c.heard).toEqual([first, second, third, fourth]);
+    for (const l of links) l.peer.close();
   });
 });

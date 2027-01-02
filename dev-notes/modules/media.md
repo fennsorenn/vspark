@@ -254,7 +254,9 @@ v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
 - **Author:** `MediaControlManager` (`toCollaborators`) sends a copy of each cue to
   the mailbox of every shared scene that some peer has sounds on for
   (`sc:<sceneId>`, under the scene). `sound_cue` is not in `SCENE_TREE_TYPES`, so a
-  peer with the switch off can't read that mailbox. Asset sounds go as blobs in the
+  peer with the switch off can't read that mailbox. Switching it on
+  empties the mailbox first (`emptySoundCueBox`), so that peer never gets a cue from
+  before. Asset sounds go as blobs in the
   copy (`assetBlob` reads the file; the mounting peer lacks the asset); a missing
   file skips the copy. Stops are copied too.
 - **Mounting server:** `relayCollaboratorCues` (`mesh/runtime.ts`, wired in

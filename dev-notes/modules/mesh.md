@@ -96,7 +96,7 @@ Temporary code carries `TEMP(mesh-0.4, <phase>)`. A phase is not done while
 something. In short: parent fields as a copy (V1b), `ordered: false` on every
 document model and the order-key helpers (V7), `endsWithWriter: false` on `RUNTIME` (V5),
 the place worked out from today's columns when rows load (V8), and the casts
-`typedCollection` / `useCollection` (no phase yet).
+`typedCollection` / `useCollection` (V8).
 
 ### Which plan is which
 
@@ -1073,7 +1073,7 @@ generic `@fennsorenn/mesh-react` hooks (`useCollection`, `useMeshDoc`,
 `useMeshChildren`, `useMeshAll`, `useMeshSelector`). `useCollection<T>(rtype)` is
 vspark's own (`mesh/useCollection.ts`), a typed cast like `typedCollection` in
 `@vspark/shared/models`: the model classes don't declare every field yet. Both are
-temporary, with no phase yet. `compose.ts` and
+temporary (until V8). `compose.ts` and
 `nodes.ts` also export `*Now()` twins for non-React callers (actions, event
 handlers); elsewhere non-React code reads through `mesh/docs.ts`
 (`collectionOf` / `readDoc`):

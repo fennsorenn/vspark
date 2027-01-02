@@ -1,7 +1,7 @@
 /**
  * A collection of the tab's peer in a component, its documents typed `T`.
  *
- * TEMP(mesh-0.4, decision 6): goes with `typedCollection`
+ * TEMP(mesh-0.4, V8): goes with `typedCollection`
  * (@vspark/shared/models), once the model classes declare every field of their
  * documents and mesh-react's `useCollection(Class)` is typed by itself.
  */

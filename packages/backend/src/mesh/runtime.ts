@@ -228,6 +228,18 @@ export function soundCueBox(root: {
       });
 }
 
+/** That mailbox, without the cues it still holds (made when it isn't there).
+ *  Who listens to it goes on with the new one. */
+export function emptySoundCueBox(root: {
+  rtype: 'project' | 'scene_node';
+  id: string;
+}): void {
+  const boxes = _peer?.collection(MAILBOX_RTYPE);
+  const id = soundCueId(root.id);
+  if (boxes?.get(id)) boxes.remove(id, { undo: false });
+  soundCueBox(root);
+}
+
 /** Every project has its mailbox from the start, so that its tabs are
  *  subscribed when the first cue comes. */
 function openProjectSoundBoxes(peer: MeshPeer): void {

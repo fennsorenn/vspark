@@ -29,7 +29,7 @@ import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { listAllCollabScenes } from '../multiplayer/collabScene.js';
 import { getDb } from '../db/index.js';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
-import { SOUND_CUE_RTYPE, soundCueBox } from './runtime.js';
+import { emptySoundCueBox, SOUND_CUE_RTYPE } from './runtime.js';
 
 /** What one collab link lets its peer do on the scene. **Decided** (user,
  *  2026-12-22, audit P#1): full rights inside the scene, only read + update
@@ -94,7 +94,11 @@ export function grantCollabSounds(
     peer.grants.revoke(id);
     return;
   }
+  if (peer.collection('grant').get(id)) return; // on already
   const root = { rtype: 'scene_node' as const, id: sceneId };
+  // The mailbox still holds the last seconds' cues, sent while this peer had
+  // its sounds off: it starts empty.
+  emptySoundCueBox(root);
   peer.grants.grant({
     id,
     grantee: granteePeerId,
@@ -102,7 +106,6 @@ export function grantCollabSounds(
     types: [SOUND_CUE_RTYPE],
     rights: { read: true },
   });
-  soundCueBox(root);
 }
 
 /** Author: revoke the mesh grant of one collab link. The peer's mesh then

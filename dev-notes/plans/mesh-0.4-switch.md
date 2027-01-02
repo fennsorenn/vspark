@@ -1,6 +1,6 @@
 # V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
 
-> **Status:** WIP
+> **Status:** V1a done and accepted (decision 106); V1b WIP
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
 > file holds what was settled for V1 and what V1 leaves in place only for a while.
 
@@ -32,5 +32,5 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 | Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...) | 0.4 no longer exports them | **V7** |
 | The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`) | as in 0.3: a mounted scene keeps its overrides while its author is offline | **V5** |
 | Parent derived from today's columns when rows are loaded, and written back to them | no converter for stored data; the tap and the tables stay as they are | **V8** |
-| `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents | the model classes don't declare every field yet, and 0.4 types a collection by its class | no phase yet (decision 6): asked the supervisor |
+| `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents | the model classes don't declare every field yet, and 0.4 types a collection by its class | **V8** (decision 106) |
 | `packages/shared/src/legacyMesh.ts`: 0.3 helpers 0.4 no longer exports, for the object-share relay and the client mesh's clock | those paths run beside the mesh and aren't part of 0.4 | with those paths: W7 of `mesh-sole-channel.md` |

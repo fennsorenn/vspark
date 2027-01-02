@@ -50,7 +50,7 @@ export const TAB_TYPES: readonly ModelName[] = MODELS.map(modelOf)
 
 /** The collection of `rtype`, its documents typed `T`.
  *
- *  TEMP(mesh-0.4, decision 6): the model classes don't declare all fields of
+ *  TEMP(mesh-0.4, V8): the model classes don't declare all fields of
  *  their documents yet; the full shapes are the types in ./types. Once they do,
  *  `peer.collection(Class)` is typed by itself and this goes. */
 export function typedCollection<T extends object>(
