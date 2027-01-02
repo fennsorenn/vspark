@@ -31,7 +31,7 @@ Lets a signal graph show a *copy* of a node or layer with one of its clips playi
 - **Containment:** a spawn of this server's own content is created under its scene (`sceneId`: a `scene`, or a `compose_layer` for a layer's copy), so a collab grant on the scene carries the spawn to the mounting peer. A spawn of another home's content (a clip of a mounted scene) is created under the writing server's home instead: a writer-tree patch, phase 6 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md), see [mesh.md](mesh.md#runtime-patches-in-the-writers-tree). `sceneId` and `source` still name the author's scene and node, so readers match the copy as before; the server's tabs get it through the `tabs:spawn` read grant rooted at its home. The containment index keys by id across rtypes, so a runtime override aimed at the copy (its target id is the spawn id) hangs off the spawn document and, through it, the scene.
 - **Overrides:** plain objects merge key by key, anything else replaces (`overlay` in `spawn.ts`). The copy is `{ ...overlay(source, overrides), id: spawn.id }`, so it follows every edit to the source while it lives.
   - Scene node: `hidden: false`, `boneAttachment: null`, the scene as parent (`spawnedCopy` sets it), and `components.transform` with the spatial fields (`x y z rx ry rz sx sy sz`) of the source's **world** pose (`spawn/worldTransform.ts`). The copy is detached so it stays visible when its template's parent is hidden. The world pose is baked in because scene-node transforms are local. Opacity and shadow flags on the transform follow the source.
-  - Compose layer: `visible: true`. The copy keeps the source's parent and place in the stack (`orderKey`).
+  - Compose layer: `visible: true`. The copy keeps the source's parent and place in the stack, drawn right in front of it.
 - **Transport:** the spawn itself. `spawnPlayback(spawn)` turns it into a `ClipPlaybackDoc` (playing from `startedAt`, speed 1, looping per `spawnLoops`: `loop`, or `endsAt == null` for a document without it) for the shared clip arithmetic (`playheadAt`). `loop` is separate from `endsAt` because a looping clip with a timeout has an end and still loops on the copy.
 - **End:** `spawnEndsAt(startedAt, clip, timeout)` in `spawn.ts`: the earlier of the clip's end (none when it loops) and `startedAt + timeout`. Being a clock field, `endsAt` reaches late joiners on their own clock, so every tab drops the copy at the same moment. No `clip_playback` document is written for a spawn.
 - **Children** of the source are not copied.
@@ -69,7 +69,7 @@ The runtime overrides on the copy hang off the spawn document and go with it.
 
 `packages/frontend/src/mesh/spawns.ts`:
 
-- `useWithSpawns(kind, docs)` returns `docs` plus the copies of the spawns of `kind` whose source is in `docs`, skipping spawns past `endsAt`. While there is nothing to add it returns `docs` itself.
+- `useWithSpawns(kind, docs)` returns `docs` plus the copies of the spawns of `kind` whose source is in `docs`, each right after its source, skipping spawns past `endsAt`. While there is nothing to add it returns `docs` itself.
 - `withSpawnsNow(kind, docs)` is the imperative form, for frame loops.
 
 Users:

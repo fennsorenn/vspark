@@ -122,7 +122,7 @@ describe('spawn helpers', () => {
     expect(retargetToSpawn(other, spawn())).toBe(other);
   });
 
-  it('adds copies of live spawns whose source is listed', () => {
+  it('lists copies of live spawns right after their source', () => {
     const docs = [node, { id: 'n2' }];
     const out = withSpawnedCopies(
       docs,
@@ -135,7 +135,7 @@ describe('spawn helpers', () => {
       'scene_node',
       2000
     );
-    expect(out.map((d) => d.id)).toEqual(['n1', 'n2', '__spawn:a']);
+    expect(out.map((d) => d.id)).toEqual(['n1', '__spawn:a', 'n2']);
     // Nothing to add: the same list back.
     expect(withSpawnedCopies(docs, [], 'scene_node')).toBe(docs);
   });

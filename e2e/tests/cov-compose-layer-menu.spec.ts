@@ -50,13 +50,13 @@ test('cov-compose-layer-menu: canvas and tree layer menu entries', async ({
   ).data.id as string;
   // A at 0–100, B at 450–550, both 100 high at the top; a camera view
   // further down, away from them.
-  for (const [name, kind, x, y, orderKey] of [
-    ['Alpha', 'group', 0, 0, 'F'],
-    ['Bravo', 'group', 450, 0, 'V'],
-    ['Cam', 'camera_view', 0, 600, 'k'],
+  for (const [name, kind, x, y] of [
+    ['Alpha', 'group', 0, 0],
+    ['Bravo', 'group', 450, 0],
+    ['Cam', 'camera_view', 0, 600],
   ] as const)
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind, x, y, width: 100, height: 100, orderKey },
+      data: { name, kind, x, y, width: 100, height: 100 },
     });
   const layers = () => byName(request, sceneId);
 
@@ -194,12 +194,12 @@ test('cov-compose-layer-menu: group and ungroup, from the menu and the keys', as
       })
     ).json()
   ).data.id as string;
-  for (const [name, x, y, orderKey] of [
-    ['One', 200, 100, 'F'],
-    ['Two', 500, 300, 'V'],
+  for (const [name, x, y] of [
+    ['One', 200, 100],
+    ['Two', 500, 300],
   ] as const)
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind: 'text', x, y, width: 100, height: 100, orderKey },
+      data: { name, kind: 'text', x, y, width: 100, height: 100 },
     });
   const layers = () => byName(request, sceneId);
   const groups = async () =>

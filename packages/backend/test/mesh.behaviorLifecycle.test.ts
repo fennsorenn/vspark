@@ -50,7 +50,6 @@ describe('behavior lifecycle follows the committed write', () => {
       kind: 'breathing',
       enabled: true,
       config: {},
-      sortOrder: 0,
     }).ack;
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
@@ -64,7 +63,6 @@ describe('behavior lifecycle follows the committed write', () => {
       kind: 'breathing',
       enabled: true,
       config: {},
-      sortOrder: 0,
     }).ack;
 
     const spy = spyRefresh();
@@ -118,7 +116,6 @@ describe('behavior lifecycle follows the committed write', () => {
       kind: 'breathing',
       enabled: true,
       config: {},
-      sortOrder: 0,
     }).ack;
     expect(rowsAtRefresh.map((r) => (r as { id: string }).id)).toContain('b1');
     spy.mockRestore();

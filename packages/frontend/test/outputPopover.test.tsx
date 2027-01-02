@@ -72,7 +72,6 @@ const layer = (id: string, extra = {}) => ({
   rotation: 0,
   anchorH: 'left',
   anchorV: 'top',
-  orderKey: 'a0',
   visible: true,
   ...extra,
 });

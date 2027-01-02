@@ -35,7 +35,12 @@ import {
   type WriteHandle,
   type WriteOpts,
 } from '@fennsorenn/mesh';
-import { docOfRow, parentOfRow, rowOfDoc } from '@vspark/shared/models';
+import {
+  docOfRow,
+  orderOfRow,
+  parentOfRow,
+  rowOfDoc,
+} from '@vspark/shared/models';
 import { getDb } from '../db/index.js';
 
 export type Dto = Record<string, unknown>;
@@ -220,17 +225,22 @@ export const placeFromRow = (
   row: object
 ): { parent: NodeRef; order: string } | undefined => {
   const parent = parentFromRow(rtype, row);
-  return parent ? { parent, order: '' } : undefined;
+  return parent ? { parent, order: orderOfRow(rtype, row) } : undefined;
 };
 
 /** TEMP(mesh-0.4, V8): a document read from the mesh, as its row: what the
- *  tables keep and the REST API answers. */
-export function rowOf<T = Dto>(rtype: string, doc: object): T {
+ *  tables keep and the REST API answers. Its order key is in it only if it is
+ *  given. */
+export function rowOf<T = Dto>(
+  rtype: string,
+  doc: object,
+  orderKey?: string
+): T {
   const parent = parentOf(doc);
   const chain = parent
     ? [parent, ...(_homePeer?.tree.ancestors(parent.id) ?? [])]
     : [];
-  return rowOfDoc(rtype, doc, chain) as T;
+  return rowOfDoc(rtype, doc, chain, orderKey) as T;
 }
 
 /** The project the document `id` is in, or undefined for one in none. */
@@ -284,7 +294,7 @@ export function putDoc<T extends object>(
 }
 
 /** TEMP(mesh-0.4, V8): write a document given as a row (the REST routes, a
- *  preset), where the row says it sits. */
+ *  preset), under the parent the row names. A new one goes after its siblings. */
 export function putRow<T extends object>(
   col: Collection<T>,
   row: object,

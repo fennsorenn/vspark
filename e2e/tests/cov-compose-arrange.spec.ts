@@ -40,13 +40,13 @@ test('cov-compose-arrange: space evenly and match sizes from the layer menu', as
     ).json()
   ).data.id as string;
   // A 0–100, B 150–350, C 500–550 (all at the top, 100 high).
-  for (const [name, x, width, height, orderKey] of [
-    ['A', 0, 100, 100, 'F'],
-    ['B', 150, 200, 50, 'V'],
-    ['C', 500, 50, 150, 'k'],
+  for (const [name, x, width, height] of [
+    ['A', 0, 100, 100],
+    ['B', 150, 200, 50],
+    ['C', 500, 50, 150],
   ] as const)
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind: 'group', x, y: 0, width, height, orderKey },
+      data: { name, kind: 'group', x, y: 0, width, height },
     });
 
   await page.goto(`/editor/${projectId}`);

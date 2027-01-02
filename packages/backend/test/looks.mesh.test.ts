@@ -35,7 +35,6 @@ describe('theme / look documents', () => {
       name: 'Cozy',
       sourceId: 'cozy',
       version: '1.0.0',
-      order: 'a0',
       own: false,
       vars: { accent: { type: 'color', default: '#ff8800' } },
       defaults: { frame: 'l1', video: null },
@@ -50,12 +49,10 @@ describe('theme / look documents', () => {
       template: '',
       css: ':scope { border: 4px solid var(--color); }',
       vars: { color: { type: 'color', ref: 'accent' } },
-      order: 'a0',
     });
     expect(row('themes', 't1')).toMatchObject({
       name: 'Cozy',
       source_id: 'cozy',
-      sort_key: 'a0',
       own: 0,
     });
     expect(JSON.parse(row('themes', 't1')!.defaults as string)).toEqual({
@@ -113,7 +110,6 @@ describe('theme / look documents', () => {
       name: 'X',
       sourceId: '',
       version: '',
-      order: 'a0',
       own: true,
       vars: {},
       defaults: {},
@@ -127,7 +123,6 @@ describe('theme / look documents', () => {
       template: '',
       css: '',
       vars: {},
-      order: 'a0',
     });
     removeTree(getMeshPeer()!, 't2');
     expect(getMeshCollection('look')!.get('l2')).toBeUndefined();

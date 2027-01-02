@@ -22,7 +22,6 @@ const L = (
   asDoc('compose_layer', {
     id,
     parentId,
-    orderKey: 'a',
     rootComposeSceneId: 'cs',
     kind: 'text',
     name: id,

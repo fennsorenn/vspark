@@ -1,4 +1,3 @@
-import { compareByOrder } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';
@@ -250,7 +249,7 @@ export function clientPointInLayerFrame(
 }
 
 /** Front-to-back-painter-order list of layer ids whose visible rect contains
- *  the client-space point (cx, cy). Front = HIGHEST orderKey (drawn last).
+ *  the client-space point (cx, cy). Front = drawn last.
  *  Caller provides the viewport's bounding rect so we can convert client coords
  *  to viewport-local. Nested layers are resolved relative to their parents.
  *  Layers are tested where they are shown: their clip and graph overrides
@@ -271,19 +270,20 @@ export function layersAtClientPoint(
   const vh = viewportRect.height / s;
   if (px < 0 || py < 0 || px > vw || py > vh) return [];
   const byId = new Map(layers.map((l) => [l.id, l] as const));
-  // Front-most first, which is what a "topmost hit" caller wants. Siblings
-  // paint by (orderKey, id), and a group's children paint inside the group's
-  // own slot — so rank by the whole (orderKey, id) path from the root, not one
-  // flat sort across nesting levels (a back group's child is still behind a
-  // front sibling of that group). A layer paints over its own ancestors.
-  const pathOf = (l: ComposeLayerRecord): ComposeLayerRecord[] => {
-    const path: ComposeLayerRecord[] = [];
+  // Front-most first, which is what a "topmost hit" caller wants. Siblings are
+  // listed in paint order, and a group's children paint inside the group's own
+  // slot — so rank by the whole path from the root, not one flat order across
+  // nesting levels (a back group's child is still behind a front sibling of
+  // that group). A layer paints over its own ancestors.
+  const rank = new Map(layers.map((l, i) => [l.id, i] as const));
+  const pathOf = (l: ComposeLayerRecord): number[] => {
+    const path: number[] = [];
     for (
       let cur: ComposeLayerRecord | undefined = l, guard = 0;
       cur && guard < 64;
       cur = groupLayerOf(cur, byId), guard++
     )
-      path.unshift(cur);
+      path.unshift(rank.get(cur.id)!);
     return path;
   };
   const paths = new Map(layers.map((l) => [l.id, pathOf(l)] as const));
@@ -291,7 +291,7 @@ export function layersAtClientPoint(
     const pa = paths.get(a.id)!;
     const pb = paths.get(b.id)!;
     for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
-      const c = compareByOrder(pa[i]!, pb[i]!);
+      const c = pa[i]! - pb[i]!;
       if (c) return c;
     }
     return pa.length - pb.length;

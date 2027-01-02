@@ -3,12 +3,9 @@
  * the Looks dock and the element editors make (@vspark/shared/looks, plan:
  * dev-notes/plans/themes.md).
  */
-import { useMemo } from 'react';
 import { useMeshSelector } from '@fennsorenn/mesh-react';
 import { useCollection } from './useCollection';
-import { keyAfter, keyBefore, keyBetween } from '@vspark/shared/orderKeys';
 import {
-  sortThemes,
   themeIdOf,
   type Look,
   type Theme,
@@ -23,8 +20,8 @@ import {
   previewField,
   removeDoc,
   setField,
+  slotAt,
 } from './docs';
-import { parentOf } from './tree';
 import { useProjectStore } from '../store/projectStore';
 
 /** A stored look; its parent is its theme. */
@@ -37,42 +34,34 @@ const newId = () => randomUUID();
 
 /** The open project's themes, top first. */
 export function useThemes(): Theme[] {
-  const docs = useMeshSelector(useCollection<Theme>(THEME), '**', (c) =>
-    c.all()
-  );
   const projectId = useProjectStore((s) => s.projectId);
-  return useMemo(
-    () => sortThemes(docs.filter((t) => parentOf(t)?.id === projectId)),
-    [docs, projectId]
+  return useMeshSelector(
+    useCollection<Theme>(THEME),
+    '**',
+    (c) => (projectId ? c.children(projectId) : []),
+    { deps: [projectId] }
   );
 }
 
-/** The looks in any of `themes`. */
-function looksOf(looks: LookDoc[], themes: readonly Theme[]): LookDoc[] {
-  const ids = new Set(themes.map((t) => t.id));
-  return looks.filter((l) => ids.has(themeIdOf(l) ?? ''));
-}
-
-/** The open project's looks (every theme's). */
+/** The open project's looks (every theme's), each theme's in its order. */
 export function useLooks(): LookDoc[] {
-  const docs = useMeshSelector(useCollection<LookDoc>(LOOK), '**', (c) =>
-    c.all()
+  const projectId = useProjectStore((s) => s.projectId);
+  return useMeshSelector(
+    useCollection<LookDoc>(LOOK),
+    '**',
+    (c) => (projectId ? c.subtree(projectId) : []),
+    { deps: [projectId] }
   );
-  const themes = useThemes();
-  return useMemo(() => looksOf(docs, themes), [docs, themes]);
 }
 
 export function themesNow(): Theme[] {
   const projectId = useProjectStore.getState().projectId;
-  return sortThemes(
-    collectionOf<Theme>(THEME)
-      .all()
-      .filter((t) => parentOf(t)?.id === projectId)
-  );
+  return projectId ? collectionOf<Theme>(THEME).children(projectId) : [];
 }
 
 export function looksNow(): LookDoc[] {
-  return looksOf(collectionOf<LookDoc>(LOOK).all(), themesNow());
+  const projectId = useProjectStore.getState().projectId;
+  return projectId ? collectionOf<LookDoc>(LOOK).subtree(projectId) : [];
 }
 
 // ── Themes ──────────────────────────────────────────────────────────────────
@@ -85,7 +74,6 @@ export async function createTheme(
 ): Promise<Theme> {
   const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
-  const top = themesNow()[0];
   return createDoc<Theme>(
     THEME,
     {
@@ -97,9 +85,9 @@ export async function createTheme(
       vars: {},
       defaults: {},
       ...fields,
-      order: keyBefore(top?.order || null),
     },
-    { rtype: 'project', id: projectId }
+    { rtype: 'project', id: projectId },
+    slotAt(themesNow(), 0)
   );
 }
 
@@ -114,15 +102,7 @@ export async function ensureOwnTheme(name: string): Promise<Theme> {
 /** Move `id` to `index` in the list (top = 0). */
 export function moveTheme(id: string, index: number): void {
   const rest = themesNow().filter((t) => t.id !== id);
-  const before = rest[index - 1]?.order || null;
-  const after = rest[index]?.order || null;
-  let key: string;
-  try {
-    key = keyBetween(before, after);
-  } catch {
-    key = after ? keyBefore(after) : keyAfter(before);
-  }
-  setField(THEME, id, 'order', key);
+  collectionOf<Theme>(THEME).move(id, slotAt(rest, index));
 }
 
 export function setThemeField(id: string, path: string, value: unknown): void {
@@ -146,16 +126,11 @@ export function removeTheme(id: string): Promise<boolean> {
 /** Add a look to a theme, after the ones it has. */
 export async function createLook(
   themeId: string,
-  look: Omit<LookDoc, 'id' | 'order'> & { id?: string }
+  look: Omit<LookDoc, 'id'> & { id?: string }
 ): Promise<LookDoc> {
-  const last = looksNow()
-    .filter((l) => themeIdOf(l) === themeId)
-    .map((l) => l.order ?? '')
-    .sort()
-    .pop();
   return createDoc<LookDoc>(
     LOOK,
-    { ...look, id: look.id ?? newId(), order: keyAfter(last || null) },
+    { ...look, id: look.id ?? newId() },
     { rtype: 'theme', id: themeId }
   );
 }

@@ -5,7 +5,6 @@ import { getDb } from '../db/index.js';
 import { _ws } from './shared.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
-import { keyAfter } from '@vspark/shared/orderKeys';
 import {
   composeAnchorHSchema,
   composeAnchorVSchema,
@@ -25,35 +24,6 @@ function anchorError(h: unknown, v: unknown): string | null {
 }
 
 const router: ReturnType<typeof Router> = Router();
-
-/** Highest order_key among a layer's siblings — the set is scoped to
- *  (root_compose_scene_id, parent_id), so nesting a layer restarts the range.
- *  Null when the group is empty, which `keyAfter` reads as "first key". */
-function lastSiblingKey(
-  composeSceneId: string,
-  parentId: string | null
-): string | null {
-  const row = getDb()
-    .prepare(
-      `SELECT MAX(order_key) AS k FROM compose_layers
-        WHERE root_compose_scene_id = ?
-          AND parent_id IS ?`
-    )
-    .get(composeSceneId, parentId) as { k: string | null } | undefined;
-  return row?.k ?? null;
-}
-
-/** Same, for the top-level compose_scene rows of a project (their own group:
- *  both root_compose_scene_id and parent_id are null). */
-function lastComposeSceneKey(projectId: string): string | null {
-  const row = getDb()
-    .prepare(
-      `SELECT MAX(order_key) AS k FROM compose_layers
-        WHERE project_id = ? AND kind = 'compose_scene'`
-    )
-    .get(projectId) as { k: string | null } | undefined;
-  return row?.k ?? null;
-}
 
 // Write-through (§10): routes keep their validation + ordering computation,
 // then write full canonical DTOs into the mesh collection; the onCommitted
@@ -189,7 +159,6 @@ router.post('/projects/:projectId/compose-scenes', async (req, res) => {
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: keyAfter(lastComposeSceneKey(projectId)),
     visible: visible !== false,
   } as LayerDto).ack;
   if (outcome.status === 'rejected')
@@ -277,7 +246,6 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
     rotation,
     anchorH,
     anchorV,
-    orderKey,
     visible,
   } = req.body ?? {};
   if (!kind || !name) {
@@ -305,18 +273,12 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
   }
   const layerId = id ?? randomUUID();
 
-  // A new layer lands at the FRONT of its sibling group (ascending order_key =
-  // back→front), which is what a layer editor is expected to do.
-  const resolvedOrderKey =
-    typeof orderKey === 'string' && orderKey.length > 0
-      ? orderKey
-      : keyAfter(lastSiblingKey(composeSceneId, parentId ?? null));
-
   const col = layersCol();
   if (!col)
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
+  // It lands in FRONT of its siblings (after them: they are in paint order).
   const outcome = await putRow(col, {
     id: layerId,
     projectId: composeScene.project_id,
@@ -334,7 +296,6 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
     rotation: rotation ?? 0,
     anchorH: normAnchor(anchorH) ?? 'left',
     anchorV: normAnchor(anchorV) ?? 'top',
-    orderKey: resolvedOrderKey,
     visible: visible !== false,
   } as LayerDto).ack;
   if (outcome.status === 'rejected')
@@ -407,7 +368,6 @@ router.put('/compose-layers/:id', async (req, res) => {
     'rotation',
     'anchorH',
     'anchorV',
-    'orderKey',
   ]) {
     if (patch[k] !== undefined) {
       next[k] = patch[k];

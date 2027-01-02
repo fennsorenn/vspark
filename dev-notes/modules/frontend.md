@@ -214,7 +214,7 @@ hidden (those lists live in the trees); composite settings stay.
   changed leaves (`changedLeaves` / `pathLeaves`, a diff against the representative's
   committed doc, `committedDoc(rtype, id)` in `mesh/docs.ts` = `peer.store().get`, with
   previews left out) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
-  `boneAttachment`, `orderKey`) are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
+  `boneAttachment`) are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
   (url / content / template / css): copied on blur only if the value changed. Previews
   (a drag in flight) show only on the representative. Why a leaf diff: some panels
   still write whole objects such as `config: {...layer.config, opacity}`; copying the

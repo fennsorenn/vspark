@@ -12,18 +12,17 @@ import type { Section } from '../src/mesh/themeAssets';
 import { useLookEditStore } from '../src/store/lookEditStore';
 import { asDoc } from '../../shared/test/helpers/docs';
 
-const theme = (id: string, name: string, order: string): Theme =>
+const theme = (id: string, name: string): Theme =>
   asDoc('theme', {
     id,
     projectId: 'proj-1',
     name,
     sourceId: '',
     version: '',
-    order,
     own: true,
     vars: {},
   });
-const THEMES = [theme('A', 'Alpha', 'a'), theme('B', 'Beta', 'b')];
+const THEMES = [theme('A', 'Alpha'), theme('B', 'Beta')];
 const LOOKS: Look[] = [
   {
     id: 'L',

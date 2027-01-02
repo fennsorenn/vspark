@@ -31,6 +31,7 @@ export {
 export {
   docOfRow,
   type IsScene,
+  orderOfRow,
   parentOfRow,
   rowOfDoc,
   TYPES_WITH_PARENT_COLUMNS,

@@ -50,8 +50,9 @@ v3 and no mixed 3D/2D presets.
   requiring `rootId` or a non-empty `rootIds`; `exportedFrom.rootIds` is optional.
 - **Instantiate** ([presets/deserialize.ts](../../packages/backend/src/presets/deserialize.ts)).
   The result carries `rootIds` — every new top-level element, in the preset's order —
-  beside `rootId`. Sibling compose roots get their own order keys from the existing
-  relative-order pass.
+  beside `rootId`. Layers are created parents first, siblings by `order`
+  (`inPresetOrder`), and a node's behaviors by `sortOrder`; each goes after its siblings, so new
+  layers land in front of what is there.
 - **Frontend.** `api.createPreset` / `api.serializePreset` accept several ids. The
   Preset Library's Save (title "Save the selected nodes or layers as one preset") and
   copy use `elementRoots(state)` from `store/listSelection.ts`

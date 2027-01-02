@@ -17,7 +17,6 @@ import {
   ELEMENT_PICTURE,
   colourSetSettings,
   resolveColourSet,
-  sortThemes,
   themeColourSetId,
   type Look,
   type PictureColor,
@@ -90,11 +89,8 @@ export function defaultSetColours(projectId: string): Record<string, string> {
   const looks = (
     (getMeshCollection('look')?.all() ?? []) as unknown as Look[]
   ).filter((l) => projectIdOf(l.id) === projectId);
-  const themes = sortThemes(
-    ((getMeshCollection('theme')?.all() ?? []) as unknown as Theme[]).filter(
-      (t) => parentOf(t)?.id === projectId
-    )
-  );
+  const themes = (getMeshCollection('theme')?.children(projectId) ??
+    []) as unknown as Theme[];
   const id = themeColourSetId(themes, COLOURS_DEFAULT);
   if (!id) return {};
   return resolveColourSet(id, undefined, {

@@ -32,7 +32,6 @@ const layer = (over: Partial<ComposeLayerRecord>): ComposeLayerRecord =>
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: 'a',
     visible: true,
     ...over,
   }) as ComposeLayerRecord;

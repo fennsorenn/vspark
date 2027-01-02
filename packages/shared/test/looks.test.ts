@@ -7,7 +7,6 @@ import {
   cssValue,
   findLook,
   orderedVars,
-  sortThemes,
   defaultLookFor,
   defaultFrameFor,
   canHaveFrame,
@@ -35,7 +34,6 @@ import {
 
 const theme = (
   id: string,
-  order: string,
   vars: Theme['vars'] = {},
   defaults: Theme['defaults'] = {}
 ): Theme => ({
@@ -43,7 +41,6 @@ const theme = (
   name: id.toUpperCase(),
   sourceId: '',
   version: '',
-  order,
   own: false,
   vars,
   defaults,
@@ -64,8 +61,8 @@ const look: Look = asDoc<Look>('look', {
 });
 
 describe('resolveLookVars — theme → look → element', () => {
-  const a = theme('a', 'b', { accent: { type: 'color', default: '#ff8800' } });
-  const b = theme('b', 'a', { accent: { type: 'color', default: '#00ff00' } });
+  const a = theme('a', { accent: { type: 'color', default: '#ff8800' } });
+  const b = theme('b', { accent: { type: 'color', default: '#00ff00' } });
 
   it('a theme look reads its own theme, not the topmost', () => {
     const [color] = resolveLookVars(look, {}, [b, a]);
@@ -113,7 +110,7 @@ describe('resolveLookVars — theme → look → element', () => {
   });
 
   it('ignores a theme variable of an incompatible type', () => {
-    const bad = theme('a', 'a', { accent: { type: 'length', default: '4px' } });
+    const bad = theme('a', { accent: { type: 'length', default: '4px' } });
     expect(resolveLookVars(look, {}, [bad])[0].source).toBe('default');
   });
 });
@@ -156,17 +153,16 @@ describe('CSS values', () => {
 });
 
 describe('defaults and the picker follow the theme order', () => {
-  const top = theme('top', 'a', {}, { image: 'L1' });
-  const mid = theme('mid', 'b', {}, { frame: null, image: 'L2' });
+  const top = theme('top', {}, { image: 'L1' });
+  const mid = theme('mid', {}, { frame: null, image: 'L2' });
   it('the topmost theme naming a default wins, null is “none”', () => {
-    expect(defaultLookFor('image', [mid, top], 'builtin')).toBe('L1');
-    expect(defaultLookFor('frame', [mid, top], 'builtin')).toBeNull();
-    expect(defaultLookFor('video', [mid, top], 'builtin')).toBe('builtin');
+    expect(defaultLookFor('image', [top, mid], 'builtin')).toBe('L1');
+    expect(defaultLookFor('frame', [top, mid], 'builtin')).toBeNull();
+    expect(defaultLookFor('video', [top, mid], 'builtin')).toBe('builtin');
   });
   it('a framed kind starts with its theme default, else "From look"', () => {
     const t = theme(
       't',
-      'a',
       {},
       {
         image_frame: 'F1',
@@ -190,7 +186,7 @@ describe('defaults and the picker follow the theme order', () => {
       asDoc<Look>('look', { ...look, id: 'x', themeId: 'mid' }),
       asDoc<Look>('look', { ...look, id: 'y', themeId: 'top' }),
     ];
-    const groups = looksForPicker('frame', looks, [mid, top]);
+    const groups = looksForPicker('frame', looks, [top, mid]);
     expect(groups.map((g) => g.theme?.id ?? 'builtin')).toEqual([
       'top',
       'mid',
@@ -290,20 +286,13 @@ describe('edges', () => {
     expect(compatible('enum', 'text')).toBe(true);
     expect(compatible('color', 'text')).toBe(false);
   });
-  it('variables without order sort by key; themes by order', () => {
+  it('variables without order sort by key', () => {
     expect(
       orderedVars({ b: { type: 'text' }, a: { type: 'text' } }).map(([k]) => k)
     ).toEqual(['a', 'b']);
-    expect(
-      sortThemes([theme('x', 'b'), theme('y', 'a'), theme('z', 'b')]).map(
-        (t) => t.id
-      )
-    ).toEqual(['y', 'x', 'z']);
   });
   it('a theme look whose theme lacks the variable uses its default', () => {
-    expect(resolveLookVars(look, {}, [theme('a', 'a')])[0].source).toBe(
-      'default'
-    );
+    expect(resolveLookVars(look, {}, [theme('a')])[0].source).toBe('default');
     expect(resolveLookVars(look, {}, [])[0].source).toBe('default');
   });
   it('old frames with odd values', () => {
@@ -427,7 +416,7 @@ describe('a look names its frame (user decision 2026-12-21)', () => {
 });
 
 describe('derived colours in values (user decision 2026-12-21)', () => {
-  const t = theme('a', 'a', {
+  const t = theme('a', {
     accent: { type: 'color', default: '#336699' },
     line: {
       type: 'color',
@@ -500,7 +489,7 @@ describe('derived colours in values (user decision 2026-12-21)', () => {
 });
 
 describe('colour slots (colour-sources step 2)', () => {
-  const base = theme('a', 'a', {
+  const base = theme('a', {
     accent: { type: 'color', default: '#ffcc00' },
     text: { type: 'color', default: '#ffffff' },
     surface: { type: 'color', default: '#202020' },
@@ -529,7 +518,7 @@ describe('colour slots (colour-sources step 2)', () => {
   });
 
   it('a theme replaces a slot formula by setting the value', () => {
-    const t = theme('a', 'a', {
+    const t = theme('a', {
       ...base.vars,
       'accent-text': { type: 'color', default: '#123456' },
     });
@@ -562,13 +551,13 @@ describe('colour slots (colour-sources step 2)', () => {
   });
 
   it('a brand-new theme shows no formula errors (U201)', () => {
-    const fresh = theme('n', 'n', {});
+    const fresh = theme('n', {});
     const rows = resolveThemeVars(fresh);
     expect(rows.filter((r) => r.error)).toEqual([]);
   });
 
   it('a formula naming a value that is no slot stays an error', () => {
-    const t = theme('a', 'a', {
+    const t = theme('a', {
       ...base.vars,
       line: { type: 'color', default: 'var(--nowhere)' },
     });
@@ -592,7 +581,7 @@ describe('colour slots (colour-sources step 2)', () => {
 
 describe('theme editor rows', () => {
   it('lists the unset colour slots after the theme’s own colours', () => {
-    const t = theme('a', 'a', {
+    const t = theme('a', {
       accent: { type: 'color', default: '#ffcc00', group: 'colours', order: 0 },
       gap: { type: 'length', default: '4px', group: 'spacing', order: 1 },
     });

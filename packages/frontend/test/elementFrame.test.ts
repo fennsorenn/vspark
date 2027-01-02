@@ -20,12 +20,12 @@ import { removeLooksWithUses } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
 
-const theme = (id: string, order: string, extra: Partial<Theme> = {}) => ({
+const theme = (id: string, orderKey: string, extra: Partial<Theme> = {}) => ({
   id,
   name: id,
   sourceId: '',
   version: '',
-  order,
+  orderKey,
   own: false,
   vars: {},
   defaults: {},
@@ -53,7 +53,6 @@ const wood = {
   template: '',
   css: ':scope { border: 4px solid var(--color); }',
   vars: { color: { type: 'color' as const, default: '#884400' } },
-  order: 'a0',
 };
 
 describe('element frames', () => {

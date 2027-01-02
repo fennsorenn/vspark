@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { loadClip } from './track-clips.js';
-import { keyAfter } from '@vspark/shared/orderKeys';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
@@ -81,7 +80,7 @@ router.get('/projects/:projectId/scenes', (req, res) => {
     for (const n of sceneNodes as { id: string }[]) {
       const comps = db
         .prepare(
-          'SELECT * FROM behaviors WHERE node_id = ? ORDER BY sort_order'
+          'SELECT * FROM behaviors WHERE node_id = ? ORDER BY order_key, id'
         )
         .all(n.id);
       behaviors.push(...comps);
@@ -232,7 +231,6 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: keyAfter(null),
     visible: true,
     ...fields,
   });

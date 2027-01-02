@@ -3,12 +3,13 @@
  *  themes. Edited by tabs. */
 import { field, model } from '@fennsorenn/mesh';
 
-@model('theme', { parents: ['project'], ordered: false })
+/** The themes of a project, top first. */
+@model('theme', { parents: ['project'] })
 export class ThemeModel {
   @field('uuid') id!: string;
 }
 
-@model('look', { parents: ['theme'], ordered: false })
+@model('look', { parents: ['theme'] })
 export class LookModel {
   @field('uuid') id!: string;
 }

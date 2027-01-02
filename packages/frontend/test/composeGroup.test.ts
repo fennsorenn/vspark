@@ -4,7 +4,7 @@
  * grouped, one undo step each, and Ctrl+G / Ctrl+Shift+G by physical key.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { docsOf, seedEditor, testPeer } from './helpers/mesh';
+import { childIds, docsOf, seedEditor, testPeer } from './helpers/mesh';
 import { useSelectionStore } from '../src/store/selectionStore';
 import type { ComposeLayerRecord } from '../src/api/client';
 import {
@@ -41,7 +41,6 @@ const layer = (
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: 'a0',
     visible: true,
     ...extra,
   });
@@ -120,12 +119,9 @@ function expectSameBox(
 const under = (
   l: ComposeLayerRecord,
   parentId: string,
-  c: { patch: Partial<ComposeLayerRecord>; orderKey: string }
+  c: { patch: Partial<ComposeLayerRecord> }
 ): ComposeLayerRecord =>
-  withParent(
-    { ...l, ...c.patch, orderKey: c.orderKey },
-    { rtype: 'compose_layer', id: parentId }
-  );
+  withParent({ ...l, ...c.patch }, { rtype: 'compose_layer', id: parentId });
 
 /** Apply a plan to a layer list (what the writes would do). */
 function applyGroup(
@@ -135,7 +131,6 @@ function applyGroup(
   const group = layer('G', plan.parentId, {
     kind: 'group',
     ...plan.group,
-    orderKey: plan.orderKey,
   });
   return [
     ...layers.map((l) => {
@@ -164,7 +159,6 @@ describe('planGroup / planUngroup (position maths)', () => {
         widthUnit: '%',
         heightUnit: '%',
       },
-      orderKey: 'a1',
     }),
     // centred and rotated
     layer('rot', null, {
@@ -175,7 +169,6 @@ describe('planGroup / planUngroup (position maths)', () => {
       rotation: 30,
       anchorH: 'center',
       anchorV: 'center',
-      orderKey: 'a2',
     }),
   ];
   const ids = ['px', 'pct', 'rot'];
@@ -203,13 +196,10 @@ describe('planGroup / planUngroup (position maths)', () => {
     expect((pct.width / 100) * plan.group.width).toBeCloseTo(480, 6);
   });
 
-  it('keeps the children’s stack order and takes the front-most’s place', () => {
-    const plan = planGroup(ids, layers, 1920, 1080);
+  it('keeps the children’s stack order, whatever order they were picked in', () => {
+    const plan = planGroup(['rot', 'px', 'pct'], layers, 1920, 1080);
     if ('blocked' in plan) throw new Error(plan.blocked);
     expect(plan.children.map((c) => c.id)).toEqual(['px', 'pct', 'rot']);
-    const keys = plan.children.map((c) => c.orderKey);
-    expect([...keys].sort()).toEqual(keys);
-    expect(plan.orderKey).toBe('a2');
   });
 
   it('ungroups back to the same screen boxes, also from a rotated group', () => {
@@ -232,20 +222,6 @@ describe('planGroup / planUngroup (position maths)', () => {
     // The rotation is folded into each child.
     expect(after.find((l) => l.id === 'px')!.rotation).toBeCloseTo(45, 6);
     expect(after.find((l) => l.id === 'pct')!.config.xUnit).toBe('%');
-  });
-
-  it('puts the children in the group’s place in the stack', () => {
-    const ls = [
-      scene,
-      layer('back', null, { orderKey: 'a1' }),
-      layer('G', null, { kind: 'group', orderKey: 'a2' }),
-      layer('front', null, { orderKey: 'a3' }),
-      layer('k1', 'G', { orderKey: 'a1' }),
-      layer('k2', 'G', { orderKey: 'a2' }),
-    ];
-    const un = planUngroup('G', ls, 1920, 1080)!;
-    const [k1, k2] = un.children.map((c) => c.orderKey);
-    expect(k1! > 'a1' && k1! < k2! && k2! < 'a3').toBe(true);
   });
 
   it('refuses layers in different parents, locked layers and parts', () => {
@@ -277,9 +253,9 @@ describe('groupLayers / ungroupLayers (documents)', () => {
       projectId: 'p1',
       composeLayers: [
         scene,
-        layer('a', null, { x: 100, y: 100, orderKey: 'a1' }),
-        layer('b', null, { x: 400, y: 300, orderKey: 'a2' }),
-        layer('c', null, { x: 900, y: 50, orderKey: 'a3' }),
+        { ...layer('a', null, { x: 100, y: 100 }), orderKey: 'a1' },
+        { ...layer('b', null, { x: 400, y: 300 }), orderKey: 'a2' },
+        { ...layer('c', null, { x: 900, y: 50 }), orderKey: 'a3' },
       ],
     });
     useSelectionStore.getState().clearSelection('compose_layer');
@@ -336,6 +312,22 @@ describe('groupLayers / ungroupLayers (documents)', () => {
     expect(parentIdOf(doc('a'))).toBe(group.id);
     expect(doc('b')).toMatchObject({ x: 300, y: 200 });
     expect(parentIdOf(doc('b'))).toBe(group.id);
+  });
+
+  it('the group takes the front-most child’s place, and its children the group’s', () => {
+    const stack = (parent: string) => childIds('compose_layer', parent);
+    groupLayers(['b', 'a']);
+    const g = docs().find((l) => l.kind === 'group')!.id;
+    expect(stack('cs')).toEqual([g, 'c']);
+    expect(stack(g)).toEqual(['a', 'b']);
+    testPeer().undo();
+    expect(stack('cs')).toEqual(['a', 'b', 'c']);
+
+    groupLayers(['a', 'c']); // around b
+    const h = docs().find((l) => l.kind === 'group')!.id;
+    expect(stack('cs')).toEqual(['b', h]);
+    ungroupLayers([h]);
+    expect(stack('cs')).toEqual(['b', 'a', 'c']);
   });
 
   it('does nothing when the layers can’t be grouped', () => {

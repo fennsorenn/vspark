@@ -3,9 +3,8 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { seedProjectScene } from '../fixtures/seed';
 
 /**
- * Compose tree drag and drop: reordering layers whose keys mix upper and
- * lower case, and dropping a drawer asset onto a layer (replace) or with Shift
- * (add). Driven by dispatched HTML5 drag events (Playwright's dragTo doesn't
+ * Compose tree drag and drop: reordering layers (also after a reload), and
+ * dropping a drawer asset onto a layer (replace) or with Shift (add). Driven by dispatched HTML5 drag events (Playwright's dragTo doesn't
  * drive HTML5 DnD in Chromium); asserted by REST read-back.
  */
 
@@ -89,7 +88,7 @@ async function openCompose(page: Page, projectId: string, sceneName: string) {
     .click();
 }
 
-test('reorders layers whose keys mix upper and lower case', async ({
+test('reorders layers, and keeps the order over a reload', async ({
   page,
   request,
 }) => {
@@ -101,16 +100,10 @@ test('reorders layers whose keys mix upper and lower case', async ({
       })
     ).json()
   ).data.id as string;
-  // Keys 'F' < 'V' < 'k' < 's' in byte order; a case-folding sort would put
-  // 'V' in front of 'k' and 's'.
-  for (const [name, orderKey] of [
-    ['Back', 'F'],
-    ['Mid', 'V'],
-    ['Upper', 'k'],
-    ['Front', 's'],
-  ] as const)
+  // Each new layer goes in front of the others.
+  for (const name of ['Back', 'Mid', 'Upper', 'Front'])
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind: 'group', orderKey },
+      data: { name, kind: 'group' },
     });
   expect(paintOrder(await layersOf(request, sceneId))).toEqual([
     'Back',
@@ -131,6 +124,12 @@ test('reorders layers whose keys mix upper and lower case', async ({
   await expect
     .poll(async () => paintOrder(await layersOf(request, sceneId)))
     .toEqual(['Back', 'Upper', 'Front', 'Mid']);
+
+  await page.reload();
+  await openCompose(page, projectId, 'OrderScene');
+  const rows = page.locator('.vs-layer-row');
+  for (const [i, name] of ['Mid', 'Front', 'Upper', 'Back'].entries())
+    await expect(rows.nth(i)).toContainText(name);
 });
 
 test('a drawer asset replaces a matching layer, or adds with Shift', async ({

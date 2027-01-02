@@ -289,14 +289,14 @@ describe('presets API – /presets/instantiate', () => {
         .post(`/api/projects/${projectId}/compose-scenes`)
         .send({ name: 'C' })
     ).body.data.id as string;
-    const layer = async (name: string, orderKey: string) =>
+    const layer = async (name: string) =>
       (
         await request(app)
           .post(`/api/compose-scenes/${scene}/layers`)
-          .send({ name, kind: 'group', orderKey })
+          .send({ name, kind: 'group' })
       ).body.data.id as string;
-    const back = await layer('Back', 'a1');
-    const front = await layer('Front', 'a3');
+    const back = await layer('Back');
+    const front = await layer('Front');
     const ser = await request(app)
       .post('/api/presets/serialize')
       .send({ rootKind: 'compose_layer', rootIds: [front, back] });

@@ -1,4 +1,3 @@
-import { compareOrderKey } from '@vspark/shared/orderKeys';
 import { getDb } from '../db/index.js';
 import {
   getSceneNodeDescendants,
@@ -156,7 +155,9 @@ export function serializeSceneNodeSubtree(
     }
 
     const components = db
-      .prepare('SELECT * FROM behaviors WHERE node_id = ? ORDER BY sort_order')
+      .prepare(
+        'SELECT * FROM behaviors WHERE node_id = ? ORDER BY order_key, id'
+      )
       .all(nid) as Record<string, unknown>[];
 
     const cameraEffects = db
@@ -177,14 +178,14 @@ export function serializeSceneNodeSubtree(
       // Spatial/kind-specific bag (transform, light, camera, billboard, …)
       // stored on the scene_nodes row. Previously dropped on round-trip.
       componentsBag: JSON.parse((row.components as string) || '{}'),
-      components: components.map((c) => {
+      components: components.map((c, i) => {
         const compPresetId = nextPresetId('c');
         realToPreset.set(c.id as string, compPresetId);
         return {
           presetId: compPresetId,
           kind: c.kind,
           enabled: (c.enabled as number) === 1,
-          sortOrder: c.sort_order ?? 0,
+          sortOrder: i,
           config: JSON.parse((c.config as string) || '{}'),
         };
       }),
@@ -451,8 +452,7 @@ export function serializeComposeLayerSubtree(
 
   // Presets must not carry absolute order keys — they'd collide with whatever
   // is already in the scene they're instantiated into. Replace each layer's key
-  // with its ordinal inside its own sibling group; deserialize generates real
-  // keys against the target scene.
+  // with its ordinal inside its own sibling group.
   {
     const byParent = new Map<string | null, Record<string, unknown>[]>();
     for (const l of composeLayers as Record<string, unknown>[]) {
@@ -462,11 +462,12 @@ export function serializeComposeLayerSubtree(
       else byParent.set(k, [l]);
     }
     for (const group of byParent.values()) {
-      // Byte order, like SQLite and fracIndex — never localeCompare.
+      // Byte order, like SQLite and the mesh — never localeCompare.
+      const byteOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
       group.sort(
         (a, b) =>
-          compareOrderKey(String(a._srcKey ?? ''), String(b._srcKey ?? '')) ||
-          compareOrderKey(String(a.presetId), String(b.presetId))
+          byteOrder(String(a._srcKey), String(b._srcKey)) ||
+          byteOrder(String(a.presetId), String(b.presetId))
       );
       group.forEach((l, i) => {
         l.order = i;

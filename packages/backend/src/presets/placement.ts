@@ -4,7 +4,6 @@
  * same documents a tab reads them from, handed to the shared
  * placementDefaults (@vspark/shared/placement).
  */
-import { parentOf } from '@fennsorenn/mesh';
 import { placementDefaults, type ProjectDocs } from '@vspark/shared/placement';
 import type { Theme } from '@vspark/shared/looks';
 import { getMeshCollection } from '../mesh/index.js';
@@ -27,9 +26,8 @@ export function projectDocs(): ProjectDocs {
 /** `payload` placed into `projectId` as a new widget: unique names, the
  *  themes' looks and frames. */
 export function placeFresh<P>(payload: P, projectId: string): P {
-  const themes = (all('theme') as unknown as Theme[]).filter(
-    (t) => parentOf(t)?.id === projectId
-  );
+  const themes = (getMeshCollection('theme')?.children(projectId) ??
+    []) as unknown as Theme[];
   return placementDefaults(payload, {
     projectId,
     themes,

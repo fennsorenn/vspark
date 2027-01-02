@@ -33,7 +33,6 @@ import {
   type AimNode,
 } from '../transform/legacyLightAim.js';
 import { byId } from '@vspark/shared/idMap';
-import { keysBetween } from '@vspark/shared/orderKeys';
 import {
   toDescriptorDoc,
   toGraphDescriptor,
@@ -213,6 +212,26 @@ function convertLegacyWidgets(
     const part = site ? parts.get(marker!.parts[site.part]) : undefined;
     if (def && part) convertWidgetPart(def, part);
   }
+}
+
+/** The layers of a preset in the order to make them: every parent before its
+ *  children, siblings by their `order`. */
+function inPresetOrder<
+  T extends { presetId: string; parentPresetId: string | null; order: number },
+>(layers: readonly T[]): T[] {
+  const ids = new Set(layers.map((l) => l.presetId));
+  const under = new Map<string | null, T[]>();
+  for (const l of [...layers].sort((a, b) => a.order - b.order)) {
+    const p = l.parentPresetId;
+    const key = p && ids.has(p) ? p : null;
+    const list = under.get(key);
+    if (list) list.push(l);
+    else under.set(key, [l]);
+  }
+  const out = [...(under.get(null) ?? [])];
+  for (let i = 0; i < out.length; i++)
+    out.push(...(under.get(out[i].presetId) ?? []));
+  return out;
 }
 
 /** Unrotated directional and spot lights in a preset from before lights
@@ -432,7 +451,9 @@ export async function instantiatePreset(
         hidden: node.hidden,
       });
 
-      for (const comp of node.components) {
+      for (const comp of [...node.components].sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      )) {
         const compId = mintId(comp.presetId);
         await commit('behavior', compId, {
           id: compId,
@@ -440,7 +461,6 @@ export async function instantiatePreset(
           kind: comp.kind,
           enabled: comp.enabled,
           config: comp.config,
-          sortOrder: comp.sortOrder,
         });
       }
 
@@ -486,50 +506,11 @@ export async function instantiatePreset(
         ? first
         : null;
     const sceneRootId = sceneRoot ? mintId(sceneRoot.presetId) : null;
-    // Presets carry relative order only. Generate real keys against the target:
-    // top-level preset layers join an existing sibling group (so they land in
-    // FRONT of what's already there), while nested ones hang off a parent this
-    // preset is creating, whose group starts empty.
-    const orderKeys = new Map<string, string>();
-    {
-      const byParent = new Map<string | null, typeof payload.composeLayers>();
-      for (const l of payload.composeLayers) {
-        const k = l.parentPresetId ?? null;
-        const g = byParent.get(k);
-        if (g) g.push(l);
-        else byParent.set(k, [l]);
-      }
-      for (const [parentPresetId, group] of byParent) {
-        group.sort((a, b) => a.order - b.order);
-        const after =
-          sceneRoot && parentPresetId === null
-            ? ((
-                db
-                  .prepare(
-                    `SELECT MAX(order_key) AS k FROM compose_layers
-                      WHERE project_id = ? AND kind = 'compose_scene'`
-                  )
-                  .get(target.projectId) as { k: string | null } | undefined
-              )?.k ?? null)
-            : parentPresetId === null
-              ? ((
-                  db
-                    .prepare(
-                      `SELECT MAX(order_key) AS k FROM compose_layers
-                      WHERE root_compose_scene_id IS ? AND parent_id IS ?`
-                    )
-                    .get(
-                      target.rootComposeSceneId ?? null,
-                      target.parentId ?? null
-                    ) as { k: string | null } | undefined
-                )?.k ?? null)
-              : null;
-        const keys = keysBetween(after, null, group.length);
-        group.forEach((l, i) => orderKeys.set(l.presetId, keys[i]));
-      }
-    }
-
-    for (const layer of payload.composeLayers) {
+    // Each new layer goes after its siblings, which is in FRONT of what is already
+    // there. Parents come before their children in a preset; by `order`, siblings
+    // come in theirs.
+    const layers = inPresetOrder(payload.composeLayers);
+    for (const layer of layers) {
       const realId = mintId(layer.presetId);
       if (!rootId) rootId = realId;
       if (!layer.parentPresetId) rootIds.push(realId);
@@ -579,7 +560,6 @@ export async function instantiatePreset(
         rotation: layer.rotation,
         anchorH: layer.anchorH,
         anchorV: layer.anchorV,
-        orderKey: orderKeys.get(layer.presetId) ?? '',
         visible: layer.visible,
       });
     }

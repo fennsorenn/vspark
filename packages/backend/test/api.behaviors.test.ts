@@ -79,13 +79,13 @@ describe('behaviors API (mesh-backed)', () => {
     expect(await listBehaviors(nodeId)).toEqual([]);
   });
 
-  it('accepts optional fields (config, sortOrder, enabled) on create', async () => {
+  it('accepts optional fields (config, enabled) on create', async () => {
     const res = await request(app)
       .post(`/api/scene-nodes/${nodeId}/behaviors`)
-      .send({ kind: 'breathing', enabled: false, config: { x: 1 }, sortOrder: 5 });
+      .send({ kind: 'breathing', enabled: false, config: { x: 1 } });
     expect(res.status).toBe(201);
     expect(res.body.data.enabled).toBe(false);
-    expect(res.body.data.sort_order).toBe(5);
+    expect(res.body.data.config).toEqual({ x: 1 });
   });
 
   it('seeds the kind default config when create omits one', async () => {

@@ -44,11 +44,11 @@ function _defaultConfigFor(kind: string): Record<string, unknown> {
  *     parameters:
  *       - { in: path, name: nodeId, required: true, schema: { type: string } }
  *     responses:
- *       200: { description: Array of behaviors rows ordered by sort_order }
+ *       200: { description: Array of behaviors rows in order }
  */
 router.get('/scene-nodes/:nodeId/behaviors', (req, res) => {
   const data = getDb()
-    .prepare('SELECT * FROM behaviors WHERE node_id = ? ORDER BY sort_order')
+    .prepare('SELECT * FROM behaviors WHERE node_id = ? ORDER BY order_key, id')
     .all(req.params.nodeId);
   res.json({ ok: true, data });
 });
@@ -71,7 +71,7 @@ router.get('/scene-nodes/:nodeId/behaviors', (req, res) => {
  *       400: { description: Missing kind, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
 router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
-  const { id, kind, enabled, config, sortOrder } = req.body;
+  const { id, kind, enabled, config } = req.body;
   if (!kind)
     return res
       .status(400)
@@ -89,7 +89,6 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
     kind,
     enabled: enabled ?? true,
     config: resolvedConfig,
-    sortOrder: sortOrder ?? 0,
   }).ack;
   if (outcome.status === 'rejected')
     return res
@@ -106,7 +105,6 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
       kind,
       enabled: enabled ?? true,
       config: resolvedConfig,
-      sort_order: sortOrder ?? 0,
     },
   });
 });

@@ -11,10 +11,9 @@ the rest.
 
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
 parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
-removal), V3 (scenes as a type of their own, a tab holds the open project) and V4
-(grants) are on the integration branch `feature/mesh-vspark`. V6 (write outcomes) is
-implemented on `feature/mesh-0.4-messages`, built before V5. V5, V7 and V8 are
-planned. What stays in place only for a while is listed in
+removal), V3 (scenes as a type of their own, a tab holds the open project), V4
+(grants), V6 (write outcomes, built before V5) and V7 (sibling order) are on the
+integration branch `feature/mesh-vspark`. V5 and V8 are planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
@@ -65,17 +64,17 @@ vspark's legacy envelope bus (`SyncEnvelope`, `SyncOp`, `ResourceClass`,
 `SYNC_MESSAGE_KIND`, `makeHlcClock`, `keyMatches`, `grantCoversSubscription`,
 `SubscriptionHub`).
 
-Mesh 0.4 no longer exports some helpers vspark still needs. Two shared files
-hold copies, both temporary:
+Mesh 0.4 no longer exports some helpers vspark still needs. A shared file holds
+temporary copies:
 
-- `@vspark/shared/orderKeys`: `keyBetween`, `keyAfter`, `keyBefore`,
-  `keysBetween`, `compareOrderKey`, `compareByOrder`. Goes in V7. Migrations 037
-  and 052 have their own copy (`db/migrations/orderKeys037.ts`).
 - `@vspark/shared/legacyMesh`: `ContainmentIndex`, `evaluateAccess`,
   `subscriptionMatches`, `makeOffsetTracker` and related helpers, for the
   object-share relay and the client mesh's clock. Nothing on the mesh itself may
   use it. Goes with those paths (W7 of
   [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md)).
+
+The app makes no order keys ([Sibling order](#sibling-order)). Only migrations 037,
+052 and 080 and the archive import do, with `backend/src/db/migrations/orderKeys037.ts`.
 
 ### Mesh 0.4: phases and temporary parts
 
@@ -90,14 +89,13 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V3 | implemented (`feature/mesh-vspark`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
 | V4 | implemented (`feature/mesh-vspark`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
 | V5 | planned | runtime values as layers of their document |
-| V6 | implemented (on `feature/mesh-vspark`) | one observer for write outcomes ([Write outcomes](#write-outcomes-are-visible)); its mailbox half was done in V1a |
-| V7 | planned | sibling order kept by the mesh |
+| V6 | implemented (`feature/mesh-vspark`) | one observer for write outcomes ([Write outcomes](#write-outcomes-are-visible)); its mailbox half was done in V1a |
+| V7 | implemented (`feature/mesh-vspark`) | the mesh keeps the order of layers, themes, looks and behaviors ([Sibling order](#sibling-order)) |
 | V8 | planned | the mesh's storage adapter replaces the persistence tap |
 
 Temporary code carries `TEMP(mesh-0.4, <phase>)`. A phase is not done while
-`grep -rn "TEMP(mesh-0.4, V7)" packages` (with its name) still finds
-something. In short: `ordered: false` on every
-document model and the order-key helpers (V7), `endsWithWriter: false` on `RUNTIME` (V5),
+`grep -rn "TEMP(mesh-0.4, V8)" packages` (with its name) still finds
+something. In short: `endsWithWriter: false` on `RUNTIME` (V5),
 the rows that name the parent (`models/rows.ts`, V8), and the casts
 `typedCollection` / `useCollection` (V8).
 
@@ -318,10 +316,33 @@ without a parent lands under the writer's own home.
 
 **Declaring parents in vspark.** Each type is a `@model` class in
 `packages/shared/src/models/<domain>.ts` and lists the types it may sit under:
-`@model('behavior', { parents: SCENE_PARENTS, ordered: false })`. `MODELS` is
+`@model('camera_effect', { parents: SCENE_PARENTS, ordered: false })`. `MODELS` is
 the class list `scripts/autoload.mjs` generates from the annotations
-(`models.autoload.generated.ts`). `ordered: false` stands on every document model until
-V7, because sibling order is still app data (`orderKey`, `order`, `sort_order`).
+(`models.autoload.generated.ts`). `ordered: false` says the type has no
+sibling order; leave it out for a type that has one.
+
+<a id="sibling-order"></a>
+
+**Sibling order.** The mesh keeps the order of `compose_layer`, `theme`, `look` and
+`behavior` documents under their parent. No document field holds it.
+
+- **Reads:** `children(id)` lists siblings in order, and in `subtree(id)` those under one
+  parent are in order. `all()` is not in sibling order. Layers are listed back to front
+  ([compose.md](compose.md#ordering)), themes top first.
+- **Writes** name the sibling to go beside: `before`, `after`, or `at` the start / end, for
+  `create` and `move`. The default for a new document is last. In the frontend,
+  `slotAt(siblings, index)` (`mesh/docs.ts`) turns a list position into such a `SlotOpts`,
+  which `createUnder`, `createDoc`, `moveElement` and `commitMove` take.
+- **Concurrent inserts** into one gap can get the same key; the home then gives all but the first a new one.
+- **Rows** keep the key: `order_key` in `compose_layers` and `behaviors`, `sort_key` in `themes`
+  and `looks`. It counts among all children of a parent, so a project's compose scenes and
+  themes share one list. `orderOfRow` (`shared/src/models/rows.ts`) reads it at hydration,
+  and the persistence tap saves it (`rowOf(rtype, doc, change.place.order)`). REST writes
+  cannot set it.
+- **Another ordered type:** leave out `ordered: false`, add the type to `ORDERED` in
+  `rows.ts`, and map its key column to `orderKey` in `sync/resources.ts`.
+- Migration `080_sibling_order` gave every list new keys in the order it had. Test:
+  `backend/test/mesh.siblingOrder.test.ts`.
 
 **Scenes and nodes are two types.** A `scene` sits in a project, a `scene_node` under
 its scene or another node (`models/scene.ts`).
@@ -359,7 +380,7 @@ its parent (in a symbol slot, so a spread keeps it and JSON drops it).
   `createUnder(col, doc, parent)` in a tab, `putDoc(col, doc, { parent })` on the
   backend.
 - **A changed parent is always a move**, never a field write:
-  `moveElement(rtype, id, parentId, patch)` (and `commitMove`, the same as an
+  `moveElement(rtype, id, parentId, patch, slot)` (and `commitMove`, the same as an
   action of its own) moves a node or layer and writes the fields that change with it in one
   undo step. The editor calls `commitNodeMove` (`mesh/writes.ts`) and
   `commitLayerMove` (`mesh/layerWrites.ts`), which also keep a composite's parts in
@@ -1249,7 +1270,7 @@ refusals themselves: the peer's observer does
 see the Undo/redo table. Mesh-only, no REST fallback; the exception is
 projected remote nodes, which still go through `api.updateNode` /
 `api.deleteNode` (Phase 6, until W7). Domain operations that span documents
-(promoting a layer to a node, pasting a graph, sibling order keys) stay as app
+(promoting a layer to a node, pasting a graph) stay as app
 functions over a batch.
 
 **Forms** — `hooks/useMeshField.ts` wraps the generic mesh-react `useMeshField`:
@@ -1536,9 +1557,8 @@ sections above describe the current state:
   (`alreadyHaveContent`) so paths stay per-server and content converges.
 - **Frontend writes** for every document rtype authored by the tab peer;
   compose-layer drag previews on the `preview` channel.
-- **Sibling ordering (compose layers):** a string fractional `orderKey`
-  (`@fennsorenn/mesh` `src/fracIndex.ts`, migration 037); sort `(orderKey, id)`
-  ascending = back-to-front, per set of layers with the same parent. A move writes ONE row, so concurrent moves commute under LWW.
+- **Sibling ordering** of layers, themes, looks and behaviors, kept by the mesh
+  ([Sibling order](#sibling-order)).
 
 <a id="remaining"></a>
 
@@ -1568,13 +1588,13 @@ Outside that plan:
   doc's Key files).
 - `packages/shared/src/models.ts` — vspark's model entry point (`MODELS`,
   `TAB_TYPES`, `HOME_TYPES`, `PROJECT_TYPES`, `SCENE_TREE_TYPES`, `SCENE_PARENTS`, `RUNTIME` / `STREAM`, `COMMAND_TYPES`,
-  `commandMailboxId`, `parentOfRow` / `docOfRow` / `rowOfDoc`, `nodeStreamId`, `typedCollection`,
+  `commandMailboxId`, `parentOfRow` / `orderOfRow` / `docOfRow` / `rowOfDoc`, `nodeStreamId`, `typedCollection`,
   `remoteRefOf`, the model classes by name); the classes are in
   `packages/shared/src/models/`, listed in `models.autoload.generated.ts`.
 - `scripts/autoload.mjs` — writes / checks the generated class lists from the
   `@model` and `@stored` annotations.
-- `packages/shared/src/sync.ts` — legacy envelope bus. `orderKeys.ts` (until V7)
-  and `legacyMesh.ts` (until W7) — helpers mesh 0.4 no longer exports.
+- `packages/shared/src/sync.ts` — legacy envelope bus. `legacyMesh.ts` (until W7)
+  — helpers mesh 0.4 no longer exports.
 - `packages/backend/src/mesh/index.ts` — binding the stored types, hydration,
   persistence, `commitSet`.
 - `packages/backend/src/mesh/stored.ts` — `@stored`, `serverModels`, the helpers stored classes share

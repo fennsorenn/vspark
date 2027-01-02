@@ -4,7 +4,10 @@ import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { SignalNode } from '@vspark/shared/signal';
 import { Node } from '@vspark/shared/node';
-import { registerNodeKinds, unregisterNodeKinds } from '../src/signal/registry.js';
+import {
+  registerNodeKinds,
+  unregisterNodeKinds,
+} from '../src/signal/registry.js';
 
 @SignalNode({ label: 'Demo probe', tags: ['demo'], color: '#333333' })
 class DemoProbe extends Node {
@@ -122,7 +125,6 @@ describe('behavior graphs', () => {
       kind: 'breathing',
       enabled: true,
       config: {},
-      sortOrder: 0,
     }).ack;
     await tick();
     expect(logicCol().get(gid('b2'))).toBeDefined();
@@ -139,7 +141,6 @@ describe('behavior graphs', () => {
       kind: 'breathing',
       enabled: true,
       config: {},
-      sortOrder: 0,
       templateFingerprint: behaviorTemplateFingerprint('breathing', {}),
     }).ack;
     await putDoc(logicCol(), {
@@ -294,13 +295,23 @@ describe('behavior graphs', () => {
   it('keeps a node whose kind went missing (plugin removed); still refuses adding one', async () => {
     await create('b1');
     registerNodeKinds('demo', [DemoProbe]);
-    expect((await addNode('b1', 'probe', 'demo_probe')).status).not.toBe('rejected');
+    expect((await addNode('b1', 'probe', 'demo_probe')).status).not.toBe(
+      'rejected'
+    );
     unregisterNodeKinds('demo');
     // Editing the graph is still possible while the plugin is missing …
-    expect((await addNode('b1', 'bid', 'behavior_id')).status).not.toBe('rejected');
-    expect(graphOf('b1')?.nodes.some((n: { kind: string }) => n.kind === 'demo_probe')).toBe(true);
+    expect((await addNode('b1', 'bid', 'behavior_id')).status).not.toBe(
+      'rejected'
+    );
+    expect(
+      graphOf('b1')?.nodes.some(
+        (n: { kind: string }) => n.kind === 'demo_probe'
+      )
+    ).toBe(true);
     // … but a NEW node of an unknown kind is refused.
-    expect((await addNode('b1', 'probe2', 'demo_probe')).status).toBe('rejected');
+    expect((await addNode('b1', 'probe2', 'demo_probe')).status).toBe(
+      'rejected'
+    );
   });
 
   it('every template passes the behavior-graph validation', async () => {

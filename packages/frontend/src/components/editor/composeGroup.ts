@@ -23,7 +23,6 @@
  */
 import i18n from 'i18next';
 import { randomUUID } from '@fennsorenn/mesh';
-import { compareByOrder, keysBetween } from '@vspark/shared/orderKeys';
 import { useSelectionStore } from '../../store/selectionStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
@@ -126,12 +125,9 @@ export interface GroupPlan {
   parentId: string;
   /** The new group's box in the parent's px, top-left anchored. */
   group: { x: number; y: number; width: number; height: number };
-  /** The group's place in its parent's stack. */
-  orderKey: string;
-  /** Per child (back first): its new order key and changed geometry. */
+  /** Per child (back first): its changed geometry. */
   children: {
     id: string;
-    orderKey: string;
     patch: Partial<Geometry>;
   }[];
 }
@@ -143,10 +139,8 @@ function groupMembers(
   layers: readonly ComposeLayerRecord[]
 ): ComposeLayerRecord[] {
   const byId = new Map(layers.map((l) => [l.id, l]));
-  return topmostIds(ids, (id) => parentElementId(byId.get(id)))
-    .map((id) => byId.get(id))
-    .filter((l): l is ComposeLayerRecord => !!l && l.kind !== 'compose_scene')
-    .sort(compareByOrder);
+  const top = new Set(topmostIds(ids, (id) => parentElementId(byId.get(id))));
+  return layers.filter((l) => top.has(l.id) && l.kind !== 'compose_scene');
 }
 
 /**
@@ -191,16 +185,12 @@ export function planGroup(
   }
   const gw = maxX - minX;
   const gh = maxY - minY;
-  const keys = keysBetween(null, null, members.length);
   return {
     sceneId,
     parentId,
     group: { x: minX, y: minY, width: gw, height: gh },
-    // The front-most child leaves this level, so its key is free.
-    orderKey: members[members.length - 1]!.orderKey,
-    children: boxes.map(({ l, b }, i) => ({
+    children: boxes.map(({ l, b }) => ({
       id: l.id,
-      orderKey: keys[i]!,
       patch: diff(
         l,
         geometryAt(l, b.cx - minX, b.cy - minY, b.w, b.h, l.rotation, gw, gh)
@@ -212,9 +202,9 @@ export function planGroup(
 export interface UngroupPlan {
   groupId: string;
   parentId: string;
+  /** Back first. */
   children: {
     id: string;
-    orderKey: string;
     patch: Partial<Geometry>;
   }[];
 }
@@ -237,22 +227,14 @@ export function planUngroup(
   const parentId = parentIdOf(group);
   const { w: pw, h: ph } = parentPxSize(group, layers, frameW, frameH);
   const g = boxOf(group, pw, ph);
-  const kids = childrenIn(layers, group.id).sort(compareByOrder);
-  // The group's place among its siblings: the children go in its gap.
-  const sibs = childrenIn(layers, parentId).sort(compareByOrder);
-  const at = sibs.findIndex((l) => l.id === group.id);
-  const keys = keysBetween(
-    sibs[at - 1]?.orderKey ?? null,
-    sibs[at + 1]?.orderKey ?? null,
-    kids.length
-  );
+  const kids = childrenIn(layers, group.id);
   const r = (group.rotation * Math.PI) / 180;
   const cos = Math.cos(r);
   const sin = Math.sin(r);
   return {
     groupId,
     parentId,
-    children: kids.map((l, i) => {
+    children: kids.map((l) => {
       const b = boxOf(l, g.w, g.h);
       // Child centre relative to the group's centre, turned by the group's
       // rotation (CSS rotate: clockwise on screen, y down).
@@ -265,7 +247,6 @@ export function planUngroup(
         : l.rotation;
       return {
         id: l.id,
-        orderKey: keys[i]!,
         patch: diff(l, geometryAt(l, cx, cy, b.w, b.h, rot, pw, ph)),
       };
     }),
@@ -340,7 +321,6 @@ export function groupLayers(ids: readonly string[]): boolean {
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: plan.orderKey,
     visible: true,
   } as ComposeLayerRecord;
   void commitGroupLayers(group, plan.parentId, plan.children);

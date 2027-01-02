@@ -81,10 +81,6 @@ export default defineConfig({
       { find: '@vspark/shared/sync', replacement: shared('sync.ts') },
       { find: '@vspark/shared/models', replacement: shared('models.ts') },
       {
-        find: '@vspark/shared/orderKeys',
-        replacement: shared('orderKeys.ts'),
-      },
-      {
         find: '@vspark/shared/legacyMesh',
         replacement: shared('legacyMesh.ts'),
       },

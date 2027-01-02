@@ -32,12 +32,12 @@ import { seedEditor, testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
 import { asDoc } from '../../shared/test/helpers/docs';
 
-const theme = (id: string, order: string, extra: Partial<Theme> = {}) => ({
+const theme = (id: string, orderKey: string, extra: Partial<Theme> = {}) => ({
   id,
   name: id,
   sourceId: '',
   version: '',
-  order,
+  orderKey,
   own: false,
   vars: {},
   defaults: {},
@@ -128,7 +128,6 @@ describe('removing looks in use', () => {
           template: '',
           css: ':scope { border: 4px solid var(--color); }',
           vars: { color: { type: 'color', ref: 'accent' } },
-          order: 'a0',
         },
         {
           id: 'plain',
@@ -138,7 +137,6 @@ describe('removing looks in use', () => {
           template: '',
           css: '',
           vars: {},
-          order: 'a0',
         },
       ],
       composeLayers: [
@@ -236,7 +234,6 @@ describe('widgets using a look', () => {
           template: '<div>${vars.x}</div>',
           css: ':scope { color: red; }',
           vars: {},
-          order: 'a0',
         },
       ],
       composeLayers: [

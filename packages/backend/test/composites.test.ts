@@ -355,7 +355,7 @@ describe('composites — part protection', () => {
   it('allows reordering parts and editing them in place', async () => {
     const res = await request(app)
       .put(`/api/compose-layers/${parts.caption}`)
-      .send({ orderKey: 'a0', x: 12, config: { fontSize: 22 } });
+      .send({ x: 12, config: { fontSize: 22 } });
     expect(res.status).toBe(200);
     expect(layers().get(parts.caption)?.x).toBe(12);
   });

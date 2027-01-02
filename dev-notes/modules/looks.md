@@ -16,7 +16,9 @@ defaults. Elements *refer* to a look and may set their own values.
 - Themes are project-wide (stored in the project, travel with the archive); reuse
   across projects is export / import.
 - The theme list order is the order of looks in every picker and decides defaults
-  (topmost theme that names one wins).
+  (topmost theme that names one wins). The mesh keeps the order of themes and of a
+  theme's looks ([mesh.md](mesh.md#sibling-order)); `moveTheme(id, index)` in
+  `mesh/looks.ts` moves a theme, and shared helpers expect lists in order.
 - Elements refer to a look; editing an element's code detaches it into Custom.
 - Values are set on three levels: theme → look → element. A look variable follows a
   theme variable only through an explicit reference (`ref`), never by name.
@@ -65,11 +67,11 @@ right-hand Properties panel, which is where the look/theme editor is shown today
   `value?` (the look's own value), `options` / `alpha` / `min` / `max` / `step`,
   `group?`. `VarDecls` is keyed by variable key; a removed key is stored as `null`
   (mesh documents cannot drop a key).
-- `Look` — `{ id, kind, name, template, css, vars, order?,
+- `Look` — `{ id, kind, name, template, css, vars,
   sourceId? }`. `sourceId` identifies the look across theme file imports.
   A look's parent is its theme: `themeIdOf(look)` (null = built-in). In the editor,
   `createLook(themeId, look)` and `moveLook(id, themeId)` (`mesh/looks.ts`).
-- `Theme` — `{ id, name, sourceId, version, order, own, vars, defaults,
+- `Theme` — `{ id, name, sourceId, version, own, vars, defaults,
   presets }`. `presets`: theme presets (preset id → preset, `null` = removed).
   `own` marks the project's own theme ("Save as look" target). `defaults`: slot key →
   look id; `null` = none; `''` / absent = no say, next theme decides.
@@ -89,7 +91,7 @@ source (what the value would be without the element's own) for tooltips and rese
 
 `lookRootProps(resolved, assetUrl)` turns that into the root's custom properties
 (`--<key>`), `data-<key>` attributes for toggles, and the template's `vars` (images as
-URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
+URLs). Other helpers: `findLook` (project looks, then built-ins),
 `defaultLookFor(slot, themes, fallback)`, `looksForPicker(kind, looks, themes)`.
 
 ### Built-in looks and slots
@@ -977,7 +979,8 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   (same pattern as `project_archive`, see [mesh.md § Commands and messages](mesh.md#commands-and-messages-mailboxes)): `packTheme` /
   `unpackTheme` / `runThemeFileCommand`; files travel as mesh blobs. No REST route.
 - Frontend `src/mesh/themeFiles.ts`:
-  - `themeFileOf` — look ids → sourceIds, gathers image asset ids.
+  - `themeFileOf` — look ids → sourceIds, gathers image asset ids. Looks are listed
+    in order; on import, `order` keys in older files are still honoured.
   - `planThemeImport` (pure) — matches an existing theme by `sourceId` (or the own
     theme by id) and looks by `sourceId`; removed keys are written as `null`; image
     values are remapped to the imported assets.
@@ -1249,7 +1252,7 @@ a single look, which previously took two undo steps. Help `looks.md`
 `lookGroups(looks, themeId)` (exported from `LooksLibrary.tsx`) returns a theme's
 looks grouped by kind, kinds in `sortKinds` order (frame, text, image, then built-in
 widgets by name, plugin widgets by plugin, unregistered kinds last); each group in the
-theme's fractional `order`. Since `feature/look-frames-idle-previews` the dock renders
+theme's order. Since `feature/look-frames-idle-previews` the dock renders
 one foldable `KindSection` of preview cards per group (see
 [Looks dock (as built)](#looks-dock-as-built)). The
 multi-select range order (`ordered`) is built from the same grouping, so a Shift-click

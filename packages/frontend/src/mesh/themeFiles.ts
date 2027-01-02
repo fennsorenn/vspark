@@ -130,9 +130,7 @@ export function themeFileOf(
   theme: Theme,
   looks: readonly Look[]
 ): { body: ThemeFileBody; assetIds: string[] } {
-  const own = looks
-    .filter((l) => themeIdOf(l) === theme.id)
-    .sort((a, b) => (a.order ?? '').localeCompare(b.order ?? ''));
+  const own = looks.filter((l) => themeIdOf(l) === theme.id);
   const src = (l: Look) => l.sourceId || l.id;
   const srcOf = new Map(own.map((l) => [l.id, src(l)]));
   const assets = new Set<string>();
@@ -161,7 +159,6 @@ export function themeFileOf(
         template: l.template,
         css: l.css,
         vars: liveDecls(l.vars),
-        ...(l.order ? { order: l.order } : {}),
         ...(l.frame ? { frame: frameForFile(l.frame, looks) } : {}),
         ...(l.colours ? { colours: setForFile(l.colours, looks) } : {}),
       })),
@@ -263,8 +260,13 @@ export function planThemeImport(
     ? looks.filter((l) => themeIdOf(l) === existing.id)
     : [];
   const bySource = new Map(mine.map((l) => [l.sourceId || l.id, l]));
+  // Files from before mesh 0.4 say the order in a key (sorted byte by byte).
   const fileLooks = [...(file.looks ?? [])].sort((a, b) =>
-    (a.order ?? '').localeCompare(b.order ?? '')
+    (a.order ?? '') < (b.order ?? '')
+      ? -1
+      : (a.order ?? '') > (b.order ?? '')
+        ? 1
+        : 0
   );
   const idOf = new Map<string, string>();
   const planned: ThemeImportPlan['looks'] = [];

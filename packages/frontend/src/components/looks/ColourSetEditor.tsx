@@ -270,7 +270,6 @@ export function ColourSetEditor({ look }: { look: Look }) {
       name: look.name,
       sourceId: '',
       version: '',
-      order: '',
       own: false,
       vars,
       defaults: {},

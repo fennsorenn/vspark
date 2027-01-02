@@ -247,9 +247,16 @@ describe('document parents (models.ts)', () => {
     expect(RUNTIME.props.persisted).toBe(false);
   });
 
-  it('no type keeps a sibling order in the mesh (until V7)', () => {
-    for (const [t, d] of DECLS)
-      if (!d.message) expect(d.ordered, t).toBe(false);
+  it('the mesh keeps the order of layers, themes, looks and behaviors', () => {
+    const ordered = [...DECLS]
+      .filter(([, d]) => !d.message && d.ordered !== false)
+      .map(([t]) => t);
+    expect(ordered.sort()).toEqual([
+      'behavior',
+      'compose_layer',
+      'look',
+      'theme',
+    ]);
   });
 
   it('what hangs off a node may hang off a scene; a scene only off a project', () => {

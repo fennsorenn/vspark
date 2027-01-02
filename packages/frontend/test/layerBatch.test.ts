@@ -11,8 +11,7 @@ import {
   layersDeletePlan,
 } from '../src/mesh/layerWrites';
 import { topmostIds } from '../src/store/listSelection';
-import { compareByOrder } from '@vspark/shared/orderKeys';
-import { seedEditor, testPeer } from './helpers/mesh';
+import { childIds, seedEditor, testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
 import { parentIdOf } from '../src/mesh/tree';
 
@@ -71,12 +70,7 @@ function seed() {
 }
 
 /** Children of `pid`, front-first, as the tree lists them. */
-const childrenOf = (pid: string) =>
-  layers()
-    .all()
-    .filter((l) => parentIdOf(l) === pid)
-    .sort((a, b) => compareByOrder(b as never, a as never))
-    .map((l) => l.id);
+const childrenOf = (pid: string) => childIds('compose_layer', pid).reverse();
 
 describe('topmostIds', () => {
   it('drops ids inside another selected one', () => {

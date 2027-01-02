@@ -39,7 +39,6 @@ const L = (
     rotation: 0,
     anchorH: 'left',
     anchorV: 'top',
-    orderKey: 'a',
     visible: true,
     ...extra,
   });

@@ -31,7 +31,6 @@ const L = (
 ): ComposeLayerRecord =>
   asDoc('compose_layer', {
     parentId: null,
-    orderKey: 'a',
     rootComposeSceneId: 'cs',
     kind: 'image',
     name: o.id,

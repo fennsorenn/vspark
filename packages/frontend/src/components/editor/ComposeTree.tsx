@@ -10,7 +10,6 @@ import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
-import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import {
   commitLayerDelete,
   commitComposeSceneCreate,
@@ -70,7 +69,7 @@ import { owningCompositeId, refusePartMove } from '../../mesh/composites';
 import { assetNow } from '../../mesh/assets';
 import { useFold, useFoldSet } from '../../lib/folds';
 import { inScene, parentElementId, rootsIn } from '../../mesh/tree';
-import { sceneRootOf } from '../../mesh/docs';
+import { sceneRootOf, slotAt } from '../../mesh/docs';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
@@ -167,32 +166,20 @@ function isSelfOrDescendant(
 }
 
 /** Move `draggedId` to `newParentId` and slot it into `index` among that
- *  parent's display-ordered siblings.
- *
- *  The tree lists front-first (descending orderKey) while the stack paints
- *  back-to-front, so the neighbours around the drop index are swapped when
- *  computing the key: the layer ABOVE in the tree is the one AFTER in paint
- *  order.
- *
- *  Writes one key — not a renumbering of the group. That is the whole point of
- *  fractional ordering: a move touches a single row, so concurrent moves by two
- *  peers commute instead of LWW-merging two full renumberings into a stack
- *  neither asked for. */
+ *  parent's siblings as the tree lists them: front-first, while the layers
+ *  themselves come in paint order, back to front. */
 function moveComposeLayer(
   orderedSiblings: ComposeLayerRecord[],
   draggedId: string,
   newParentId: string | null,
   index: number
 ) {
-  const rest = orderedSiblings.filter((l) => l.id !== draggedId);
-  const clamped = Math.max(0, Math.min(index, rest.length));
-  // rest is front-first; the neighbour below the slot in the tree is the one
-  // BEFORE it in paint order, and vice versa.
-  const above = rest[clamped - 1] ?? null; // nearer the front
-  const below = rest[clamped] ?? null; // nearer the back
-  const orderKey = keyBetween(below?.orderKey ?? null, above?.orderKey ?? null);
-
-  commitLayerMove(draggedId, newParentId, { orderKey });
+  const rest = orderedSiblings.filter((l) => l.id !== draggedId).reverse();
+  commitLayerMove(
+    draggedId,
+    newParentId,
+    slotAt(rest, rest.length - Math.max(0, index))
+  );
 }
 
 /** Copy (or, with `copy=false`, move) a layer subtree into `targetSceneId`
@@ -269,9 +256,7 @@ function visualOrder(
 ): string[] {
   const out: string[] = [];
   const walk = (pid: string | null) => {
-    for (const l of (layersByParent.get(pid) ?? [])
-      .slice()
-      .sort((a, b) => compareByOrder(b, a))) {
+    for (const l of (layersByParent.get(pid) ?? []).slice().reverse()) {
       out.push(l.id);
       if (!folded.has(l.id)) walk(l.id);
     }
@@ -324,9 +309,7 @@ function LayerRow({
   const up = parentElementId(layer);
   /** The group the layer is in; null at the top of its scene. */
   const groupId = up === sceneId ? null : up;
-  const siblings = (layersByParent.get(groupId) ?? [])
-    .slice()
-    .sort((a, b) => compareByOrder(b, a));
+  const siblings = (layersByParent.get(groupId) ?? []).slice().reverse();
 
   const sel = useListSelection('compose_layer', order);
   const primary = selectedComposeLayerId === layer.id;
@@ -539,7 +522,7 @@ function LayerRow({
           if (zone === 'inside') {
             const childOrder = (layersByParent.get(layer.id) ?? [])
               .slice()
-              .sort((a, b) => compareByOrder(b, a));
+              .reverse();
             moveComposeLayer(childOrder, draggedId, layer.id, 0);
           } else {
             const order = siblings
@@ -790,7 +773,7 @@ function LayerRow({
       {!isFolded &&
         children
           .slice()
-          .sort((a, b) => compareByOrder(b, a))
+          .reverse()
           .map((child) => (
             <LayerRow
               key={child.id}
@@ -865,9 +848,7 @@ function ComposeSceneRoot({
     if (!layersByParent.has(key)) layersByParent.set(key, []);
     layersByParent.get(key)!.push(l);
   }
-  const roots = (layersByParent.get(null) ?? [])
-    .slice()
-    .sort((a, b) => compareByOrder(b, a));
+  const roots = (layersByParent.get(null) ?? []).slice().reverse();
   const orderKey = visualOrder(layersByParent, folded).join('\n');
   const order = useMemo(
     () => (orderKey ? orderKey.split('\n') : []),

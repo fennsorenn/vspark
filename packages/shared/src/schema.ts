@@ -272,7 +272,6 @@ export const createBehaviorSchema = z
     kind: z.string(),
     enabled: z.boolean().optional(),
     config: z.record(z.string(), z.unknown()).optional(),
-    sortOrder: z.number().int().optional(),
   })
   .openapi('CreateBehavior');
 
@@ -342,7 +341,6 @@ export const createComposeLayerSchema = z
     rotation: z.number().optional(),
     anchorH: composeAnchorHSchema.optional(),
     anchorV: composeAnchorVSchema.optional(),
-    orderKey: z.string().optional(),
     visible: z.boolean().optional(),
   })
   .openapi('CreateComposeLayer');
@@ -360,7 +358,6 @@ export const updateComposeLayerSchema = z
     rotation: z.number().optional(),
     anchorH: composeAnchorHSchema.optional(),
     anchorV: composeAnchorVSchema.optional(),
-    orderKey: z.string().optional(),
     visible: z.boolean().optional(),
   })
   .openapi('UpdateComposeLayer');

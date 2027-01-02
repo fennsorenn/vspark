@@ -411,7 +411,6 @@ describe('compose camera_view layer', () => {
       rotation: 0,
       anchorH: 'left',
       anchorV: 'top',
-      orderKey: 'a',
       visible: true,
       ...over,
     });
