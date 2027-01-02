@@ -119,8 +119,6 @@ export function useAudioOutput(
   const obsActive = useObsActive(source);
   const devices = useOutputDevices(source);
   const presence = useCollection<ViewerPresenceDoc>('viewer_presence');
-  // The id is `vp:<peer id>`, which places the presence under this page's
-  // own home in the mesh tree (viewerPresenceHome in @vspark/shared).
   const myId = viewerPresenceId(peer.id);
 
   useEffect(() => {
@@ -134,7 +132,7 @@ export function useAudioOutput(
       obsActive,
       ...(source === 'window' ? { devices } : {}),
     };
-    // It sits at this tab's own home.
+    // No parent named: it sits at this page's own home.
     putDoc(presence, doc, undefined, { channel: RUNTIME });
   }, [presence, myId, projectId, page, sceneId, source, obsActive, devices]);
   useEffect(

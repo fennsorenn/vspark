@@ -1,9 +1,9 @@
 import { parentOf } from '@fennsorenn/mesh';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import { putDoc } from './helpers/mesh.js';
 
@@ -166,6 +166,35 @@ describe('clip_playback collection', () => {
       .prepare('SELECT 1 FROM clip_playback WHERE id = ?')
       .get('pb1');
     expect(row).toBeUndefined();
+    expect(col.get('pb1')).toBeUndefined();
+  });
+
+  it('undoing the removal of a clip brings its playback back, rows too', async () => {
+    const { clipId } = await seedClip();
+    const col = getMeshCollection('clip_playback')!;
+    await putDoc(
+      col,
+      {
+        id: 'pb1',
+        clipId,
+        state: 'paused',
+        startEpoch: null,
+        pausedAtT: 2,
+        speed: 1,
+        loop: false,
+      },
+      { undo: false }
+    ).ack;
+    const row = () =>
+      getDb().prepare('SELECT 1 FROM clip_playback WHERE id = ?').get('pb1');
+
+    await getMeshCollection('track_clip')!.remove(clipId).ack;
+    expect(row()).toBeUndefined();
+
+    expect(getMeshPeer()!.undo()).toBe(true);
+    await vi.waitFor(() => expect(row()).toBeDefined());
+    expect(col.get('pb1')).toMatchObject({ state: 'paused', pausedAtT: 2 });
+    expect(parentOf(col.get('pb1')!)?.id).toBe(clipId);
   });
 
   it('refuses playback for a clip that does not exist', async () => {

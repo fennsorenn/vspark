@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
   commitLayersDelete,
   commitLayersMove,
+  commitPromoteLayerToNode,
   layersDeletePlan,
 } from '../src/mesh/layerWrites';
 import { topmostIds } from '../src/store/listSelection';
@@ -52,6 +53,15 @@ const layer = (
 function seed() {
   seedEditor({
     projectId: 'p1',
+    nodes: [
+      {
+        id: 's1',
+        projectId: 'p1',
+        rootSceneNodeId: 's1',
+        kind: 'scene',
+        name: 'S',
+      },
+    ] as never,
     composeLayers: [
       layer('cs', null, 'a0', { kind: 'compose_scene' }),
       layer('A', 'cs', 'a3', { kind: 'group' }),
@@ -85,6 +95,23 @@ describe('topmostIds', () => {
       d: null,
     };
     expect(topmostIds(['c', 'a', 'd'], (id) => parent[id])).toEqual(['a', 'd']);
+  });
+});
+
+describe('a layer promoted to a 3D node', () => {
+  it('goes with what is in it, and comes back with it in one undo', async () => {
+    seed();
+    const nodes = () => typedCollection<Doc>(testPeer(), 'scene_node');
+    const node = { id: 'n-new', name: 'A', kind: 'group' };
+    await commitPromoteLayerToNode(node as never, 's1', 'A');
+    expect(childrenOf('cs')).toEqual(['B', 'C', 'W']);
+    for (const id of ['A', 'a1', 'a2'])
+      expect(layers().get(id)).toBeUndefined();
+    expect(nodes().get('n-new')).toBeDefined();
+
+    expect(testPeer().undo()).toBe(true);
+    expect(childrenOf('A')).toEqual(['a1', 'a2']);
+    expect(nodes().get('n-new')).toBeUndefined();
   });
 });
 

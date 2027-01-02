@@ -16,11 +16,11 @@
  */
 import { isSpawnId } from '@vspark/shared/spawn';
 import { parentOf } from '@fennsorenn/mesh';
-import { getDb } from '../db/index.js';
 import { putDoc } from '../mesh/stored.js';
 import {
   overrideCollection,
   overrideKey,
+  ownsDocument,
   RUNTIME_CHANNEL,
 } from '../mesh/runtime.js';
 import {
@@ -54,22 +54,9 @@ export type RuntimePersistFn = (
 
 export class RuntimeOverrideManager {
   private _persist: RuntimePersistFn | null = null;
-  /** targetId → sceneId, for targets with no row of their own (spawned
-   *  copies). Kept only so `clear` can still find them — see registerTarget. */
-  private readonly _sceneByTarget = new Map<string, string>();
 
   init(persist?: RuntimePersistFn | null): void {
     this._persist = persist ?? null;
-  }
-
-  /** Pre-register a (target → scene) mapping for an entity with no database
-   *  row. Used by SpawnManager for spawned copies. Safe to call repeatedly.
-   *
-   *  An override on a copy names the spawn's id as its target; the containment
-   *  index keys by id across rtypes, so it hangs off the `spawn` document and,
-   *  through it, the source's scene — a collab grant on the scene carries it. */
-  registerTarget(targetId: string, sceneId: string): void {
-    this._sceneByTarget.set(targetId, sceneId);
   }
 
   /** Set or replace an override. Validates the path against the registry and
@@ -99,14 +86,18 @@ export class RuntimeOverrideManager {
       return;
     }
 
-    // Still resolved, still refused when it doesn't land: an override on an
-    // entity that is in no scene is a graph addressing something that isn't
-    // there, and dropping it with a log is the behaviour the bus has always
-    // had. The scene id no longer keys anything — containment does that now —
-    // so this is purely the existence check.
-    if (!this._resolveSceneId(targetKind, targetId)) {
+    // An override hangs off its target, so the target must be there, and ours:
+    // a graph addressing something that is gone, or that another server
+    // decides (a mounted scene's node), is dropped with a log.
+    const parent = {
+      rtype: isSpawnId(targetId) ? 'spawn' : targetKind,
+      id: targetId,
+    };
+    const col = overrideCollection();
+    if (!col) return;
+    if (!ownsDocument(parent)) {
       console.warn(
-        `[runtime-overrides] ${targetKind} ${targetId} not found in any scene`
+        `[runtime-overrides] no ${targetKind} ${targetId} of this server`
       );
       return;
     }
@@ -115,8 +106,7 @@ export class RuntimeOverrideManager {
     if (opts.persist && this._persist) {
       try {
         this._persist(targetKind, targetId, paramPath, coerced);
-        const col = overrideCollection();
-        if (col?.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
+        if (col.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
         return;
       } catch (err) {
         console.error(
@@ -125,19 +115,10 @@ export class RuntimeOverrideManager {
         );
       }
     }
-    const col = overrideCollection();
-    if (!col) return;
     putDoc(
       col,
       { id, targetKind, paramPath, value: coerced },
-      {
-        channel: RUNTIME_CHANNEL,
-        // (A spawned copy's hang off the spawn document.)
-        parent: {
-          rtype: isSpawnId(targetId) ? 'spawn' : targetKind,
-          id: targetId,
-        },
-      }
+      { channel: RUNTIME_CHANNEL, parent }
     );
   }
 
@@ -146,8 +127,8 @@ export class RuntimeOverrideManager {
    *
    *  A clear is a document REMOVE, which is why the whole-target form has to
    *  enumerate: the replica holds one document per path, and there is no
-   *  prefix-delete. `all()` is a small list (live overrides only), and this
-   *  runs on entity deletion, not per frame. */
+   *  prefix-delete. (Deleting the target needs no clear: its overrides hang
+   *  off it and go with it.) */
   clear(
     targetKind: ParamTargetKind,
     targetId: string,
@@ -165,46 +146,6 @@ export class RuntimeOverrideManager {
           .map((d) => d.id);
     for (const id of ids)
       if (col.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
-  }
-
-  /** Drop every override owned by a target. Called on entity delete so the
-   *  bus doesn't leak stale entries. */
-  clearAllForTarget(targetKind: ParamTargetKind, targetId: string): void {
-    this.clear(targetKind, targetId);
-    this._sceneByTarget.delete(targetId);
-  }
-
-  /** Resolve a target id back to its containing scene id. Cached after the
-   *  first lookup. Scene nodes are looked up via the root_scene_node_id column
-   *  (same column the broadcast bus uses); compose layers via their scene_id. */
-  private _resolveSceneId(
-    targetKind: ParamTargetKind,
-    targetId: string
-  ): string | null {
-    const cached = this._sceneByTarget.get(targetId);
-    if (cached) return cached;
-    const db = getDb();
-    let sceneId: string | undefined;
-    if (targetKind === 'scene_node') {
-      const row = db
-        .prepare('SELECT root_scene_node_id FROM scene_nodes WHERE id = ?')
-        .get(targetId) as { root_scene_node_id?: string } | undefined;
-      sceneId = row?.root_scene_node_id;
-    } else {
-      // A layer belongs to its compose scene (root_compose_scene_id); a
-      // compose scene row is its own root.
-      const row = db
-        .prepare(
-          `SELECT CASE WHEN kind = 'compose_scene' THEN id
-                       ELSE root_compose_scene_id END AS scene_id
-             FROM compose_layers WHERE id = ?`
-        )
-        .get(targetId) as { scene_id?: string | null } | undefined;
-      sceneId = row?.scene_id ?? undefined;
-    }
-    if (!sceneId) return null;
-    this._sceneByTarget.set(targetId, sceneId);
-    return sceneId;
   }
 }
 

@@ -23,7 +23,6 @@
 import { meshBatch } from './peer';
 import { collectionOf, createDoc, setField } from './docs';
 import { actionLabel, settled, watch } from './writeFeedback';
-import { playbackDocId } from '@vspark/shared/clipPlayback';
 import type {
   TrackClipRecord,
   TrackClipLaneRecord,
@@ -163,26 +162,15 @@ export async function commitClipCreate(
   return withParent(clip, parent);
 }
 
-/** Delete a clip and its transport document.
- *
- *  Both, always: removing the clip while leaving the playback document alive
- *  would leave every replica holding transport state for a clip that no
- *  longer exists. One batch, so undo restores the pair together. */
+/** Delete a clip. Its transport document hangs off it: it goes with the clip,
+ *  and comes back with it on undo. */
 export async function commitClipDelete(clipId: string): Promise<void> {
   const c = col();
   if (!c.get(clipId)) return;
-  const playback = collectionOf('clip_playback');
-  const acks = meshBatch(() => {
-    const out = [c.remove(clipId).ack];
-    if (playback.get(playbackDocId(clipId)))
-      out.push(playback.remove(playbackDocId(clipId)).ack);
-    return out;
-  });
-  for (const o of await Promise.all(acks)) settled(o, subject());
+  settled(await c.remove(clipId).ack, subject());
 }
 
-/** Delete several clips (with their transport documents) as ONE undo step
- *  (multi-select step 8). */
+/** Delete several clips as ONE undo step (multi-select step 8). */
 export async function commitClipsDelete(ids: readonly string[]): Promise<void> {
   await Promise.all(meshBatch(() => ids.map((id) => commitClipDelete(id))));
 }

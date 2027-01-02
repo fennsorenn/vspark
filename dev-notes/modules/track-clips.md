@@ -321,7 +321,7 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 **Backend:**
 - `packages/backend/src/db/migrations/009_track_clips.sql` + `.ts`; `021_track_clip_events.sql` + `.ts` (event/marker lane)
 - `packages/backend/src/db/migrations/038_clip_playback.sql` + `.ts` — the transport document's table
-- `packages/backend/src/track_clips/playbackDoc.ts` — trigger / stop / pause / resume / seek / syncPlaybackLoop / removePlayback, all writing the `clip_playback` document
+- `packages/backend/src/track_clips/playbackDoc.ts` — trigger / stop / pause / resume / seek / syncPlaybackLoop, all writing the `clip_playback` document. Deleting the clip takes its playback along, and undo brings it back
 - `packages/backend/src/track_clips/lifecycle.ts` — 250ms completion sweep, autoplay at boot, `onClipFinished` listeners, ephemeral durations
 - `packages/backend/src/routes/track-clips.ts` — CRUD + `/trigger /stop /pause /resume /seek` + `PUT /track-clips/:id/events` (event-marker bulk replace); event load via `loadClip`/`mapClip`/`mapEvent`. Mounted in `routes/index.ts`; scene bundle in `routes/scenes.ts` includes nested `trackClips` (with `events`)
 - `packages/backend/src/signal/nodes/track_clip_trigger.ts` (registered in `signal/registry.ts`)

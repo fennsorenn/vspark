@@ -1,8 +1,11 @@
-# V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
+# V1 and V2: vspark on mesh 0.4
 
-> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0
+> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0;
+> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 implemented on
+> `feature/mesh-0.4-ids`, waiting for review, not merged.
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
-> file holds what was settled for V1 and what V1 leaves in place only for a while.
+> file holds what was settled for V1, what V1 leaves in place only for a while, and what V2
+> changed.
 
 ## Settled (user, 2027-01-02)
 
@@ -50,6 +53,34 @@
   parent a document carries (`packages/shared/test/setup.ts`); against a document made with
   `withParent` it compares it.
 
+## V2: ids and removal
+
+Removing a document removes everything below it in the mesh, so the app no longer does it.
+`node_stream` ids and the home stamps, planned for V2, were already done in V1a / V1b.
+
+**Removed**
+
+- `clearStatusOf` and its call in the persistence tap; the status clear of plugin accounts.
+- `RuntimeOverrideManager.clearAllForTarget` and `StoredComposeLayer.onRemoving`.
+- `registerTarget` and its target-to-scene cache: `set` asks the replica (`ownsDocument`)
+  whether this server holds and decides the target, else it drops the write with a log.
+- `removePlayback`, and the separate playback removal in `commitClipDelete`. Undo of a clip
+  delete brings its playback back from the home.
+- The per-child removals in `commitPromoteLayerToNode`.
+- `viewerPresenceHome`: a presence's page is its parent, never read from its id.
+
+**Kept**, because they follow a reference, not the tree
+
+- `camera_view` layers of a removed camera (`removeCameraViewsOf`).
+- Spawns by source or clip (the spawn manager's tap). Its scene check is gone: removing a
+  scene removes the source.
+- Graph variables (`deleteVariablesInScope`).
+- Data-field patches about a mounted scene.
+- `clearStatus(kind, key)`: a stopped or disabled behavior or connection still exists.
+
+New e2e:mp test: iFacialMocap frames on A's avatar reach B's tab, and end when the avatar
+is deleted.
+
 ## Temporary settings
 
 Every one is marked in the code with `TEMP(mesh-0.4, <phase>)`. A phase is not done while
@@ -66,8 +97,14 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 
 ## Open
 
-- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** timed out once (30 s; it
-  normally takes about 3 s) in the multiplayer runs of V1b. Its cause isn't known: the
-  trace was overwritten by the next run. Afterwards it passed 16 of 16 times on the branch
-  and 10 of 10 on `dev` before the switch (mesh 0.3). If it fails again, keep
-  `e2e/test-results` before rerunning.
+- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** has two failures that look
+  alike (both take about 32 s):
+  - **The direct link doesn't come up in 30 s**: once in V1b and once in V2. Its cause isn't
+    known. The trace of the second one shows the offer, the answer and the ICE candidates
+    crossing in 0.2 s; after that neither tab reported the link as used, and there was no
+    redial. It has no WebRTC states, so it doesn't say whether the channel opened. It didn't
+    come back in about 120 more tries. Keep the trace and the log of a failing run.
+  - **Tab B shows "No scenes yet"**: three times in the repeats made for the first one. The
+    tab had the documents; `useMeshSelector` in mesh-react 0.5.0 missed a change that came
+    between the render and React's subscription. Fixed in mesh 0.5.1 (on mesh `dev`, not
+    released): vspark needs that version.

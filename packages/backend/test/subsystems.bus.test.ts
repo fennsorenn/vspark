@@ -3,8 +3,8 @@
  *
  * Covers:
  *  - RuntimeOverrideManager (set/clear round-trips through the mesh
- *    `runtime_override` collection, type coercion, registerTarget for DB-free
- *    scene resolution)
+ *    `runtime_override` collection, type coercion, only targets this
+ *    server holds)
  *  - DataChannelManager (set merge, seed, clear field/scope, clearAll) through
  *    the mesh `data_field` collection
  *  - MediaControlManager (dispatch through the mesh `media_control` collection,
@@ -24,7 +24,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MODELS, parentOfRow } from '@vspark/shared/models';
-import { createMeshPeer, parentOf } from '@fennsorenn/mesh';
+import { createMeshPeer, type MeshPeer, parentOf } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,
@@ -35,7 +35,13 @@ import {
 import { DataChannelManager } from '../src/data_channels/manager.js';
 import { MediaControlManager } from '../src/media_control/manager.js';
 import { SpawnManager } from '../src/spawn/manager.js';
-import { hearCues, mailTime, seedNodes, seedProject } from './helpers/mesh.js';
+import {
+  hearCues,
+  mailTime,
+  removeTree,
+  seedNodes,
+  seedProject,
+} from './helpers/mesh.js';
 
 // ---------------------------------------------------------------------------
 // Silence noisy console output produced by the managers.
@@ -77,6 +83,7 @@ function makeWsStub() {
 
 describe('RuntimeOverrideManager', () => {
   let manager: RuntimeOverrideManager;
+  let peer: MeshPeer;
 
   /** Every live override, as (targetKind, targetId, paramPath, value) rows.
    *  The replica IS the bus's state now — there is no snapshot method and no
@@ -92,7 +99,7 @@ describe('RuntimeOverrideManager', () => {
 
   beforeEach(() => {
     resetMeshRuntime();
-    const peer = createMeshPeer({
+    peer = createMeshPeer({
       identity: { peerId: 'test-peer' },
       models: MODELS,
       transports: [],
@@ -105,9 +112,6 @@ describe('RuntimeOverrideManager', () => {
 
   describe('set', () => {
     it('a valid Float param becomes a document', () => {
-      // Register a fake scene mapping so no DB lookup is needed.
-      manager.registerTarget('node-1', 'scene-a');
-
       manager.set('scene_node', 'node-1', 'position.x', 3.14);
 
       expect(rows()).toHaveLength(1);
@@ -119,7 +123,6 @@ describe('RuntimeOverrideManager', () => {
     });
 
     it('keys one document per overridden path', () => {
-      manager.registerTarget('node-2', 'scene-b');
       manager.set('scene_node', 'node-2', 'rotation.y', 1.5);
       manager.set('scene_node', 'node-2', 'opacity', 0.5);
 
@@ -134,7 +137,6 @@ describe('RuntimeOverrideManager', () => {
     });
 
     it('hangs the document off the target, so scene grants route it', () => {
-      manager.registerTarget('node-2b', 'scene-b');
       manager.set('scene_node', 'node-2b', 'opacity', 0.25);
 
       // Containment is what lets an override ride an existing scene-subtree
@@ -145,7 +147,6 @@ describe('RuntimeOverrideManager', () => {
     });
 
     it('set replaces an existing override for the same key', () => {
-      manager.registerTarget('node-3', 'scene-c');
       manager.set('scene_node', 'node-3', 'opacity', 0.5);
       manager.set('scene_node', 'node-3', 'opacity', 0.9);
 
@@ -156,31 +157,26 @@ describe('RuntimeOverrideManager', () => {
 
   describe('type coercion', () => {
     it('coerces string "42" to number 42 for Float paths', () => {
-      manager.registerTarget('node-4', 'scene-d');
       manager.set('scene_node', 'node-4', 'position.y', '42');
       expect(rows()[0].value).toBe(42);
     });
 
     it('coerces boolean true to 1 for Float paths', () => {
-      manager.registerTarget('node-5', 'scene-e');
       manager.set('scene_node', 'node-5', 'position.z', true);
       expect(rows()[0].value).toBe(1);
     });
 
     it('ignores set with unknown paramPath', () => {
-      manager.registerTarget('node-6', 'scene-f');
       manager.set('scene_node', 'node-6', 'not.a.real.path', 1);
       expect(rows()).toHaveLength(0);
     });
 
     it('ignores set with uncoercible value', () => {
-      manager.registerTarget('node-7', 'scene-g');
       manager.set('scene_node', 'node-7', 'position.x', {});
       expect(rows()).toHaveLength(0);
     });
 
     it('sets String param with text value', () => {
-      manager.registerTarget('node-8', 'scene-h');
       manager.set('scene_node', 'node-8', 'text.content', 'hello');
       expect(rows()[0].value).toBe('hello');
     });
@@ -188,7 +184,6 @@ describe('RuntimeOverrideManager', () => {
 
   describe('clear', () => {
     it('clear with paramPath removes one document', () => {
-      manager.registerTarget('node-9', 'scene-i');
       manager.set('scene_node', 'node-9', 'position.x', 1);
       manager.set('scene_node', 'node-9', 'position.y', 2);
 
@@ -198,7 +193,6 @@ describe('RuntimeOverrideManager', () => {
     });
 
     it('clear without paramPath removes every path for the target', () => {
-      manager.registerTarget('node-10', 'scene-j');
       manager.set('scene_node', 'node-10', 'position.x', 1);
       manager.set('scene_node', 'node-10', 'opacity', 0.5);
 
@@ -209,8 +203,6 @@ describe('RuntimeOverrideManager', () => {
     });
 
     it('clear leaves other targets alone', () => {
-      manager.registerTarget('node-11', 'scene-k');
-      manager.registerTarget('node-12', 'scene-k');
       manager.set('scene_node', 'node-11', 'opacity', 0.5);
       manager.set('scene_node', 'node-12', 'opacity', 0.5);
 
@@ -224,15 +216,17 @@ describe('RuntimeOverrideManager', () => {
       expect(rows()).toHaveLength(0);
     });
 
-    it('clearAllForTarget removes the documents', () => {
-      manager.registerTarget('node-13', 'scene-l');
+    it('a removed target takes its overrides along, and takes no new ones', () => {
       manager.set('scene_node', 'node-13', 'opacity', 0.5);
+      manager.set('scene_node', 'node-14', 'opacity', 0.5);
 
-      manager.clearAllForTarget('scene_node', 'node-13');
+      removeTree(peer, 'node-13');
+      expect(rows().map((r) => r.targetId)).toEqual(['node-14']);
 
-      // It also drops the tmp-entity registration, so a later set falls back
-      // to the database lookup — not exercised here, which has no DB.
-      expect(rows()).toHaveLength(0);
+      // A graph that still addresses it is dropped with a log.
+      manager.set('scene_node', 'node-13', 'opacity', 0.7);
+      expect(rows().map((r) => r.targetId)).toEqual(['node-14']);
+      expect(warnSpy).toHaveBeenCalled();
     });
   });
 
@@ -241,7 +235,6 @@ describe('RuntimeOverrideManager', () => {
       resetMeshRuntime();
       const m = new RuntimeOverrideManager();
       m.init();
-      m.registerTarget('node-14', 'scene-m');
       // An override is best-effort: a missing store logs and drops rather than
       // throwing into a running graph.
       expect(() =>

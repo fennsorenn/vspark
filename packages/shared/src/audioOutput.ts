@@ -49,7 +49,8 @@ export interface AudioDevice {
 
 /** A viewer or audio page, while it is open. */
 export interface ViewerPresenceDoc {
-  /** `vp:<page's mesh participant id>` */
+  /** `vp:<page's mesh participant id>`; which page it is of says its place
+   *  in the mesh (the page's home), not the id. */
   id: string;
   projectId: string;
   page: PresencePage;
@@ -66,13 +67,6 @@ export interface ViewerPresenceDoc {
 
 export const viewerPresenceId = (participantId: string): string =>
   `vp:${participantId}`;
-
-/** The address of the page a presence id names (its home's id), or null
- *  when `id` is not a presence id. */
-export const viewerPresenceHome = (id: string): string | null =>
-  id.startsWith('vp:') && id.length > 'vp:'.length
-    ? id.slice('vp:'.length)
-    : null;
 
 /** A project's audio settings (Settings → Audio). */
 export interface AudioSettingsDoc {

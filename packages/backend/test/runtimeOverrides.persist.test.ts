@@ -99,7 +99,6 @@ describe('set-param persist', () => {
 
   it('keeps an override for an entity with nothing saved (a spawned copy)', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    runtimeOverrideManager.registerTarget('__spawn:tmp-1', 'scene-x');
     const parent = { rtype: 'scene_node', id: lightId };
     getMeshPeer()!
       .collection('spawn')

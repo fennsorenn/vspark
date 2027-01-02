@@ -64,7 +64,7 @@ Registered in the four resolver configs plus `bundle.mjs` (see the
 
 | Model | Channel | Notes |
 | --- | --- | --- |
-| `viewer_presence` | `runtime` | One per page, a child of that page's home document (`viewerPresenceHome`), so the page decides it (see mesh.md [presence documents](mesh.md#presence-documents)). The page grants its server read on its home; the server holds a cache of it while the page is linked, and the cache goes when the link drops (a remove with `dropped: true`, which re-routes). The server's `tabs:viewer_presence` grant to its tabs is read-only: the editor lists every page's presence through it. `guardPresence` in the backend manager (`validate` of `ServerViewerPresence`) checks that a page's document is its own and names a project. |
+| `viewer_presence` | `runtime` | One per page, a child of that page's home document (that place, not its id, says which page it is of), so the page decides it (see mesh.md [presence documents](mesh.md#presence-documents)). The page grants its server read on its home; the server holds a cache of it while the page is linked, and the cache goes when the link drops (a remove with `dropped: true`, which re-routes). The server's `tabs:viewer_presence` grant to its tabs is read-only: the editor lists every page's presence through it. `guardPresence` in the backend manager (`validate` of `ServerViewerPresence`) checks that a page's document is its own and names a project. |
 | `audio_settings` | `committed` | Persisted: migration `055_audio_settings`, resource in `sync/resources.ts`, `@stored` class in `audio_output/stored.ts` with `guardAudioSettings`; tab-authored (`TAB_AUTHORED`). |
 | `audio_route` | `runtime` | Written by the backend only; tabs read. |
 

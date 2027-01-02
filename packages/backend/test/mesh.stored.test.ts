@@ -53,7 +53,7 @@ const BEFORE: Record<string, [string, object, boolean, Hook[]]> = {
     'compose_layers',
     TAB_AUTHORED,
     false,
-    ['validate', 'persists', 'onRemoving'],
+    ['validate', 'persists'],
   ],
   track_clip: ['track_clips', TAB_AUTHORED, false, ['persists']],
   animation_clip: [

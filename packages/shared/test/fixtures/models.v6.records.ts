@@ -15,7 +15,6 @@
  */
 
 const HOME_RTYPE = 'home';
-import { viewerPresenceHome } from '../../src/audioOutput.js';
 
 /** Version of the declarations below, stated by every peer on link setup
  *  (`MeshPeerConfig.modelsVersion`): two peers with different versions don't
@@ -253,7 +252,7 @@ export const MODELS = {
   viewer_presence: {
     channels: [RUNTIME],
     parent: (d) => {
-      const home = typeof d.id === 'string' ? viewerPresenceHome(d.id) : null;
+      const home = /^vp:(.+)$/.exec(String(d.id))?.[1];
       return home ? { rtype: HOME, id: home } : null;
     },
   },

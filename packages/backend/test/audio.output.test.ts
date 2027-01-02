@@ -165,6 +165,9 @@ describe('audio output', () => {
       // The tab decides its presence; the server holds a cache of it.
       expect(tab.decider.isSelf('viewer_presence', vp)).toBe(true);
       expect(viewerPresenceCollection()!.get(vp)).toMatchObject({ projectId });
+      // Its place in the mesh says whose page it is.
+      for (const peer of [tab, server])
+        expect(peer.tree.parentOf(vp)).toEqual({ rtype: 'home', id: tabId });
       expect(
         audioRouteCollection()!.get(audioRouteId(projectId))
       ).toMatchObject({ media: [vp], cues: vp });

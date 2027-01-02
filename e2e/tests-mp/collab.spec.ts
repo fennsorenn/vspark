@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
   type APIResponse,
 } from '@playwright/test';
+import { createSocket } from 'node:dgram';
 import { SERVERS } from '../playwright.multiplayer.config';
 
 /**
@@ -366,6 +367,75 @@ test("B's tab gets A's tab's traffic over a direct link", async ({
     .toBe(true);
 
   await ctxA.close();
+  await ctxB.close();
+});
+
+test("live face frames on A's avatar reach B's tab, and end with the avatar", async ({
+  browser,
+}) => {
+  const { projB, sceneId } = await sharedScene('Chair');
+  const avatar = await data<{ id: string }>(
+    await A.post(`/api/scenes/${sceneId}/nodes`, {
+      data: { name: 'Singer', kind: 'avatar' },
+    })
+  );
+  const port = 49_993;
+  await data(
+    await A.post(`/api/scene-nodes/${avatar.id}/behaviors`, {
+      data: {
+        kind: 'ifacialmocap_receiver',
+        config: { port, deviceHost: '', mirror: false },
+      },
+    })
+  );
+
+  const ctxB = await browser.newContext({
+    baseURL: `http://localhost:${SERVERS.b.frontend}`,
+  });
+  const tabB = await ctxB.newPage();
+  /** Open-mouth values B's tab was sent for the avatar, over its own server's
+   *  /ws (A's graph turns the phone's `jawOpen` into the avatar's own shape). */
+  const jaws: number[] = [];
+  tabB.on('websocket', (ws) =>
+    ws.on('framereceived', ({ payload }) => {
+      if (typeof payload !== 'string' || !payload.includes('vmc_blendshapes'))
+        return;
+      if (!payload.includes(avatar.id)) return;
+      const jaw = /"Fcl_MTH_A":([\d.]+)/.exec(payload);
+      if (jaw) jaws.push(Number(jaw[1]));
+    })
+  );
+  await tabB.goto(`/editor/${projB}`);
+  await expect(tabB.getByText('Singer', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // A phone running iFacialMocap sends a text packet per frame, over UDP.
+  const phone = createSocket('udp4');
+  const sending = setInterval(
+    () => phone.send('jawOpen&40|=head#1,2,3,0,0,0|', port, '127.0.0.1'),
+    33
+  );
+  try {
+    await expect
+      .poll(() => jaws.some((j) => j > 0), { timeout: 20_000 })
+      .toBe(true);
+
+    // Deleting the avatar on A ends it on B while the phone keeps sending.
+    await A.delete(`/api/scene-nodes/${avatar.id}`);
+    await expect
+      .poll(async () => await nodeIn(B, sceneId, avatar.id), {
+        timeout: 20_000,
+      })
+      .toBeUndefined();
+    await tabB.waitForTimeout(500);
+    const seen = jaws.length;
+    await tabB.waitForTimeout(1500);
+    expect(jaws.length).toBe(seen);
+  } finally {
+    clearInterval(sending);
+    phone.close();
+  }
   await ctxB.close();
 });
 
