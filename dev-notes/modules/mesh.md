@@ -86,8 +86,8 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V1a | implemented | vspark runs on 0.4 |
 | V1b | implemented | no document names its parent in a field; code reads `parentOf(doc)` (mesh 0.5) |
 | V2 | implemented (`feature/mesh-vspark`) | ids and removal: app cleanups below a removed document are gone |
-| V3 | implemented (`feature/mesh-0.4-scenes`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
-| V4 | implemented (`feature/mesh-0.4-grants`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
+| V3 | implemented (`feature/mesh-vspark`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
+| V4 | implemented (`feature/mesh-vspark`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
 | V5 | planned | runtime values as layers of their document |
 | V6 | planned | one observer for write outcomes (its mailbox half was done in V1a) |
 | V7 | planned | sibling order kept by the mesh |
