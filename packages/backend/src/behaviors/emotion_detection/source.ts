@@ -1,4 +1,5 @@
 import { getDb } from '../../db/index.js';
+import { guestDoc } from '../../mesh/activation.js';
 
 const kinds = new Map<string, string>();
 
@@ -17,8 +18,11 @@ export function behaviorKindOf(
     const row = getDb()
       .prepare('SELECT kind FROM behaviors WHERE id = ?')
       .get(behaviorId) as { kind: string } | undefined;
-    if (row) kinds.set(behaviorId, row.kind);
-    return row?.kind;
+    const kind =
+      row?.kind ??
+      (guestDoc('behavior', behaviorId)?.kind as string | undefined);
+    if (kind) kinds.set(behaviorId, kind);
+    return kind;
   } catch {
     return undefined;
   }

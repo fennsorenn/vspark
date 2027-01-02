@@ -15,6 +15,7 @@
  * committed change without knowing what changed.
  */
 import { getDb } from '../db/index.js';
+import { guestBehaviors } from '../mesh/activation.js';
 import { ACTIVE_PROJECT_NODES } from '../projects/activeSql.js';
 import type { VmcManager } from './vmc_receiver/manager.js';
 import type { IFacialMocapManager } from './ifacialmocap_receiver/manager.js';
@@ -94,88 +95,62 @@ export function _mapBehaviorRow(r: Record<string, unknown>) {
   };
 }
 
+/** The behaviors of `kinds` this server has to run: its own (rows), and those
+ *  in mounted scenes that are switched on here (../mesh/activation.ts). */
+const behaviorsOf = (...kinds: string[]) => [
+  ...(
+    getDb()
+      .prepare(
+        `SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES})
+         AND kind IN (${kinds.map(() => '?').join(', ')})`
+      )
+      .all(...kinds) as Record<string, unknown>[]
+  ).map(_mapBehaviorRow),
+  ...guestBehaviors(kinds),
+];
+
+/** Every kind VmcManager runs (3D and 2D receiver, Learned Tracking):
+ *  syncBehaviors stops every receiver missing from the set it is handed. */
 export function refreshVmc() {
-  if (!_vmc) return;
-  const rows = getDb()
-    // Every kind VmcManager runs (3D and 2D receiver, Learned Tracking):
-    // syncBehaviors stops every receiver missing from the set it is handed.
-    .prepare(
-      `SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind IN ('vmc_receiver', 'vmc_receiver_2d', 'learned_tracker')`
-    )
-    .all() as Record<string, unknown>[];
-  _vmc.syncBehaviors(rows.map(_mapBehaviorRow));
+  _vmc?.syncBehaviors(
+    behaviorsOf('vmc_receiver', 'vmc_receiver_2d', 'learned_tracker')
+  );
 }
 
 export function refreshIFacialMocap() {
-  if (!_ifacialMocap) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'ifacialmocap_receiver'`)
-    .all() as Record<string, unknown>[];
-  _ifacialMocap.syncBehaviors(rows.map(_mapBehaviorRow));
+  _ifacialMocap?.syncBehaviors(behaviorsOf('ifacialmocap_receiver'));
 }
 
 export function refreshBreathing() {
-  if (!_breathing) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'breathing'`)
-    .all() as Record<string, unknown>[];
-  _breathing.syncBehaviors(rows.map(_mapBehaviorRow));
+  _breathing?.syncBehaviors(behaviorsOf('breathing'));
 }
 
 export function refreshManualCalibration() {
-  if (!_manualCalibration) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'manual_calibration'`)
-    .all() as Record<string, unknown>[];
-  _manualCalibration.syncBehaviors(rows.map(_mapBehaviorRow));
+  _manualCalibration?.syncBehaviors(behaviorsOf('manual_calibration'));
 }
 
 export function refreshPoseStylizer() {
-  if (!_poseStylizer) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'pose_stylizer'`)
-    .all() as Record<string, unknown>[];
-  _poseStylizer.syncBehaviors(rows.map(_mapBehaviorRow));
+  _poseStylizer?.syncBehaviors(behaviorsOf('pose_stylizer'));
 }
 
 export function refreshBlendshapeLimiter() {
-  if (!_blendshapeLimiter) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'blendshape_limiter'`)
-    .all() as Record<string, unknown>[];
-  _blendshapeLimiter.syncBehaviors(rows.map(_mapBehaviorRow));
+  _blendshapeLimiter?.syncBehaviors(behaviorsOf('blendshape_limiter'));
 }
 
 export function refreshEmotionDetection() {
-  if (!_emotionDetection) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'emotion_detection'`)
-    .all() as Record<string, unknown>[];
-  _emotionDetection.syncBehaviors(rows.map(_mapBehaviorRow));
+  _emotionDetection?.syncBehaviors(behaviorsOf('emotion_detection'));
 }
 
 export function refreshLipsync() {
-  if (!_lipsync) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'lipsync_processor'`)
-    .all() as Record<string, unknown>[];
-  _lipsync.syncBehaviors(rows.map(_mapBehaviorRow));
+  _lipsync?.syncBehaviors(behaviorsOf('lipsync_processor'));
 }
 
 export function refreshTracking() {
-  if (!_tracking) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'mediapipe_tracker'`)
-    .all() as Record<string, unknown>[];
-  _tracking.syncBehaviors(rows.map(_mapBehaviorRow));
+  _tracking?.syncBehaviors(behaviorsOf('mediapipe_tracker'));
 }
 
 export function refreshApiController() {
-  if (!_apiController) return;
-  const rows = getDb()
-    .prepare(`SELECT * FROM behaviors WHERE node_id IN (${ACTIVE_PROJECT_NODES}) AND kind = 'api_controller'`)
-    .all() as Record<string, unknown>[];
-  _apiController.syncBehaviors(rows.map(_mapBehaviorRow));
+  _apiController?.syncBehaviors(behaviorsOf('api_controller'));
 }
 
 export function refreshAllBehaviorManagers() {

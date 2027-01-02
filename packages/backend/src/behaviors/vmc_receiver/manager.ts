@@ -27,6 +27,7 @@ import { onRuntimeInstalled } from '../learned_tracker/download.js';
 import { PreviewHub } from '../learned_tracker/preview.js';
 import type { WebSocket } from 'ws';
 import { getDb } from '../../db/index.js';
+import { guestDoc } from '../../mesh/activation.js';
 import { BehaviorKind } from '../decorator.js';
 import { publishTracking } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
@@ -50,6 +51,15 @@ export const VMC_MANAGER_KINDS = [
   'vmc_receiver_2d',
   'learned_tracker',
 ] as const;
+
+/** The model file of a scene node, ours or one in a mounted scene. */
+const avatarFile = (sceneNodeId: string): string | null | undefined =>
+  (
+    getDb()
+      .prepare('SELECT file_path FROM scene_nodes WHERE id = ?')
+      .get(sceneNodeId) as { file_path: string | null } | undefined
+  )?.file_path ??
+  (guestDoc('scene_node', sceneNodeId)?.filePath as string | undefined);
 
 @BehaviorKind({
   kind: 'vmc_receiver',
@@ -404,10 +414,8 @@ export class VmcManager {
   /** Absolute path of the scene node's model file (the avatar), if any. */
   private _avatarFilePath(sceneNodeId: string): string | null {
     try {
-      const row = getDb()
-        .prepare('SELECT file_path FROM scene_nodes WHERE id = ?')
-        .get(sceneNodeId) as { file_path: string | null } | undefined;
-      return row?.file_path ? join(process.cwd(), row.file_path) : null;
+      const filePath = avatarFile(sceneNodeId);
+      return filePath ? join(process.cwd(), filePath) : null;
     } catch {
       return null;
     }
@@ -419,10 +427,7 @@ export class VmcManager {
   ): void {
     if (this.behaviorSkeletons.has(behaviorId)) return; // already loaded
     try {
-      const row = getDb()
-        .prepare('SELECT file_path FROM scene_nodes WHERE id = ?')
-        .get(sceneNodeId) as { file_path: string | null } | undefined;
-      const filePath = row?.file_path;
+      const filePath = avatarFile(sceneNodeId);
       if (!filePath) {
         this.behaviorSkeletons.set(behaviorId, null);
         return;

@@ -22,6 +22,12 @@ export const logicLifecycle = {
     logicManager.reconcile(id);
   },
 
+  /** What this server runs of the scenes it mounts may have changed
+   *  (../mesh/activation.ts). */
+  onGuestsChanged(id?: string): void {
+    logicManager.syncGuests(id);
+  },
+
   /** A graph was deleted. Its row is already gone by the time the tap runs, so
    *  reconcile finds nothing and stops the instance — which is exactly the
    *  wanted behaviour, and why this does not need its own stop call. The

@@ -27,7 +27,7 @@ import {
 import { useLayoutStore } from '../src/store/layoutStore';
 import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
-import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { typedCollection, STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 import { asDoc } from '../../shared/test/helpers/docs';
 
@@ -67,7 +67,7 @@ const obsConnected = () =>
         status: 'connected',
         message: null,
       },
-      { channel: RUNTIME }
+      { channel: STATUS }
     );
   });
 

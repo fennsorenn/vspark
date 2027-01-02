@@ -39,7 +39,7 @@ vi.mock('../src/particleTextures', () => ({
 
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
-import { RUNTIME } from '@vspark/shared/models';
+import { STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const tp = (key: string, opts?: Record<string, unknown>) =>
@@ -117,7 +117,7 @@ function setStatus(key: string, connected: boolean, tracking: boolean) {
     putDoc(
       testPeer().collection('server_status'),
       { id: `tracking:${key}`, kind: 'tracking', key, connected, tracking },
-      { channel: RUNTIME }
+      { channel: STATUS }
     );
   });
 }

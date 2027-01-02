@@ -500,6 +500,92 @@ test("live face frames on A's avatar reach B's tab, and end with the avatar", as
   await ctxB.close();
 });
 
+test("a tracker B adds to A's avatar runs on B only, and A's tab sees it", async ({
+  browser,
+}) => {
+  const { projA, sceneId } = await sharedScene('Lamp');
+  const avatar = await data<{ id: string }>(
+    await A.post(`/api/scenes/${sceneId}/nodes`, {
+      data: { name: 'Dancer', kind: 'avatar' },
+    })
+  );
+  await expect
+    .poll(async () => (await nodeIn(B, sceneId, avatar.id))?.name, {
+      timeout: 20_000,
+    })
+    .toBe('Dancer');
+  const port = 49_994;
+  const behavior = await data<{ id: string; enabled: boolean }>(
+    await B.post(`/api/scene-nodes/${avatar.id}/behaviors`, {
+      data: {
+        kind: 'ifacialmocap_receiver',
+        config: { port, deviceHost: '', mirror: false },
+      },
+    })
+  );
+  expect(behavior.enabled).toBe(true);
+  /** `enabled` of the behavior's document: A's own switch. */
+  const onAtA = async () =>
+    (
+      await data<{ id: string; enabled: number }[]>(
+        await A.get(`/api/scene-nodes/${avatar.id}/behaviors`)
+      )
+    ).find((b) => b.id === behavior.id)?.enabled;
+  await expect.poll(onAtA, { timeout: 20_000 }).toBe(0);
+  const runsAt = async (c: APIRequestContext) =>
+    (
+      await c.get(
+        `/api/signal/graphs/ifacialmocap-pipeline:${behavior.id}/node-states`
+      )
+    ).ok();
+  await expect.poll(() => runsAt(B), { timeout: 20_000 }).toBe(true);
+  expect(await runsAt(A)).toBe(false);
+
+  const ctxA = await browser.newContext({
+    baseURL: `http://localhost:${SERVERS.a.frontend}`,
+  });
+  const tabA = await ctxA.newPage();
+  const jaws: number[] = [];
+  tabA.on('websocket', (ws) =>
+    ws.on('framereceived', ({ payload }) => {
+      if (typeof payload !== 'string' || !payload.includes('vmc_blendshapes'))
+        return;
+      if (!payload.includes(avatar.id)) return;
+      const jaw = /"Fcl_MTH_A":([\d.]+)/.exec(payload);
+      if (jaw) jaws.push(Number(jaw[1]));
+    })
+  );
+  await tabA.goto(`/editor/${projA}`);
+  await expect(tabA.getByText('Dancer', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  const phone = createSocket('udp4');
+  const sending = setInterval(
+    () => phone.send('jawOpen&40|=head#1,2,3,0,0,0|', port, '127.0.0.1'),
+    33
+  );
+  try {
+    await expect
+      .poll(() => jaws.some((j) => j > 0), { timeout: 20_000 })
+      .toBe(true);
+
+    // Switched off on B it stops, and A's switch is as it was.
+    await data(
+      await B.put(`/api/behaviors/${behavior.id}`, { data: { enabled: false } })
+    );
+    await expect.poll(() => runsAt(B), { timeout: 20_000 }).toBe(false);
+    await tabA.waitForTimeout(500);
+    const seen = jaws.length;
+    await tabA.waitForTimeout(1000);
+    expect(jaws.length).toBe(seen);
+    expect(await onAtA()).toBe(0);
+  } finally {
+    clearInterval(sending);
+    phone.close();
+  }
+  await ctxA.close();
+});
+
 test("removing the mount leaves the author's scene", async () => {
   const { projB, sceneId, nodeId, mountId } = await sharedScene('Stool');
 

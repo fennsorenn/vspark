@@ -4,7 +4,7 @@
  * The state of an outside link or a server process — an OBS connection, a
  * streaming account, a mocap receiver, the OBS output window — used to be a
  * WS broadcast plus a hand-written "send the current state to each new
- * client" handler per producer. A document on the runtime channel is both:
+ * client" handler per producer. A document on the status channel is both:
  * a tab that connects later gets the current value with its subscription; and
  * it is never saved, so it lives exactly as long as this server
  * process, which is how long the status is true.
@@ -17,7 +17,7 @@
  * this server writes.
  */
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
-import { RUNTIME, typedCollection } from '@vspark/shared/models';
+import { STATUS, typedCollection } from '@vspark/shared/models';
 import { putDoc } from './stored.js';
 
 export const SERVER_STATUS_RTYPE = 'server_status';
@@ -81,7 +81,7 @@ export function publishStatus(
   putDoc(
     _col,
     { ..._col.get(id), ...fields, id, kind, key },
-    { channel: RUNTIME, ...(of ? { parent: of } : {}) }
+    { channel: STATUS, ...(of ? { parent: of } : {}) }
   );
 }
 

@@ -29,6 +29,13 @@ import { SignalGraph } from '../signal/engine.js';
 import { NODE_REGISTRY, checkNodeOwners } from '../signal/registry.js';
 import { Clock } from '../signal/nodes/clock.js';
 import { getDb } from '../db/index.js';
+import {
+  guestLogicIds,
+  guestLogicRow,
+  guestProjectOf,
+  isGuest,
+  persistGuestNodeState,
+} from '../mesh/activation.js';
 import { isProjectActive } from '../projects/activation.js';
 import { toGraphDescriptor } from '@vspark/shared/signal';
 import { actionRunnable } from '@vspark/shared/actions';
@@ -68,6 +75,8 @@ interface RunningGraph {
   owner: { settings: Record<string, unknown> };
   /** The project it runs under (null when it could not be resolved). */
   projectId: string | null;
+  /** In a scene this server mounts from another. */
+  guest: boolean;
 }
 
 interface ActionOwnerRow {
@@ -122,11 +131,15 @@ export class LogicManager {
   // ── row access ────────────────────────────────────────────────────────────
 
   /** One row by id. The document itself lives in the mesh `logic` collection —
-   *  this is the running graph's own read of what it should be executing. */
+   *  this is the running graph's own read of what it should be executing. One in
+   *  a mounted scene has no row; its `enabled` is this server's switch for it
+   *  (../mesh/activation.ts). */
   get(id: string): LogicRow | undefined {
-    return getDb()
-      .prepare('SELECT * FROM logic WHERE id = ?')
-      .get(id) as unknown as LogicRow | undefined;
+    return (
+      (getDb()
+        .prepare('SELECT * FROM logic WHERE id = ?')
+        .get(id) as unknown as LogicRow | undefined) ?? guestLogicRow(id)
+    );
   }
 
   // ── lifecycle ─────────────────────────────────────────────────────────────
@@ -141,6 +154,16 @@ export class LogicManager {
       )
       .all() as Array<{ id: string }>;
     for (const { id } of rows) this.start(id);
+    this.syncGuests();
+  }
+
+  /** Run the graphs of mounted scenes that are on here, and no others.
+   *  `changed` has a new descriptor or the like: start it over. */
+  syncGuests(changed?: string): void {
+    const wanted = new Set(guestLogicIds());
+    for (const [id, r] of this.running)
+      if (r.guest && (id === changed || !wanted.has(id))) this.stop(id);
+    for (const id of wanted) this.start(id);
   }
 
   /** Reconcile a single graph: start if enabled, stop if not. */
@@ -172,8 +195,13 @@ export class LogicManager {
     for (const { id } of ids) this.reconcile(id);
     // Graphs of a project that is gone: stop whatever still runs for it.
     for (const [id, r] of this.running)
-      if (r.projectId === projectId && !ids.some((x) => x.id === id))
+      if (
+        !r.guest &&
+        r.projectId === projectId &&
+        !ids.some((x) => x.id === id)
+      )
         this.stop(id);
+    this.syncGuests();
   }
 
   /** Reconcile every graph an owner has (an action toggled on or off). */
@@ -211,6 +239,8 @@ export class LogicManager {
     // Nothing of an inactive project runs (projects/activation.ts).
     const projectId = this._resolveProjectId(row);
     if (projectId && !isProjectActive(projectId)) return;
+    const guest = isGuest(id);
+    if (guest && !projectId) return; // no project mounts it
     // An action's graph runs only while its action exists and is enabled.
     const owner = { settings: {} as Record<string, unknown> };
     if (row.owner_kind === 'action') {
@@ -255,6 +285,7 @@ export class LogicManager {
         ownerId: row.owner_id,
         owner,
         projectId,
+        guest,
       });
       console.log(
         `[Logic] Started ${row.name} (${id}) — ${descriptor.nodes.length} nodes, ${descriptor.edges.length} edges`
@@ -339,6 +370,7 @@ export class LogicManager {
    *  right project. */
   private _resolveProjectId(row: LogicRow): string | null {
     if (row.owner_kind === 'project') return row.owner_id;
+    if (isGuest(row.id)) return guestProjectOf(row.id);
     if (row.owner_kind === 'scene_node') {
       const r = getDb()
         .prepare('SELECT project_id FROM scene_nodes WHERE id = ?')
@@ -402,6 +434,10 @@ export class LogicManager {
     state: unknown
   ): void {
     try {
+      if (this.running.get(graphId)?.guest) {
+        persistGuestNodeState(graphId, nodeId, state);
+        return;
+      }
       const row = this.get(graphId);
       if (!row) return;
       const map = parseNodeStateMap(row.node_state);

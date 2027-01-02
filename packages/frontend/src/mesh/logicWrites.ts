@@ -13,7 +13,8 @@
  * Ownership is polymorphic (project / scene_node / compose_layer), which the
  * document has as its parent; a create just has to say which.
  */
-import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
+import { collectionOf, createDoc, removeDoc, setField } from './docs';
+import { asRunHere, createSwitchable, patchSwitchable } from './activation';
 import { meshBatch } from './peer';
 import { commitBehaviorPath } from './behaviorWrites';
 import { logicRecordOf } from './logicReads';
@@ -39,19 +40,22 @@ export const logicFor = (owner: LogicOwner): LogicRecord[] =>
   collectionOf<RawLogic>(RTYPE)
     .all()
     .filter((g) => isUnder(g, owner.kind, owner.id))
-    .map((g) => logicRecordOf(g)!)
+    .map((g) => logicRecordOf(asRunHere(g))!)
     .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
 
 export const commitLogicPath = (
   id: string,
   path: string,
   value: unknown
-): void => void setField(RTYPE, id, path, value);
+): void =>
+  path === 'enabled'
+    ? patchSwitchable(RTYPE, id, { enabled: value })
+    : void setField(RTYPE, id, path, value);
 
 export const commitLogicPatch = (
   id: string,
   patch: Partial<LogicRecord>
-): void => void patchDoc(RTYPE, id, patch);
+): void => patchSwitchable(RTYPE, id, patch);
 
 export const commitLogicDelete = (id: string): Promise<boolean> =>
   removeDoc(RTYPE, id);
@@ -224,9 +228,9 @@ export function commitLogicCreate(
   // The doc goes over in DOCUMENT form (descriptor children keyed by id); the
   // record returned to the caller keeps the runtime form the UI works in.
   const parent = { rtype: owner.kind, id: owner.id };
-  return createDoc(
-    RTYPE,
+  return createSwitchable(
+    owner.id,
     { ...doc, descriptor: toDescriptorDoc(doc.descriptor) },
-    parent
+    (d) => createDoc(RTYPE, d, parent)
   ).then(() => withParent(doc, parent));
 }

@@ -71,6 +71,8 @@ vi.mock('../src/mesh/peer', () => ({
   getMeshHandles: () => ({
     peer: {
       collection: () => logicCollection,
+      // Nothing here is mounted from another server.
+      tree: { ancestors: () => [] },
     },
     serverPeerId: 'server',
     collections: { logic: logicCollection },
@@ -201,7 +203,7 @@ describe('logic writes', () => {
     commitLogicPath('g1', 'enabled', false);
 
     expect(writes).toHaveLength(1);
-    expect(writes[0].value).toBe(false);
+    expect(writes[0].value).toEqual({ enabled: false });
   });
 
   it('deleting authors a remove on the mesh', async () => {

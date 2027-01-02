@@ -117,7 +117,7 @@ import { useCollection } from '../../mesh/useCollection';
 import { useCameraEffects } from '../../mesh/effectReads';
 import { useLogicRecord } from '../../mesh/logicReads';
 import { useServerCapabilities } from '../../mesh/runtime';
-import { useTrackingStatuses } from '../../mesh/behaviorReads';
+import { useBehavior, useTrackingStatuses } from '../../mesh/behaviorReads';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import { useSceneNode, useSceneNodes, useScenes } from '../../mesh/nodes';
 import {
@@ -6301,10 +6301,7 @@ export function PropertiesPanel({
   const scenes = useScenes();
   const composeLayers = useComposeLayers();
   const composeScenes = useComposeScenes();
-  const selectedBehaviorDoc = useMeshDoc(
-    useCollection<Behavior>('behavior'),
-    selectedBehaviorId ?? ''
-  );
+  const selectedBehaviorDoc = useBehavior(selectedBehaviorId);
   // The logic node the inspector would show is in the open graph's document.
   const activeLogicRecord = useLogicRecord(activeLogicId ?? '');
   const hasInspectedNode =

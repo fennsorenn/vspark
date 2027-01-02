@@ -39,7 +39,7 @@ vi.mock('../src/components/editor/PluginAccountsSection', () => ({
 
 import { AccountsPanel } from '../src/components/editor/AccountsPanel';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { RUNTIME } from '@vspark/shared/models';
+import { STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const status = (fields: Record<string, unknown>) =>
@@ -53,7 +53,7 @@ const status = (fields: Record<string, unknown>) =>
         projectId: 'p1',
         ...fields,
       },
-      { channel: RUNTIME }
+      { channel: STATUS }
     );
   });
 

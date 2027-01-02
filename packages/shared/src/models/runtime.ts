@@ -3,7 +3,7 @@
  *  frames). */
 import { SCENE_PARENTS } from './scene.js';
 import { clockField, field, model } from '@fennsorenn/mesh';
-import { RUNTIME, STREAM } from './channels.js';
+import { RUNTIME, STATUS, STREAM } from './channels.js';
 
 /** Runtime state hangs off the entity it targets: a node, a layer, or a
  *  spawned copy of one (the `spawn` document). `targetKind` is the entity's
@@ -58,7 +58,7 @@ export class DataFieldModel {
 /** A status about a document hangs off it; a status about the server itself
  *  hangs off that server's home. */
 @model('server_status', {
-  channels: [RUNTIME],
+  channels: [STATUS],
   parents: ['home', 'behavior', 'plugin_account'],
   ordered: false,
 })

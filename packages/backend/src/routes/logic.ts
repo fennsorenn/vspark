@@ -19,7 +19,8 @@ import {
   toGraphDescriptor,
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
-import { type LogicRow } from '../logic/manager.js';
+import { logicManager, type LogicRow } from '../logic/manager.js';
+import { isGuest, setEnabledHere, startedHere } from '../mesh/activation.js';
 import { putRow } from '../mesh/stored.js';
 
 /** The collection, or null when the mesh isn't up (tests that skip it). */
@@ -49,10 +50,7 @@ async function commit(
 
 /** Read a row back for the response body. The DTO the route just wrote lacks
  *  the DB-generated timestamps, so the row is the honest answer. */
-const rowOf = (id: string) =>
-  getDb().prepare('SELECT * FROM logic WHERE id = ?').get(id) as unknown as
-    | LogicRow
-    | undefined;
+const rowOf = (id: string) => logicManager.get(id);
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -85,17 +83,15 @@ async function created(
   ownerId: string,
   name: string
 ): Promise<boolean> {
-  if (
-    !(await commit(res, id, {
-      id,
-      ownerKind,
-      ownerId,
-      name,
-      enabled: true,
-      descriptor: { id, label: name, readonly: false, nodes: {}, edges: {} },
-    }))
-  )
-    return false;
+  const doc = {
+    id,
+    ownerKind,
+    ownerId,
+    name,
+    enabled: true,
+    descriptor: { id, label: name, readonly: false, nodes: {}, edges: {} },
+  };
+  if (!(await commit(res, id, startedHere(ownerId, doc)))) return false;
   const row = rowOf(id);
   if (!row) {
     res
@@ -211,12 +207,15 @@ router.put('/logic/:id', async (req, res) => {
       .status(404)
       .json({ ok: false, error: { message: 'graph not found' } });
 
+  const guest = isGuest(req.params.id);
+  if (guest && enabled !== undefined)
+    setEnabledHere(col, req.params.id, enabled);
   // The reconcile that used to live in logicManager.update now rides the
   // onCommitted tap, so it fires for a tab's write as well as this one.
   const doc = {
     ...cur,
     ...(name !== undefined ? { name } : {}),
-    ...(enabled !== undefined ? { enabled } : {}),
+    ...(enabled !== undefined && !guest ? { enabled } : {}),
     ...(descriptor !== undefined
       ? {
           descriptor: toDescriptorDoc(
@@ -238,9 +237,7 @@ router.put('/logic/:id', async (req, res) => {
  *  open a graph by id without first knowing whether it's project,
  *  scene_node, or compose_layer scoped. */
 router.get('/logic/:id', (req, res) => {
-  const row = getDb()
-    .prepare('SELECT * FROM logic WHERE id = ?')
-    .get(req.params.id) as unknown as LogicRow | undefined;
+  const row = rowOf(req.params.id);
   if (!row)
     return res
       .status(404)

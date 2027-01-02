@@ -47,6 +47,7 @@ export const TAB_RIGHTS: Readonly<
   clip_playback: AUTHORED,
   action: AUTHORED,
   logic: AUTHORED,
+  graph_activation: AUTHORED,
   variable: AUTHORED,
   emotion_profile: AUTHORED,
   theme: AUTHORED,

@@ -15,6 +15,11 @@ export const RUNTIME = defineChannel('live_state', {
   endsWithWriter: false,
 });
 
+/** What a server says about itself and what it runs: as {@link RUNTIME}, but it
+ *  ends with its writer. A server that runs a behavior in a scene it mounts
+ *  reports it in the author's tree; once it is gone, so is what it reported. */
+export const STATUS = 'runtime';
+
 /** Frames of a stream (a pose, blendshapes): only the latest counts, and some
  *  may get lost. Not signed and not checked: measured, a signature check per
  *  frame costs a slow laptop's browser 17% of a core per avatar at 60 Hz

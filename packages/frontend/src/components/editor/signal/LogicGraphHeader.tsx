@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useBehavior } from '../../../mesh/behaviorReads';
 import { useCollection } from '../../../mesh/useCollection';
 import { EditableName } from '../../EditableName';
 import { Switch } from '../../Switch';
@@ -353,7 +354,7 @@ function BehaviorTitle({
   extra: React.ReactNode;
 }) {
   const { t } = useTranslation('signalGraph');
-  const behavior = useMeshDoc(useCollection<Behavior>('behavior'), behaviorId);
+  const behavior = useBehavior(behaviorId);
   const node = useMeshDoc(
     useCollection<Named>('scene_node'),
     parentIdOf(behavior)

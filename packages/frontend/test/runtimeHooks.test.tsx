@@ -16,7 +16,7 @@ import {
   useServerStatus,
   withLiveStatus,
 } from '../src/mesh/runtime';
-import { RUNTIME } from '@vspark/shared/models';
+import { RUNTIME, STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -164,7 +164,7 @@ describe('runtime hooks', () => {
           status: 'error',
           message: 'refused',
         },
-        runtime
+        { channel: STATUS }
       );
     });
     const { result } = renderHook(

@@ -17,7 +17,7 @@ import {
 } from '../src/mesh/behaviorReads';
 import { testPeer, hold } from './helpers/mesh';
 import type { Behavior } from '../src/store/editorTypes';
-import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { typedCollection, STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const behaviors = () => typedCollection<Behavior>(testPeer(), 'behavior');
@@ -85,7 +85,7 @@ describe('tracking status', () => {
           connected: true,
           tracking: true,
         },
-        { channel: RUNTIME }
+        { channel: STATUS }
       );
     });
     expect(result.current.b1).toMatchObject({
@@ -94,7 +94,7 @@ describe('tracking status', () => {
     });
     // The server removes it with the behavior: no stale `tracking: true`.
     act(() => {
-      status.remove('tracking:b1', { channel: RUNTIME });
+      status.remove('tracking:b1', { channel: STATUS });
     });
     expect(result.current.b1).toBeUndefined();
   });

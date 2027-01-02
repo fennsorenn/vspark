@@ -4,6 +4,7 @@
 // under packages/shared/src, ordered by file path.
 // Run `pnpm autoload` after adding, moving or removing one;
 // `pnpm autoload:check` fails when this file is stale.
+import { GraphActivationModel } from './models/activation.js';
 import {
   TrackClipModel,
   ClipPlaybackModel,
@@ -56,6 +57,7 @@ import {
 import { VariableModel, RuntimeVariableModel } from './models/variables.js';
 
 export const AUTOLOADED_MODELS = [
+  GraphActivationModel,
   TrackClipModel,
   ClipPlaybackModel,
   MediaPlaybackModel,
@@ -101,6 +103,7 @@ export const AUTOLOADED_MODELS = [
 ] as const;
 
 export {
+  GraphActivationModel,
   TrackClipModel,
   ClipPlaybackModel,
   MediaPlaybackModel,
@@ -146,6 +149,7 @@ export {
 };
 
 export type AutoloadedModelName =
+  | 'graph_activation'
   | 'track_clip'
   | 'clip_playback'
   | 'media_playback'

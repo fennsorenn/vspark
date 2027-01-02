@@ -205,7 +205,7 @@ import type { ParticlePool } from '../../particleUtils';
 import { resolveParticleTextureUrl } from '../../particleTextures';
 import { useAnimationClips, useNodeSchedule } from '../../mesh/animationReads';
 import { useCameraEffects } from '../../mesh/effectReads';
-import { useNodeBehaviors } from '../../mesh/behaviorReads';
+import { useDrivingBehaviors } from '../../mesh/behaviorReads';
 import { collectionOf, projectIdOf } from '../../mesh/docs';
 import {
   sceneNodesNow,
@@ -2136,14 +2136,13 @@ function AvatarNode({
   }, [showFbxDebug]);
 
   // Track active pose-driving component without causing useFrame re-subscription
-  const nodeBehaviors = useNodeBehaviors(node.id);
+  const nodeBehaviors = useDrivingBehaviors(node.id);
   const vmcComp =
     nodeBehaviors.find(
       (c) =>
-        (c.kind === 'vmc_receiver' ||
-          c.kind === 'mediapipe_tracker' ||
-          c.kind === 'learned_tracker') &&
-        c.enabled
+        c.kind === 'vmc_receiver' ||
+        c.kind === 'mediapipe_tracker' ||
+        c.kind === 'learned_tracker'
     ) ?? null;
   useEffect(() => {
     vmcCompRef.current = vmcComp;
@@ -2152,9 +2151,7 @@ function AvatarNode({
   // Track active blendshape-driving component (lipsync, face tracking)
   const lipsyncComp =
     nodeBehaviors.find(
-      (c) =>
-        (c.kind === 'lipsync_processor' || c.kind === 'mediapipe_tracker') &&
-        c.enabled
+      (c) => c.kind === 'lipsync_processor' || c.kind === 'mediapipe_tracker'
     ) ?? null;
   useEffect(() => {
     lipsyncCompRef.current = lipsyncComp;

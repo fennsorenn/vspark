@@ -8,6 +8,8 @@ import {
 import { Blendshapes, NormalizedPose, Quaternion } from '@vspark/shared/signal';
 import type { VRMBoneName } from '@vspark/shared/signal';
 import { getDb } from '../db/index.js';
+import { guestDoc } from '../mesh/activation.js';
+import { sceneRootOf } from '../mesh/stored.js';
 import type { WSSync } from '../ws/index.js';
 import { poseInterceptorRegistry } from '../signal/pose_interceptor_registry.js';
 import { blendshapeInterceptorRegistry } from '../signal/blendshape_interceptor_registry.js';
@@ -253,9 +255,14 @@ export class BroadcastBus {
     const row = getDb()
       .prepare('SELECT root_scene_node_id FROM scene_nodes WHERE id = ?')
       .get(sceneNodeId) as { root_scene_node_id: string } | undefined;
-    if (!row?.root_scene_node_id) return null;
-    this._nodeScene.set(sceneNodeId, row.root_scene_node_id);
-    return row.root_scene_node_id;
+    // A node of a mounted scene has no row.
+    const sceneId =
+      row?.root_scene_node_id ??
+      (guestDoc('scene_node', sceneNodeId)
+        ? sceneRootOf('scene_node', sceneNodeId)
+        : null);
+    if (sceneId) this._nodeScene.set(sceneNodeId, sceneId);
+    return sceneId;
   }
 
   private _loadSceneTickHz(sceneId: string): number {
@@ -264,9 +271,12 @@ export class BroadcastBus {
         "SELECT properties FROM scene_nodes WHERE id = ? AND kind = 'scene'"
       )
       .get(sceneId) as { properties: string } | undefined;
-    if (!row?.properties) return DEFAULT_TICK_HZ;
     try {
-      const parsed = JSON.parse(row.properties) as { broadcastTickHz?: number };
+      const parsed = (
+        row
+          ? JSON.parse(row.properties || '{}')
+          : (guestDoc('scene', sceneId)?.properties ?? {})
+      ) as { broadcastTickHz?: number };
       return _clampHz(parsed.broadcastTickHz ?? DEFAULT_TICK_HZ);
     } catch {
       return DEFAULT_TICK_HZ;

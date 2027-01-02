@@ -12,6 +12,7 @@
  * managers leave `_nodeState` out when deciding whether a config change needs
  * a graph rebuild, so this write does not restart the graph.
  */
+import { isGuest, persistGuestNodeState } from '../mesh/activation.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { getDb } from '../db/index.js';
 
@@ -21,6 +22,11 @@ export function persistBehaviorNodeState(
   state: unknown
 ): void {
   try {
+    // In a mounted scene: this server's, not the author's.
+    if (isGuest(behaviorId)) {
+      persistGuestNodeState(behaviorId, nodeId, state);
+      return;
+    }
     const col = getMeshCollection('behavior');
     const doc = col?.get(behaviorId) as
       | { config?: { _nodeState?: Record<string, unknown> } }

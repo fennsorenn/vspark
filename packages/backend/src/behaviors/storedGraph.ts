@@ -14,6 +14,7 @@
  * or `settings` node the user adds on the canvas works like the template's).
  */
 import { projectIdOf } from '../mesh/stored.js';
+import { guestProjectOf } from '../mesh/activation.js';
 import { getDb } from '../db/index.js';
 import {
   toGraphDescriptor,
@@ -73,7 +74,19 @@ export function storedBehaviorGraph(
     .get(behaviorId) as
     | { id: string; name: string; descriptor: string }
     | undefined;
-  if (!row) return null;
+  if (!row) {
+    // One in a mounted scene has no row.
+    const g = getMeshCollection('logic')?.children(behaviorId)[0];
+    return g
+      ? {
+          id: g.id as string,
+          name: String(g.name ?? ''),
+          descriptor: toGraphDescriptor(
+            (g.descriptor ?? {}) as GraphDescriptorDoc
+          ),
+        }
+      : null;
+  }
   return {
     id: row.id,
     name: row.name,
@@ -161,7 +174,10 @@ export function behaviorContextConfig(
   // Every node gets the project as `_projectId`, as in Logic graphs, so
   // project-scoped nodes (a colour from the default colour set) work in a
   // behavior graph too. Underscore-prefixed: never user config.
-  const _projectId = projectIdOf(ctx.sceneNodeId);
+  const _projectId =
+    projectIdOf(ctx.sceneNodeId) ??
+    guestProjectOf(ctx.sceneNodeId) ??
+    undefined;
   switch (kind) {
     case 'scene_entity':
       return { nodeId: ctx.sceneNodeId, _projectId };

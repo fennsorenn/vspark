@@ -39,6 +39,7 @@ import {
   wireSceneTapTargets,
   wireMocapSources,
 } from '@vspark/shared/signal';
+import { startedHere } from '../mesh/activation.js';
 import { putRow } from '../mesh/stored.js';
 
 interface PresetPayload {
@@ -455,13 +456,17 @@ export async function instantiatePreset(
         (a, b) => a.sortOrder - b.sortOrder
       )) {
         const compId = mintId(comp.presetId);
-        await commit('behavior', compId, {
-          id: compId,
-          nodeId: realId,
-          kind: comp.kind,
-          enabled: comp.enabled,
-          config: comp.config,
-        });
+        await commit(
+          'behavior',
+          compId,
+          startedHere(realId, {
+            id: compId,
+            nodeId: realId,
+            kind: comp.kind,
+            enabled: comp.enabled,
+            config: comp.config,
+          })
+        );
       }
 
       for (const eff of node.cameraEffects ?? []) {
@@ -571,7 +576,7 @@ export async function instantiatePreset(
   // unrunnable one fails the import rather than persisting a broken program.
   for (const graph of payload.logic ?? []) {
     const graphId = mintId(graph.presetId);
-    await commit('logic', graphId, {
+    const doc = {
       id: graphId,
       ownerKind: graph.ownerKind,
       ownerId: resolveId(graph.ownerPresetId),
@@ -593,7 +598,13 @@ export async function instantiatePreset(
           )
         )
       ),
-    });
+    };
+    // (A behavior's graph runs with its behavior.)
+    await commit(
+      'logic',
+      graphId,
+      graph.ownerKind === 'behavior' ? doc : startedHere(doc.ownerId, doc)
+    );
     // `node_state` is runtime scratch owned by the running graph, not document
     // content — the logic DTO leaves it out on purpose (sync/resources.ts), so
     // a preset that carries it restores it on the row directly. This is not a

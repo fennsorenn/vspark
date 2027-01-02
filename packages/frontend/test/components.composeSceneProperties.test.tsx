@@ -32,7 +32,7 @@ vi.mock('../src/hooks/useTrackClipRecorder', () => ({
 
 import { ComposeSceneProperties } from '../src/components/editor/ComposeLayerProperties';
 import { seedEditor, testPeer } from './helpers/mesh';
-import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { typedCollection, STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const scene = {
@@ -77,7 +77,7 @@ const outputStatus = (fields: Record<string, unknown>) =>
         key: 'main',
         ...fields,
       },
-      { channel: RUNTIME }
+      { channel: STATUS }
     );
   });
 

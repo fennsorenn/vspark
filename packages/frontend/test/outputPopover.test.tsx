@@ -27,7 +27,7 @@ vi.mock('../src/mesh/obsCommands', () => ({
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { OutputButton } from '../src/components/editor/OutputPopover';
 import { useWindowsStore } from '../src/store/windowsStore';
-import { RUNTIME } from '@vspark/shared/models';
+import { STATUS } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
 
 const tt = (key: string, opts?: Record<string, unknown>) =>
@@ -52,7 +52,7 @@ const obsStatus = (
         status,
         message,
       },
-      { channel: RUNTIME }
+      { channel: STATUS }
     );
   });
 

@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js';
+import { guestDoc } from '../mesh/activation.js';
 
 /** Fallback when the avatar node carries no `trackingGracePeriod`. */
 export const DEFAULT_TRACKING_GRACE_MS = 2000;
@@ -26,10 +27,11 @@ export function trackingGraceMs(
     const row = getDb()
       .prepare('SELECT properties FROM scene_nodes WHERE id = ?')
       .get(sceneNodeId) as { properties: string } | undefined;
-    if (!row?.properties) return fallbackMs;
-    const parsed = JSON.parse(row.properties) as {
-      trackingGracePeriod?: number;
-    };
+    const parsed = (
+      row
+        ? JSON.parse(row.properties || '{}')
+        : (guestDoc('scene_node', sceneNodeId)?.properties ?? {})
+    ) as { trackingGracePeriod?: number };
     const secs = parsed.trackingGracePeriod;
     return typeof secs === 'number' && secs > 0 ? secs * 1000 : fallbackMs;
   } catch {

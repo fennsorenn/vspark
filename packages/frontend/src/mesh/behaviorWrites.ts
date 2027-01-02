@@ -10,11 +10,11 @@
 import {
   createDoc,
   elementRef,
-  patchDoc,
   previewField,
   removeDoc,
   setField,
 } from './docs';
+import { createSwitchable, patchSwitchable } from './activation';
 import type { Behavior } from '../store/editorTypes';
 
 import { randomUUID } from '@fennsorenn/mesh';
@@ -49,7 +49,7 @@ export const previewBehaviorPath = (
 export const commitBehaviorPatch = (
   id: string,
   patch: Partial<Behavior>
-): void => void patchDoc(RTYPE, id, patch);
+): void => patchSwitchable(RTYPE, id, patch);
 
 export const commitBehaviorDelete = (id: string): Promise<boolean> =>
   removeDoc(RTYPE, id);
@@ -64,14 +64,14 @@ export function commitBehaviorCreate(
     config?: Record<string, unknown>;
   }
 ): Promise<Behavior> {
-  return createDoc<Behavior>(
-    RTYPE,
+  return createSwitchable(
+    nodeId,
     {
       id: spec.id ?? randomUUID(),
       kind: spec.kind,
       enabled: spec.enabled !== false,
       config: spec.config ?? {},
     },
-    elementRef('scene_node', nodeId)
+    (doc) => createDoc<Behavior>(RTYPE, doc, elementRef('scene_node', nodeId))
   );
 }

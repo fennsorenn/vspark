@@ -22,6 +22,7 @@ import {
   behaviorTemplateGraph,
 } from '../behaviors/templates.js';
 import { toDescriptorDoc } from '@vspark/shared/signal';
+import { isGuest, setEnabledHere, startedHere } from '../mesh/activation.js';
 import { putDoc, putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
@@ -83,13 +84,16 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
       .json({ ok: false, error: { message: 'store not ready' } });
   const compId = id ?? randomUUID();
   const resolvedConfig = config ?? _defaultConfigFor(kind);
-  const outcome = await putRow(col, {
-    id: compId,
-    nodeId: req.params.nodeId,
-    kind,
-    enabled: enabled ?? true,
-    config: resolvedConfig,
-  }).ack;
+  const outcome = await putRow(
+    col,
+    startedHere(req.params.nodeId, {
+      id: compId,
+      nodeId: req.params.nodeId,
+      kind,
+      enabled: enabled ?? true,
+      config: resolvedConfig,
+    })
+  ).ack;
   if (outcome.status === 'rejected')
     return res
       .status(500)
@@ -133,9 +137,11 @@ router.put('/behaviors/:id', async (req, res) => {
     return res
       .status(404)
       .json({ ok: false, error: { message: 'behavior not found' } });
+  const guest = isGuest(req.params.id);
+  if (guest && enabled != null) setEnabledHere(col, req.params.id, !!enabled);
   const outcome = await putDoc(col, {
     ...cur,
-    ...(enabled != null ? { enabled: !!enabled } : {}),
+    ...(enabled != null && !guest ? { enabled: !!enabled } : {}),
     ...(config != null ? { config } : {}),
   }).ack;
   if (outcome.status === 'rejected')

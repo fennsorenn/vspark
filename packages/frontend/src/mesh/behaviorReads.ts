@@ -2,7 +2,14 @@
  * Behaviors and their receivers' live status, read from the replica (writes:
  * ./behaviorWrites; a behavior's stored graph: ./behaviorGraphs).
  */
-import { useMeshAll, useMeshChildren } from '@fennsorenn/mesh-react';
+import { useMemo } from 'react';
+import {
+  useMeshAll,
+  useMeshChildren,
+  useMeshDoc,
+  useMeshSelector,
+} from '@fennsorenn/mesh-react';
+import { useRunHere } from './activation';
 import { useCollection } from './useCollection';
 import type { Behavior } from '../store/editorTypes';
 
@@ -11,13 +18,49 @@ export function useNodeBehaviors(
   nodeId: string | null | undefined
 ): Behavior[] {
   const col = useCollection<Behavior>('behavior');
-  return useMeshChildren(col, nodeId ?? '');
+  return useRunHere(useMeshChildren(col, nodeId ?? ''));
 }
 
 /** Every behavior this tab holds, live (filter by node where it matters: the
  *  tab's subscription spans the server). */
 export function useAllBehaviors(): Behavior[] {
-  return useMeshAll(useCollection<Behavior>('behavior'));
+  return useRunHere(useMeshAll(useCollection<Behavior>('behavior')));
+}
+
+/** One behavior, live. */
+export function useBehavior(
+  id: string | null | undefined
+): Behavior | undefined {
+  const doc = useMeshDoc(useCollection<Behavior>('behavior'), id ?? '');
+  const list = useMemo(() => (doc ? [doc] : []), [doc]);
+  return useRunHere(list)[0];
+}
+
+/** The behaviors on a node that some server runs: ours, the scene's home, or
+ *  one that reports it is tracking right now. What draws an avatar takes its
+ *  settings from these, whoever sends the pose. */
+export function useDrivingBehaviors(nodeId: string): Behavior[] {
+  const docs = useMeshChildren(useCollection<Behavior>('behavior'), nodeId);
+  const here = useRunHere(docs);
+  const tracking = useMeshSelector(
+    useCollection<{ kind: string; key: string; tracking?: boolean }>(
+      'server_status'
+    ),
+    '**',
+    (c) =>
+      c
+        .all()
+        .filter((s) => s.kind === 'tracking' && s.tracking)
+        .map((s) => s.key)
+        .sort()
+        .join('\n')
+  );
+  return useMemo(() => {
+    const live = new Set(tracking.split('\n'));
+    return docs.filter(
+      (d, i) => d.enabled || here[i]?.enabled || live.has(d.id)
+    );
+  }, [docs, here, tracking]);
 }
 
 /** A mocap receiver behavior's live status (backend mesh/status.ts, kind

@@ -22,7 +22,16 @@ import {
   type AutoloadedModelName,
 } from './models.autoload.generated.js';
 
-export { RUNTIME, STREAM } from './models/channels.js';
+export {
+  activatedHere,
+  activationId,
+  activationOf,
+  activationTarget,
+  enabledHere,
+  isMounted,
+  setActivation,
+} from './models/activation.js';
+export { RUNTIME, STATUS, STREAM } from './models/channels.js';
 export {
   COMMAND_TYPES,
   commandMailboxId,

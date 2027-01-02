@@ -56,6 +56,9 @@ import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
 import { dropOldGrants, refreshShareGrants } from './grants.js';
 import { grantTabs } from './tabRights.js';
+import { watchGuests } from './activation.js';
+import { logicLifecycle } from '../logic/lifecycle.js';
+import { refreshAllBehaviorManagers } from '../behaviors/refresh.js';
 import { resetMeshStreams } from './streams.js';
 import { docOfRow, MODELS } from '@vspark/shared/models';
 import {
@@ -185,6 +188,10 @@ export function initBackendMesh(): MeshPeer {
   initMeshRuntime(peer);
   relayCollaboratorCues(peer);
   initServerStatus(peer);
+  watchGuests(peer, (id) => {
+    logicLifecycle.onGuestsChanged(id);
+    refreshAllBehaviorManagers();
+  });
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);

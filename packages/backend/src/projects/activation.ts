@@ -18,16 +18,10 @@ import {
   emitProjectLoaded,
   emitProjectUnloaded,
 } from '../plugins/projectEvents.js';
+import { isProjectActive } from './active.js';
 
+export { isProjectActive };
 export { ACTIVE_PROJECT_NODES } from './activeSql.js';
-
-/** Is the project switched on? Unknown projects are not. */
-export function isProjectActive(projectId: string): boolean {
-  const row = getDb()
-    .prepare('SELECT active FROM projects WHERE id = ?')
-    .get(projectId) as { active: number } | undefined;
-  return !!row && row.active !== 0;
-}
 
 /** The user's projects that are switched on. (The owner_peer_id filter is
  *  historical: peer-owned rows, migration 040, are gone since 076.) */

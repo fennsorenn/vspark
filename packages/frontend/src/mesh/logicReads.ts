@@ -1,7 +1,13 @@
 /**
  * Signal graphs (logic), read from the replica (writes: ./logicWrites).
  */
-import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMemo } from 'react';
+import {
+  useMeshAll,
+  useMeshDoc,
+  useMeshSelector,
+} from '@fennsorenn/mesh-react';
+import { useRunHere } from './activation';
 import { useCollection } from './useCollection';
 import { parentOf } from './tree';
 import { mapLogic, type LogicRecord, type RawLogic } from '../api/client';
@@ -20,16 +26,18 @@ export function logicRecordOf(
 
 /** Every signal graph this tab holds, in runtime form, by id. */
 export function useLogicRecords(): Record<string, LogicRecord> {
-  return useMeshSelector(useCollection<RawLogic>('logic'), '**', (c) =>
-    Object.fromEntries(c.all().map((g) => [g.id, logicRecordOf(g)!]))
+  const all = useRunHere(useMeshAll(useCollection<RawLogic>('logic')));
+  return useMemo(
+    () => Object.fromEntries(all.map((g) => [g.id, logicRecordOf(g)!])),
+    [all]
   );
 }
 
 /** One signal graph, in runtime form. */
 export function useLogicRecord(id: string): LogicRecord | undefined {
-  return useMeshSelector(useCollection<RawLogic>('logic'), id, (c) =>
-    logicRecordOf(c.get(id))
-  );
+  const doc = useMeshDoc(useCollection<RawLogic>('logic'), id);
+  const list = useMemo(() => (doc ? [doc] : []), [doc]);
+  return logicRecordOf(useRunHere(list)[0]);
 }
 
 /** Who owns a signal graph ('behavior', 'action', 'project', …): just that
