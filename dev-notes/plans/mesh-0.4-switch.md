@@ -1,8 +1,10 @@
 # V1 and V2: vspark on mesh 0.4
 
 > **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0;
-> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 implemented on
-> `feature/mesh-0.4-ids`, waiting for review, not merged.
+> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 merged into
+> the integration branch `feature/mesh-vspark`. From here on every phase branches from
+> `feature/mesh-vspark` and merges back into it; `dev` gets everything together at the end
+> (see "Integration branch").
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
 > file holds what was settled for V1, what V1 leaves in place only for a while, and what V2
 > changed.
@@ -81,6 +83,22 @@ Removing a document removes everything below it in the mesh, so the app no longe
 New e2e:mp test: iFacialMocap frames on A's avatar reach B's tab, and end when the avatar
 is deleted.
 
+## Integration branch
+
+**Settled (user, 2027-01-02):** no mesh release per fix. `feature/mesh-vspark` runs on the
+mesh checkout `~/projects/mesh-wt/next` (branch `feature/mesh-next`), through
+`pnpm.overrides` with `link:` paths in the root `package.json`.
+
+- The paths are relative (`../../mesh-wt/next/packages/...`), so they work from any
+  worktree directly under `~/projects/vspark-wt/`, and nowhere else: CI can't install this
+  branch.
+- vspark runs mesh's `dist`: build there after a mesh change (`pnpm build`). Vite serves
+  the linked files as they are, without its dependency cache.
+- mesh-react brings its own React in that checkout. `resolve.dedupe` in `vite.config.ts`
+  and `vitest.config.ts` keeps it to one copy; `meshReactLink.test.tsx` fails with two.
+- **At the end:** mesh is published once, the overrides go, the three `package.json` files
+  ask for that version, and `feature/mesh-vspark` merges into `dev`.
+
 ## Temporary settings
 
 Every one is marked in the code with `TEMP(mesh-0.4, <phase>)`. A phase is not done while
@@ -88,6 +106,7 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 
 | Temporary | Why | Removed in |
 |---|---|---|
+| `pnpm.overrides` in the root `package.json` (JSON has no comments, so no marker there) | the phases use mesh fixes that aren't published yet | the final merge into `dev` |
 | `ordered: false` on every model | sibling order is still app data (`orderKey`, `order`, `sort_order`) | **V7** |
 | Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...) | 0.4 no longer exports them | **V7** |
 | The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`) | as in 0.3: a mounted scene keeps its overrides while its author is offline | **V5** |
@@ -106,5 +125,5 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
     come back in about 120 more tries. Keep the trace and the log of a failing run.
   - **Tab B shows "No scenes yet"**: three times in the repeats made for the first one. The
     tab had the documents; `useMeshSelector` in mesh-react 0.5.0 missed a change that came
-    between the render and React's subscription. Fixed in mesh 0.5.1 (on mesh `dev`, not
-    released): vspark needs that version.
+    between the render and React's subscription. Fixed in mesh 0.5.1, which
+    `feature/mesh-vspark` links; `meshReactLink.test.tsx` covers it.
