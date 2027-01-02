@@ -33,8 +33,12 @@
     "rejected": "Couldn’t save {{subject}} — the server refused the change.",
     "rejectedWithReason": "Couldn’t save {{subject}}: {{reason}}",
     "failed": "Couldn’t save {{subject}}. Check your connection and try again.",
+    "undoRefused": "Couldn’t undo: the server refused it.",
+    "undoRefusedWithReason": "Couldn’t undo: {{reason}}",
+    "redoRefused": "Couldn’t redo: the server refused it.",
+    "redoRefusedWithReason": "Couldn’t redo: {{reason}}",
     "reason": {
-      "crossHome": "These changes touch documents that belong to different servers, so they were not made.",
+      "crossHome": "Content can't be moved from one server to another.",
       "authorityOffline": "The server that decides this is not reachable."
     }
   },

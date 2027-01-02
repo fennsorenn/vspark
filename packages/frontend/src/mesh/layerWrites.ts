@@ -20,7 +20,7 @@ import {
 import { topmostIds } from '../store/listSelection';
 import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
-import { actionLabel, reportRejected, ReportedError } from './writeFeedback';
+import { allStand, ReportedError } from './writeFeedback';
 import {
   collectionOf,
   createDoc,
@@ -149,11 +149,7 @@ export async function commitLayerDeleteKeepChildren(
     ...children.map((c) => moveElement(RTYPE, c.id, to)!.ack),
     col.remove(id).ack,
   ]);
-  const outcomes = await Promise.all(acks);
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(RTYPE), refused.reason);
-  return !refused;
+  return allStand(acks);
 }
 
 // ── Several layers at once (multi-select, dev-notes/plans/multi-select.md) ──
@@ -230,16 +226,6 @@ export interface RegroupedChild {
   >;
 }
 
-/** Await a batch's acks and report the first refusal. */
-async function settle(
-  acks: Promise<{ status: string; reason?: string }>[]
-): Promise<boolean> {
-  const outcomes = await Promise.all(acks);
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused) reportRejected(actionLabel(RTYPE), refused.reason);
-  return !refused;
-}
-
 /** Create the group layer `group` under `parentId` and move `children` into
  *  it — ONE undo action (the writes are issued inside the batch, the acks awaited after). */
 export function commitGroupLayers(
@@ -261,7 +247,7 @@ export function commitGroupLayers(
         })!.ack
     ),
   ]);
-  return settle(acks);
+  return allStand(acks);
 }
 
 /** Move each group's children into its parent with their new geometry and
@@ -286,7 +272,7 @@ export function commitUngroupLayer(
       col.remove(p.groupId).ack,
     ])
   );
-  return settle(acks);
+  return allStand(acks);
 }
 
 /** Create a layer in a compose scene, under its layer `parentId` if given. A
@@ -348,12 +334,7 @@ export async function commitPromoteLayerToNode(
       .ack,
     layerCol.remove(layerId).ack,
   ]);
-  const outcomes = await Promise.all(acks);
-  const bad = outcomes.find((o) => o.status === 'rejected');
-  if (bad && bad.status === 'rejected') {
-    reportRejected(actionLabel(RTYPE), bad.reason);
-    throw new ReportedError(bad.reason ?? 'promote refused');
-  }
+  if (!(await allStand(acks))) throw new ReportedError('promote refused');
   return withParent(node, parent);
 }
 

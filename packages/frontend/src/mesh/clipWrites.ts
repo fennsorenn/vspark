@@ -22,7 +22,6 @@
  */
 import { meshBatch } from './peer';
 import { collectionOf, createDoc, setField } from './docs';
-import { actionLabel, settled, watch } from './writeFeedback';
 import type {
   TrackClipRecord,
   TrackClipLaneRecord,
@@ -33,7 +32,6 @@ import type {
 import { randomUUID, withParent } from '@fennsorenn/mesh';
 const RTYPE = 'track_clip';
 const col = () => collectionOf(RTYPE);
-const subject = () => actionLabel(RTYPE);
 
 // --- clip fields --------------------------------------------------------------
 
@@ -45,7 +43,7 @@ export function commitClipPatch(
   >
 ): void {
   if (!col().get(clipId)) return;
-  watch(col().update(clipId, patch).ack, subject());
+  col().update(clipId, patch);
 }
 
 // --- lanes --------------------------------------------------------------------
@@ -71,7 +69,7 @@ export async function commitLaneCreate(
     ...lane,
     keyframes: {},
   });
-  if (h) settled(await h.ack, subject());
+  await h?.ack;
   return lane;
 }
 
@@ -81,7 +79,7 @@ export async function commitLaneDelete(
   laneId: string
 ): Promise<void> {
   const h = setField(RTYPE, clipId, `lanes.${laneId}`, null);
-  if (h) settled(await h.ack, subject());
+  await h?.ack;
 }
 
 /** Patch a lane's own fields, leaving its keyframes alone. */
@@ -167,7 +165,7 @@ export async function commitClipCreate(
 export async function commitClipDelete(clipId: string): Promise<void> {
   const c = col();
   if (!c.get(clipId)) return;
-  settled(await c.remove(clipId).ack, subject());
+  await c.remove(clipId).ack;
 }
 
 /** Delete several clips as ONE undo step (multi-select step 8). */

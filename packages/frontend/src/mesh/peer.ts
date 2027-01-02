@@ -27,6 +27,7 @@ import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
 import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
 import { HOME_TYPES, MODELS, TAB_TYPES } from '@vspark/shared/models';
 import { startProjectScope } from './projectScope';
+import { observeOutcomes } from './writeFeedback';
 
 type Dto = Record<string, unknown>;
 
@@ -284,6 +285,8 @@ async function doInit(): Promise<MeshHandles> {
   const collections: Record<string, Collection<Dto>> = {};
   for (const rtype of RTYPES)
     collections[rtype] = peer.collection(rtype) as unknown as Collection<Dto>;
+
+  observeOutcomes(peer);
 
   // Bridge the peer's undo/redo availability to the module-level observers the
   // TopBar/keybindings subscribe to.

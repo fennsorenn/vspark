@@ -124,6 +124,22 @@ is deleted.
   (`mesh/plugins.ts`), issued anew at each start, as the tab grants are.
 - **Undo:** grants are never on the undo stack; the mesh sees to that.
 
+## V6: write outcomes
+
+Built before V5, which waits for design answers; neither needs the other. The mailbox half
+was done in V1a.
+
+- **One observer on the tab's peer** (`observeOutcomes`, `frontend/src/mesh/writeFeedback.ts`)
+  tells the user about every write that is refused. `watch`, `settled`, `reportRejected`,
+  `reportFailed` and the wiring at each write are gone. Writes nobody followed before
+  (Play, a keyframe, a node's place in a graph) are reported now too.
+- **One notice per action.** A refused set reports each of its writes, all at once; they
+  become one notice, which names the kind of document if the action had only one.
+- **A write its home never answered** is reported as well, and counts as failed: a create
+  throws, a delete resolves false. Before, both counted as done.
+- **A refused undo or redo** has words of its own.
+- **Quiet:** a clip reaching its end (`commitEnded`), which every tab writes unasked.
+
 ## Integration branch
 
 **Settled (user, 2027-01-02):** no mesh release per fix. `feature/mesh-vspark` runs on the

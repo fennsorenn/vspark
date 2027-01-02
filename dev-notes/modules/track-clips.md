@@ -176,7 +176,7 @@ Per rAF tick, for each entry in the store's `clipPlayback` slice:
    - `paused` → `pausedAtT`. The evaluator still re-evaluates every tick so edits to lanes / keyframes / handles while paused take effect immediately.
 2. For each lane, `evaluateLane` finds the bracketing keyframes and interpolates (linear / step / cubic-bezier with root-finding on the X handle). Pure interpolation utilities live in `components/editor/trackClipEvaluator.ts`.
 3. Compose an **absolute** target value and write it into one of two override maps in the Zustand store. For `relative` clips the evaluator pre-folds the base in (`base + (raw − lane.defaultValue)`) so consumers always just *replace* with the override.
-4. Completion is not the evaluator's business: the backend's 250ms sweep moves a finished non-looping clip to `stopped`, and every peer sees that through the document.
+4. A non-looping clip that ran past its end is written as `stopped` with `commitEnded` (`mesh/playbackWrites.ts`), a `quiet` write: every tab makes it unasked, so a refusal isn't shown (see [mesh.md](mesh.md#write-outcomes-are-visible)). The backend's 250ms sweep writes the same; whichever comes first wins harmlessly.
 
 **Override slots in the store** (both ephemeral, never persisted):
 

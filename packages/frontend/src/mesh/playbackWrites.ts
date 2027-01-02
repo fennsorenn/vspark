@@ -12,6 +12,7 @@
  * carries the same flag. See principle-adjacent notes in
  * dev-notes/modules/mesh.md (Undo / redo → Opting out).
  */
+import type { WriteOpts } from '@fennsorenn/mesh';
 import { collectionOf, putDoc } from './docs';
 import {
   anchorFor,
@@ -31,7 +32,11 @@ export const playbackOf = (clipId: string): ClipPlayback | undefined =>
 
 /** Whole-document write. Playback docs are small and always written as a unit —
  *  a partial would leave the anchor and the state disagreeing between ops. */
-function put(clipId: string, patch: Partial<ClipPlayback>): void {
+function put(
+  clipId: string,
+  patch: Partial<ClipPlayback>,
+  opts: WriteOpts = OPTS
+): void {
   const c = col();
   const cur = playbackOf(clipId);
   const doc: ClipPlayback = {
@@ -44,7 +49,7 @@ function put(clipId: string, patch: Partial<ClipPlayback>): void {
     ...cur,
     ...patch,
   };
-  putDoc(c, doc, { rtype: 'track_clip', id: clipId }, OPTS);
+  putDoc(c, doc, { rtype: 'track_clip', id: clipId }, opts);
 }
 
 /** Start from the beginning. */
@@ -77,8 +82,20 @@ export function commitResume(clipId: string): void {
   });
 }
 
+const STOPPED = {
+  state: 'stopped',
+  startEpoch: null,
+  pausedAtT: null,
+} as const;
+
 export function commitStop(clipId: string): void {
-  put(clipId, { state: 'stopped', startEpoch: null, pausedAtT: null });
+  put(clipId, STOPPED);
+}
+
+/** The clip ran past its end. Every tab says so, unasked and in each frame until
+ *  it shows: a refusal is nobody's news. */
+export function commitEnded(clipId: string): void {
+  put(clipId, STOPPED, { ...OPTS, quiet: true });
 }
 
 /** Move the playhead to `t`, keeping whatever the clip was doing. Playing keeps
