@@ -97,8 +97,14 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 
 ## Open
 
-- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** timed out once (30 s; it
-  normally takes about 3 s) in the multiplayer runs of V1b. Its cause isn't known: the
-  trace was overwritten by the next run. Afterwards it passed 16 of 16 times on the branch
-  and 10 of 10 on `dev` before the switch (mesh 0.3). If it fails again, keep
-  `e2e/test-results` before rerunning.
+- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** has two failures that look
+  alike (both take about 32 s):
+  - **The direct link doesn't come up in 30 s**: once in V1b and once in V2. Its cause isn't
+    known. The trace of the second one shows the offer, the answer and the ICE candidates
+    crossing in 0.2 s; after that neither tab reported the link as used, and there was no
+    redial. It has no WebRTC states, so it doesn't say whether the channel opened. It didn't
+    come back in about 120 more tries. Keep the trace and the log of a failing run.
+  - **Tab B shows "No scenes yet"**: three times in the repeats made for the first one. The
+    tab had the documents; `useMeshSelector` in mesh-react 0.5.0 missed a change that came
+    between the render and React's subscription. Fixed in mesh 0.5.1 (on mesh `dev`, not
+    released): vspark needs that version.
