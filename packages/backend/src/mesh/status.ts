@@ -12,11 +12,10 @@
  * One collection, `server_status`, documents keyed `${kind}:${key}`. A status
  * that is ABOUT a document (a receiver's tracking state is about its
  * behavior) hangs off it: it is then visible wherever that document is, e.g.
- * to a collab peer through its scene grant. A status about no document hangs off
+ * to a collab peer through its scene grant, and goes when it goes. A status about no document hangs off
  * this server's home instead. Tabs read; only
  * this server writes.
  */
-import { parentOf } from '@fennsorenn/mesh';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { RUNTIME, typedCollection } from '@vspark/shared/models';
 import { putDoc } from './stored.js';
@@ -113,10 +112,4 @@ export function publishTracking(
     rtype: 'behavior',
     id: behaviorId,
   });
-}
-
-/** Drop every status about document `id` (it was removed). */
-export function clearStatusOf(id: string): void {
-  if (!_col) return;
-  for (const d of _col.all()) if (parentOf(d)?.id === id) _col.remove(d.id);
 }

@@ -32,7 +32,6 @@ import {
 } from '../mesh/assets.js';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
-import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import type { ValidateContext } from '@fennsorenn/mesh';
 
 /** camera_view layers show a camera by id — a reference, not containment, so
@@ -56,10 +55,8 @@ export class StoredSceneNode extends SceneNodeModel {
    *  camera views of a camera in a cached scene go when the camera is
    *  removed at its home, not when our cache of it is dropped (the share
    *  ended, the last mount went): the views are our documents, and the
-   *  camera may come back with the cache (*inferred*). Runtime overrides
-   *  target a doc by id and outlive its row, so they go with it. */
+   *  camera may come back with the cache (*inferred*). */
   static onRemoving(id: string, dropped?: boolean): void {
-    runtimeOverrideManager.clearAllForTarget('scene_node', id);
     if (!dropped) removeCameraViewsOf(id);
   }
 

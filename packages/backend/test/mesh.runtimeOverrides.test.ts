@@ -58,7 +58,6 @@ describe('runtime_override collection', () => {
     seedNodes(server, 'node-1');
     manager = new RuntimeOverrideManager();
     manager.init();
-    manager.registerTarget('node-1', 'scene-1');
   });
 
   afterEach(() => {
@@ -120,7 +119,6 @@ describe('runtime_override collection', () => {
     seedNodes(wired, 'node-1');
     const m = new RuntimeOverrideManager();
     m.init();
-    m.registerTarget('node-1', 'scene-1');
 
     const client = createMeshPeer({
       identity: { peerId: 'client' },

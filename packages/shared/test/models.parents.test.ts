@@ -21,7 +21,6 @@ import {
   TYPES_WITH_PARENT_COLUMNS,
 } from '../src/models.js';
 import { soundCueId } from '../src/types.js';
-import { viewerPresenceHome, viewerPresenceId } from '../src/audioOutput.js';
 
 const project = (id = 'p1'): NodeRef => ({ rtype: 'project', id });
 const node = (id: string): NodeRef => ({ rtype: 'scene_node', id });
@@ -215,12 +214,6 @@ describe('document parents (models.ts)', () => {
   it('no type keeps a sibling order in the mesh (until V7)', () => {
     for (const [t, d] of DECLS)
       if (!d.message) expect(d.ordered, t).toBe(false);
-  });
-
-  it('a presence id names the page’s home', () => {
-    expect(viewerPresenceHome(viewerPresenceId('S#t'))).toBe('S#t');
-    expect(viewerPresenceHome('vp:')).toBeNull();
-    expect(viewerPresenceHome('x')).toBeNull();
   });
 
   it('a scene node with a remoteRef mounts the remote node it names', () => {

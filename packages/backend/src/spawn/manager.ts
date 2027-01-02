@@ -32,7 +32,6 @@ import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { RUNTIME_CHANNEL } from '../mesh/runtime.js';
 import { spawnCollection } from '../mesh/spawns.js';
 import { onClipStopped, onSweep } from '../track_clips/lifecycle.js';
-import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import { nodeWorldTransform } from './worldTransform.js';
 import { putDoc, sceneRootOf } from '../mesh/stored.js';
 
@@ -63,17 +62,17 @@ export class SpawnManager {
     this._unsubs.push(
       onClipStopped((clipId) => this._endWhere((s) => s.clip === clipId))
     );
-    // Deleting a source (or its scene) ends its spawns, whoever deleted it;
-    // so does deleting the clip that runs on the copy (it can never finish).
+    // Deleting a source ends its spawns, whoever deleted it (deleting its
+    // scene removes the source too); so does deleting the clip that runs on
+    // the copy (it can never finish). Both are references: a spawn hangs off
+    // the scene, so neither takes it along by itself.
     for (const rtype of ['scene_node', 'compose_layer', 'track_clip']) {
       const col = getMeshCollection(rtype);
       if (!col) continue;
       this._unsubs.push(
         col.onCommitted((c) => {
           if (c.op === 'remove')
-            this._endWhere(
-              (s) => s.source === c.id || s.sceneId === c.id || s.clip === c.id
-            );
+            this._endWhere((s) => s.source === c.id || s.clip === c.id);
         })
       );
     }
@@ -133,9 +132,6 @@ export class SpawnManager {
       endsAt: spawnEndsAt(startedAt, { duration, loop }, opts.timeout),
       loop,
     };
-    // `set_*_param` writes against the copy during the same event chain find
-    // its scene without a database row.
-    runtimeOverrideManager.registerTarget(id, placed.sceneId);
     this._mine.add(id);
     putDoc(col, doc, { ...OPTS, parent });
     return { tmpNodeId: id, tmpClipId: id, kind };
@@ -159,18 +155,16 @@ export class SpawnManager {
     for (const id of [...this._mine]) {
       const doc = col?.get(id);
       if (!doc || match(doc)) {
-        this._end(id, doc);
+        this._end(id);
         ended.push(id);
       }
     }
     return ended;
   }
 
-  private _end(id: string, doc = spawnCollection()?.get(id)): void {
+  /** What hangs off the spawn (overrides on the copy) goes with it. */
+  private _end(id: string): void {
     this._mine.delete(id);
-    // Overrides on the copy go with it, so a late joiner is not handed state
-    // for an entity that no longer exists.
-    if (doc) runtimeOverrideManager.clearAllForTarget(doc.kind, id);
     const col = spawnCollection();
     if (col?.get(id)) col.remove(id, OPTS);
   }

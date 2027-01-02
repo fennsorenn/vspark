@@ -12,7 +12,7 @@ import {
   resetMeshStreams,
   STREAM_IDLE_MS,
 } from '../src/mesh/streams.js';
-import { putDoc, seedNodes } from './helpers/mesh.js';
+import { putDoc, removeTree, seedNodes } from './helpers/mesh.js';
 
 let peer: MeshPeer;
 beforeEach(() => {
@@ -56,6 +56,18 @@ describe('node streams', () => {
     expect(frames().all()).toHaveLength(0);
     publishNodeStream('n1', 'vmc_pose', { f: 3 });
     expect(frames().all()).toHaveLength(1);
+  });
+});
+
+describe('a node that streams', () => {
+  it('takes its frames along when it goes, and a late frame brings none back', () => {
+    publishNodeStream('n1', 'vmc_pose', { f: 1 });
+    publishNodeStream('n1', 'vmc_blendshapes', { b: 1 });
+    removeTree(peer, 'n1');
+    expect(frames().all()).toHaveLength(0);
+    expect(() => publishNodeStream('n1', 'vmc_pose', { f: 2 })).not.toThrow();
+    vi.advanceTimersByTime(STREAM_IDLE_MS * 3);
+    expect(frames().all()).toHaveLength(0);
   });
 });
 

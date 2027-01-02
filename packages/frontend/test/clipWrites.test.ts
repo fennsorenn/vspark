@@ -212,20 +212,15 @@ describe('track-clip writes', () => {
     expect(writes[1].value).toBeNull();
   });
 
-  it('removes the transport document with the clip', async () => {
+  it('deletes a clip with one removal: its transport document hangs off it', async () => {
     await seedClip();
     docs.set('pb:c1', {});
     const { commitClipDelete } = await import('../src/mesh/clipWrites');
 
     await commitClipDelete('c1');
 
-    // Leaving the playback doc behind would strand transport state for a clip
-    // that no longer exists, in every replica.
-    expect(
-      writes
-        .filter((w) => w.op === 'remove')
-        .map((w) => w.id)
-        .sort()
-    ).toEqual(['c1', 'pb:c1']);
+    expect(writes.filter((w) => w.op === 'remove').map((w) => w.id)).toEqual([
+      'c1',
+    ]);
   });
 });

@@ -202,7 +202,7 @@ describe('scene-node guards', () => {
      *  more — the retained `runtime_override` collection is the state. */
     const snapshot = () => overrideCollection()?.all() ?? [];
 
-    it("clears a deleted node's overrides from the persistence tap", async () => {
+    it("a deleted node's overrides go with it", async () => {
       const { sceneIds } = await seed();
       const nodeId = (
         await request(app)
@@ -210,12 +210,10 @@ describe('scene-node guards', () => {
           .send({ name: 'N', kind: 'group' })
       ).body.data.id as string;
 
-      runtimeOverrideManager.registerTarget(nodeId, sceneIds[0]);
       runtimeOverrideManager.set('scene_node', nodeId, 'position.x', 3);
       expect(snapshot().some((e) => parentOf(e)?.id === nodeId)).toBe(true);
 
-      // The route no longer clears these itself — the mesh tap does, so a
-      // remove authored by a tab or collab peer is cleaned up the same way.
+      // They hang off the node: whoever removes it, nothing else clears them.
       await request(app).delete(`/api/scene-nodes/${nodeId}`);
 
       expect(snapshot().some((e) => parentOf(e)?.id === nodeId)).toBe(false);

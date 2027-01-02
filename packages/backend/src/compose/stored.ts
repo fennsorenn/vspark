@@ -11,16 +11,9 @@ import {
 } from '../mesh/stored.js';
 import { guardClientComposeLayer } from '../mesh/docGuards.js';
 import { guardPartMove } from '../composites/guard.js';
-import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 
 @stored({ table: 'compose_layers', clients: TAB_AUTHORED })
 export class StoredComposeLayer extends ComposeLayerModel {
-  /** Runtime overrides target a doc by id and outlive its row, so they go
-   *  with it. */
-  static onRemoving(id: string): void {
-    runtimeOverrideManager.clearAllForTarget('compose_layer', id);
-  }
-
   /** Tabs author layers directly (so they land on the authoring tab's undo
    *  stack), bypassing the REST route — so its checks run here instead. Collab peers are servers, not clients. A feed
    *  layer's template/css must compile whoever wrote it: refusing it nacks

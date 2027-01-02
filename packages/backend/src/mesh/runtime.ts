@@ -204,6 +204,11 @@ export function dataFieldCollection(): Collection<DataFieldDoc> | null {
   return _dataFields;
 }
 
+/** Whether this server holds the document and decides it. */
+export const ownsDocument = (ref: { rtype: string; id: string }): boolean =>
+  !!_peer?.collection(ref.rtype).get(ref.id) &&
+  _peer.decider.isSelf(ref.rtype, ref.id);
+
 /** The id of this server's home document (its peer id), for runtime
  *  documents that hang off it; null before the mesh is up. */
 export function runtimeHome(): string | null {

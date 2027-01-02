@@ -3,7 +3,6 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import {
   clipExists,
-  removePlayback,
   syncPlaybackLoop,
   pauseClip,
   resumeClip,
@@ -352,11 +351,7 @@ router.delete('/track-clips/:id', async (req, res) => {
   const id = req.params.id;
   const col = clipsCol();
   if (!col) return storeNotReady(res);
-  // Remove the transport document through its collection, not by leaning on the
-  // FK cascade: a raw row delete leaves the DOCUMENT alive in every replica with
-  // no tombstone, so a tab subscribing afterwards would see playback state for a
-  // clip that no longer exists (the same gap fixed for scene deletes).
-  await removePlayback(id);
+  // Its transport document hangs off it and goes with it.
   await col.remove(id).ack;
   res.json({ ok: true, data: { id } });
 });

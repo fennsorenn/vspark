@@ -51,11 +51,7 @@ import {
   relayCollaboratorCues,
   resetMeshRuntime,
 } from './runtime.js';
-import {
-  clearStatusOf,
-  initServerStatus,
-  resetServerStatus,
-} from './status.js';
+import { initServerStatus, resetServerStatus } from './status.js';
 import { initMeshPlugins, resetMeshPlugins } from './plugins.js';
 import {
   initMeshPluginCatalog,
@@ -540,7 +536,6 @@ function bindCollection(
         // drop from where it came from). It lives on at its home, so no
         // tombstone, and none left over from before.
         b.onRemoving?.(c.id, c.dropped);
-        clearStatusOf(c.id);
         if (c.cached || c.dropped) removeCached(b.rtype, c.id);
         if (b.persists && !rowExists(b.table, c.id)) return; // never persisted
         r.remove?.(c.id);

@@ -19,7 +19,7 @@ import {
   publishCatalog,
   resetMeshPluginCatalog,
 } from '../src/mesh/pluginCatalog.js';
-import { seedBehavior } from './helpers/mesh.js';
+import { removeTree, seedBehavior } from './helpers/mesh.js';
 
 let peer: MeshPeer;
 
@@ -64,6 +64,24 @@ describe('server_status in the tree', () => {
       rtype: 'behavior',
       id: 'b1',
     });
+  });
+});
+
+describe('a status about a document', () => {
+  it('goes with the document, and with whatever that hangs off', () => {
+    const of = { rtype: 'behavior', id: 'b1' };
+    seedBehavior(peer, 'b1', 'n1');
+    publishStatus('hotkeys', 'main', { state: 'ok' });
+    publishStatus('tracking', 'b1', { connected: true }, of);
+    removeTree(peer, 'b1');
+    expect(statusCollection()!.get('tracking:b1')).toBeUndefined();
+
+    seedBehavior(peer, 'b2', 'n2');
+    publishStatus('emotion', 'b2', { holding: true }, { ...of, id: 'b2' });
+    removeTree(peer, 'n2');
+    expect(statusCollection()!.get('emotion:b2')).toBeUndefined();
+    // A status about no document stays.
+    expect(statusCollection()!.get('hotkeys:main')).toBeDefined();
   });
 });
 

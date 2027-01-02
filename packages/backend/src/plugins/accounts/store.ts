@@ -15,11 +15,7 @@ import { randomUUID } from 'node:crypto';
 import type { PluginAccountDoc } from '@vspark/shared/types';
 import { getDb } from '../../db/index.js';
 import { getMeshCollection } from '../../mesh/index.js';
-import {
-  clearStatus,
-  publishStatus,
-  statusCollection,
-} from '../../mesh/status.js';
+import { publishStatus, statusCollection } from '../../mesh/status.js';
 import { readApiKeyValues } from './apiKey.js';
 import type {
   AccountProviderDef,
@@ -216,7 +212,6 @@ export const pluginAccountLifecycle = {
     const row = getDb()
       .prepare('SELECT project_id, provider FROM plugin_accounts WHERE id = ?')
       .get(id) as { project_id: string; provider: string } | undefined;
-    clearStatus('plugin_account', id);
     pendingRefresh.delete(id);
     if (row)
       setImmediate(() => emitAccountsChanged(row.provider, row.project_id));
