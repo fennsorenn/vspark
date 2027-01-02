@@ -18,8 +18,8 @@ import { SERVERS } from '../playwright.multiplayer.config';
  * intermittently failing in dev-notes/modules/multiplayer.md; this suite is
  * the repro harness for it.
  *
- * Mounting creates a mount document on B (a kind 'scene' scene_node of B's
- * project pointing at A's scene); B caches A's content (its mesh replica,
+ * Mounting creates a mount document on B (a `scene` of B's project
+ * pointing at A's scene); B caches A's content (its mesh replica,
  * persisted in mesh_cache) while at least one mount points at the share. B's
  * REST reads of the author's scene id go through that replica.
  */
@@ -286,6 +286,67 @@ test("a rename in B's editor shows up in A's editor", async ({ browser }) => {
   expect(nodeId).toBeTruthy();
   await ctxA.close();
   await ctxB.close();
+});
+
+test('an open tab reads a scene its project mounts, and leaves it with the project', async ({
+  browser,
+}) => {
+  const { sceneId, nodeId } = await sharedScene('Banner');
+  // Two more projects of B: one the tab has open when it mounts the scene, one
+  // that doesn't mount it.
+  const stamp = Date.now();
+  const mounts = `Mounts ${stamp}`;
+  const plain = `Plain ${stamp}`;
+  const [open, other] = [
+    await data<{ id: string }>(
+      await B.post('/api/projects', { data: { name: mounts } })
+    ),
+    await data<{ id: string }>(
+      await B.post('/api/projects', { data: { name: plain } })
+    ),
+  ];
+  const own = await data<{ id: string }>(
+    await B.post(`/api/projects/${other.id}/scenes`, {
+      data: { name: 'Own stage', populate: false },
+    })
+  );
+  await data(
+    await B.post(`/api/scenes/${own.id}/nodes`, {
+      data: { name: 'OwnProp', kind: 'group' },
+    })
+  );
+
+  const ctx = await browser.newContext({
+    baseURL: `http://localhost:${SERVERS.b.frontend}`,
+  });
+  const tab = await ctx.newPage();
+  const row = (name: string) => tab.locator('.vs-node-row', { hasText: name });
+  const openProject = async (name: string) => {
+    await tab.getByRole('button', { name: '← vspark' }).click();
+    await tab
+      .locator('.vs-project-card', { hasText: name })
+      .locator('.vs-project-open')
+      .click();
+  };
+  await tab.goto(`/editor/${open.id}`);
+  await expect(tab.getByRole('button', { name: '← vspark' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(row('Banner')).toHaveCount(0);
+  await mount(idA, sceneId, open.id);
+  await expect(row('Banner')).toBeVisible({ timeout: 20_000 });
+
+  await openProject(plain);
+  await expect(row('OwnProp')).toBeVisible({ timeout: 20_000 });
+  await expect(row('Banner')).toHaveCount(0);
+
+  await openProject(mounts);
+  await expect(row('Banner')).toBeVisible({ timeout: 20_000 });
+  await data(
+    await A.put(`/api/scene-nodes/${nodeId}`, { data: { name: 'Pennant' } })
+  );
+  await expect(row('Pennant')).toBeVisible({ timeout: 20_000 });
+  await ctx.close();
 });
 
 test("a drag in A's editor previews live in B's editor before it commits", async ({
