@@ -15,13 +15,6 @@ export function serveCommands<C, R extends object>(
   run: (cmd: C | undefined) => R | Promise<R>,
   failed: (e: unknown) => R
 ): void {
-  peer.grants.grant({
-    id: 'tabs:' + type,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [type],
-    rights: { create: true },
-  });
   const box = peer.mailboxes.create(type, {
     id: commandMailboxId(type, peer.id),
   });

@@ -5,24 +5,22 @@
  */
 import { getDb } from '../db/index.js';
 import { extOf } from './blobs.js';
-import { loadClip } from '../routes/track-clips.js';
 import { containmentIndex } from '../sync/containmentIndex.js';
+import { sceneOrNode, storedPeer } from '../mesh/stored.js';
+import { collabLinks } from '../mesh/collab.js';
 import {
-  addGrant,
-  removeGrant,
   canAccess,
-  grantsForEntity,
-  listAllGrants,
-} from '../sync/grants.js';
-import { sceneOrNode } from '../mesh/stored.js';
-import { mirrorShareGrant, dropShareGrant } from '../mesh/shares.js';
+  shareGrants,
+  shareKindOf,
+  shareGrant,
+  shareName,
+  unshareObject,
+} from '../mesh/grants.js';
 
 export type ShareKind = 'object' | 'scene';
 
-// Object sharing is expressed as grants (root = the shared scene_node, which
-// covers its subtree; read). These wrappers keep the existing call sites + the
-// shareKind concept while delegating to the generalized grant store. See
-// dev-notes/plans/permissioned-sync-mesh.md.
+// A share is a grant document (mesh/grants.ts); these wrappers add the
+// `ShareKind` the REST API speaks of.
 
 /** What a share of `objectId` can be rooted at. A share outlives its object (an
  *  undo brings the object back), so which of the two it is can't always be
@@ -32,55 +30,58 @@ export const sharedRoots = (objectId: string) => [
   { rtype: 'scene_node', id: objectId },
 ];
 
-function isSceneRoot(id: string): boolean {
-  return !!getDb()
-    .prepare("SELECT 1 FROM scene_nodes WHERE id = ? AND kind = 'scene'")
-    .get(id);
-}
-
-/** A scene/object share = a read grant rooted at the scene_node (it covers the
- *  node and its subtree). `canWrite` additionally grants update/create/delete
- *  (the Phase 6 write tier) — a single "can edit" toggle covers all three
- *  structural rights; delete never covers the root itself (rights rule), so
- *  it applies inside the object. On a scene root (a collab offer) it grants
- *  update only. */
+/** A scene/object share = a read grant rooted at it (it covers the subtree).
+ *  `canWrite` adds update/create/delete (the Phase 6 write tier) — a single
+ *  "can edit" toggle covers all three structural rights; delete never covers
+ *  the root itself (rights rule), so it applies inside the object. On a scene it
+ *  adds update only: working in a scene together is a collab link
+ *  (mesh/collab.ts). */
 export function addShare(
   _shareKind: ShareKind,
   objectId: string,
   granteePeerId: string,
   canWrite = false
 ): void {
-  // A share of a scene root is a collab offer: editing it never includes
-  // deleting the scene itself (create/delete inside the scene come from the
-  // collab link's grant, mesh/collab.ts collabSceneGrants).
-  const structural = canWrite && !isSceneRoot(objectId);
-  const rights = {
-    read: true,
-    update: canWrite,
-    create: structural,
-    delete: structural,
-  };
-  const rowId = addGrant({
-    grantee: granteePeerId,
-    root: sceneOrNode(objectId),
-    rights,
-  });
-  // Mesh mirror: admits the grantee's one-way placed-object subscription
-  // (the document plane of "place" rides the mesh — §9 step D).
-  mirrorShareGrant(granteePeerId, objectId, rights, undefined, rowId);
+  const peer = storedPeer();
+  if (!peer) return;
+  const root = sceneOrNode(objectId);
+  const structural = canWrite && root.rtype !== 'scene';
+  peer.grants.grant(
+    shareGrant(
+      'share',
+      granteePeerId,
+      root,
+      {
+        read: true,
+        update: canWrite,
+        create: structural,
+        delete: structural,
+      },
+      shareName(peer, root)
+    )
+  );
 }
 
+/** Ends whatever this server shares of `objectId` with that peer, a collab link
+ *  included. */
 export function removeShare(objectId: string, granteePeerId: string): void {
-  for (const root of sharedRoots(objectId)) removeGrant(granteePeerId, root);
-  dropShareGrant(granteePeerId, objectId); // evicts their mesh subscription
+  const peer = storedPeer();
+  if (peer) unshareObject(peer, granteePeerId, objectId);
 }
+
+/** What shares an object or scene, without the switch for its sounds. */
+const objectShares = () =>
+  shareGrants().filter((g) => shareKindOf(g.id) !== 'collab-sounds');
 
 /** Grantees for an object (for the "Share with" UI checkmarks). */
 export function listObjectGrantees(objectId: string): string[] {
-  return sharedRoots(objectId)
-    .flatMap(grantsForEntity)
-    .filter((g) => g.rights.read)
-    .map((g) => g.grantee);
+  return [
+    ...new Set(
+      objectShares()
+        .filter((g) => g.root.id === objectId)
+        .map((g) => g.grantee)
+    ),
+  ];
 }
 
 export interface SharedByMe {
@@ -96,24 +97,16 @@ export interface SharedByMe {
  *  Connections window "Shared by you" list). Skips grants whose object is gone. */
 export function listSharedByMe(): SharedByMe[] {
   const byObject = new Map<string, Set<string>>();
-  for (const g of listAllGrants()) {
-    if (!g.rights.read) continue;
+  for (const g of objectShares()) {
     const set = byObject.get(g.root.id) ?? new Set<string>();
     set.add(g.grantee);
     byObject.set(g.root.id, set);
   }
   const db = getDb();
   const soundsFor = new Map<string, string[]>();
-  for (const r of db
-    .prepare(
-      `SELECT scene_id, peer_id FROM collab_scenes
-       WHERE role = 'author' AND share_sounds = 1`
-    )
-    .all() as { scene_id: string; peer_id: string }[])
-    soundsFor.set(r.scene_id, [
-      ...(soundsFor.get(r.scene_id) ?? []),
-      r.peer_id,
-    ]);
+  for (const l of collabLinks())
+    if (l.shareSounds)
+      soundsFor.set(l.sceneId, [...(soundsFor.get(l.sceneId) ?? []), l.peerId]);
   const out: SharedByMe[] = [];
   for (const [objectId, grantees] of byObject) {
     const row = db

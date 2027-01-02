@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { createMeshPeer } from '@fennsorenn/mesh';
+import { grantTabs } from '../src/mesh/tabRights.js';
 import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { MODELS, typedCollection } from '@vspark/shared/models';
 import type { ObsCommandReply } from '@vspark/shared/types';
@@ -393,6 +394,7 @@ describe('obs_command over the mesh', () => {
       models: MODELS,
       transports: [],
     });
+    grantTabs(server);
     initMeshObsCommands(server);
     const seen: unknown[] = [];
     setObsCommandHandler(async (c) => {

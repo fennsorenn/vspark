@@ -26,6 +26,7 @@ import type { LoadedPlugin } from '../plugins/loader.js';
 import { PROVIDERS } from '../plugins/accounts/store.js';
 import { oauthRedirectUri } from '../plugins/accounts/oauth.js';
 import { isRequired } from '../plugins/accounts/apiKey.js';
+import { shareGrants } from './grants.js';
 import { putDoc } from './stored.js';
 
 export const PLUGIN_RTYPE = 'plugin';
@@ -34,6 +35,7 @@ export const PLUGIN_NAME_RTYPE = 'plugin_name';
 let _col: Collection<PluginDoc> | null = null;
 let _names: Collection<PluginNameDoc> | null = null;
 let _peer: MeshPeer | null = null;
+let _unwatch: (() => void) | null = null;
 
 /** This server's home: the root both plugin types hang off. */
 const homeOf = (peer: MeshPeer) => ({ rtype: 'home', id: peer.id });
@@ -43,20 +45,16 @@ export function initMeshPlugins(peer: MeshPeer): void {
   _peer = peer;
   _col = typedCollection<PluginDoc>(peer, PLUGIN_RTYPE);
   _names = typedCollection<PluginNameDoc>(peer, PLUGIN_NAME_RTYPE);
-  peer.grants.grant({
-    id: 'tabs:plugin',
-    grantee: peer.id, // our tabs read; only we write
-    root: homeOf(peer),
-    types: [PLUGIN_RTYPE, PLUGIN_NAME_RTYPE],
-    rights: { read: true },
-  });
+  _unwatch = peer.grants.observe(() => syncNameGrants(peer));
+  syncNameGrants(peer);
 }
 
 export function resetMeshPlugins(): void {
   _col = null;
   _names = null;
   _peer = null;
-  nameGrants.clear();
+  _unwatch?.();
+  _unwatch = null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -183,44 +181,24 @@ export function publishPlugins(plugins: LoadedPlugin[]): void {
 
 // ── name-only grants to the peers we share with ──────────────────────────────
 
-/** grantee → { grant id, the shares that hold it }. */
-const nameGrants = new Map<string, { gid: string; holders: Set<string> }>();
+const NAME_GRANT = 'plugin-names:';
 
-/** A share with `grantee` exists (`holder` names it, e.g. `collab:<scene>`):
- *  let that peer read the names of our plugins (`plugin_name` docs, not the
- *  `plugin` docs). Idempotent. */
-export function holdPluginNameGrant(
-  peer: MeshPeer,
-  grantee: string,
-  holder: string
-): void {
-  const cur = nameGrants.get(grantee);
-  if (cur) {
-    cur.holders.add(holder);
-    return;
-  }
-  const gid = peer.grants.grant({
-    id: 'plugin-names:' + grantee,
-    grantee,
-    root: homeOf(peer),
-    types: [PLUGIN_NAME_RTYPE],
-    rights: { read: true },
-  });
-  nameGrants.set(grantee, { gid, holders: new Set([holder]) });
-}
-
-/** That share ended; the grant goes with the last one. */
-export function releasePluginNameGrant(
-  peer: MeshPeer,
-  grantee: string,
-  holder: string
-): void {
-  const cur = nameGrants.get(grantee);
-  if (!cur) return;
-  cur.holders.delete(holder);
-  if (cur.holders.size) return;
-  peer.grants.revoke(cur.gid);
-  nameGrants.delete(grantee);
+/** Whoever holds a share of ours may lack a plugin it uses: they may read the
+ *  names of our plugins (`plugin_name` docs, not the `plugin` docs), for as
+ *  long as they hold one. */
+function syncNameGrants(peer: MeshPeer): void {
+  const want = new Set(shareGrants(peer).map((g) => g.grantee));
+  for (const g of peer.grants.list())
+    if (g.id.startsWith(NAME_GRANT) && !want.delete(g.grantee))
+      peer.grants.revoke(g.id);
+  for (const grantee of want)
+    peer.grants.grant({
+      id: NAME_GRANT + grantee,
+      grantee,
+      root: homeOf(peer),
+      types: [PLUGIN_NAME_RTYPE],
+      rights: { read: true },
+    });
 }
 
 /** The `plugin` collection, or null before the mesh is up. */

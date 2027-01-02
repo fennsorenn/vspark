@@ -13,6 +13,7 @@ import { StoredComposeLayer } from '../compose/stored.js';
 import { StoredLogic } from '../logic/stored.js';
 import { StoredTheme, StoredLook } from '../looks/stored.js';
 import { StoredMediaPlayback } from '../media_control/stored.js';
+import { StoredGrant } from './grants.js';
 import { StoredShare } from './shares.js';
 import {
   StoredPluginAccount,
@@ -41,6 +42,7 @@ export const AUTOLOADED_STORED = [
   StoredTheme,
   StoredLook,
   StoredMediaPlayback,
+  StoredGrant,
   StoredShare,
   StoredPluginAccount,
   StoredPluginApp,

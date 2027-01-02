@@ -45,13 +45,6 @@ export function initVideoOutput(peer: MeshPeer): void {
   if (_routes) return;
   _presence = typedCollection(peer, VIEWER_PRESENCE_RTYPE);
   _routes = typedCollection<RouteDoc>(peer, VIDEO_ROUTE_RTYPE);
-  peer.grants.grant({
-    id: 'tabs:' + VIDEO_ROUTE_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [VIDEO_ROUTE_RTYPE],
-    rights: { read: true },
-  });
   unsubs.push(_presence.observe('**', () => scheduleVideoRoute()));
   unsubs.push(onOnAirChange(() => scheduleVideoRoute()));
   const settings = getMeshCollection('video_settings');

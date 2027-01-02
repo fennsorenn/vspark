@@ -30,14 +30,6 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
   if (_catalog) return;
   _catalog = typedCollection<PluginCatalogDoc>(peer, PLUGIN_CATALOG_RTYPE);
   _statuses = typedCollection<PluginStatusDoc>(peer, PLUGIN_STATUS_RTYPE);
-  for (const rtype of [PLUGIN_CATALOG_RTYPE, PLUGIN_STATUS_RTYPE])
-    peer.grants.grant({
-      id: 'tabs:' + rtype,
-      grantee: peer.id,
-      root: { rtype: 'home', id: peer.id },
-      types: [rtype],
-      rights: { read: true },
-    });
   serveCommands<PluginCommand, PluginCommandReply>(
     peer,
     'plugin_command',

@@ -62,13 +62,6 @@ let _col: Collection<StatusDoc> | null = null;
 export function initServerStatus(peer: MeshPeer): void {
   if (_col) return;
   _col = typedCollection<StatusDoc>(peer, SERVER_STATUS_RTYPE);
-  peer.grants.grant({
-    id: 'tabs:' + SERVER_STATUS_RTYPE,
-    grantee: peer.id, // our tabs read our status; only we write it
-    root: { rtype: 'home', id: peer.id },
-    types: [SERVER_STATUS_RTYPE],
-    rights: { read: true },
-  });
 }
 
 export function resetServerStatus(): void {

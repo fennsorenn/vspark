@@ -1,7 +1,7 @@
 /**
  * TEMP(mesh-0.4, with the old paths): helpers of mesh 0.3 that 0.4 no longer
  * exports, for vspark's older paths beside the mesh: the object-share relay
- * (backend sync/grants.ts, sync/meshRouter.ts, sync/containmentIndex.ts) and the
+ * (backend mesh/grants.ts, sync/meshRouter.ts, sync/containmentIndex.ts) and the
  * client mesh's clock (multiplayer/browserMesh.ts, frontend mesh/clientMesh.ts).
  * Nothing on the mesh itself may use them: it does its own checks. They go with
  * those paths (plans/mesh-sole-channel.md, W7).

@@ -33,7 +33,7 @@ import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
 import { sceneOrNode } from '../mesh/stored.js';
-import { canAccess } from '../sync/grants.js';
+import { canAccess } from '../mesh/grants.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { containmentIndex } from '../sync/containmentIndex.js';
 import {

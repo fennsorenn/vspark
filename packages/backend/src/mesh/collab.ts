@@ -1,19 +1,19 @@
 /**
  * Collab scenes over the mesh: the author's side.
  *
- * A collab link (an 'author' collab_scenes row) shares a scene ONE way. The
- * author grants the peer one grant rooted at the scene, over
- * `SCENE_TREE_TYPES` (nodes, clips, effects, behaviors ... below the scene),
- * with read, update, create and delete ({@link collabSceneGrant}). The rights
- * rule keeps the root out of delete, so the peer may edit the scene root and
- * do anything inside the scene, but not delete the scene. The author decides
- * every write to it: the peer's writes travel to the author and are acked,
- * corrected or refused here.
+ * A collab link shares a scene ONE way: one grant to the peer, rooted at the
+ * scene, over `SCENE_TREE_TYPES` (nodes, clips, effects, behaviors ... below
+ * the scene), with read, update, create and delete ({@link shareCollabScene}).
+ * The link is that grant document (./grants.ts); nothing else records it. The
+ * rights rule keeps the root out of delete, so the peer may edit the scene root
+ * and do anything inside the scene, but not delete the scene. The author
+ * decides every write to it: the peer's writes travel to the author and are
+ * acked, corrected or refused here.
  *
- * The project's one-shot sounds are not part of it: a link has a switch for them
- * (`share_sounds`), and while it is on, a second grant lets that peer read the
- * sound cues in the scene's mailbox ({@link grantCollabSounds}). A peer with the
- * switch off never gets one.
+ * The project's one-shot sounds are not part of it: a link has a switch for
+ * them, and while it is on, a second grant lets that peer read the sound cues in
+ * the scene's mailbox ({@link setCollabSounds}). A peer with the switch off
+ * never gets one.
  *
  * The receiving side has no code here. The grant is an offer: the peer's
  * mesh keeps a share document for it (@fennsorenn/mesh share.ts), its tabs list
@@ -21,127 +21,128 @@
  * with components.remoteRef) makes its mesh subscribe to the scene; deleting
  * the mount removes it from that project and, with no mount left, drops the
  * cached scene (phase 5 of dev-notes/plans/mesh-home-tree.md; see
- * mesh/mounts.ts). The grant carries an `offer` (the scene's name, kind
- * 'scene') so the peer can list it.
+ * mesh/mounts.ts).
  */
 import type { GrantInput, MeshPeer } from '@fennsorenn/mesh';
-import { SCENE_TREE_TYPES } from '@vspark/shared/models';
-import { listAllCollabScenes } from '../multiplayer/collabScene.js';
-import { getDb } from '../db/index.js';
-import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
+import { shareGrant, shareGrantId, shareGrants, shareName } from './grants.js';
 import { emptySoundCueBox, SOUND_CUE_RTYPE } from './runtime.js';
+import { projectIdOf, storedPeer } from './stored.js';
 
 /** What one collab link lets its peer do on the scene. **Decided** (user,
  *  2026-12-22, audit P#1): full rights inside the scene, only read + update
  *  on the scene root — deleting a mounted scene removes it from the
  *  collaborator's project only. One grant expresses both: delete never
  *  covers a grant's root. `name` is the scene's name, offered with it. */
-export function collabSceneGrant(
-  granteePeerId: string,
+export const collabSceneGrant = (
+  grantee: string,
   sceneId: string,
   name?: string
-): GrantInput {
-  return {
-    id: `collab:${granteePeerId}:${sceneId}`,
-    grantee: granteePeerId,
-    root: { rtype: 'scene', id: sceneId },
-    types: SCENE_TREE_TYPES,
-    rights: { read: true, update: true, create: true, delete: true },
-    offer: { ...(name !== undefined ? { name } : {}), kind: 'scene' },
-  };
+): GrantInput =>
+  shareGrant(
+    'collab',
+    grantee,
+    { rtype: 'scene', id: sceneId },
+    { read: true, update: true, create: true, delete: true },
+    name
+  );
+
+export interface CollabLink {
+  sceneId: string;
+  peerId: string;
+  role: 'author';
+  projectId: string;
+  /** The project's sound cues also play for this peer. */
+  shareSounds: boolean;
 }
 
-const granted = new Map<string, string>(); // `${peerId}:${sceneId}` → grant id
-
-function sceneName(sceneId: string): string | undefined {
-  const row = getDb()
-    .prepare('SELECT name FROM scene_nodes WHERE id = ?')
-    .get(sceneId) as { name: string } | undefined;
-  return row?.name;
-}
-
-/** Author: issue the mesh grant for one collab link (idempotent). */
-export function grantCollabScene(
+/** Author: share a scene of ours for collaborative editing (idempotent). */
+export function shareCollabScene(
   peer: MeshPeer,
-  granteePeerId: string,
+  grantee: string,
   sceneId: string
 ): void {
-  const key = `${granteePeerId}:${sceneId}`;
-  if (granted.has(key)) return;
-  granted.set(
-    key,
-    peer.grants.grant(
-      collabSceneGrant(granteePeerId, sceneId, sceneName(sceneId))
-    )
-  );
-  // The peer may lack a plugin this scene uses: let it read our plugins' names.
-  holdPluginNameGrant(peer, granteePeerId, `collab:${sceneId}`);
+  const name = shareName(peer, { rtype: 'scene', id: sceneId });
+  peer.grants.grant(collabSceneGrant(grantee, sceneId, name));
 }
 
-const soundGrantId = (peerId: string, sceneId: string): string =>
-  `collab-sounds:${peerId}:${sceneId}`;
-
 /** Author: let one collab peer hear this project's sounds, or not (the link's
- *  switch). */
-export function grantCollabSounds(
+ *  switch). False when there is no such link. */
+export function setCollabSounds(
   peer: MeshPeer,
-  granteePeerId: string,
+  grantee: string,
   sceneId: string,
   on: boolean
-): void {
-  const id = soundGrantId(granteePeerId, sceneId);
+): boolean {
+  const grants = peer.collection('grant');
+  if (!grants.get(shareGrantId('collab', grantee, sceneId))) return false;
+  const id = shareGrantId('collab-sounds', grantee, sceneId);
   if (!on) {
     peer.grants.revoke(id);
-    return;
+    return true;
   }
-  if (peer.collection('grant').get(id)) return; // on already
+  if (grants.get(id)) return true; // on already
   const root = { rtype: 'scene' as const, id: sceneId };
   // The mailbox still holds the last seconds' cues, sent while this peer had
   // its sounds off: it starts empty.
   emptySoundCueBox(root);
   peer.grants.grant({
     id,
-    grantee: granteePeerId,
+    grantee,
     root,
     types: [SOUND_CUE_RTYPE],
     rights: { read: true },
   });
+  return true;
 }
 
-/** Author: revoke the mesh grant of one collab link. The peer's mesh then
- *  removes its share document and drops its cached copy of the scene. */
-export function teardownCollabScene(
-  peer: MeshPeer,
-  remotePeerId: string,
-  sceneId: string
-): void {
-  const key = `${remotePeerId}:${sceneId}`;
-  const gid = granted.get(key);
-  if (!gid) return;
-  peer.grants.revoke(gid);
-  grantCollabSounds(peer, remotePeerId, sceneId, false);
-  granted.delete(key);
-  releasePluginNameGrant(peer, remotePeerId, `collab:${sceneId}`);
+/** Author: every collab link (for the scene-graph "sharing" badge). */
+export function collabLinks(): CollabLink[] {
+  const peer = storedPeer();
+  const sounds = new Set(
+    shareGrants(peer, 'collab-sounds').map((g) => `${g.grantee}:${g.root.id}`)
+  );
+  return shareGrants(peer, 'collab').map((g) => ({
+    sceneId: g.root.id,
+    peerId: g.grantee,
+    role: 'author',
+    projectId: projectIdOf(g.root.id) ?? '',
+    shareSounds: sounds.has(`${g.grantee}:${g.root.id}`),
+  }));
 }
 
-/** Issue the grants of the current collab links (author rows). Called at
- *  init and after a share. */
-export function syncCollabLinks(peer: MeshPeer): void {
-  for (const link of listAllCollabScenes())
-    if (link.role === 'author') {
-      grantCollabScene(peer, link.peerId, link.sceneId);
-      if (link.shareSounds)
-        grantCollabSounds(peer, link.peerId, link.sceneId, true);
-    }
+/** Author: this project's shared scenes that some peer hears its sounds
+ *  through. */
+export const soundSharedScenes = (projectId: string): string[] => [
+  ...new Set(
+    shareGrants(storedPeer(), 'collab-sounds')
+      .map((g) => g.root.id)
+      .filter((id) => projectIdOf(id) === projectId)
+  ),
+];
+
+/** The scenes some collab link shares, per peer, kept current: asked for every
+ *  frame of every avatar. */
+const shared = new WeakMap<MeshPeer, Set<string>>();
+function sharedScenes(peer: MeshPeer): Set<string> {
+  let ids = shared.get(peer);
+  if (!ids) {
+    const now = new Set<string>();
+    const read = () => {
+      now.clear();
+      for (const g of shareGrants(peer, 'collab')) now.add(g.root.id);
+    };
+    read();
+    peer.grants.observe(read);
+    shared.set(peer, (ids = now));
+  }
+  return ids;
 }
 
-/** Forget every grant this module holds (test harness: `resetBackendMesh`
- *  builds a fresh peer, which holds none of them). */
-export function resetMeshCollab(): void {
-  granted.clear();
-}
-
-/** Wire collab links to the mesh peer. */
-export function initMeshCollab(peer: MeshPeer): void {
-  syncCollabLinks(peer);
+/** Author: the shared scene a node is in, if any — the sender's gate for live
+ *  streams (./streams.ts). */
+export function collabSceneForNode(nodeId: string): string | undefined {
+  const peer = storedPeer();
+  const scenes = peer && sharedScenes(peer);
+  if (!scenes?.size) return undefined;
+  return peer!.tree.ancestors(nodeId).find((a) => scenes.has(a.id))?.id;
 }

@@ -1775,3 +1775,77 @@ defineResource({
     getDb().prepare('DELETE FROM mesh_shares WHERE id = ?').run(id);
   },
 });
+
+interface GrantRow {
+  id: string;
+  grantee: string;
+  root_rtype: string;
+  root_id: string;
+  types: string;
+  rights: string;
+  offer: string | null;
+  key: string | null;
+}
+
+/** A share of ours with another server (the built-in mesh `grant` document;
+ *  mesh/grants.ts, migration 079). Its issuer is this server, derived rather
+ *  than stored. */
+defineResource({
+  rtype: 'grant',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM grants WHERE id = ?')
+      .get(id) as unknown as GrantRow | undefined;
+    if (!r) return undefined;
+    const offer = parseShareJson<Record<string, unknown> | null>(r.offer, null);
+    return {
+      id: r.id,
+      issuer: getIdentity().peerId,
+      grantee: r.grantee,
+      root: { rtype: r.root_rtype, id: r.root_id },
+      types: parseShareJson<string[]>(r.types, []),
+      rights: parseShareJson<Record<string, unknown>>(r.rights, {}),
+      ...(offer ? { offer } : {}),
+      ...(r.key ? { key: r.key } : {}),
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      grantee: string;
+      root: { rtype: string; id: string };
+      types: string[];
+      rights: Record<string, unknown>;
+      offer?: Record<string, unknown>;
+      key?: string;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO grants (id, grantee, root_rtype, root_id, types, rights, offer, key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           grantee    = excluded.grantee,
+           root_rtype = excluded.root_rtype,
+           root_id    = excluded.root_id,
+           types      = excluded.types,
+           rights     = excluded.rights,
+           offer      = excluded.offer,
+           key        = excluded.key,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.grantee,
+        d.root.rtype,
+        d.root.id,
+        JSON.stringify(d.types),
+        JSON.stringify(d.rights),
+        d.offer ? JSON.stringify(d.offer) : null,
+        d.key ?? null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM grants WHERE id = ?').run(id);
+  },
+});

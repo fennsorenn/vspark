@@ -2,7 +2,7 @@
  *  mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { ActionModel } from '@vspark/shared/models';
-import { type Dto, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import { type Dto, stored } from '../mesh/stored.js';
 import { actionLifecycle, guardAction } from './lifecycle.js';
 
 /** Value edits reach the running graph live; a shape edit rebuilds an
@@ -10,7 +10,7 @@ import { actionLifecycle, guardAction } from './lifecycle.js';
  *  needs the document as it was, hence withPrev. The graph itself is a child
  *  document (logic parented to the action), so removing the action removes
  *  it through the subtree removal in the persistence tap. */
-@stored({ table: 'actions', clients: TAB_AUTHORED, withPrev: true })
+@stored({ table: 'actions', withPrev: true })
 export class StoredAction extends ActionModel {
   /** Settings are normalized for every writer (a correction when they were
    *  not), an unknown kind or a foreign project is refused. */

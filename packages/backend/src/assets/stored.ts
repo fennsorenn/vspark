@@ -7,7 +7,7 @@ import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
  *  uploads-folder scan, preset and archive imports, peer file transfers).
  *  Tabs read them; they upload and delete through the REST routes, which
  *  also handle the files on disk. */
-@stored({ table: 'asset_files', clients: { read: true } })
+@stored({ table: 'asset_files' })
 export class StoredAssetFile extends AssetFileModel {
   static persists(d: Dto): boolean {
     return parentHasRow(d);

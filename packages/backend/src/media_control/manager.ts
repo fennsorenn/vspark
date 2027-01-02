@@ -36,7 +36,7 @@ import {
   type MediaTargetKind,
 } from '@vspark/shared';
 import { getDb } from '../db/index.js';
-import { soundSharedScenes } from '../multiplayer/collabScene.js';
+import { soundSharedScenes } from '../mesh/collab.js';
 import { putDoc } from '../mesh/stored.js';
 
 /** Largest generated sound; bigger audio belongs in the collection. */
@@ -174,12 +174,7 @@ export class MediaControlManager {
     cue: SoundCueMessage,
     extra: () => Partial<SoundCueMessage> | null = () => ({})
   ): void {
-    let scenes: string[];
-    try {
-      scenes = soundSharedScenes(cue.projectId);
-    } catch {
-      return; // no database (yet): nothing is shared
-    }
+    const scenes = soundSharedScenes(cue.projectId);
     if (!scenes.length) return;
     const more = extra();
     if (!more) return;

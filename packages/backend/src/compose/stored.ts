@@ -3,16 +3,11 @@
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { ComposeLayerModel } from '@vspark/shared/models';
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
-import {
-  type Dto,
-  parentHasRow,
-  stored,
-  TAB_AUTHORED,
-} from '../mesh/stored.js';
+import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
 import { guardClientComposeLayer } from '../mesh/docGuards.js';
 import { guardPartMove } from '../composites/guard.js';
 
-@stored({ table: 'compose_layers', clients: TAB_AUTHORED })
+@stored({ table: 'compose_layers' })
 export class StoredComposeLayer extends ComposeLayerModel {
   /** Tabs author layers directly (so they land on the authoring tab's undo
    *  stack), bypassing the REST route — so its checks run here instead. Collab peers are servers, not clients. A feed

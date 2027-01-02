@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { createMeshPeer } from '@fennsorenn/mesh';
+import { grantTabs } from '../src/mesh/tabRights.js';
 import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { MODELS } from '@vspark/shared/models';
 import {
@@ -22,6 +23,7 @@ describe('hotkey_command over the mesh', () => {
       models: MODELS,
       transports: [],
     });
+    grantTabs(server);
     initMeshHotkeyCommands(server);
     const seen: string[] = [];
     setHotkeyCommandHandler(async (action) => {

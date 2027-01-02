@@ -8,12 +8,7 @@ import {
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
 import { getDb } from '../db/index.js';
-import {
-  type Dto,
-  parentHasRow,
-  stored,
-  TAB_AUTHORED,
-} from '../mesh/stored.js';
+import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
 import { behaviorGraphLifecycle } from '../behaviors/graphLifecycle.js';
 import { validateBehaviorGraph } from '../behaviors/storedGraph.js';
 import { logicLifecycle } from './lifecycle.js';
@@ -22,7 +17,7 @@ import { validateDescriptor } from './manager.js';
 /** Behavior-owned graphs being removed (onRemoving → onRemoved). */
 const removingBehaviorGraphs = new Set<string>();
 
-@stored({ table: 'logic', clients: TAB_AUTHORED })
+@stored({ table: 'logic' })
 export class StoredLogic extends LogicModel {
   /** A graph's descriptor IS its program: committing one starts, restarts
    *  or stops the running instance. A behavior's graph runs in its

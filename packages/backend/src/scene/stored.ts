@@ -18,8 +18,6 @@ import {
   parentHasRow,
   stored,
   storedPeer,
-  TAB_AUTHORED,
-  TAB_READ_DELETE,
 } from '../mesh/stored.js';
 import {
   guardClientNodeChild,
@@ -53,7 +51,7 @@ function removeCameraViewsOf(nodeId: string): void {
 export const NODE_IS_NO_SCENE = 'a node cannot become a scene';
 
 /** Scenes and nodes share `scene_nodes`; a scene's row has kind 'scene'. */
-@stored({ table: 'scene_nodes', clients: TAB_AUTHORED })
+@stored({ table: 'scene_nodes' })
 export class StoredScene extends SceneModel {
   /** A scene's properties are its runtime settings: the running bus re-reads
    *  them whoever wrote them. */
@@ -71,7 +69,7 @@ export class StoredScene extends SceneModel {
   }
 }
 
-@stored({ table: 'scene_nodes', clients: TAB_AUTHORED })
+@stored({ table: 'scene_nodes' })
 export class StoredSceneNode extends SceneNodeModel {
   /** A mount (a scene node with components.remoteRef) is an ordinary
    *  document of ours: deleting it removes it from its project, and the
@@ -137,7 +135,7 @@ export class StoredSceneNode extends SceneNodeModel {
   }
 }
 
-@stored({ table: 'camera_effects', clients: TAB_AUTHORED })
+@stored({ table: 'camera_effects' })
 export class StoredCameraEffect extends CameraEffectModel {
   /** Tabs author effects directly now, so the route's owner check has to run
    *  here too — see guardClientNodeChild. Collab peers are servers, not
@@ -158,7 +156,7 @@ export class StoredCameraEffect extends CameraEffectModel {
 
 /** Tabs don't author clips, but deleting a node removes the clips imported
  *  from it (the subtree), and that delete is the tab's own action. */
-@stored({ table: 'animation_clips', clients: TAB_READ_DELETE })
+@stored({ table: 'animation_clips' })
 export class StoredAnimationClip extends AnimationClipModel {
   static persists(d: Dto): boolean {
     return parentHasRow(d);
@@ -219,7 +217,7 @@ export class StoredAnimationClip extends AnimationClipModel {
  *  model declares them as clock fields, and the mesh translates them onto
  *  ours as they arrive, so our tabs read it against their clocks like a
  *  locally authored timeline. */
-@stored({ table: 'scheduled_animations', clients: TAB_READ_DELETE })
+@stored({ table: 'scheduled_animations' })
 export class StoredScheduledAnimation extends ScheduledAnimationModel {
   static persists(d: Dto): boolean {
     return parentHasRow(d);

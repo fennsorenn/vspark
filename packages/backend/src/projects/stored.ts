@@ -2,7 +2,7 @@
  *  mesh/stored.ts). */
 import { HOME_RTYPE, type ValidateContext } from '@fennsorenn/mesh';
 import { ProjectModel } from '@vspark/shared/models';
-import { type Dto, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import { type Dto, stored } from '../mesh/stored.js';
 import { getIdentity } from '../multiplayer/identity.js';
 import { emitProjectLoaded } from '../plugins/projectEvents.js';
 import { projectActivationChanged } from './activation.js';
@@ -42,7 +42,7 @@ function sqliteNow(): string {
  *  (plan: dev-notes/plans/project-activation.md). Switching it brings every
  *  runtime in line; a new active project is announced to plugins; a removed
  *  one stops whatever of it ran. */
-@stored({ table: 'projects', clients: TAB_AUTHORED, withPrev: true })
+@stored({ table: 'projects', withPrev: true })
 export class StoredProject extends ProjectModel {
   static validate(data: unknown, ctx: ValidateContext<Dto>): Dto {
     const { prev, parent } = ctx;
