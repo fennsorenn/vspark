@@ -2,7 +2,7 @@
 import type { BlobRefValue } from './blob.js';
 
 /**
- * A request on the `theme_file` collection (control channel): pack a theme
+ * A request to the server's `theme_file` mailbox: pack a theme
  * file from what the tab gathered (`theme` without `files`, the asset ids it
  * uses), or read one into a project (the reply carries `theme.json` and where
  * each of its files landed). Themes plan phase 6.
@@ -16,7 +16,7 @@ export type ThemeFileCommand =
     }
   | { action: 'import'; projectId: string; file: BlobRefValue };
 
-/** `library_command` requests (control channel): what the editor's file
+/** `library_command` requests to the server's mailbox: what the editor's file
  *  and preset library asks the server for (backend mesh/libraryCommands.ts).
  *  `copy_asset`: a separate copy of a project file (a Live2D model's whole
  *  folder too) as a new asset. `create_preset`: a project preset from a

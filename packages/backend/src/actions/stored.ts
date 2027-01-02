@@ -9,7 +9,7 @@ import { actionLifecycle, guardAction } from './lifecycle.js';
  *  unmodified graph; an enable toggle starts or stops it. Deciding which
  *  needs the document as it was, hence withPrev. The graph itself is a child
  *  document (logic parented to the action), so removing the action removes
- *  it through removeTree in the persistence tap. */
+ *  it through the subtree removal in the persistence tap. */
 @stored({ table: 'actions', clients: TAB_AUTHORED, withPrev: true })
 export class StoredAction extends ActionModel {
   /** Settings are normalized for every writer (a correction when they were

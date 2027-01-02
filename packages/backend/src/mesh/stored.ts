@@ -168,7 +168,7 @@ export function serverModels(
 
 // --- what the hooks share ----------------------------------------------------
 
-/** The peer `homeHere` asks: set by `initBackendMesh` as soon as the peer
+/** This server's peer: set by `initBackendMesh` as soon as the peer
  *  exists, before the collections are bound and the init steps write. */
 let _homePeer: MeshPeer | null = null;
 const COLLECTIONS = new Map<string, Collection<Dto>>();
@@ -199,11 +199,6 @@ export const rowExists = (table: string, id: unknown): boolean =>
   !!getDb()
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
-
-/** Is this server the home of the document: does its tree end at this server's
- *  home? One whose tree this server can't place (yet) counts as ours. */
-export const homeHere = (rtype: string, id: unknown): boolean =>
-  typeof id === 'string' && !!_homePeer?.decider.isSelf(rtype, id);
 
 // --- where a document sits ------------------------------------------------------
 

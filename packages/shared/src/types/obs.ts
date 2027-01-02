@@ -53,7 +53,7 @@ export type ObsConnectionStatus =
   | 'error';
 
 /**
- * A request on the `obs_command` collection (control channel), from a tab to
+ * A request to the server's `obs_command` mailbox, from a tab to
  * its own server, which acts on the project's OBS connection.
  *
  * `add_compose_scene` puts a compose scene into OBS: a Browser Source showing

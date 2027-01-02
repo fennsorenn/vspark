@@ -223,7 +223,7 @@ export interface PluginHostStatus {
   channel: string;
 }
 
-/** A request on the `plugin_command` collection (control channel), from a
+/** A request to the server's `plugin_command` mailbox, from a
  *  tab to its server; the reply is `{ ok, error? }`. */
 export type PluginCommand =
   | { action: 'refresh' }

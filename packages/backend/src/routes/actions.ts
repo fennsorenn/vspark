@@ -291,7 +291,7 @@ router.delete('/actions/:id', async (req, res) => {
   const col = getMeshCollection('action');
   if (!col?.get(req.params.id)) return fail(res, 404, 'action not found');
   // The graph is a child document: removing the action removes it too (the
-  // tap's removeTree), each with its tombstone.
+  // tap's subtree removal), each with its tombstone.
   const out = await col.remove(req.params.id).ack;
   if (out.status === 'rejected')
     return fail(res, 400, out.reason ?? 'rejected');

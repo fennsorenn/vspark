@@ -58,16 +58,6 @@ export function createUnder<T extends object>(
   return col.create(doc, { ...opts, ...(parent ? { parent } : {}) });
 }
 
-/** Write a whole document: replace it, or create it where its fields say. */
-export const putDoc = <T extends { id: string }>(
-  col: Collection<T>,
-  doc: T,
-  opts: WriteOpts = {}
-): WriteHandle =>
-  col.get(doc.id)
-    ? col.set(doc.id, '', doc, opts)
-    : createUnder(col, doc, opts);
-
 /** Make a change that leaves document `id` as `next`; when that names another
  *  parent, move the document there with it. The change's handle: a set is
  *  decided whole, so it stands for both. */
@@ -76,7 +66,7 @@ function moving<T extends object>(
   id: string,
   next: (doc: T) => object,
   write: () => WriteHandle,
-  opts?: { undo?: boolean }
+  opts?: WriteOpts
 ): WriteHandle {
   const doc = col.get(id);
   const from = doc && fieldsParent(col.rtype, doc);
@@ -87,6 +77,23 @@ function moving<T extends object>(
     return write();
   });
 }
+
+/** Write a whole document: replace it, moving it when its fields name another
+ *  parent, or create it where they say. */
+export const putDoc = <T extends { id: string }>(
+  col: Collection<T>,
+  doc: T,
+  opts: WriteOpts = {}
+): WriteHandle =>
+  col.get(doc.id)
+    ? moving(
+        col,
+        doc.id,
+        () => doc,
+        () => col.set(doc.id, '', doc, opts),
+        opts
+      )
+    : createUnder(col, doc, opts);
 
 /** Set one field, and move the document when that names another parent. */
 export const setAndMove = <T extends object>(

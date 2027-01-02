@@ -69,6 +69,13 @@ describe('a document sits where its fields say', () => {
 });
 
 describe('putDoc', () => {
+  it('moves a document whose fields name another parent', () => {
+    scene();
+    putDoc(nodes(), node('b', 'a'));
+    expect(parentOf('b')).toBe('a');
+    expect(nodes().get('b')?.parentId).toBe('a');
+  });
+
   it('creates a document that is not there, and replaces one that is', () => {
     hold('project', 'p');
     const settings = () =>

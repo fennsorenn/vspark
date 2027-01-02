@@ -35,7 +35,7 @@ import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import type { ValidateContext } from '@fennsorenn/mesh';
 
 /** camera_view layers show a camera by id — a reference, not containment, so
- *  removeTree can't see them. They go with their camera, through their
+ *  a subtree removal can't see them. They go with their camera, through their
  *  collection while the rows still exist (each gets its tombstone; the
  *  database would otherwise cascade-delete the row and leave the document). */
 function removeCameraViewsOf(nodeId: string): void {
@@ -142,7 +142,7 @@ export class StoredCameraEffect extends CameraEffectModel {
 }
 
 /** Tabs don't author clips, but deleting a node removes the clips imported
- *  from it (removeTree), and that delete is the tab's own action. */
+ *  from it (the subtree), and that delete is the tab's own action. */
 @stored({ table: 'animation_clips', clients: TAB_READ_DELETE })
 export class StoredAnimationClip extends AnimationClipModel {
   static persists(d: Dto): boolean {

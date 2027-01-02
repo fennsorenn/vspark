@@ -13,7 +13,7 @@ import { refreshAllBehaviorManagers } from './refresh.js';
  *  its STORED graph is kept in step (created when missing, rebuilt on a
  *  shape change of an unmodified graph) — which needs the document as it
  *  was, hence withPrev. The graph is a child document (logic parented to the
- *  behavior), so removing the behavior removes it through removeTree. */
+ *  behavior), so removing the behavior removes it too. */
 @stored({ table: 'behaviors', clients: TAB_AUTHORED, withPrev: true })
 export class StoredBehavior extends BehaviorModel {
   static onSaved(d: Dto, prev?: Dto): void {
