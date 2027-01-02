@@ -20,6 +20,7 @@ import {
 } from '../plugins/accounts/stored.js';
 import { StoredProject } from '../projects/stored.js';
 import {
+  StoredScene,
   StoredSceneNode,
   StoredCameraEffect,
   StoredAnimationClip,
@@ -44,6 +45,7 @@ export const AUTOLOADED_STORED = [
   StoredPluginAccount,
   StoredPluginApp,
   StoredProject,
+  StoredScene,
   StoredSceneNode,
   StoredCameraEffect,
   StoredAnimationClip,

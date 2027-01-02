@@ -38,9 +38,13 @@ export function rootIn(
   let id = (at as { id: string }).id;
   const seen = new Set<string>();
   let up = parentOf(at) ?? store.parentOf(rtype, id);
-  while (up?.rtype === rtype && !seen.has(up.id)) {
+  while (
+    (up?.rtype === rtype ||
+      (rtype === 'scene_node' && up?.rtype === 'scene')) &&
+    !seen.has(up.id)
+  ) {
     seen.add((id = up.id));
-    up = store.parentOf(rtype, id);
+    up = store.parentOf(up.rtype, id);
   }
   return id;
 }
@@ -50,11 +54,8 @@ export function sceneProjectId(
   sceneId: string,
   store: StoreView
 ): string | undefined {
-  const up = store.parentOf('scene_node', sceneId);
-  return up?.rtype === 'project' &&
-    store.get('scene_node', sceneId)?.kind === 'scene'
-    ? up.id
-    : undefined;
+  const up = store.get('scene', sceneId) && store.parentOf('scene', sceneId);
+  return up?.rtype === 'project' ? up.id : undefined;
 }
 
 /**
@@ -110,16 +111,15 @@ export function assertSceneInstanceValid(
 /** A scene or compose root a tab writes must belong to a project of this
  *  server's. The mesh holds only those (projects are never shared), so "the
  *  project is in the store" is "its home is us". */
-function assertClientRoot(
-  d: Dto,
-  kind: 'scene' | 'compose_scene',
-  what: string,
-  store: StoreView
-): void {
-  if (d.kind !== kind) throw new Error(`only ${what} can be its own root`);
+function assertClientRoot(d: Dto, what: string, store: StoreView): void {
   const project = parentOf(d);
   if (project?.rtype !== 'project' || !store.get('project', project.id))
     throw new Error(`${what} must belong to a project on this server`);
+}
+
+/** Guard a scene write authored by a browser client. */
+export function guardClientScene(d: Dto, store: StoreView): void {
+  assertClientRoot(d, 'a scene', store);
 }
 
 /**
@@ -129,7 +129,6 @@ function assertClientRoot(
  */
 export function guardClientSceneNode(d: Dto, store: StoreView): void {
   const rootId = rootIn(store, 'scene_node', d);
-  if (rootId === d.id) return assertClientRoot(d, 'scene', 'a scene', store);
   const projectId = sceneProjectId(rootId, store);
   if (!projectId) throw new SceneNodeInvalid(`scene ${rootId} not found`);
   if (d.kind === 'scene_instance')
@@ -146,8 +145,11 @@ export function guardClientSceneNode(d: Dto, store: StoreView): void {
  */
 export function guardClientComposeLayer(d: Dto, store: StoreView): void {
   const rootId = rootIn(store, 'compose_layer', d);
-  if (rootId === d.id)
-    return assertClientRoot(d, 'compose_scene', 'a compose scene', store);
+  if (rootId === d.id) {
+    if (d.kind !== 'compose_scene')
+      throw new Error('only a compose scene can be its own root');
+    return assertClientRoot(d, 'a compose scene', store);
+  }
   if (store.parentOf('compose_layer', rootId)?.rtype !== 'project')
     throw new Error(`compose scene ${rootId} not found`);
 }
@@ -166,8 +168,8 @@ export function guardClientNodeChild(
   what: string,
   store: StoreView
 ): Dto {
-  const nodeId = parentOf(d)?.id;
-  if (!nodeId || !store.get('scene_node', nodeId))
-    throw new Error(`${what}: node ${nodeId} not found`);
+  const node = parentOf(d);
+  if (!node || !store.get(node.rtype, node.id))
+    throw new Error(`${what}: node ${node?.id} not found`);
   return d;
 }

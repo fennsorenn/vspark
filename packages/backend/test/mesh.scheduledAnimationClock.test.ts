@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ProjectModel,
+  SceneModel,
   SceneNodeModel,
   ScheduledAnimationModel,
   typedCollection,
@@ -27,7 +28,12 @@ interface Entry {
   cycleMs: number | null;
 }
 
-const MODELS = [ProjectModel, SceneNodeModel, ScheduledAnimationModel];
+const MODELS = [
+  ProjectModel,
+  SceneModel,
+  SceneNodeModel,
+  ScheduledAnimationModel,
+];
 
 const RUCD = { read: true, update: true, create: true, delete: true };
 
@@ -49,13 +55,13 @@ async function pair(skewB: number) {
   a.grants.grant({
     grantee: 'B',
     root: { rtype: 'home', id: 'A' },
-    types: ['project', 'scene_node', 'scheduled_animation'],
+    types: ['project', 'scene', 'scene_node', 'scheduled_animation'],
     rights: RUCD,
   });
   await lb.flush();
   seedNodes(a, 'av');
   await b.subscribe({
-    types: ['project', 'scene_node', 'scheduled_animation'],
+    types: ['project', 'scene', 'scene_node', 'scheduled_animation'],
   });
   return {
     ca,

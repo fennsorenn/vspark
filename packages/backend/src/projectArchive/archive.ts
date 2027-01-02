@@ -534,7 +534,13 @@ function mirrorImported(rows: Rows): void {
       spec.table === 'scene_nodes' || spec.table === 'compose_layers'
         ? byDepth(list)
         : list;
-    for (const r of ordered) mirrorIntoMesh(spec.rtype, String(r.id));
+    for (const r of ordered)
+      mirrorIntoMesh(
+        spec.table === 'scene_nodes' && r.kind === 'scene'
+          ? 'scene'
+          : spec.rtype,
+        String(r.id)
+      );
   }
   refreshAllBehaviorManagers();
   for (const r of rows.logic ?? [])

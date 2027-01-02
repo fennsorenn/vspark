@@ -1,5 +1,5 @@
 /**
- * The scene document types this server stores: scene nodes, their camera
+ * The scene document types this server stores: scenes, their nodes, camera
  * effects, the animation clips imported from them and the avatar's timeline
  * (`@stored`, mesh/stored.ts). Behaviors are in behaviors/stored.ts.
  */
@@ -8,6 +8,7 @@ import {
   AnimationClipModel,
   CameraEffectModel,
   ScheduledAnimationModel,
+  SceneModel,
   SceneNodeModel,
 } from '@vspark/shared/models';
 import { getDb } from '../db/index.js';
@@ -22,6 +23,7 @@ import {
 } from '../mesh/stored.js';
 import {
   guardClientNodeChild,
+  guardClientScene,
   guardClientSceneNode,
   rootIn,
 } from '../mesh/docGuards.js';
@@ -47,6 +49,28 @@ function removeCameraViewsOf(nodeId: string): void {
     if (layers.get(id)) layers.remove(id);
 }
 
+/** A scene is a document type of its own (mesh 0.4, decision 33). */
+export const NODE_IS_NO_SCENE = 'a node cannot become a scene';
+
+/** Scenes and nodes share `scene_nodes`; a scene's row has kind 'scene'. */
+@stored({ table: 'scene_nodes', clients: TAB_AUTHORED })
+export class StoredScene extends SceneModel {
+  /** A scene's properties are its runtime settings: the running bus re-reads
+   *  them whoever wrote them. */
+  static onSaved(d: Dto): void {
+    broadcastBus.reloadSceneSettings(d.id as string);
+  }
+
+  static validate(
+    data: unknown,
+    { origin, decides, store }: ValidateContext<Dto>
+  ): Dto {
+    if (decides && isClientParticipant(origin))
+      guardClientScene(data as Dto, store);
+    return data as Dto;
+  }
+}
+
 @stored({ table: 'scene_nodes', clients: TAB_AUTHORED })
 export class StoredSceneNode extends SceneNodeModel {
   /** A mount (a scene node with components.remoteRef) is an ordinary
@@ -58,12 +82,6 @@ export class StoredSceneNode extends SceneNodeModel {
    *  camera may come back with the cache (*inferred*). */
   static onRemoving(id: string, dropped?: boolean): void {
     if (!dropped) removeCameraViewsOf(id);
-  }
-
-  /** A scene root's properties are its runtime settings: the running bus
-   *  re-reads them whoever wrote them. */
-  static onSaved(d: Dto): void {
-    if (d.kind === 'scene') broadcastBus.reloadSceneSettings(d.id as string);
   }
 
   /**
@@ -88,6 +106,7 @@ export class StoredSceneNode extends SceneNodeModel {
     { origin, prev, decides, store, afterCommit }: ValidateContext<Dto>
   ): Dto {
     const d = { ...(data as Dto) };
+    if (d.kind === 'scene') throw new Error(NODE_IS_NO_SCENE);
     // Composite parts stay in their container, whoever writes (see
     // composites/guard.ts).
     guardPartMove('scene_node', d, prev, (id) => store.get('scene_node', id));

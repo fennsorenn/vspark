@@ -46,6 +46,7 @@ import {
   NodeStreamModel,
 } from './models/runtime.js';
 import {
+  SceneModel,
   SceneNodeModel,
   BehaviorModel,
   CameraEffectModel,
@@ -89,6 +90,7 @@ export const AUTOLOADED_MODELS = [
   DataFieldModel,
   ServerStatusModel,
   NodeStreamModel,
+  SceneModel,
   SceneNodeModel,
   BehaviorModel,
   CameraEffectModel,
@@ -133,6 +135,7 @@ export {
   DataFieldModel,
   ServerStatusModel,
   NodeStreamModel,
+  SceneModel,
   SceneNodeModel,
   BehaviorModel,
   CameraEffectModel,
@@ -177,6 +180,7 @@ export type AutoloadedModelName =
   | 'data_field'
   | 'server_status'
   | 'node_stream'
+  | 'scene'
   | 'scene_node'
   | 'behavior'
   | 'camera_effect'

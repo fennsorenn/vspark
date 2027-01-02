@@ -8,8 +8,10 @@ import { modelOf, type NodeRef } from '@fennsorenn/mesh';
 import {
   COMMAND_TYPES,
   commandMailboxId,
+  HOME_TYPES,
   MODELS,
   docOfRow,
+  PROJECT_TYPES,
   parentOfRow,
   remoteRefOf,
   RUNTIME,
@@ -24,23 +26,32 @@ import { soundCueId } from '../src/types.js';
 
 const project = (id = 'p1'): NodeRef => ({ rtype: 'project', id });
 const node = (id: string): NodeRef => ({ rtype: 'scene_node', id });
+const scene = (id: string): NodeRef => ({ rtype: 'scene', id });
 const layer = (id: string): NodeRef => ({ rtype: 'compose_layer', id });
 
 /** Per type: rows, each with the ancestors of the document it holds, nearest
  *  first. */
 const CASES: Record<string, [Record<string, unknown>, NodeRef[]][]> = {
+  scene: [
+    [
+      {
+        id: 'r',
+        kind: 'scene',
+        parentId: null,
+        rootSceneNodeId: 'r',
+        projectId: 'p1',
+      },
+      [project()],
+    ],
+  ],
   scene_node: [
     [
       { id: 'n2', parentId: 'n1', rootSceneNodeId: 'r', projectId: 'p1' },
-      [node('n1'), node('r'), project()],
+      [node('n1'), scene('r'), project()],
     ],
     [
       { id: 'n1', parentId: null, rootSceneNodeId: 'r', projectId: 'p1' },
-      [node('r'), project()],
-    ],
-    [
-      { id: 'r', parentId: null, rootSceneNodeId: 'r', projectId: 'p1' },
-      [project()],
+      [scene('r'), project()],
     ],
   ],
   behavior: [[{ id: 'b', nodeId: 'n1' }, [node('n1'), project()]]],
@@ -146,6 +157,27 @@ describe('rows and documents (models/rows.ts)', () => {
     expect(rowOfDoc('viewer_presence', d, [project()])).toEqual(d);
   });
 
+  it('a row that names a scene as a node hangs off the scene', () => {
+    const isScene = (id: string) => id === 'r';
+    for (const [rtype, row] of [
+      ['logic', { id: 'x', ownerKind: 'scene_node', ownerId: 'r' }],
+      ['track_clip', { id: 'x', ownerNodeId: 'r', ownerLayerId: null }],
+      ['behavior', { id: 'x', nodeId: 'r' }],
+    ] as const) {
+      expect(parentOfRow(rtype, row, isScene)).toEqual(scene('r'));
+      // The row keeps its form.
+      const doc = docOfRow(rtype, row);
+      expect(rowOfDoc(rtype, doc, [scene('r'), project()])).toEqual(row);
+    }
+    expect(
+      parentOfRow('scene_node', {
+        id: 'n',
+        parentId: 'r',
+        rootSceneNodeId: 'r',
+      })
+    ).toEqual(scene('r'));
+  });
+
   it('a malformed row names no parent', () => {
     expect(parentOfRow('action', { id: 'a', projectId: '' })).toBeNull();
     expect(parentOfRow('scene_node', { id: 'n' })).toBeNull();
@@ -181,7 +213,11 @@ describe('document parents (models.ts)', () => {
       expect(DECLS.get(t)!.parents).toEqual(['home']);
       expect(commandMailboxId(t, 'S')).toBe(`${t}@S`);
     }
-    expect(DECLS.get('sound_cue')!.parents).toEqual(['project', 'scene_node']);
+    expect(DECLS.get('sound_cue')!.parents).toEqual([
+      'project',
+      'scene',
+      'scene_node',
+    ]);
   });
 
   it('a scene grant leaves sound cues to a grant of their own', () => {
@@ -216,14 +252,42 @@ describe('document parents (models.ts)', () => {
       if (!d.message) expect(d.ordered, t).toBe(false);
   });
 
-  it('a scene node with a remoteRef mounts the remote node it names', () => {
-    const mountOf = DECLS.get('scene_node')!.mountOf!;
+  it('what hangs off a node may hang off a scene; a scene only off a project', () => {
+    for (const [t, d] of DECLS)
+      expect(!!d.parents?.includes('scene'), t).toBe(
+        !!d.parents?.includes('scene_node')
+      );
+    expect(DECLS.get('scene')!.parents).toEqual(['project']);
+  });
+
+  it('a tab takes the types at a home for the server, the rest per project', () => {
+    expect([...HOME_TYPES, ...PROJECT_TYPES].sort()).toEqual(
+      [...TAB_TYPES].sort()
+    );
+    expect([...HOME_TYPES].sort()).toEqual([
+      'data_field',
+      'plugin',
+      'plugin_catalog',
+      'plugin_name',
+      'plugin_status',
+      'project',
+      'server_status',
+      'spawn',
+      'viewer_presence',
+    ]);
+  });
+
+  it('a scene with a remoteRef mounts the scene it names, a node the node', () => {
+    const mountOf = DECLS.get('scene')!.mountOf!;
     const mount = {
       id: 'm',
-      kind: 'scene',
       components: { remoteRef: { ownerPeerId: 'A', remoteObjectId: 's' } },
     };
     expect(mountOf(mount)).toEqual({
+      home: 'A',
+      root: { rtype: 'scene', id: 's' },
+    });
+    expect(DECLS.get('scene_node')!.mountOf!(mount)).toEqual({
       home: 'A',
       root: { rtype: 'scene_node', id: 's' },
     });

@@ -5785,9 +5785,7 @@ function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
   // The source may be a mount (mesh/nodes.ts): its nodes hang off the shared
   // scene's root.
   const sourceRoot = useSceneContentRoot(sourceSceneId);
-  const sourceNodes = inScene(nodes, sourceRoot).filter(
-    (n) => n.kind !== 'scene'
-  );
+  const sourceNodes = inScene(nodes, sourceRoot);
   const rootNodes = childrenIn(sourceNodes, sourceRoot);
   const visibleOverride = (id: string): boolean | undefined =>
     visibleOverrides[id];
@@ -5919,12 +5917,6 @@ function renderNodeElement(
       </NodeActive>
     );
   }
-  // Scene-root nodes (kind 'scene') ride the mesh so their properties reach the
-  // frontend (broadcastTickHz, collab link), but they have no visual: a scene
-  // root is its own root, so it slips past the active-scene filter and would
-  // otherwise fall through to the default ModelNode placeholder (a stray cube at
-  // the origin). It carries no model and no transform of its own — render nothing.
-  if (node.kind === 'scene') return null;
   // Flat-mounted kinds are rendered flat in SceneNodes to keep their React
   // position stable across reparents (preserves particle pools, billboard
   // textures, troika SDF caches, and html2canvas-backed textures).

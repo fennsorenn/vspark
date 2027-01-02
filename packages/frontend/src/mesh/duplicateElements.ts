@@ -48,8 +48,7 @@ export function duplicateGroups(
   const byId = new Map(docs.map((d) => [d.id, d]));
   const rootOf = rootsIn(docs);
   const groupOf = groupsIn(docs);
-  const isScene = (d: ElementDoc) =>
-    d.kind === (rtype === 'scene_node' ? 'scene' : 'compose_scene');
+  const isScene = (d: ElementDoc) => d.kind === 'compose_scene';
   const known = ids.filter((id) => {
     const d = byId.get(id);
     return d && !isScene(d);

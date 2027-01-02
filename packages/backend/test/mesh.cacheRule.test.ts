@@ -30,7 +30,7 @@ import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
 import m074 from '../src/db/migrations/074_cache_tombstones.js';
-import { putDoc, removeTree } from './helpers/mesh.js';
+import { putDoc, removeTree, sceneOf } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -87,7 +87,7 @@ const rowIds = (sceneId: string) =>
 const cachedIds = (sceneId: string) =>
   getMeshPeer()!
     .tree.subtree(sceneId)
-    .filter((r) => r.rtype === 'scene_node')
+    .filter((r) => r.rtype.startsWith('scene'))
     .map((r) => r.id)
     .sort();
 
@@ -97,7 +97,7 @@ const tombstoneRows = () =>
     .all() as { id: string; ancestors: string | null }[];
 
 const subscribeAll = (peer: MeshPeer) => {
-  for (const r of ['share', 'project', 'scene_node']) {
+  for (const r of ['share', 'project', 'scene', 'scene_node']) {
     peer.collection(r);
     void peer.subscribe({ types: [r] });
   }
@@ -126,7 +126,14 @@ describe('a mounted scene is a cache in the replica', () => {
       home: AUTHOR,
     });
     const authorNodes = typedCollection<Dto>(author.peer, 'scene_node');
-    for (const d of sceneDocs()) putDoc(authorNodes, d);
+    for (const d of sceneDocs())
+      putDoc(
+        typedCollection<Dto>(
+          author.peer,
+          d.id === SCENE ? 'scene' : 'scene_node'
+        ),
+        d
+      );
     author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
     const mountId = await createSceneMount(server, AUTHOR, SCENE, localProject);
@@ -160,7 +167,9 @@ describe('a mounted scene is a cache in the replica', () => {
     const x = await mounted();
     x.author.lb.disconnect();
     removeTree(x.author.peer, 'inner');
-    x.authorNodes.update(SCENE, { name: 'Renamed offline' });
+    x.author.peer
+      .collection('scene')
+      .update(SCENE, { name: 'Renamed offline' });
     await x.flush();
     // Still held while the author is away: the cache stays across a link drop.
     expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
@@ -173,10 +182,10 @@ describe('a mounted scene is a cache in the replica', () => {
     expect(nodes.get('inner')).toBeUndefined();
     expect(nodes.get('leaf')).toBeUndefined();
     expect(nodes.replica.isTombstoned('inner')).toBe(false);
-    expect(nodes.get(SCENE)?.name).toBe('Renamed offline');
+    expect(sceneOf(getMeshPeer()!, SCENE)?.name).toBe('Renamed offline');
     expect(x.tabNodes.get('inner')).toBeUndefined();
     expect(x.tabNodes.get('leaf')).toBeUndefined();
-    expect(x.tabNodes.get(SCENE)?.name).toBe('Renamed offline');
+    expect(sceneOf(x.tab.peer, SCENE)?.name).toBe('Renamed offline');
     expect(tombstoneRows()).toEqual([]);
   });
 
@@ -215,8 +224,8 @@ describe('a mounted scene is a cache in the replica', () => {
     await request(app).delete(`/api/scene-nodes/${x.mountId}`).expect(200);
     await x.flush();
     expect(cachedIds(SCENE)).toEqual([]);
-    expect(getMeshCollection('scene_node')!.get(SCENE)).toBeUndefined();
-    expect(x.tabNodes.get(SCENE)).toBeUndefined();
+    expect(sceneOf(getMeshPeer()!, SCENE)).toBeUndefined();
+    expect(sceneOf(x.tab.peer, SCENE)).toBeUndefined();
     expect(x.tabNodes.get('leaf')).toBeUndefined();
     // Only the mount, our own document, keeps a delete record; the cached
     // scene leaves none.

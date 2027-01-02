@@ -27,6 +27,7 @@ import {
   commitMove,
   createDoc,
   elementPlace,
+  elementRef,
   moveElement,
   patchDoc,
   previewField,
@@ -230,25 +231,26 @@ export function commitNodeCreate(
       properties: spec.properties ?? {},
       hidden: false,
     },
-    { rtype: RTYPE, id: spec.parentId ?? sceneContentRoot(sceneId) }
+    elementRef(RTYPE, spec.parentId ?? sceneContentRoot(sceneId))
   );
 }
 
 // --- scenes -------------------------------------------------------------------
 
-/** Create a `kind: 'scene'` root node in the open project. */
+const SCENE = 'scene';
+
+/** Create a scene in the open project. */
 const createScene = (
   id: string,
   name: string,
   components: Record<string, unknown>
-): Promise<StageObject> =>
-  createDoc<StageObject>(
-    RTYPE,
+) =>
+  createDoc(
+    SCENE,
     {
       id,
       boneAttachment: null,
       name,
-      kind: 'scene',
       filePath: null,
       components,
       properties: {},
@@ -257,7 +259,7 @@ const createScene = (
     { rtype: 'project', id: useProjectStore.getState().projectId ?? '' }
   );
 
-/** Create an empty scene (a `kind: 'scene'` root node) in the open project.
+/** Create an empty scene in the open project.
  *  Resolves the new scene's id. */
 export async function commitSceneCreate(name: string): Promise<string> {
   const id = randomUUID();
@@ -265,17 +267,17 @@ export async function commitSceneCreate(name: string): Promise<string> {
   return id;
 }
 
-/** Rename a scene (its root node's `name`). One undo step; an empty or
+/** Rename a scene. One undo step; an empty or
  *  unchanged name is ignored. */
 export function commitSceneRename(sceneId: string, name: string): void {
   const trimmed = name.trim();
-  const doc = collectionOf<StageObject>(RTYPE).get(sceneId);
+  const doc = collectionOf<{ name: string }>(SCENE).get(sceneId);
   if (!doc || !trimmed || trimmed === doc.name) return;
-  commitNodePath(sceneId, 'name', trimmed);
+  setField(SCENE, sceneId, 'name', trimmed);
 }
 
 /** Mount a scene another server shares with ours into the open project: a
- *  `kind: 'scene'` document of ours whose `components.remoteRef` names the
+ *  scene of ours whose `components.remoteRef` names the
  *  shared root. One undo step. Our server subscribes to the share while a
  *  mount of it exists, so the content arrives once the author is reachable.
  *  Returns the mount's id (the scene id the editor works with). */
@@ -304,9 +306,9 @@ export function commitSceneMount(share: ShareDoc): string {
  *  mounts the same shared scene (inferred, phase 5). Undo recreates the mount
  *  (and the views), and the content comes back from the author. */
 export async function commitSceneDelete(sceneId: string): Promise<boolean> {
-  const nodesCol = collectionOf(RTYPE);
+  const scenes = collectionOf(SCENE);
   const layersCol = collectionOf('compose_layer');
-  if (!nodesCol.get(sceneId)) return false;
+  if (!scenes.get(sceneId)) return false;
   const root = sceneContentRoot(sceneId);
   const shown = scenesNow().filter(
     (sc) => sc.id !== sceneId && sc.contentRootId === root
@@ -317,12 +319,12 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
       ...views
         .filter((l) => layersCol.get(l.id))
         .map((l) => layersCol.remove(l.id)),
-      nodesCol.remove(sceneId),
+      scenes.remove(sceneId),
     ]).map((h) => h.ack)
   );
   const refused = outcomes.find((o) => o.status === 'rejected');
   if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(RTYPE), refused.reason);
+    reportRejected(actionLabel(SCENE), refused.reason);
   return !refused;
 }
 

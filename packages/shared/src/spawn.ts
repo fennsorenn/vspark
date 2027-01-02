@@ -81,7 +81,7 @@ export function spawnedCopy<T extends { id: string }>(
 ): T {
   const copy = { ...overlay(source, spawn.overrides), id: spawn.id };
   return spawn.kind === 'scene_node'
-    ? withParent(copy, { rtype: 'scene_node', id: spawn.sceneId })
+    ? withParent(copy, { rtype: 'scene', id: spawn.sceneId })
     : copy;
 }
 

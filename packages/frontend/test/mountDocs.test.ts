@@ -1,6 +1,6 @@
 /**
  * Mounting a shared scene and removing it again (phase 5, mesh-home-tree.md):
- * a mount is a `kind: 'scene'` document of our project whose
+ * a mount is a scene of our project whose
  * `components.remoteRef` names the shared scene's root. Mounting writes it,
  * removing it deletes it — ordinary document writes of ours, one undo step
  * each, with no REST call. The shared scene is its author's: removing a mount
@@ -19,6 +19,7 @@ import { loadDoc } from './helpers/mesh';
 import { parentOf } from '../src/mesh/tree';
 
 type Node = StageObject & Record<string, unknown>;
+const scenes = () => typedCollection<Node>(testPeer(), 'scene');
 const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
 const layers = () =>
   typedCollection<{ id: string }>(testPeer(), 'compose_layer');
@@ -29,11 +30,11 @@ const AUTHOR = 'author-peer';
 function seedCachedScene() {
   const v = () => ({ t: Date.now(), c: 0, n: AUTHOR });
   for (const d of [
-    { id: 'S', name: 'Shared', kind: 'scene', rootSceneNodeId: 'S' },
+    { id: 'S', name: 'Shared' },
     { id: 'cam', name: 'Cam', kind: 'camera', rootSceneNodeId: 'S' },
   ])
     loadDoc(
-      nodes(),
+      d.id === 'S' ? scenes() : nodes(),
       {
         ...d,
         projectId: 'author-project',
@@ -82,64 +83,75 @@ describe('mount documents', () => {
       offer: { name: 'Stage', kind: 'scene' },
     });
     const id = commitSceneMount(share);
-    expect(nodes().get(id)).toMatchObject({
+    expect(scenes().get(id)).toMatchObject({
       id,
-      kind: 'scene',
       name: 'Stage',
       components: {
         remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S', name: 'Stage' },
       },
     });
-    expect(parentOf(nodes().get(id))).toEqual({ rtype: 'project', id: 'p1' });
+    expect(parentOf(scenes().get(id))).toEqual({ rtype: 'project', id: 'p1' });
     // One undo step takes it back out.
     expect(testPeer().undo()).toBe(true);
-    expect(nodes().get(id)).toBeUndefined();
+    expect(scenes().get(id)).toBeUndefined();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('removing a mount is one undo step with its camera views', async () => {
-    const share = seedShare({ home: AUTHOR, rootId: 'S' });
+    const share = seedShare({
+      home: AUTHOR,
+      rootId: 'S',
+      offer: { kind: 'scene' },
+    });
     seedCachedScene();
     seedEditor({ projectId: 'p1', composeLayers: [VIEW] });
     const mount = commitSceneMount(share);
 
     expect(await commitSceneDelete(mount)).toBe(true);
-    expect(nodes().get(mount)).toBeUndefined();
+    expect(scenes().get(mount)).toBeUndefined();
     expect(layers().get('view1')).toBeUndefined();
     // The test peer is our server: with no mount of the share left it stops
     // subscribing and drops its copy of the author's scene (the author keeps
     // it).
-    expect(nodes().get('S')).toBeUndefined();
+    expect(scenes().get('S')).toBeUndefined();
     expect(nodes().get('cam')).toBeUndefined();
 
     // Undo recreates the mount (our server subscribes again; the content
     // comes back from the author once reachable) and the views.
     expect(testPeer().undo()).toBe(true);
-    expect(nodes().get(mount)).toMatchObject({ kind: 'scene' });
+    expect(scenes().get(mount)).toBeTruthy();
     expect(layers().get('view1')).toMatchObject({ cameraNodeId: 'cam' });
 
     // Redo removes both again.
     expect(testPeer().redo()).toBe(true);
-    expect(nodes().get(mount)).toBeUndefined();
+    expect(scenes().get(mount)).toBeUndefined();
     expect(layers().get('view1')).toBeUndefined();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('keeps the camera views while another mount in the project shows the scene', async () => {
-    const share = seedShare({ home: AUTHOR, rootId: 'S' });
+    const share = seedShare({
+      home: AUTHOR,
+      rootId: 'S',
+      offer: { kind: 'scene' },
+    });
     seedCachedScene();
     seedEditor({ projectId: 'p1', composeLayers: [VIEW] });
     const first = commitSceneMount(share);
     const second = commitSceneMount(share);
 
     expect(await commitSceneDelete(first)).toBe(true);
-    expect(nodes().get(first)).toBeUndefined();
-    expect(nodes().get(second)).toBeTruthy();
+    expect(scenes().get(first)).toBeUndefined();
+    expect(scenes().get(second)).toBeTruthy();
     expect(layers().get('view1')).toBeTruthy();
   });
 
   it('a node created in a mounted scene goes under the shared root', async () => {
-    const share = seedShare({ home: AUTHOR, rootId: 'S' });
+    const share = seedShare({
+      home: AUTHOR,
+      rootId: 'S',
+      offer: { kind: 'scene' },
+    });
     seedCachedScene();
     const mount = commitSceneMount(share);
     const create = vi.spyOn(nodes(), 'create');
@@ -152,7 +164,7 @@ describe('mount documents', () => {
       name: 'Lamp',
     });
     expect(create.mock.calls[0]?.[1]).toMatchObject({
-      parent: { rtype: 'scene_node', id: 'S' },
+      parent: { rtype: 'scene', id: 'S' },
     });
   });
 
@@ -172,10 +184,10 @@ describe('mount documents', () => {
       ],
     });
     expect(await commitSceneDelete('s1')).toBe(true);
-    expect(nodes().get('s1')).toBeUndefined();
+    expect(scenes().get('s1')).toBeUndefined();
     expect(nodes().get('n1')).toBeUndefined();
     testPeer().undo();
-    expect(nodes().get('s1')).toBeTruthy();
+    expect(scenes().get('s1')).toBeTruthy();
     expect(nodes().get('n1')).toBeTruthy();
   });
 });

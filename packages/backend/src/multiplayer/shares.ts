@@ -14,6 +14,7 @@ import {
   grantsForEntity,
   listAllGrants,
 } from '../sync/grants.js';
+import { sceneOrNode } from '../mesh/stored.js';
 import { mirrorShareGrant, dropShareGrant } from '../mesh/shares.js';
 
 export type ShareKind = 'object' | 'scene';
@@ -22,6 +23,14 @@ export type ShareKind = 'object' | 'scene';
 // covers its subtree; read). These wrappers keep the existing call sites + the
 // shareKind concept while delegating to the generalized grant store. See
 // dev-notes/plans/permissioned-sync-mesh.md.
+
+/** What a share of `objectId` can be rooted at. A share outlives its object (an
+ *  undo brings the object back), so which of the two it is can't always be
+ *  looked up. */
+export const sharedRoots = (objectId: string) => [
+  { rtype: 'scene', id: objectId },
+  { rtype: 'scene_node', id: objectId },
+];
 
 function isSceneRoot(id: string): boolean {
   return !!getDb()
@@ -53,7 +62,7 @@ export function addShare(
   };
   const rowId = addGrant({
     grantee: granteePeerId,
-    root: { rtype: 'scene_node', id: objectId },
+    root: sceneOrNode(objectId),
     rights,
   });
   // Mesh mirror: admits the grantee's one-way placed-object subscription
@@ -62,13 +71,14 @@ export function addShare(
 }
 
 export function removeShare(objectId: string, granteePeerId: string): void {
-  removeGrant(granteePeerId, { rtype: 'scene_node', id: objectId });
+  for (const root of sharedRoots(objectId)) removeGrant(granteePeerId, root);
   dropShareGrant(granteePeerId, objectId); // evicts their mesh subscription
 }
 
 /** Grantees for an object (for the "Share with" UI checkmarks). */
 export function listObjectGrantees(objectId: string): string[] {
-  return grantsForEntity({ rtype: 'scene_node', id: objectId })
+  return sharedRoots(objectId)
+    .flatMap(grantsForEntity)
     .filter((g) => g.rights.read)
     .map((g) => g.grantee);
 }
@@ -87,7 +97,7 @@ export interface SharedByMe {
 export function listSharedByMe(): SharedByMe[] {
   const byObject = new Map<string, Set<string>>();
   for (const g of listAllGrants()) {
-    if (g.root.rtype !== 'scene_node' || !g.rights.read) continue;
+    if (!g.rights.read) continue;
     const set = byObject.get(g.root.id) ?? new Set<string>();
     set.add(g.grantee);
     byObject.set(g.root.id, set);
@@ -128,7 +138,7 @@ export function isSharedWith(objectId: string, peerId: string): boolean {
   // everyone's: '*').
   return canAccess(
     peerId,
-    { rtype: 'scene_node', id: objectId },
+    sceneOrNode(objectId),
     'read',
     containmentIndex.isDescendant
   );

@@ -83,7 +83,7 @@ export function sceneNodeIds(
   nodes: readonly StageObject[] = sceneNodesNow()
 ): string[] {
   return inScene(nodes, rootId)
-    .filter((n) => n.kind !== 'scene' && !n.remote)
+    .filter((n) => !n.remote)
     .map((n) => n.id);
 }
 

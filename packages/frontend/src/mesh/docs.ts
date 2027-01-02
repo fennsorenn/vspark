@@ -81,12 +81,26 @@ export function sceneRootOf(rtype: ElementRtype, id: string): string {
  *  shares with us: what is above its root is not here. */
 export function projectIdOf(doc: object | undefined): string | undefined {
   const p = parentOf(doc);
-  if (p?.rtype !== 'scene_node' && p?.rtype !== 'compose_layer')
-    return p?.rtype === 'project' ? p.id : undefined;
-  const root = collectionOf(p.rtype).get(sceneRootOf(p.rtype, p.id));
-  const above = parentOf(root);
+  if (p?.rtype === 'project') return p.id;
+  const root =
+    p?.rtype === 'scene'
+      ? p
+      : p?.rtype === 'scene_node'
+        ? elementRef(p.rtype, sceneRootOf(p.rtype, p.id))
+        : p?.rtype === 'compose_layer'
+          ? { rtype: p.rtype, id: sceneRootOf(p.rtype, p.id) }
+          : null;
+  const above = root && parentOf(collectionOf(root.rtype).get(root.id));
   return above?.rtype === 'project' ? above.id : undefined;
 }
+
+/** What `id` names: an element, or the scene (`scene`, its own type) that
+ *  scene nodes are in. */
+export const elementRef = (rtype: ElementRtype, id: string): NodeRef => ({
+  rtype:
+    rtype === 'scene_node' && collectionOf('scene').get(id) ? 'scene' : rtype,
+  id,
+});
 
 /** Where a move puts element `id`: under `parentId`, or at the top of its
  *  scene for null. */
@@ -94,7 +108,7 @@ export const elementPlace = (
   rtype: ElementRtype,
   id: string,
   parentId: string | null
-): NodeRef => ({ rtype, id: parentId ?? sceneRootOf(rtype, id) });
+): NodeRef => elementRef(rtype, parentId ?? sceneRootOf(rtype, id));
 
 /** Move an element ({@link elementPlace}), with the fields that change along
  *  with it: one undo step. The handle stands for both, as a set is decided

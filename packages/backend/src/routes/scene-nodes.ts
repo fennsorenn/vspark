@@ -5,7 +5,8 @@ import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { assertSceneInstanceValid } from '../mesh/docGuards.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
-import { projectIdOf, putRow, rowOf } from '../mesh/stored.js';
+import { projectIdOf, putRow, rowOf, sceneOrNode } from '../mesh/stored.js';
+import { NODE_IS_NO_SCENE } from '../scene/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -40,7 +41,7 @@ router.get('/scenes/:sceneId/nodes', (req, res) => {
       .map((d) =>
         store.get<Record<string, unknown>>('scene_node', d.id as string)
       )
-      .filter((d) => !!d && d.kind !== 'scene')
+      .filter((d) => !!d)
       .map((d) => rowOf('scene_node', d!))
       .filter((d) => d.rootSceneNodeId === rootId)
       .map(nodeRowOf);
@@ -86,7 +87,7 @@ function nodeRowOf(d: Record<string, unknown>): Record<string, unknown> {
  *           schema: { $ref: '#/components/schemas/CreateSceneNode' }
  *     responses:
  *       201: { description: Node created; broadcast as node_added over WebSocket }
- *       400: { description: Missing name or kind, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+ *       400: { description: Missing name or kind, or a scene as kind, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
 router.post('/scenes/:sceneId/nodes', async (req, res) => {
   const {
@@ -107,6 +108,15 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
         code: 'VALIDATION_ERROR',
       },
     });
+  if (kind === 'scene')
+    return res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message: 'a scene is created in a project, not in a scene',
+        code: 'VALIDATION_ERROR',
+      },
+    });
   const id = randomUUID();
   // A mount resolves to the scene it points at; that scene's root (ours, or
   // cached from the server that shared it) has to be here. The write goes
@@ -116,8 +126,7 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
   const rootSceneNodeId = peer
     ? contentRootOf(peer, req.params.sceneId)
     : req.params.sceneId;
-  const rootDoc = getMeshCollection('scene_node')?.get(rootSceneNodeId);
-  if (rootDoc?.kind !== 'scene')
+  if (!getMeshCollection('scene')?.get(rootSceneNodeId))
     return res.status(404).json({
       ok: false,
       error: { status: 404, message: 'scene not found', code: 'NOT_FOUND' },
@@ -195,21 +204,34 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
  *           schema: { $ref: '#/components/schemas/UpdateSceneNode' }
  *     responses:
  *       200: { description: Updated; the change reaches clients through the mesh store }
+ *       400: { description: The kind would turn a node into a scene or back, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
 router.put('/scene-nodes/:id', async (req, res) => {
   const { name, kind, filePath, components } = req.body;
-  const col = getMeshCollection('scene_node');
+  const { rtype } = sceneOrNode(req.params.id);
+  const col = getMeshCollection(rtype);
   const cur = col?.get(req.params.id) as Record<string, unknown> | undefined;
   if (!col || !cur)
     return res
       .status(404)
       .json({ ok: false, error: { message: 'scene node not found' } });
 
+  if (kind != null && (kind === 'scene') !== (rtype === 'scene'))
+    return res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message:
+          rtype === 'scene' ? 'a scene cannot become a node' : NODE_IS_NO_SCENE,
+        code: 'VALIDATION_ERROR',
+      },
+    });
+
   // Field-presence semantics preserved from the SQL version: name/kind/
   // filePath/components only when non-null; parentId/boneAttachment/hidden
   // when the key is present (explicit null/false allowed); properties
   // shallow-merge onto the current bag.
-  const next = rowOf('scene_node', cur);
+  const next = rowOf(rtype, cur);
   if (name != null) next.name = name;
   if (kind != null) next.kind = kind;
   if (filePath != null) next.filePath = filePath;
@@ -265,7 +287,7 @@ router.delete('/scene-nodes/:id', async (req, res) => {
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
   // A composite's part goes only with the composite (or after dissolving it).
-  const nodes = getMeshCollection('scene_node');
+  const nodes = getMeshCollection(sceneOrNode(req.params.id).rtype);
   const refused = partDeleteRefusal('scene_node', req.params.id, (id) =>
     nodes?.get(id)
   );

@@ -184,7 +184,7 @@ export class MediaControlManager {
     const more = extra();
     if (!more) return;
     for (const id of scenes)
-      soundCueBox({ rtype: 'scene_node', id })?.send(
+      soundCueBox({ rtype: 'scene', id })?.send(
         { ...cue, ...more },
         { quiet: true }
       );

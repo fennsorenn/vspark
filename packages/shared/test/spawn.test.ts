@@ -65,7 +65,7 @@ describe('spawn helpers', () => {
   it('a copied node stands at the top of the scene, a layer with its source', () => {
     const src = withParent(node, { rtype: 'scene_node', id: 'g1' });
     expect(parentOf(spawnedCopy(src, spawn()))).toEqual({
-      rtype: 'scene_node',
+      rtype: 'scene',
       id: 's1',
     });
     const at = { rtype: 'compose_layer', id: 'l0' };

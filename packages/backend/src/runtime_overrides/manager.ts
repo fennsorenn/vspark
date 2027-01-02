@@ -17,6 +17,7 @@
 import { isSpawnId } from '@vspark/shared/spawn';
 import { parentOf } from '@fennsorenn/mesh';
 import { putDoc } from '../mesh/stored.js';
+import { getMeshCollection } from '../mesh/index.js';
 import {
   overrideCollection,
   overrideKey,
@@ -89,10 +90,16 @@ export class RuntimeOverrideManager {
     // An override hangs off its target, so the target must be there, and ours:
     // a graph addressing something that is gone, or that another server
     // decides (a mounted scene's node), is dropped with a log.
-    const parent = {
-      rtype: isSpawnId(targetId) ? 'spawn' : targetKind,
-      id: targetId,
-    };
+    const parent = isSpawnId(targetId)
+      ? { rtype: 'spawn', id: targetId }
+      : {
+          rtype:
+            targetKind === 'scene_node' &&
+            getMeshCollection('scene')?.get(targetId)
+              ? 'scene'
+              : targetKind,
+          id: targetId,
+        };
     const col = overrideCollection();
     if (!col) return;
     if (!ownsDocument(parent)) {

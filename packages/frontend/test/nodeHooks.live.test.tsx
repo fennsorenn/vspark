@@ -22,7 +22,11 @@ const col = () => testPeer().collection('scene_node');
 const seed = () => {
   useProjectStore.setState({ projectId: 'p1' });
   useLiveViewStore.setState({ liveNodes: {} });
-  putDoc(col(), { id: 's1', kind: 'scene', projectId: 'p1', name: 'S' });
+  putDoc(testPeer().collection('scene'), {
+    id: 's1',
+    projectId: 'p1',
+    name: 'S',
+  });
   putDoc(col(), {
     id: 'n1',
     kind: 'group',

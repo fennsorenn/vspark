@@ -53,15 +53,7 @@ const layer = (
 function seed() {
   seedEditor({
     projectId: 'p1',
-    nodes: [
-      {
-        id: 's1',
-        projectId: 'p1',
-        rootSceneNodeId: 's1',
-        kind: 'scene',
-        name: 'S',
-      },
-    ] as never,
+    scenes: [{ id: 's1', name: 'S' }],
     composeLayers: [
       layer('cs', null, 'a0', { kind: 'compose_scene' }),
       layer('A', 'cs', 'a3', { kind: 'group' }),

@@ -200,7 +200,7 @@ export function initMeshAssets(peer: MeshPeer, col: Collection<Dto>): void {
     // Our own docs need nothing; a collab scene's docs are handled by the
     // validate-side follow-up. Only placed objects' docs land here.
     const share = shareOfDoc(peer, 'scene_node', c.id);
-    if (!share || isSceneShare(peer, share)) return;
+    if (!share || isSceneShare(share)) return;
     const owner = share.home;
     const key = `${c.id}\0${filePath}`;
     if (!beginFollowUp(key)) return;

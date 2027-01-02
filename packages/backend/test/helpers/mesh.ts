@@ -26,6 +26,13 @@ export function putDoc(
   });
 }
 
+/** A scene the peer holds. */
+export const sceneOf = (
+  peer: MeshPeer,
+  id: string
+): (Record<string, any> & { id: string }) | undefined =>
+  (peer.collection('scene') as Collection<any>).get(id);
+
 /** What `Collection.put` needs beside the stamp to place a document. */
 export const placeOf = (rtype: string, doc: object) => ({
   parent: placeIn(rtype, doc),
@@ -62,14 +69,19 @@ export function seedNodes(peer: MeshPeer, ...ids: string[]): void {
     place: { parent, order: '' },
   });
   const project = { rtype: 'project', id: 'seed-project' };
+  const scene = { rtype: 'scene', id: 'seed-scene' };
   (peer.collection('project') as Collection<any>).put(
     { id: project.id, name: 'Seed' },
     at(home)
   );
+  (peer.collection('scene') as Collection<any>).put(
+    { id: scene.id, name: 'Seed' },
+    at(project)
+  );
   for (const id of ids)
     (peer.collection('scene_node') as Collection<any>).put(
       { id, kind: 'group' },
-      at(project)
+      at(scene)
     );
 }
 

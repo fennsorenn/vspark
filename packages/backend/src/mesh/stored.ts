@@ -203,13 +203,30 @@ export const rowExists = (table: string, id: unknown): boolean =>
 
 // --- documents and rows -------------------------------------------------------
 
+/** Whether `id` is a scene, not a node of one (they share a table, and rows
+ *  name both as nodes). */
+export const isSceneId = (id: string): boolean =>
+  !COLLECTIONS.get('scene_node')?.get(id) &&
+  (!!COLLECTIONS.get('scene')?.get(id) ||
+    !!getDb()
+      .prepare("SELECT 1 FROM scene_nodes WHERE id = ? AND kind = 'scene'")
+      .get(id));
+
+/** The document `id` names, which may be a scene or a node. */
+export const sceneOrNode = (
+  id: string
+): { rtype: 'scene' | 'scene_node'; id: string } => ({
+  rtype: isSceneId(id) ? 'scene' : 'scene_node',
+  id,
+});
+
 /** TEMP(mesh-0.4, V8): the parent a row names (@vspark/shared/models, rows.ts).
  *  A project has no column for it: it is this server's. What plays on a spawned
  *  copy names the copy with the kind of the entity copied. */
 function parentFromRow(rtype: string, row: object): NodeRef | null {
   if (rtype === 'project')
     return _homePeer && { rtype: HOME_RTYPE, id: _homePeer.id };
-  const p = parentOfRow(rtype, row);
+  const p = parentOfRow(rtype, row, isSceneId);
   return p &&
     rtype === 'media_playback' &&
     _homePeer?.collection('spawn').get(p.id)
@@ -243,7 +260,12 @@ export const projectIdOf = (id: string): string | undefined =>
 
 /** The root of the scene a node or layer is in (itself, for a root). */
 export const sceneRootOf = (rtype: string, id: string): string =>
-  _homePeer?.tree.ancestors(id).findLast((a) => a.rtype === rtype)?.id ?? id;
+  _homePeer?.tree
+    .ancestors(id)
+    .findLast(
+      (a) =>
+        a.rtype === rtype || (rtype === 'scene_node' && a.rtype === 'scene')
+    )?.id ?? id;
 
 /** Whether the parent of `doc` has a row (see {@link StoredClass.persists}). */
 export function parentHasRow(doc: object): boolean {
@@ -253,6 +275,7 @@ export function parentHasRow(doc: object): boolean {
 }
 const TABLES: Record<string, string> = {
   project: 'projects',
+  scene: 'scene_nodes',
   scene_node: 'scene_nodes',
   compose_layer: 'compose_layers',
   behavior: 'behaviors',

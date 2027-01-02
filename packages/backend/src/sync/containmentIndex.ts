@@ -22,10 +22,11 @@ import { getDb } from '../db/index.js';
 /** Containment schema keyed on the camelCase DTOs the sync layer emits. */
 const schema: SchemaProvider = (rtype) => {
   switch (rtype) {
+    case 'scene':
     case 'scene_node':
       return {
         parentField: 'parentId',
-        parentTypes: ['scene_node'],
+        parentTypes: ['scene', 'scene_node'],
         canBeRoot: true,
         scopeField: 'rootSceneNodeId',
       };
@@ -35,7 +36,7 @@ const schema: SchemaProvider = (rtype) => {
     case 'camera_effect':
       return {
         parentField: 'nodeId',
-        parentTypes: ['scene_node'],
+        parentTypes: ['scene', 'scene_node'],
         canBeRoot: false,
       };
     // A clip hangs off a scene node OR a compose layer, and its DTO says so with
@@ -46,7 +47,7 @@ const schema: SchemaProvider = (rtype) => {
     case 'track_clip':
       return {
         parentField: ['ownerNodeId', 'ownerLayerId'],
-        parentTypes: ['scene_node', 'compose_layer'],
+        parentTypes: ['scene', 'scene_node', 'compose_layer'],
         canBeRoot: false,
       };
     default:
@@ -64,14 +65,15 @@ function indexed(rtype: string): boolean {
 /** Hydrate the scene-node tree from the DB at startup. */
 export function hydrateContainmentIndex(): void {
   const rows = getDb()
-    .prepare('SELECT id, parent_id, root_scene_node_id FROM scene_nodes')
+    .prepare('SELECT id, kind, parent_id, root_scene_node_id FROM scene_nodes')
     .all() as {
     id: string;
+    kind: string;
     parent_id: string | null;
     root_scene_node_id: string;
   }[];
   for (const r of rows)
-    containmentIndex.upsert('scene_node', r.id, {
+    containmentIndex.upsert(r.kind === 'scene' ? 'scene' : 'scene_node', r.id, {
       id: r.id,
       parentId: r.parent_id,
       rootSceneNodeId: r.root_scene_node_id,

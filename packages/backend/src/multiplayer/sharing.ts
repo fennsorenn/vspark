@@ -24,10 +24,15 @@
  * the mesh `doc` channel as SyncEnvelopes with reserved `_share_*` rtypes. See
  * dev-notes/plans/permissioned-sync-mesh.md.
  */
-import { gatherObjectSnapshot, type ObjectSnapshot } from './shares.js';
+import {
+  gatherObjectSnapshot,
+  sharedRoots,
+  type ObjectSnapshot,
+} from './shares.js';
 import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
+import { sceneOrNode } from '../mesh/stored.js';
 import { canAccess } from '../sync/grants.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { containmentIndex } from '../sync/containmentIndex.js';
@@ -38,7 +43,7 @@ import {
   sceneNodeExists,
   type SceneNodeDto,
 } from './sceneNodeWrite.js';
-import type { Right, Subscription } from '@fennsorenn/mesh';
+import type { NodeRef, Right, Subscription } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 
 /** The legacy offer list. Offers are mesh grants now (listed as share
@@ -84,10 +89,10 @@ export class SharingManager {
     private readonly router: MeshRouter
   ) {}
 
-  /** A subscription to an Object = its scene_node and its subtree. */
-  private subFor(objectId: string): Subscription {
+  /** A subscription to an Object = its scene or scene node and its subtree. */
+  private subFor(root: NodeRef): Subscription {
     return {
-      root: { rtype: 'scene_node', id: objectId },
+      root,
       types: SCENE_TREE_TYPES,
     };
   }
@@ -100,7 +105,8 @@ export class SharingManager {
 
   /** Owner: a grant was revoked → drop the subscription + tell the peer. */
   notifyUnshared(peerId: string, objectId: string): void {
-    this.router.unsubscribe(peerId, this.subFor(objectId));
+    for (const root of sharedRoots(objectId))
+      this.router.unsubscribe(peerId, this.subFor(root));
     this.transport.sendEnvelope(peerId, {
       rtype: UNSHARED,
       op: 'event',
@@ -165,7 +171,8 @@ export class SharingManager {
         const objectId = data.objectId as string;
         // Admit iff a read grant covers it (source-side admission). Returns false
         // when not granted — ignore.
-        if (!this.router.subscribe(from, this.subFor(objectId))) return;
+        if (!this.router.subscribe(from, this.subFor(sceneOrNode(objectId))))
+          return;
         const snapshot = gatherObjectSnapshot(objectId);
         if (snapshot)
           this.transport.sendEnvelope(from, {
@@ -177,7 +184,8 @@ export class SharingManager {
         break;
       }
       case UNSUBSCRIBE:
-        this.router.unsubscribe(from, this.subFor(data.objectId as string));
+        for (const root of sharedRoots(data.objectId as string))
+          this.router.unsubscribe(from, this.subFor(root));
         break;
       // --- receiver side: relay to the frontend ---
       case ADVERTISE:
@@ -235,6 +243,9 @@ export class SharingManager {
       const isDesc = containmentIndex.isDescendant;
       const isRemove = env.op === 'remove';
       const isCreate = !isRemove && !sceneNodeExists(id);
+      // Not through this path: a scene, or a node turned into one.
+      if ((env.data as { kind?: string } | undefined)?.kind === 'scene')
+        return nak();
       const need: Right = isRemove ? 'delete' : isCreate ? 'create' : 'update';
       // Create is checked on the new node with its parentId (the new id isn't
       // in the tree yet); update/delete on the node. AuthZ scopes writes to

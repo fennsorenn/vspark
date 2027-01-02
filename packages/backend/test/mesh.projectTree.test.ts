@@ -202,7 +202,7 @@ describe('project in the mesh tree', () => {
     expect(del.status).toBe(200);
 
     const removed: [string, string][] = [
-      ['scene_node', sceneId],
+      ['scene', sceneId],
       ['scene_node', childId],
       ['action', actionId],
       ['logic', graphId],

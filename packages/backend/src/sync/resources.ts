@@ -110,17 +110,21 @@ function moveRowsBelow(
   ).run(id, projectId, rootId ?? id);
 }
 
-defineResource<ReturnType<typeof rowToNode>>({
-  rtype: 'scene_node',
-  cls: 'document',
-  scope: (d) => d.rootSceneNodeId,
-  load: (id) => {
+/** Scenes and nodes share a table; `kind` tells them apart. */
+const sceneNodeTable = (rtype: 'scene' | 'scene_node') => ({
+  rtype,
+  cls: 'document' as const,
+  scope: (d: NodeRow) => d.rootSceneNodeId,
+  load: (id: string) => {
     const r = getDb()
-      .prepare('SELECT * FROM scene_nodes WHERE id = ?')
+      .prepare(
+        `SELECT * FROM scene_nodes
+         WHERE id = ? AND kind ${rtype === 'scene' ? '=' : '!='} 'scene'`
+      )
       .get(id) as unknown as StageObjectRow | undefined;
     return r ? rowToNode(r) : undefined;
   },
-  save: (dto) => {
+  save: (dto: NodeRow) => {
     moveRowsBelow(
       'scene_nodes',
       'root_scene_node_id',
@@ -161,11 +165,14 @@ defineResource<ReturnType<typeof rowToNode>>({
         dto.hidden ? 1 : 0
       );
   },
-  remove: (id) => {
+  remove: (id: string) => {
     // ON DELETE CASCADE on parent_id removes the subtree automatically.
     getDb().prepare('DELETE FROM scene_nodes WHERE id = ?').run(id);
   },
 });
+type NodeRow = ReturnType<typeof rowToNode>;
+defineResource<NodeRow>(sceneNodeTable('scene'));
+defineResource<NodeRow>(sceneNodeTable('scene_node'));
 
 defineResource({
   rtype: 'behavior',

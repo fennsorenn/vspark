@@ -7,6 +7,10 @@
  * `project_id`, `owner_id` ...), and so do the records the REST API answers with.
  * A record in that form is called a row here. These functions turn one into the
  * other, until the storage adapter of V8 keeps the parent itself.
+ *
+ * Scenes and nodes share a table: there a scene is a node of kind 'scene' that is
+ * its own root. Rows that name a node by id may mean a scene, so whoever reads them
+ * says which ids are scenes ({@link IsScene}).
  */
 import type { NodeRef } from '@fennsorenn/mesh';
 
@@ -18,11 +22,19 @@ export const nonEmpty = (v: unknown): v is string =>
 const ref = (rtype: string, id: unknown): NodeRef | null =>
   nonEmpty(id) ? { rtype, id } : null;
 
+/** Is this the id of a scene, not of a node? */
+export type IsScene = (id: string) => boolean;
+
+const nodeRef = (id: unknown, isScene: IsScene): NodeRef | null =>
+  nonEmpty(id) ? { rtype: isScene(id) ? 'scene' : 'scene_node', id } : null;
+const isNode = (r: NodeRef | undefined): boolean =>
+  r?.rtype === 'scene' || r?.rtype === 'scene_node';
+
 interface RowForm {
   /** The fields of a row that say where the document sits. */
   fields: readonly string[];
   /** The parent they name. */
-  parent(row: Dto): NodeRef | null;
+  parent(row: Dto, isScene: IsScene): NodeRef | null;
   /** Their values for a document below `chain` (its ancestors, nearest
    *  first). */
   from(chain: readonly NodeRef[], id: string): Dto;
@@ -38,53 +50,83 @@ const one = (rtype: string, field: string): RowForm => ({
   from: (chain) => ({ [field]: chain[0]?.id }),
 });
 const inProject = one('project', 'projectId');
-const onNode = (field = 'nodeId') => one('scene_node', field);
+const onNode = (field = 'nodeId'): RowForm => ({
+  ...one('scene_node', field),
+  parent: (d, isScene) => nodeRef(d[field], isScene),
+});
 
-/** A node or layer. A row names its parent (null at the top level of its
- *  scene), the root of its scene and the project. `selfRoot`: whether a root
- *  names itself as its root. */
-const inTree = (
-  rtype: string,
-  rootField: string,
-  selfRoot: boolean
-): RowForm => ({
-  fields: ['parentId', rootField, 'projectId'],
-  parent: (d) =>
-    ref(rtype, d.parentId) ??
-    (d[rootField] !== d.id ? ref(rtype, d[rootField]) : null) ??
-    ref('project', d.projectId),
+/** A scene: a row of its own root, of kind 'scene'. */
+const scene: RowForm = {
+  fields: ['kind', 'parentId', 'rootSceneNodeId', 'projectId'],
+  parent: (d) => ref('project', d.projectId),
+  from: (chain, id) => ({
+    kind: 'scene',
+    parentId: null,
+    rootSceneNodeId: id,
+    projectId: projectOf(chain),
+  }),
+};
+
+/** A node. A row names its parent (null at the top level of its scene), its
+ *  scene and the project. */
+const sceneNode: RowForm = {
+  fields: ['parentId', 'rootSceneNodeId', 'projectId'],
+  parent: (d, isScene) =>
+    d.parentId !== d.rootSceneNodeId && nonEmpty(d.parentId)
+      ? nodeRef(d.parentId, isScene)
+      : d.rootSceneNodeId !== d.id
+        ? ref('scene', d.rootSceneNodeId)
+        : null,
   from: (chain, id) => {
-    const above = chain.filter((a) => a.rtype === rtype);
-    const root = above[above.length - 1]?.id;
+    const above = chain.filter(isNode);
     return {
       parentId: above.length > 1 ? above[0]!.id : null,
-      [rootField]: root ?? (selfRoot ? id : null),
+      rootSceneNodeId: above[above.length - 1]?.id ?? id,
       projectId: projectOf(chain),
     };
   },
-});
+};
+
+/** A layer, likewise. */
+const layer: RowForm = {
+  fields: ['parentId', 'rootComposeSceneId', 'projectId'],
+  parent: (d) =>
+    ref('compose_layer', d.parentId) ??
+    (d.rootComposeSceneId !== d.id
+      ? ref('compose_layer', d.rootComposeSceneId)
+      : null) ??
+    ref('project', d.projectId),
+  from: (chain) => {
+    const above = chain.filter((a) => a.rtype === 'compose_layer');
+    return {
+      parentId: above.length > 1 ? above[0]!.id : null,
+      rootComposeSceneId: above[above.length - 1]?.id ?? null,
+      projectId: projectOf(chain),
+    };
+  },
+};
 
 const LOGIC_OWNERS = new Set([
   'project',
-  'scene_node',
   'compose_layer',
   'action',
   'behavior',
 ]);
 
 const ROWS: Record<string, RowForm> = {
-  scene_node: inTree('scene_node', 'rootSceneNodeId', true),
-  compose_layer: inTree('compose_layer', 'rootComposeSceneId', false),
+  scene,
+  scene_node: sceneNode,
+  compose_layer: layer,
   behavior: onNode(),
   camera_effect: onNode(),
   animation_clip: onNode('sourceNodeId'),
   scheduled_animation: onNode('avatarNodeId'),
   track_clip: {
     fields: ['ownerNodeId', 'ownerLayerId'],
-    parent: (d) =>
-      ref('scene_node', d.ownerNodeId) ?? ref('compose_layer', d.ownerLayerId),
+    parent: (d, isScene) =>
+      nodeRef(d.ownerNodeId, isScene) ?? ref('compose_layer', d.ownerLayerId),
     from: ([p]) => ({
-      ownerNodeId: p?.rtype === 'scene_node' ? p.id : null,
+      ownerNodeId: isNode(p) ? p!.id : null,
       ownerLayerId: p?.rtype === 'compose_layer' ? p.id : null,
     }),
   },
@@ -93,19 +135,26 @@ const ROWS: Record<string, RowForm> = {
   // entity that was copied, which the parent (the spawn) doesn't say.
   media_playback: {
     fields: ['targetId'],
-    parent: (d) =>
-      d.targetKind === 'scene_node' || d.targetKind === 'compose_layer'
-        ? ref(d.targetKind, d.targetId)
-        : null,
+    parent: (d, isScene) =>
+      d.targetKind === 'scene_node'
+        ? nodeRef(d.targetId, isScene)
+        : d.targetKind === 'compose_layer'
+          ? ref('compose_layer', d.targetId)
+          : null,
     from: ([p]) => ({ targetId: p?.id }),
   },
   logic: {
     fields: ['ownerKind', 'ownerId'],
-    parent: (d) =>
-      LOGIC_OWNERS.has(d.ownerKind as string)
-        ? ref(d.ownerKind as string, d.ownerId)
-        : null,
-    from: ([p]) => ({ ownerKind: p?.rtype, ownerId: p?.id }),
+    parent: (d, isScene) =>
+      d.ownerKind === 'scene_node'
+        ? nodeRef(d.ownerId, isScene)
+        : LOGIC_OWNERS.has(d.ownerKind as string)
+          ? ref(d.ownerKind as string, d.ownerId)
+          : null,
+    from: ([p]) => ({
+      ownerKind: isNode(p) ? 'scene_node' : p?.rtype,
+      ownerId: p?.id,
+    }),
   },
   look: {
     fields: ['themeId', 'projectId'],
@@ -127,8 +176,11 @@ const ROWS: Record<string, RowForm> = {
 export const TYPES_WITH_PARENT_COLUMNS: readonly string[] = Object.keys(ROWS);
 
 /** The parent a row names; null when it names none. */
-export const parentOfRow = (rtype: string, row: object): NodeRef | null =>
-  ROWS[rtype]?.parent(row as Dto) ?? null;
+export const parentOfRow = (
+  rtype: string,
+  row: object,
+  isScene: IsScene = () => false
+): NodeRef | null => ROWS[rtype]?.parent(row as Dto, isScene) ?? null;
 
 /** The document a row holds: the row without the fields that say where it
  *  sits. */

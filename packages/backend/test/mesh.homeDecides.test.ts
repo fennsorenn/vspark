@@ -95,7 +95,7 @@ describe('a set this server decides is committed whole', () => {
 
   it('a tab batch whose second write fails to save leaves no row of the first', async () => {
     const t = attachTab();
-    for (const r of ['project', 'scene_node']) {
+    for (const r of ['project', 'scene', 'scene_node']) {
       t.peer.collection(r);
       void t.peer.subscribe({ types: [r] });
     }
@@ -135,7 +135,7 @@ describe('a set this server decides is committed whole', () => {
 
   it('the same batch without the failing write is saved whole', async () => {
     const t = attachTab();
-    for (const r of ['project', 'scene_node']) {
+    for (const r of ['project', 'scene', 'scene_node']) {
       t.peer.collection(r);
       void t.peer.subscribe({ types: [r] });
     }
@@ -236,7 +236,7 @@ describe('a tab write to a scene mounted from its author', () => {
       home: AUTHOR,
     });
     const authorNodes = typedCollection<Dto>(author, 'scene_node');
-    putDoc(authorNodes, sceneRoot());
+    putDoc(typedCollection<Dto>(author, 'scene'), sceneRoot());
     author.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     const t = attachTab();
     const flush = async () => {
@@ -252,21 +252,21 @@ describe('a tab write to a scene mounted from its author', () => {
       SCENE,
       mountedProject
     );
-    for (const r of ['share', 'project', 'scene_node']) {
+    for (const r of ['share', 'project', 'scene', 'scene_node']) {
       t.peer.collection(r);
       void t.peer.subscribe({ types: [r] });
     }
     await flush();
     const tabNodes = typedCollection<Dto>(t.peer, 'scene_node');
-    expect(tabNodes.get(SCENE)).toBeTruthy();
+    expect(t.peer.collection('scene').get(SCENE)).toBeTruthy();
     return { server, author, authorNodes, t, tabNodes, flush, mountId };
   }
 
   it('is decided by the author; this server applies it in its replica only and queues the follow-up', async () => {
     const x = await mounted();
-    expect(x.server.decider.of('scene_node', SCENE)).toBe(AUTHOR);
+    expect(x.server.decider.of('scene', SCENE)).toBe(AUTHOR);
     // The mount is ours.
-    expect(x.server.decider.isSelf('scene_node', x.mountId)).toBe(true);
+    expect(x.server.decider.isSelf('scene', x.mountId)).toBe(true);
     const h = putDoc(
       x.tabNodes,
       node({

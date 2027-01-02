@@ -1,12 +1,11 @@
 /**
  * Scene nodes and scenes, read from the replica.
  *
- * One rtype (`scene_node`); a scene is the root node of its tree
- * (`kind: 'scene'`). The tab subscribes server-wide, so these hooks keep to the
- * open project.
+ * Two types: a `scene` in a project, and the `scene_node`s in it. The tab holds
+ * the open project's (./projectScope).
  *
  * A scene another server shares with ours is used through a mount: a
- * `kind: 'scene'` document of our project whose `components.remoteRef` names
+ * `scene` of our project whose `components.remoteRef` names
  * the shared scene's root (its author's id). The scene list shows the mount
  * (its id is the scene id the editor works with); the shared scene's nodes are
  * cached unchanged and hang off the remote root. `SceneItem.contentRootId` is
@@ -25,7 +24,7 @@
  *     node (sync/sharedProjection.ts, Phase 6 — goes with W7).
  */
 import { useMemo } from 'react';
-import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshSelector } from '@fennsorenn/mesh-react';
 import { useCollection } from './useCollection';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
@@ -39,6 +38,10 @@ import { shareIdFor } from '@fennsorenn/mesh';
 import { isUnder, rootsIn } from './tree';
 
 const RTYPE = 'scene_node';
+const SCENE = 'scene';
+
+/** A scene as the mesh holds it. */
+type SceneDoc = Pick<StageObject, 'id' | 'name' | 'components' | 'properties'>;
 
 function withLive(
   n: StageObject,
@@ -57,26 +60,22 @@ function withLive(
 }
 
 /** The remote scene root a scene document mounts, if it is a mount. */
-function mountedRoot(d: StageObject): string | undefined {
-  return d.kind === 'scene'
-    ? (remoteRefOf(d as unknown as Record<string, unknown>)?.remoteObjectId ??
-        undefined)
-    : undefined;
-}
+const mountedRoot = (d: SceneDoc): string | undefined =>
+  remoteRefOf(d as unknown as Record<string, unknown>)?.remoteObjectId;
 
 /** The scene root whose nodes scene `d` shows: the remote root for a mount,
  *  else its own id. */
-const contentRootOf = (d: StageObject): string => mountedRoot(d) ?? d.id;
+const contentRootOf = (d: SceneDoc): string => mountedRoot(d) ?? d.id;
 
 /** The open project's scene documents (its own scenes and its mounts). */
 const projectScenes = (
-  docs: readonly StageObject[],
+  docs: readonly SceneDoc[],
   projectId: string
-): StageObject[] =>
-  docs.filter((d) => d.kind === 'scene' && isUnder(d, 'project', projectId));
+): SceneDoc[] => docs.filter((d) => isUnder(d, 'project', projectId));
 
 function projectNodes(
   docs: StageObject[],
+  scenes: readonly SceneDoc[],
   projectId: string | null,
   live: Record<string, Record<string, number>>,
   projected: StageObject[]
@@ -84,19 +83,18 @@ function projectNodes(
   const out: StageObject[] = [];
   if (projectId) {
     // A mounted scene's nodes belong to this project through the mount.
-    const shown = new Set(projectScenes(docs, projectId).map(contentRootOf));
+    const shown = new Set(projectScenes(scenes, projectId).map(contentRootOf));
     const rootOf = rootsIn(docs);
     for (const d of docs)
-      if (d.kind !== 'scene' && shown.has(rootOf(d)))
-        out.push(withLive(d, live[d.id]));
+      if (shown.has(rootOf(d))) out.push(withLive(d, live[d.id]));
   }
   for (const p of projected) out.push(withLive(p, live[p.id]));
   return out;
 }
 
 function sceneItemOf(
-  d: StageObject,
-  byId: (id: string) => StageObject | undefined
+  d: SceneDoc,
+  byId: (id: string) => SceneDoc | undefined
 ): SceneItem {
   const root = mountedRoot(d);
   if (!root)
@@ -124,9 +122,9 @@ function sceneItemOf(
   };
 }
 
-function scenesOf(docs: StageObject[], projectId: string | null): SceneItem[] {
+function scenesOf(docs: SceneDoc[], projectId: string | null): SceneItem[] {
   if (!projectId) return [];
-  const col = collectionOf<StageObject>(RTYPE);
+  const col = collectionOf<SceneDoc>(SCENE);
   return projectScenes(docs, projectId).map((d) =>
     sceneItemOf(d, (id) => col.get(id))
   );
@@ -151,11 +149,12 @@ export function useSceneNodes(): StageObject[] {
     (c) => c.all(),
     LIST_OPTS
   );
+  const scenes = useMeshAll(useCollection<SceneDoc>(SCENE));
   const projectId = useProjectStore((s) => s.projectId);
   const projected = useProjectedNodesStore((s) => s.projectedNodes);
   return useMemo(
-    () => projectNodes(docs, projectId, NO_LIVE, projected),
-    [docs, projectId, projected]
+    () => projectNodes(docs, scenes, projectId, NO_LIVE, projected),
+    [docs, scenes, projectId, projected]
   );
 }
 
@@ -173,12 +172,7 @@ export function useOwnSceneNodes(): StageObject[] {
 
 /** The open project's scenes. */
 export function useScenes(): SceneItem[] {
-  const docs = useMeshSelector(
-    useCollection<StageObject>(RTYPE),
-    '**',
-    (c) => c.all(),
-    LIST_OPTS
-  );
+  const docs = useMeshAll(useCollection<SceneDoc>(SCENE));
   const projectId = useProjectStore((s) => s.projectId);
   return useMemo(() => scenesOf(docs, projectId), [docs, projectId]);
 }
@@ -211,6 +205,7 @@ export function sceneNodesNow(): StageObject[] {
   const sProjected = useProjectedNodesStore.getState();
   return projectNodes(
     collectionOf<StageObject>(RTYPE).all(),
+    collectionOf<SceneDoc>(SCENE).all(),
     s.projectId,
     sLive.liveNodes,
     sProjected.projectedNodes
@@ -219,7 +214,7 @@ export function sceneNodesNow(): StageObject[] {
 
 export function scenesNow(): SceneItem[] {
   return scenesOf(
-    collectionOf<StageObject>(RTYPE).all(),
+    collectionOf<SceneDoc>(SCENE).all(),
     useProjectStore.getState().projectId
   );
 }
@@ -243,7 +238,7 @@ export function sceneContentRoot(
   if (!sceneId) return null;
   // Pure helpers call this too; without a peer nothing is mounted.
   const d = getMeshHandles()
-    ? collectionOf<StageObject>(RTYPE).get(sceneId)
+    ? collectionOf<SceneDoc>(SCENE).get(sceneId)
     : undefined;
   return d ? contentRootOf(d) : sceneId;
 }
@@ -253,7 +248,7 @@ export function useSceneContentRoot(
   sceneId: string | null | undefined
 ): string | null {
   return useMeshSelector(
-    useCollection<StageObject>(RTYPE),
+    useCollection<SceneDoc>(SCENE),
     sceneId ?? '',
     (c) => {
       if (!sceneId) return null;

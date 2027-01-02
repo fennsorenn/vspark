@@ -13,7 +13,7 @@ import { parentOf } from '@fennsorenn/mesh';
 export { parentOf };
 
 type Doc = { id: string };
-const ELEMENTS = new Set(['scene_node', 'compose_layer']);
+const ELEMENTS = new Set(['scene', 'scene_node', 'compose_layer']);
 
 /** The element or scene root a document sits directly under; null for a scene
  *  root (and for what isn't under an element). */

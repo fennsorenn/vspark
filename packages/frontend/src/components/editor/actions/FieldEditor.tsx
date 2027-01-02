@@ -118,9 +118,7 @@ export function FieldEditor({
   if (field.control === 'clip') {
     options = trackClips.map((c) => ({ value: c.id, label: c.name || c.id }));
   } else if (field.control === 'sceneNode') {
-    options = nodes
-      .filter((n) => n.kind !== 'scene')
-      .map((n) => ({ value: n.id, label: n.name || n.id }));
+    options = nodes.map((n) => ({ value: n.id, label: n.name || n.id }));
   } else if (field.control === 'composeLayer') {
     options = composeLayers.map((l) => ({
       value: l.id,
@@ -128,9 +126,7 @@ export function FieldEditor({
     }));
   } else if (field.control === 'sceneEntity') {
     options = [
-      ...nodes
-        .filter((n) => n.kind !== 'scene')
-        .map((n) => ({ value: n.id, label: n.name || n.id })),
+      ...nodes.map((n) => ({ value: n.id, label: n.name || n.id })),
       ...composeLayers.map((l) => ({ value: l.id, label: l.name || l.id })),
     ];
   } else if (field.control === 'videoEntity') {

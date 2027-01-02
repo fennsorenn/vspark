@@ -1,6 +1,6 @@
 /**
  * Scenes of the open project include its mounts (phase 5): a mount is a
- * `kind: 'scene'` document of ours whose `components.remoteRef` names a shared
+ * scene of ours whose `components.remoteRef` names a shared
  * scene's root. The scene list shows the mount (its id is the scene id); the
  * shared scene's nodes are cached unchanged — they keep their author's project
  * and hang off the remote root — and count as the project's through the mount.
@@ -31,7 +31,10 @@ const AUTHOR = 'author-peer';
 let t = 0;
 const put = (d: Record<string, unknown>) =>
   loadDoc(
-    typedCollection<{ id: string }>(testPeer(), 'scene_node'),
+    typedCollection<{ id: string }>(
+      testPeer(),
+      d.kind ? 'scene_node' : 'scene'
+    ),
     {
       parentId: null,
       components: {},
@@ -44,8 +47,6 @@ const put = (d: Record<string, unknown>) =>
 const mount = (id: string, projectId: string, name = 'Mounted') =>
   put({
     id,
-    kind: 'scene',
-    rootSceneNodeId: id,
     projectId,
     name,
     components: {
@@ -57,8 +58,6 @@ const mount = (id: string, projectId: string, name = 'Mounted') =>
 function seedCached() {
   put({
     id: 'S',
-    kind: 'scene',
-    rootSceneNodeId: 'S',
     projectId: 'author-project',
     name: 'Author name',
     properties: { broadcastTickHz: 30 },

@@ -37,7 +37,6 @@ import { useSelectionStore } from '../src/store/selectionStore';
 import { asDoc } from '../../shared/test/helpers/docs';
 
 const NODES = [
-  { id: 's1', kind: 'scene', parentId: null },
   { id: 'a', kind: 'group', parentId: null, rootSceneNodeId: 's1' },
   { id: 'b', kind: 'group', parentId: null, rootSceneNodeId: 's1' },
   { id: 'a1', kind: 'group', parentId: 'a', rootSceneNodeId: 's1' },
