@@ -76,7 +76,7 @@ see Adding a subpath above.
 
 Declarations live in `types/<domain>.ts` (table above); the list below is by topic.
 
-**Node kinds**: `'scene' | 'scene_instance' | 'avatar' | 'model' | 'light' | 'camera' | 'trigger' | 'particle' | 'sfx' | 'fx' | 'prop' | 'godray_caster' | 'billboard' | 'video' | 'audio' | 'group' | 'text_troika' | 'text_canvas' | 'feed'`
+**Node kinds**: `'scene' | 'scene_instance' | 'avatar' | 'model' | 'light' | 'camera' | 'trigger' | 'particle' | 'sfx' | 'fx' | 'prop' | 'godray_caster' | 'billboard' | 'video' | 'audio' | 'group' | 'text_troika' | 'text_canvas' | 'feed'`. `'scene'` occurs only in rows and REST records: a scene document is of type `scene` and has no kind (see [mesh.md](mesh.md#homes-and-the-tree)).
 
 **Key interfaces** (fields that name a parent, like `parentId`, `nodeId` or `ownerId`, are the form of a REST row; mesh documents have none, see [mesh.md](mesh.md#homes-and-the-tree)):
 - `SceneNode` — id, parentId, boneAttachment, name, kind, filePath, hidden, components (legacy JSON)

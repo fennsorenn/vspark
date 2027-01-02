@@ -6,14 +6,14 @@ The hierarchy of spatial nodes in a scene. Covers both the DB/API layer and the 
 
 ### Scenes-as-nodes (migration 018)
 
-Migration 018 (`refactor_scenes_to_nodes`) collapsed the standalone `scenes` table into `scene_nodes` itself: a scene is now a `scene_nodes` row with `kind = 'scene'`. Scene ids are **reused** as the kind=scene node ids so existing FKs stay valid. The migration also:
+Migration 018 (`refactor_scenes_to_nodes`) collapsed the standalone `scenes` table into `scene_nodes` itself: a scene is now a `scene_nodes` row with `kind = 'scene'`. Scene ids are **reused** as the kind=scene node ids so existing FKs stay valid. That is the form of the rows and of the REST answers only: on the mesh a scene is a document of its own type, `scene`, without a `kind`, and the nodes are `scene_node` documents (see [mesh.md](mesh.md#homes-and-the-tree)). A node can't become a scene or the other way round; `PUT /scene-nodes/:id` answers 400, and so does creating a node of kind `scene`. The migration also:
 
 - Added `project_id` to `scene_nodes` (backfilled from the old `scenes.project_id` join).
 - Renamed `scene_nodes.scene_id` → `scene_nodes.root_scene_node_id` (every node points at the kind=scene row that roots its tree).
 - Renamed `track_clips.scene_id` → `track_clips.root_scene_node_id`.
 - Dropped the `scenes` table.
 
-The frontend "scenes" list in the editor's left dock (`310cbaa`) is now just a filtered view of kind=scene nodes for the active project; scene delete + scene rename are PUT/DELETE on the corresponding `scene_nodes` row. In the editor a scene is renamed in place in its row (a click on the name of the scene that is active and selected, the scene row's menu Rename…, or F2 on the Stage tab; `SceneRowName`, see [frontend.md § In-place rename](frontend.md#in-place-rename)) or in the scene settings in the Properties panel, all through `commitSceneRename(sceneId, name)` (`mesh/writes.ts`: one undo step, an empty or unchanged name ignored). Pre-migration the DB is backed up to a sibling `.bak` file (`3330c0d`).
+The frontend "scenes" list in the editor's left dock (`310cbaa`) shows the `scene` documents of the open project (`useScenes`, `mesh/nodes.ts`); deleting and renaming one are writes to that document. In the editor a scene is renamed in place in its row (a click on the name of the scene that is active and selected, the scene row's menu Rename…, or F2 on the Stage tab; `SceneRowName`, see [frontend.md § In-place rename](frontend.md#in-place-rename)) or in the scene settings in the Properties panel, all through `commitSceneRename(sceneId, name)` (`mesh/writes.ts`: one undo step, an empty or unchanged name ignored). Pre-migration the DB is backed up to a sibling `.bak` file (`3330c0d`).
 
 Compose-layer roots followed the same pattern at the same time — see [compose.md](compose.md) for the `compose_scene` kind + project-scoped compose hierarchy.
 

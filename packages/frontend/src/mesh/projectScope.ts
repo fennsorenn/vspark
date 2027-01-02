@@ -9,8 +9,11 @@
  * project this server doesn't hold, so the open project's subtree doesn't
  * reach them. Opening another project ends the subscriptions of the one
  * before, and what only they covered leaves the replica.
+ *
+ * A copy spawned from a mounted scene's clip hangs off our server's home, so
+ * its overrides and its playback are in neither: one subscription at each.
  */
-import type { MeshPeer } from '@fennsorenn/mesh';
+import { HOME_RTYPE, parentOf, type MeshPeer } from '@fennsorenn/mesh';
 import {
   PROJECT_TYPES,
   remoteRefOf,
@@ -37,6 +40,14 @@ function mountedRoots(peer: MeshPeer, projectId: string): Root[] {
   return out;
 }
 
+/** The spawned copies that hang off a home instead of the source's scene. */
+function homeSpawns(peer: MeshPeer): Root[] {
+  return typedCollection<Dto>(peer, 'spawn')
+    .all()
+    .filter((d) => parentOf(d)?.rtype === HOME_RTYPE)
+    .map((d) => ({ rtype: 'spawn', id: d.id }));
+}
+
 /** Keep the subscriptions of the open project, whichever it is. Returns what
  *  ends it. */
 export function startProjectScope(peer: MeshPeer): () => void {
@@ -47,7 +58,8 @@ export function startProjectScope(peer: MeshPeer): () => void {
     const want = new Map<string, Root>();
     if (projectId) {
       want.set(projectId, { rtype: 'project', id: projectId });
-      for (const r of mountedRoots(peer, projectId)) want.set(r.id, r);
+      for (const r of [...mountedRoots(peer, projectId), ...homeSpawns(peer)])
+        want.set(r.id, r);
     }
     // The new ones first: what both cover stays.
     for (const [id, root] of want) {
@@ -86,10 +98,14 @@ export function startProjectScope(peer: MeshPeer): () => void {
       sync();
     });
   };
-  const offs = ['scene', 'scene_node'].map((rtype) =>
+  const offs = ['scene', 'scene_node', 'spawn'].map((rtype) =>
     typedCollection<Dto>(peer, rtype).observe('**', (c) => {
       if (c.op === 'layer') return;
-      if (c.op === 'remove' ? held.size > 1 : c.doc && remoteRefOf(c.doc))
+      if (
+        c.op === 'remove'
+          ? held.size > 1
+          : rtype === 'spawn' || (c.doc && remoteRefOf(c.doc))
+      )
         later();
     })
   );

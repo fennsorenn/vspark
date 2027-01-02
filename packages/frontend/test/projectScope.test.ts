@@ -200,6 +200,31 @@ describe('what the open project mounts', () => {
     expect(ids('scene_node')).toEqual([]);
   });
 
+  it('a copy spawned from it comes with its overrides and its playback', async () => {
+    // It hangs off our server's home, not the author's scene.
+    server.collection('spawn').create({ id: 'copy' } as never, {
+      parent: { rtype: 'home', id: 'srv' },
+    });
+    for (const rtype of ['runtime_override', 'media_playback'])
+      server.collection(rtype).create({ id: `${rtype}-of-copy` } as never, {
+        parent: { rtype: 'spawn', id: 'copy' },
+      });
+    await flush();
+    expect(ids('spawn')).toEqual(['copy']);
+    expect(ids('runtime_override')).toEqual(['runtime_override-of-copy']);
+    expect(ids('media_playback')).toEqual(['media_playback-of-copy']);
+    // What is written after the subscription follows too.
+    server.collection('runtime_override').create({ id: 'later' } as never, {
+      parent: { rtype: 'spawn', id: 'copy' },
+    });
+    await flush();
+    expect(ids('runtime_override')).toContain('later');
+    server.collection('spawn').remove('copy');
+    await flush();
+    expect(ids('runtime_override')).toEqual([]);
+    expect(ids('media_playback')).toEqual([]);
+  });
+
   it("another project's mounts are not read", async () => {
     server.collection('scene').create({ id: 'm', ...remote('S') } as never, {
       parent: { rtype: 'project', id: 'p2' },

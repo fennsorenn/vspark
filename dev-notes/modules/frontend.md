@@ -22,7 +22,8 @@ A project id that does not exist (a stale bookmark, a project deleted in another
 The editor session's **view and UI state** lives in small Zustand stores, one per
 domain, in `src/store/`. Synced documents are not in them: since step 3 of
 [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) the tab's mesh replica
-is the document store, read through the hooks in `src/mesh/` (the per-domain
+is the document store (it holds the open project and what belongs to the whole server,
+see [mesh.md](mesh.md#what-a-tab-holds)), read through the hooks in `src/mesh/` (the per-domain
 `*Reads.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written through
 `src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store). Document
 edits are not store actions; actions are plain Zustand setters.
@@ -171,7 +172,7 @@ scene-node-only `commitNodesMove(ids, parentId, bone)`. On the delete side,
 generic over the same two rtypes:
 
 - `duplicateGroups(rtype, ids, docs, isPart)` — pure. Drops unknown ids, scenes
-  (`scene_node` kind `scene`, `compose_layer` kind `compose_scene`; those have their own
+  (a 3D scene is no `scene_node`; `compose_layer` kind `compose_scene`; those have their own
   Duplicate) and ids nested in another selected id (`topmostIds`); counts composite parts
   as skipped; groups the rest by scene / compose scene, parent, and for nodes
   `boneAttachment`.

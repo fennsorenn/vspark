@@ -169,8 +169,8 @@ since 2026-10-04: the author decides every write, see mesh.md
 [Authority](mesh.md#authority)). Migration 031 drew
 that line. Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)
 (user, 2026-12-23) reverses the 2026-08-15 decision recorded in principle 3 of
-[mesh.md](mesh.md): a mounted collab scene is now a mount document too (a kind
-`'scene'` node of the mounting project, like the `remote_object` container of
+[mesh.md](mesh.md): a mounted collab scene is now a mount document too (a
+`scene` of the mounting project, like the `remote_object` container of
 a placed object), and the author's scene is still co-edited under it. See
 [Collab mount flow](#collab-mount-flow).
 
@@ -249,7 +249,7 @@ This is needed when a receiver learns an asset by its owner-local *file path* (f
 
 `packages/backend/src/mesh/assets.ts` (`initMeshAssets`) is the integration point between incoming mesh documents and the blob transfer layer. When a `scene_node` doc arrives over the mesh with a `filePath` the local server cannot resolve, `assets.ts` issues a `_blob_meta` + `_blob_*` sequence to fetch the content, then:
 
-- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (queued from the `scene_node` `validate` in `packages/backend/src/mesh/index.ts` through `ctx.afterCommit`, so it runs only once the write is in; the same `validate` keeps this server's own path for the node from `prev`, the one rewrite left until documents reference blobs by hash, P#13).
+- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (queued from the `scene_node` `validate` in `packages/backend/src/scene/stored.ts` through `ctx.afterCommit`, so it runs only once the write is in; the same `validate` keeps this server's own path for the node from `prev`, the one rewrite left until documents reference blobs by hash, P#13).
 - **PLACE path**: broadcasts `mp_shared_assets {peerId, assetUrls:{ownerPath: localUrl}}` over `/ws` so the frontend projection feeder (`sync/meshProjection.ts` `registerAssetUrls`) can re-project with the localized path (wired as a collection observer in `initMeshAssets`).
 
 Blob access and the `/ws` broadcast are injected by the multiplayer manager (`setAssetTransfer`), so `mesh/assets.ts` is inert if multiplayer is not initialized. Wired at boot from `packages/backend/src/index.ts` after `initMeshStreams`. See [mesh.md](mesh.md) for the full invariant description (per-server paths, content-converges, no ping-pong).
@@ -351,7 +351,8 @@ via `canAccess`, with the `need` and the checked key derived from the op:
 - **update** → the node id, `need = update`;
 - **delete** → the node id, `need = delete`.
 
-Writes outside a granted subtree are rejected. The whole apply is wrapped in
+Writes outside a granted subtree are rejected, and so is a create or
+update whose record has the kind `scene`. The whole apply is wrapped in
 try/catch: a malformed or failing write sends a NAK (rollback) instead of crashing
 the owner process.
 
@@ -440,7 +441,7 @@ Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (design point
    collab-scene mounted rows and the offers list over REST / WebSocket are
    gone.
 3. **Mount.** The receiver adds the scene to a project: the tab writes a mount
-   document (a `scene_node` of kind `'scene'` in that project with
+   document (a `scene` in that project with
    `components.remoteRef { ownerPeerId, remoteObjectId, name }`), or REST does
    (`POST /api/connections/collab/mount { ownerPeerId, sceneId, projectId }`,
    kept as an edge adapter, answers `{ mountId }`). A mount can be written
@@ -671,7 +672,7 @@ The `MeshRouter` (grant store + `SubscriptionHub` + per-participant link
 registry) is now the **live** source of truth for object-share subscriptions:
 
 - **Admit-on-subscribe.** `SUBSCRIBE` → `router.subscribe(participant, {root:
-  {scene_node, objectId}, types: SCENE_TREE_TYPES})`, admitted iff a read grant
+  sceneOrNode(objectId), types: SCENE_TREE_TYPES})` (a `scene` or a `scene_node`), admitted iff a read grant
   overlaps it (evaluated against the real grant store + the containment index's
   `isDescendant`). Replaces the bespoke `subscribers` Map + `isSharedWith` check.
 - **Evict-on-revoke.** `unshare` → `revokeUnauthorized` → `router.revalidate` per
