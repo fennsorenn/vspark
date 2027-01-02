@@ -21,6 +21,9 @@ const cubism = (sub: string) =>
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    // One React, also for packages linked from another checkout (mesh-react
+    // brings its own there): hooks throw when there are two.
+    dedupe: ['react', 'react-dom'],
     // More-specific aliases must come before less-specific ones.
     alias: [
       {

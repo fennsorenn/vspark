@@ -21,5 +21,14 @@
     "prettier": "^3.5.3",
     "typescript": "^5.8.3"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "pnpm": {
+    "overrides": {
+      "@fennsorenn/mesh": "link:../../mesh-wt/next/packages/mesh",
+      "@fennsorenn/mesh-react": "link:../../mesh-wt/next/packages/mesh-react",
+      "@fennsorenn/mesh-storage": "link:../../mesh-wt/next/packages/mesh-storage",
+      "@fennsorenn/mesh-svelte": "link:../../mesh-wt/next/packages/mesh-svelte",
+      "@fennsorenn/mesh-transports": "link:../../mesh-wt/next/packages/mesh-transports"
+    }
+  }
 }
