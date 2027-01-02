@@ -1,5 +1,5 @@
 /**
- * Owner-side share grants (`shares`) + the snapshot gatherer for a shared
+ * Owner-side share grants (documents, mesh/grants.ts) + the snapshot gatherer for a shared
  * object's scene-node subtree. A grant says "peer X (or its server) may subscribe to my
  * object O". See dev-notes/plans/multiplayer-phase5.md.
  */

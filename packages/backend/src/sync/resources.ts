@@ -9,10 +9,7 @@
  * directly with no per-message mapper. Fields land in Phase 2, streams Phase 3.
  *
  * `save` / `remove` are idempotent persistence helpers used by the generic
- * applyRemote path (step 1 of the mesh refactor). The logic is adapted from
- * the bespoke writers in multiplayer/collabScene.ts and
- * multiplayer/sceneNodeWrite.ts — those modules are intentionally left intact
- * until a later refactor step rewires them.
+ * applyRemote path (step 1 of the mesh refactor).
  *
  * Round-trip guarantee: load(id) after save(dto) returns a DTO deep-equal to
  * dto for all document fields (server-managed timestamps createdAt/updatedAt
@@ -367,8 +364,7 @@ defineResource({
     // and `itemsOf` skips it. Only live elements get rows, which is why
     // tombstones never reach SQLite and a reload comes back clean.
     //
-    // Persist strategy: delete-then-reinsert children (same as applyClipDto in
-    // collabScene.ts) so re-applying an existing clip is idempotent without
+    // Persist strategy: delete-then-reinsert children, so re-applying an existing clip is idempotent without
     // hitting UNIQUE constraint errors on stale child ids.
     // created_at is preserved when present in the DTO so that load(id) after
     // save(dto) returns the same value.

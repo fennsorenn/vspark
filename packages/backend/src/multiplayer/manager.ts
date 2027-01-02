@@ -515,7 +515,7 @@ class MultiplayerManager {
     return collabLinks();
   }
 
-  // --- collaborative scene sharing (peer-to-peer, persisted on both) ---------
+  // --- collaborative scene sharing (the author decides) ----------------------
 
   /** Owner: offer a scene for collaborative editing (one way: we decide). The
    *  grant is the offer: the peer's mesh lists it as a share it can mount. */

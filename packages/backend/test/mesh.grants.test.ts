@@ -73,7 +73,7 @@ async function servedBy(
 /** Every document of `rtype` the server lets the subscriber read. */
 const everything = (rtype: string) => ({ types: [rtype] });
 
-describe('tab rights are what each collection declares', () => {
+describe('tab rights are what TAB_RIGHTS says', () => {
   let app: Express;
 
   beforeEach(async () => {
