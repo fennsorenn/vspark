@@ -121,7 +121,7 @@ export interface SceneItem {
   id: string;
   name: string;
   runtimeSettings: SceneRuntimeSettings;
-  /** The scene root its nodes hang off (their `rootSceneNodeId`): the
+  /** The scene root its nodes hang off (`inScene`, mesh/tree.ts): the
    *  scene's own id, or for a mount the shared scene's root on its author. */
   contentRootId: string;
   /** Set when the scene is a mount of a scene another server shares with

@@ -2049,8 +2049,8 @@ export function SceneGraph() {
   const { previewEffectsCamera, setPreviewEffectsCamera } = useViewportStore();
   const scenes = useScenes();
   // The scene root the active scene's nodes hang off: for a mounted scene,
-  // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
-  // with it, not with the scene id.
+  // the shared scene's root (mesh/nodes.ts). Compare a node's scene
+  // root with it, not with the scene id.
   const activeRoot = useSceneContentRoot(activeSceneId);
   /** The scene (of the list) showing content root `rootId`: the active one
    *  if it does, else the first. */

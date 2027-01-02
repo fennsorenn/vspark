@@ -2,8 +2,7 @@
  * The Plugins window over the mesh: `plugin_catalog` documents (runtime
  * channel, written by this server, read by our tabs) and `plugin_command`
  * requests (./commands.ts) that our tabs send and this server answers.
- * Catalog and plugin status documents carry `home` (this server's peer id),
- * stamped here on publish: they hang off this server's home. Nothing here is
+ * Catalog and plugin status documents hang off this server's home. Nothing here is
  * granted to remote peers.
  */
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';

@@ -188,6 +188,25 @@ describe('SceneNodes draws spawned copies', () => {
   });
 });
 
+describe('SceneNodes without a scene given (the Stage)', () => {
+  let mounted: R3FTestRoot | null = null;
+  afterEach(async () => {
+    await mounted?.unmount();
+    mounted = null;
+  });
+
+  it('draws the active scene’s nodes', async () => {
+    seedScene();
+    mounted = await mountR3F(
+      <MeshProvider peer={testPeer()}>
+        <SceneNodes />
+      </MeshProvider>
+    );
+    expect(getNodeGroup('g')).not.toBeNull();
+    expect(getNodeGroup('card')).not.toBeNull();
+  });
+});
+
 describe('scene instances and scene checks see spawned copies', () => {
   let mounted: R3FTestRoot | null = null;
   beforeEach(() => {

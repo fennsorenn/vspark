@@ -294,7 +294,7 @@ export interface ComposeLayerRecord {
   anchorH: ComposeAnchorH;
   anchorV: ComposeAnchorV;
   /** Sibling order: string fractional key, ascending = back→front, tie-broken
-   *  by id. Scoped to (rootComposeSceneId, parentId). */
+   *  by id. Among the layers with the same parent. */
   orderKey: string;
   visible: boolean;
 }

@@ -5973,7 +5973,7 @@ export function SceneNodes({
   // The view camera nests in its parents' groups when the tree mounts it
   // there; otherwise it's mounted at the top level by its world pose.
   const viewCam = viewCameraMount(viewCameraId, nodes, sceneNodes);
-  const rootNodes = childrenIn(sceneNodes, sceneContentRoot(sceneId));
+  const rootNodes = childrenIn(sceneNodes, sceneContentRoot(effectiveSceneId));
   // Flat-mounted kinds (FLAT_MOUNT_KINDS) are always rendered at the top level
   // so their React component instance never moves in the tree (reparenting in
   // the scene graph would otherwise unmount+remount them, destroying the

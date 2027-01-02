@@ -37,7 +37,7 @@ export function isWritableRemoteNode(n: StageObject): boolean {
  *  node's editable fields; parentId is informational for create. */
 function nodeDto(
   n: StageObject,
-  parentId = parentOf(n)?.id
+  parentId: string | null | undefined = parentOf(n)?.id
 ): Record<string, unknown> {
   return {
     id: n.id,
@@ -94,7 +94,7 @@ export function routeRemoteWrite(
     rtype: 'scene_node',
     op: 'upsert',
     key: id,
-    data: nodeDto({ ...node, ...fields }, parentId ?? undefined),
+    data: nodeDto({ ...node, ...fields }, parentId),
   });
   return true;
 }

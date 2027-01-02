@@ -70,9 +70,9 @@ export class StoredSceneNode extends SceneNodeModel {
   }
 
   /**
-   * Incoming collab docs carry the AUTHOR's project id, and they KEEP it: a
-   * document has exactly one truth, so re-scoping it here would give one id
-   * different content on two peers (mesh.md principle 2). They are cached
+   * Incoming collab docs stay under the AUTHOR's scene and are not re-scoped
+   * here: a document has exactly one truth, and one id must not have different
+   * content on two peers (mesh.md principle 2). They are cached
    * in the replica and mesh_cache, not in this table, so no foreign key
    * asks for the author's project.
    *
