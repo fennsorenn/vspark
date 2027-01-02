@@ -637,6 +637,13 @@ them.
      link. Merge into vspark dev once the bundle and coverage are rerun and that failure
      is shown to predate V1b (10 runs on dev against 10 on the branch).
 
+109. **V1 merged into vspark dev** (75855db5, supervising session, delegated, 2027-01-02).
+     Bundle passes; backend coverage passes; frontend coverage is red only through
+     `nodeLock` (7 s against a 5 s limit under coverage, also on 0.3); shared branches
+     87.69% against 90% (dev was already below). The direct tab-to-tab link test passed
+     10/10 on old dev and 10/10 on the branch but failed once in 18 branch runs, trace
+     lost: open, and every later e2e:mp run keeps a failing test's trace.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
