@@ -28,7 +28,7 @@ Items marked _open_ are not decided.
 **Tree, ids, order**
 
 - The parent is mesh-managed (`{ rtype, id }` outside app fields), set at create, changed
-  by a move, read through accessors; models declare allowed parent types; parent
+  by a move, read through accessors (amended by plan decision 107: also `parentOf(doc)` on the object); models declare allowed parent types; parent
   functions go. [One parent field](#one-parent-field-inside-the-mesh-2026-12-30)
 - A create without a parent goes under the writer's home (allowed-parent types still
   apply). [Default parent](#default-parent-2026-12-30)

@@ -68,6 +68,8 @@ The final state, grouped. Each line links to its reasoning.
 1. **The parent is mesh-managed.** Every document carries `{ rtype, id }` as its parent,
    outside the app's fields. The writer sets it at create and changes it with a move.
    The app reads it through accessors (`parentOf`, `children`, grouped as `peer.tree.*`).
+   *Amended by decision 107:* the document object also carries its parent in mesh
+   internals, read with `parentOf(doc)` from the root without a peer.
    Models declare the allowed parent types as plain data; parent functions (`static
    parent`, `either`, `scopedTo`, `homeOf`) go. No mirrored app field.
    [Review](mesh-structure-review-notes.md#one-parent-field-inside-the-mesh-2026-12-30)
@@ -259,7 +261,9 @@ The final state, grouped. Each line links to its reasoning.
     and shows it, refreshed at a low rate (the "Live" marker; user, 2026-12-22); live values
     are keyed by document path, with the old names (`position.x` …) kept as read-side
     aliases for good plus a migration of the project's own graphs, clips and presets (D2,
-    user, 2026-12-22). Not decided there and open now: the field registry's form (now
+    user, 2026-12-22). *Open, see V5 below:* the existing registry `shared/src/paramPaths.ts`
+    is an opt-in list (type, default, range, animatable, kinds, path aliases). Not decided
+    there and open now: the field registry's form (now
     likely app annotations on the model class, decision 11) and whether drags and clips
     fold into the same layer model at once.
 
@@ -812,6 +816,8 @@ user.
 
 ### V1 — vspark on 0.4 (switch)
 
+- *Done (decisions 104–109).* Superseded in the text below: "use the accessors" (107: `parentOf(doc)`),
+  "publish 0.4 prereleases" (104 split, then 110: linked mesh).
 - Branch `feature/mesh-0.4-switch` from vspark `dev`. Needs the published 0.4.0. Builds
   decisions 1–2, 7, 9, 30 on the vspark side; behaviour unchanged otherwise.
 - Bump the three dependencies. Models in `packages/shared/src/models/*.ts` declare allowed
@@ -863,7 +869,8 @@ user.
 
 ### V5 — layers and runtime values
 
-- Branch `feature/mesh-0.4-layers`. Decisions 17–22, 35–37. Split it with the user if it
+- Branch `feature/mesh-0.4-layers`. Decisions 17–22, 35–37. Also removes the V1 temporary
+  `endsWithWriter: false` on the runtime channel (decision 105). Split it with the user if it
   grows (runtime values first, clips and the "Live" marker second).
 - Runtime overrides (`backend/src/runtime_overrides/manager.ts`,
   `backend/src/mesh/runtime.ts`, `frontend/src/mesh/runtime.ts`) become the `runtime`
@@ -882,8 +889,10 @@ user.
 
 ### V6 — messages and outcomes
 
+- *Superseded in part by decision 105:* the command modules already became mailboxes in
+  V1a; V6 only registers the one outcome observer in `writeFeedback.ts`.
 - Branch `feature/mesh-0.4-messages`. Decisions 23, 27.
-- The command modules become mailboxes (`backend/src/mesh/obsCommands.ts`,
+- ~~The command modules become mailboxes~~ (done in V1a) The command modules become mailboxes (`backend/src/mesh/obsCommands.ts`,
   `projectArchiveCommands.ts`, `themeFileCommands.ts`, `hotkeyCommands.ts`,
   `libraryCommands.ts`, plugin commands; their frontend counterparts in
   `frontend/src/mesh/`); `writeFeedback.ts` registers one outcome observer (`watch`,
@@ -892,7 +901,9 @@ user.
 
 ### V7 — sibling order
 
-- Branch `feature/mesh-0.4-order`. Decision 3.
+- Branch `feature/mesh-0.4-order`. Decision 3. Also removes the V1 temporaries
+  (decision 105): `ordered: false` on all types and vspark's local copy of the order-key
+  helpers.
 - `compose_layer.orderKey`, `look.order`, `behavior.sort_order` move to the mesh order
   (`frontend/src/mesh/layerWrites.ts`, `looks.ts`, `components/editor/composeGroup.ts`,
   behavior reorder), with a DB migration.
@@ -900,7 +911,11 @@ user.
 
 ### V8 — storage adapter and graph activation
 
-- Branch `feature/mesh-0.4-storage`. Decisions 25, 31, 34.
+- Branch `feature/mesh-0.4-storage`. Decisions 25, 31, 34. Also: stored documents get their
+  mesh parent from today's parent columns on load (decision 103, no converter exists), the
+  typed collection casts go (106), and `models/rows.ts` stops mirroring parent columns
+  into REST, `/ws` and SQLite where the adapter takes over (108). The `link:` override is
+  not part of V8; it goes in the final step (110).
 - The persistence tap and hydration in `backend/src/mesh/index.ts` give way to the
   typed-tables adapter (field stamps persisted; tombstones; cached documents; grant
   documents; mount time per decision 16); graph activation records per peer, set on every
