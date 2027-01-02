@@ -105,7 +105,7 @@ A spawn the mounting server's graphs make of mounted content (**Decided**, user,
 - `packages/shared/src/spawn.ts` — `SpawnDoc`, `isSpawnId`, `overlay`, `spawnedCopy`, `spawnEndsAt`, `spawnLoops`, `spawnPlayback`, `retargetToSpawn`, `withSpawnedCopies`
 - `packages/shared/src/models/runtime.ts` — the `spawn` declaration
 - `packages/backend/src/spawn/manager.ts`, `packages/backend/src/spawn/worldTransform.ts`
-- `packages/backend/src/mesh/spawns.ts` — the collection and the tab grant
+- `packages/backend/src/mesh/spawns.ts` — the collection
 - `packages/backend/src/signal/nodes/spawn_clip.ts`
 - `packages/backend/src/track_clips/lifecycle.ts` — `onSweep`, `onClipStopped`, `isFinishStop`
 - `packages/backend/src/track_clips/mediaEvents.ts` — spawned clips' event lanes

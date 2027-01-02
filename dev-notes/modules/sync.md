@@ -113,19 +113,19 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 [mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md)):**
 
 - **Folded onto the store (done):** `routes/scenes.ts` template/bulk creation +
-  scene PUT/DELETE, and the `multiplayer/collabScene.ts` mount appliers
-  (`applyClipDto` / `applyCameraEffectDto`) now write through
+  scene PUT/DELETE now write through
   `getMeshCollection(...)`; the `onCommitted` tap emits the canonical
   `sync.document` on their behalf.
 - **Still emits directly:** `routes/presets.ts` (preset instantiation),
   `multiplayer/sceneNodeWrite.ts` (Phase-6 placed-object writes — intentionally
   legacy).
-- **Live backend consumers of `sync.onDocument`:** `sync/containmentIndex.ts`
-  (object-share fan-out root resolution) and `multiplayer/manager.ts` →
-  `indexCollabNode` (keeps the collab pose/preview stream-routing map current).
-  These — not the frontend — are why the mesh→`sync.document` emission in
-  `mesh/index.ts` can't simply be deleted yet: they must first be re-fed from
-  the mesh replica (workstream A steps 4–5, gated on a two-backend live verify).
+- **Live backend consumer of `sync.onDocument`:** `sync/containmentIndex.ts`
+  (object-share fan-out root resolution). It — not the frontend — is why the
+  mesh→`sync.document` emission in `mesh/index.ts` can't simply be deleted yet: it must
+  first be re-fed from the mesh replica (workstream A steps 4–5, gated on a two-backend
+  live verify). `multiplayer/manager.ts` listens only to trace (`COLLAB_DEBUG`); which
+  shared scene a node streams to is read from the mesh tree (`collabSceneForNode` in
+  `mesh/collab.ts`).
 
 **Still on legacy WS kinds (transport-level):**
 

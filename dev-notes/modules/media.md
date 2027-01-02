@@ -74,7 +74,7 @@ The arithmetic lives here once, for the backend (writer) and the players
   (so it is removed with the target),
   `clockFields: ['startEpoch']`, retained.
 - Backend collection (`backend/src/mesh/index.ts`): tabs read and delete only
-  (`TAB_READ_DELETE`), table `media_playback` (migration `054_media_playback`),
+  (`TAB_RIGHTS`), table `media_playback` (migration `054_media_playback`),
   persisted only for entities stored in `scene_nodes` / `compose_layers`; a
   spawned instance's playback stays in memory. Row mapping in
   `backend/src/sync/resources.ts`.
@@ -242,15 +242,14 @@ blobs in commit `3ce7beec`; released in vspark v0.17.0; for the TTS plugin —
 **Status: Implemented** (commits `f446fb08`, `a7514a5c`; released in vspark
 v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
 
-- `collab_scenes.share_sounds` (migration 050) on the author's link rows;
-  `setCollabShareSounds` / `soundSharedScenes` in `multiplayer/collabScene.ts`.
-  Since mesh 0.4 the switch also gives or takes a grant (`grantCollabSounds` in
-  `mesh/collab.ts`): read on `sound_cue` at the scene, for that peer alone.
+- The switch is a grant, `collab-sounds:<peer>:<scene>`: read on `sound_cue` at the
+  scene, for that peer alone (`setCollabSounds`, `soundSharedScenes` in
+  `mesh/collab.ts`; see [mesh.md](mesh.md#grants)).
 - REST `PUT /api/connections/collab/:sceneId/peers/:peerId/sounds {on}`;
   `GET /connections/shares` returns `soundsFor` per scene share. The Connections
   window's "Shared by you" list has a per-grantee checkbox
   (`vs-collab-share-sounds`) with a `HelpButton` → `multiplayer#shared-sounds`.
-  Collab links are not mesh documents yet, so this rides REST like the other
+  Tabs can't read or write the grant documents, so this rides REST like the other
   collab endpoints — a mesh-sole-channel gap (see
   [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md) W1), not a decision.
 - **Author:** `MediaControlManager` (`toCollaborators`) sends a copy of each cue to

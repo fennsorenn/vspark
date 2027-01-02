@@ -132,7 +132,7 @@ by every avatar of it), table `emotion_profiles` (migration 051). Hangs off its 
 - Stored form (`normalizeEmotionProfileDoc`, applied to every write by `guardEmotionProfile`):
   one capture per (emotion, talking), at most 40 frames each (thinned), values rounded to 3
   decimals, at most 64 captures, well-formed frames only.
-- Tabs have `TAB_AUTHORED` rights (create, rename, delete, clear a capture); the captures
+- Tabs have full rights (create, rename, delete, clear a capture); the captures
   themselves are written by the server.
 - The behavior refers to a profile by `config.profileId`.
 

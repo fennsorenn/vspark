@@ -24,7 +24,7 @@ runtime projection of the table.
   `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
   `isDeduplicated`, `createdAt`, `metadata` (object or null).
 - **Stored class** (`StoredAssetFile`, `@stored` in `packages/backend/src/assets/stored.ts`): table
-  `asset_files`, `clients: { read: true }` (tabs read; only the server writes),
+  `asset_files` (tabs read; only the server writes),
   `persists` = the project row exists. Resource descriptor in
   `sync/resources.ts` (`assetRowToDoc` exported).
 - **`file_mtime` is not in the document.** It stays a server-only column, the
@@ -42,7 +42,7 @@ runtime projection of the table.
 - **Every writer goes through the store:** `routes/assets.ts` (upload, Live2D
   bundle, delete), `routes/shared.ts` `discoverAssets` (uploads-folder scan,
   hash backfill, freshness self-heal), `presets/assets.ts`,
-  `multiplayer/collabScene.ts` `recordCollabAsset`. Project import:
+  `mesh/assets.ts` (`recordCollabAsset`, files fetched from a collab peer). Project import:
   the `asset_files` entry in `projectArchive/tables.ts` has `rtype:
   'asset_file'`, so imported rows are mirrored into the mesh (see
   [project-archive.md](project-archive.md)). Per the decision

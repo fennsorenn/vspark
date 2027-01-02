@@ -87,7 +87,7 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V1b | implemented | no document names its parent in a field; code reads `parentOf(doc)` (mesh 0.5) |
 | V2 | implemented (`feature/mesh-vspark`) | ids and removal: app cleanups below a removed document are gone |
 | V3 | implemented (`feature/mesh-0.4-scenes`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
-| V4 | planned | grants issued in one place; collab and object shares as grant documents |
+| V4 | implemented (`feature/mesh-0.4-grants`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
 | V5 | planned | runtime values as layers of their document |
 | V6 | planned | one observer for write outcomes (its mailbox half was done in V1a) |
 | V7 | planned | sibling order kept by the mesh |
@@ -159,7 +159,8 @@ sees one.
 
 _History:_ migration 040 stored a mounted tree with its author's `project_id`
 and gave the receiver a **peer-owned project row** (`projects.owner_peer_id`)
-so the foreign key held, with the share link in `collab_scenes`. Before that,
+so the foreign key held, with the share link in `collab_scenes` (a table
+migration 079 dropped). Before that,
 mounting copied the author's tree into the receiver's project and rewrote
 `project_id` on the way in, and the feeder re-preserved local values on every
 incoming edit. Both rewrites are gone.
@@ -452,8 +453,8 @@ home(B)
 
 vspark's side:
 
-- **Offers.** vspark's collab grants carry `offer: { name, kind: 'scene' }`,
-  object shares `kind: 'object'`; the receiving server copies the offer onto its
+- **Offers.** vspark's share grants carry `offer: { name, kind }`, with kind
+  `'scene'` for a scene and `'object'` for a node; the receiving server copies the offer onto its
   share document ("Shared with you"). The share's root is a `scene` or a `scene_node`
   accordingly (`isSceneShare`, `mesh/mounts.ts`).
 - **Mount documents.** vspark's `scene` and `scene_node` declare `mountOf`, reading
@@ -467,7 +468,7 @@ vspark's side:
   an unlink; that hook is gone.
 - **Unsharing** removes the grant, so the share document goes and its cache is
   forgotten (**Decided**, user, phase 4: no local copy is kept).
-- **Tab grants** list the `share` type, so a tab reads its server's share
+- **Tab rights** include read on the `share` type, so a tab reads its server's share
   documents and reaches the cache through its ordinary grant on the server's
   home. It subscribes to the shared roots the open project mounts
   ([What a tab holds](#what-a-tab-holds)).
@@ -545,8 +546,7 @@ How it is built (_inferred_, the spec's choices, refinable):
   `backend/src/mesh/runtime.ts`), so it never shares an id with the author's
   own `<scope>:<field>` document.
 - **Kept** by the home rule. The writer's tabs read them through the existing
-  `tabs:*` read grants rooted at `home:<server>` (`mesh/runtime.ts`,
-  `mesh/spawns.ts`); no new grant.
+  tab grants rooted at `home:<server>` ([Grants](#grants)); no new grant.
 - **Cleanup** is the owning manager's: when the target leaves the writer's
   replica, the collection's `onCommitted` reports `op: 'remove'` (`dropped:
 true` for a forget) and the manager ends its patches of that target
@@ -709,25 +709,41 @@ Plan: [mesh-home-tree.md](../plans/mesh-home-tree.md) phase 2. Backend test:
 
 **Where vspark's grants come from.**
 
-- **Tab rights.** The backend grants its own id (which covers its tabs) grants
-  rooted at its home with lists of types, per binding, per runtime collection and
-  per command type
-  (`packages/backend/src/mesh/index.ts` and the modules it wires).
-- **Collab scenes** (`mesh/collab.ts`): the author issues the mounting peer one
-  grant rooted at the scene with the scene-subtree types (`SCENE_TREE_TYPES` in
-  `@vspark/shared/models`) and every right; by the root rule that leaves out
-  deleting the scene (**Decided**, user, 2026-12-22, audit P#1).
-- **Collab sounds** (`grantCollabSounds` in `mesh/collab.ts`): `sound_cue` is not in
-  `SCENE_TREE_TYPES`. While a link's sound switch is on, its peer has a second
-  grant, `collab-sounds:<peer>:<scene>`, read on `sound_cue` at the scene. Turning
-  the switch off revokes it.
-- **Object shares** (`mesh/shares.ts`): the owner mirrors each stored share as a
-  grant rooted at the shared object. "Everyone connected" stores a `'*'` grantee
-  (`addShare(…, '*')`). _Inferred_ (open question for the user): phase 2 keeps
-  `'*'` as it was; whether it stays, or becomes per-contact grants, is not
+- **Tab rights** are one table, `TAB_RIGHTS` (`mesh/tabRights.ts`): the rights of
+  this server's own tabs per type, for every vspark model and `share`; `null` means
+  none. It is typed over the model names, so a new type doesn't compile without an
+  entry. `grantTabs` issues one grant per distinct set of rights (`tabs:r`,
+  `tabs:rucd`, ...) at each start, to the server's own id (which covers its tabs and
+  no one else), rooted at its home.
+- **Shares** are this server's `grant` documents (`mesh/grants.ts`), stored in the
+  `grants` table (`StoredGrant`, migration 079) and loaded at start before the server
+  serves. Nothing else records a share. The id is `<kind>:<grantee>:<root id>`:
+
+  | Kind | Root | Gives | Issued by |
+  | --- | --- | --- | --- |
+  | `share` | a node or a scene | read; with "can edit" also update, and on a node create and delete | `addShare` (`multiplayer/shares.ts`) |
+  | `collab` | a scene | read, update, create, delete | `shareCollabScene` (`mesh/collab.ts`) |
+  | `collab-sounds` | a scene | read on `sound_cue`, while the link's sound switch is on | `setCollabSounds` (`mesh/collab.ts`) |
+
+  The first two cover `SCENE_TREE_TYPES` (which leaves out `sound_cue`) and carry an
+  offer ([Shares and mounts](#shares-and-mounts)). By the root rule no grant covers
+  deleting its root, so a collab peer can't delete the scene (**Decided**, user,
+  2026-12-22, audit P#1).
+- **Ending a share** (`unshareObject`) revokes all three kinds for that peer and root.
+  Deleting the shared object does not: undoing the delete brings it back still shared.
+- **At start** `refreshShareGrants` gives the stored `share` and `collab` grants the
+  types of this version and the current name of their root.
+- **Everyone connected** is the grantee `'*'` (`addShare(…, '*')`). _Inferred_ (open
+  question for the user): whether it stays, or becomes per-contact grants, is not
   decided.
-- Both collab and object-share grants carry `offer: { name, kind }` (see
-  [Shares and mounts](#shares-and-mounts)).
+- **Plugin names** (`plugin-names:<grantee>`, `mesh/plugins.ts`) follow from the
+  shares: whoever holds one may read `plugin_name`. Not stored; issued anew at each
+  start and kept in step with the shares.
+- **The legacy object-share relay** checks the same documents (`canAccess`,
+  `grantsForRequester` in `mesh/grants.ts`).
+
+Tests: `mesh.shareGrants.test.ts`, `db.migration079.test.ts`,
+`multiplayer.shares.test.ts`.
 
 **Per document reads.** The one field-level read there was, the plugin `name`
 peers read, is its own type: `plugin_name` (`@vspark/shared/models`), written by
@@ -1053,6 +1069,7 @@ its shared model in its domain folder, e.g. `scene/stored.ts`,
 - `compose_layer` (parent: its parent layer, else the compose scene; a root: its project)
 - `track_clip` (parent: owning node or layer)
 - `scheduled_animation` (parent: owning avatar `scene_node`) — per-avatar clip timeline; see [animation.md](animation.md). `startEpoch` is a declared clock field (see [Clock fields](#clock-fields)).
+- `grant` (parent: this server's home) — what this server shares, see [Grants](#grants). `persists` keeps every other grant out of the table.
 - `asset_file` (parent: its `project` document) — a project's files, server-written (`assets/store.ts`), tabs read only; `file_mtime` stays a server-only column outside the document. See [asset-management.md](asset-management.md#the-file-list-is-a-mesh-document-type-asset_file).
 
 The peer is created with these classes in place of the shared ones
@@ -1097,12 +1114,13 @@ that is gone or unmounted are deleted then. A dropped cached document runs
 `onRemoving(id, true)`, so the `scene_node` binding keeps our camera views of a
 dropped camera (_inferred_). A mount is an ordinary row of this server's project in
 `scene_nodes`. Migration 078 gives the stored shares, grants and cached documents of
-scenes the type `scene`. See [Shares and mounts](#shares-and-mounts) and
+scenes the type `scene`. What this server shares itself: [Grants](#grants). See [Shares and mounts](#shares-and-mounts) and
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene). Tests:
-`mesh.mounts.test.ts`, `mesh.shares.test.ts`.
+`mesh.mounts.test.ts`.
 
-**Other backend mesh modules** (`packages/backend/src/mesh/`): `collab.ts`
-(collab-scene grants), `shares.ts` (object-share grants), `serverMeshTransport.ts`
+**Other backend mesh modules** (`packages/backend/src/mesh/`): `tabRights.ts`
+(what tabs may do), `grants.ts` (what this server shares), `collab.ts` (collab links),
+`shares.ts` (`StoredShare`, what others share with us), `serverMeshTransport.ts`
 (mesh over the legacy server↔server WebRTC channels, namespaced `_mesh2`),
 `streams.ts` (`node_stream`), `runtime.ts` / `status.ts` / `variables.ts` /
 `spawns.ts` (runtime collections), `assets.ts` (mid-session asset transfer),
@@ -1300,10 +1318,8 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    tombstone rehydration are all driven from it; `bindCollection` returns early
    without one, leaving a replicate-only collection.
 4. **Stored class** — in the domain's `packages/backend/src/<domain>/stored.ts`,
-   a subclass of the shared model class (step 5) decorated with
-   `@stored({ table, clients, withPrev? })` (`mesh/stored.ts`): `clients` is
-   the tab rights — `TAB_AUTHORED`, `TAB_READ_DELETE`, or narrower; required,
-   and without a read right the tab's subscription is denied. Optional
+   a subclass of the shared model class (step 6) decorated with
+   `@stored({ table, withPrev? })` (`mesh/stored.ts`). Optional
    statics: `validate` (checks that need this server's data; it sees the whole
    document every write would leave, and `ctx.parent`), `persists`
    (which gates SQLite only — a doc that fails it still fans out to every
@@ -1312,10 +1328,15 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    or run `pnpm autoload` after adding a type; lint, test and build fail while
    the generated list is stale). Allowed parents, channels and clock fields come from
    the shared model.
+5. **Tab rights** — an entry in `TAB_RIGHTS` (`mesh/tabRights.ts`), for a type that
+   isn't stored too; the backend doesn't compile without it. Use `AUTHORED`, `READ`,
+   `READ_DELETE` or narrower, or `null` for a type tabs never see: without a read right
+   the tab's subscription is denied. A command type listed in `COMMAND_TYPES` has its
+   right already.
 
 ### Frontend
 
-5. **Model class** — an exported `@model(rtype, { channels, parents, ordered:
+6. **Model class** — an exported `@model(rtype, { channels, parents, ordered:
    false })` class in `packages/shared/src/models/<domain>.ts` with its `@field`s,
    `@clockField()` on wall-clock times, a static `mountOf` if it is a mount, then
    `pnpm autoload`. Without `channels` a type has `committed` and `preview`;
@@ -1327,18 +1348,19 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    that lists `home` is held for the whole server, any other for the open project
    ([What a tab holds](#what-a-tab-holds)).
    A type that hangs off nodes lists `...SCENE_PARENTS`, not `scene_node` alone.
-6. **Row form** (until V8) — a stored type gets an entry in `ROWS` in
+7. **Row form** (until V8) — a stored type gets an entry in `ROWS` in
    `packages/shared/src/models/rows.ts`: which fields of its row name the parent. The
    document itself has no such field.
-7. **Scene subtree** — if it can sit below a scene node and collaborators should
-   get it, add it to `SCENE_TREE_TYPES` in `packages/shared/src/models.ts`.
-8. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
+8. **Scene subtree** — if it can sit below a scene node and collaborators should
+   get it, add it to `SCENE_TREE_TYPES` in `packages/shared/src/models.ts`. Existing
+   shares get it at the next start.
+9. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
    (next to its `<domain>Writes.ts`; a new one for a new domain), or in
    `compose.ts` / `nodes.ts` / `runtime.ts`, built on
    `@fennsorenn/mesh-react`. No editor-store field: the replica is the store.
    If received `layer` ops need smoothing for this rtype, that goes in
    `previewSmoother.ts`.
-9. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`
+10. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`
    primitives (`setField`, `patchDoc`, `createDoc`, `putDoc`, `removeDoc`), rather than
    REST calls, so the write is authored by the tab and lands on its undo stack.
    Bound form controls use `useMeshField`.
@@ -1412,8 +1434,8 @@ existing scene-subtree grants route them cross-type:
 | `plugin_name`      | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`)             | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home directly                                                                                                                                                                                                                                                                                                                       |
 | `plugin_catalog`   | plugin id                                                     | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests to a mailbox. Both are in the server's home                                                                                                                                                                                                                                                                                                                        |
 
-The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
-the server writes them.
+Tabs read them and only the server writes them, except `runtime_variable`, which tabs
+write too (`TAB_RIGHTS`, see [Grants](#grants)).
 
 **Server status** (`packages/backend/src/mesh/status.ts`) replaces the
 `vmc_status`, `vmc_tracking_state`, `obs_connection_status`,
@@ -1482,7 +1504,7 @@ sections above describe the current state:
 - **Tombstone persistence:** `mesh_tombstones` table (migration 032), HLC
   storage, 30-day prune.
 - **Object-share document plane (step D):** `packages/backend/src/mesh/shares.ts`
-  mirrors share grants into the mesh grant store; `frontend/src/sync/meshProjection.ts`
+  mirrored share grants into the mesh grant store (until V4 of mesh 0.4); `frontend/src/sync/meshProjection.ts`
   feeds the `sharedProjection` store from the mesh `scene_node` collection.
   See [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md).
 - **Collab live streams:** `packages/backend/src/mesh/streams.ts` — `node_stream`
@@ -1543,9 +1565,8 @@ Outside that plan:
 - `packages/shared/src/sync.ts` — legacy envelope bus. `orderKeys.ts` (until V7)
   and `legacyMesh.ts` (until W7) — helpers mesh 0.4 no longer exports.
 - `packages/backend/src/mesh/index.ts` — binding the stored types, hydration,
-  persistence, tab grants, `commitSet`.
-- `packages/backend/src/mesh/stored.ts` — `@stored`, `TAB_AUTHORED` /
-  `TAB_READ_DELETE`, `serverModels`, the helpers stored classes share
+  persistence, `commitSet`.
+- `packages/backend/src/mesh/stored.ts` — `@stored`, `serverModels`, the helpers stored classes share
   (`rowExists`, `getMeshCollection`), and `putDoc`, `putRow`,
   `rowOf`, `placeFromRow`, `projectIdOf`, `sceneRootOf`, `isSceneId`, `sceneOrNode`,
   `parentHasRow`.
@@ -1558,8 +1579,12 @@ Outside that plan:
   pair and its `node:crypto` signatures.
 - `packages/backend/src/mesh/docGuards.ts` — the checks the backend makes on tab
   writes it decides (`ctx.decides`), reading the mesh store (`ctx.store`).
-- `packages/backend/src/mesh/collab.ts`, `shares.ts`, `mounts.ts` — collab-scene
-  and object-share grants, mounts.
+- `packages/backend/src/mesh/tabRights.ts` — `TAB_RIGHTS`, `grantTabs`.
+- `packages/backend/src/mesh/grants.ts` — the stored share grants (`StoredGrant`,
+  `shareGrants`, `unshareObject`, `refreshShareGrants`, `canAccess`); `collab.ts` — collab
+  links and their sound switch; `multiplayer/shares.ts` — object shares for the REST API.
+- `packages/backend/src/mesh/shares.ts`, `mounts.ts` — what others share with us, and
+  its mounts.
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection
   (server-to-server only). (The `runtime_control` collection was removed with the
   spawn relay, 2026-12-22; see [spawn.md](spawn.md).)

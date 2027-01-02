@@ -92,7 +92,7 @@ A scoped field is created under its entity, which `scope` and `scopeKind` (`scen
 rides existing subtree grants to collab peers and object-share subscribers); a
 GLOBAL field (scope `''`) hangs off the publishing server's home document (see
 [mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); this server's tabs read it
-through the `tabs:data_field` grant rooted at that home (`mesh/runtime.ts`). The `_share_datachannel` envelope and the collab `runtime_control` tap
+through their read grant rooted at that home ([mesh.md](mesh.md#grants)). The `_share_datachannel` envelope and the collab `runtime_control` tap
 are deleted.
 
 **Fields scoped to another home's entity** (phase 6 of
@@ -108,7 +108,7 @@ of the plain document (the scheme below is *inferred*, refinable):
   by LWW).
 - **Parent** the writer's home; `scope` and `scopeKind` name the entity. A tab
   recognizes a patch by this: a scoped field that sits at a home. The writer
-  decides and keeps it; its tabs read it through the `tabs:data_field` grant
+  decides and keeps it; its tabs read it through their read grant
   rooted at its home.
 - **Cross-home test** (`_crossHome`): a non-empty scope whose kind is known
   and that `peer.decider.isSelf` says is not ours. Project scopes are never

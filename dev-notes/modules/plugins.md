@@ -322,13 +322,12 @@ viewer-supplied text.
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
 | `server_status` `plugin_account:<id>` | runtime | server | own tabs | account status |
 
-Grants (`mesh/plugins.ts`), both rooted at this server's home: our tabs get
-`tabs:plugin` (read on `plugin` and `plugin_name`); a peer we share with gets
+Grants, both rooted at this server's home: our tabs read `plugin` and `plugin_name`
+(`TAB_RIGHTS`, see [mesh.md](mesh.md#grants)); a peer we share with gets
 `plugin-names:<peer>` (read on `plugin_name` only, so it never sees a `plugin` doc).
 Grants are per document, which is why the names are a type of their own rather than a
-field of `plugin`. The peer's grant is held while a collab scene or object share with
-that peer exists (`holdPluginNameGrant` / `releasePluginNameGrant`, refcounted by
-holder, called from `mesh/collab.ts` and `mesh/shares.ts`). A missing-kind node shows
+field of `plugin`. The peer's grant exists while it holds any share of ours
+(`syncNameGrants` in `mesh/plugins.ts`, run at start and on every grant change). A missing-kind node shows
 the plugin name from the `plugin_name` document whose `pluginId` matches the kind
 prefix (`pluginForKind`).
 

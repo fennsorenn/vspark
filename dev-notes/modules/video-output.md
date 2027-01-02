@@ -57,7 +57,7 @@ paths, `backend/bundle.mjs`, and frontend `vite.config.ts` + `vitest.config.ts`
 
 | Model | Channel | Notes |
 | --- | --- | --- |
-| `video_settings` | `committed` | Persisted: migration `057_video_settings` (`off_air_throttle INTEGER` default 0, `off_air_fps REAL` default 2), resource in `sync/resources.ts`, `@stored` class in `video_output/stored.ts`; tab-authored (`TAB_AUTHORED`). `guardVideoSettings` checks the project is known and the id belongs to it, and clamps the fps — a clamped write answers `corrected`. |
+| `video_settings` | `committed` | Persisted: migration `057_video_settings` (`off_air_throttle INTEGER` default 0, `off_air_fps REAL` default 2), resource in `sync/resources.ts`, `@stored` class in `video_output/stored.ts`; tab-authored. `guardVideoSettings` checks the project is known and the id belongs to it, and clamps the fps — a clamped write answers `corrected`. |
 | `video_route` | `runtime` | Written by the backend only; tabs read. |
 
 `video_settings` is in the project archive's `tables.ts`, so it travels with
