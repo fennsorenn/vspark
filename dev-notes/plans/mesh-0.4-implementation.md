@@ -618,6 +618,16 @@ them.
      gap in mesh 0.4.0: recreating an existing document under a home the server has never
      heard of is not refused (vspark blocks it for projects; the mesh needs a fix).
 
+107. **The parent sits on the document object, in mesh internals** (user, 2027-01-02:
+     "the parent should be on the object, but in internals"). Every document object the
+     mesh hands out carries its parent under a symbol key, read with `parentOf(doc)` from
+     the root; JSON never sees it, so it is not stored or sent, and decision 1 (no parent
+     data field) holds. Writes ignore the slot or refuse one that disagrees with the tree;
+     a parent change stays an explicit move. Code that reads a parent uses `parentOf(node)`
+     and needs no peer. This goes into mesh first (0.5.0, with the fix for the gap in
+     decision 106), then V1b builds on it. Rejected: views with computed old field names
+     at vspark's read entry points, and passing the tree to every helper.
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
