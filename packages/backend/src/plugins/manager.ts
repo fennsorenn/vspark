@@ -55,7 +55,7 @@ interface RegistryResult {
 type Job = NonNullable<PluginCatalogDoc['job']>;
 /** A catalog document without `home`: the mesh side stamps that on publish
  *  (mesh/pluginCatalog.ts). */
-export type PluginCatalogEntry = Omit<PluginCatalogDoc, 'home'>;
+export type PluginCatalogEntry = PluginCatalogDoc;
 
 export interface ManagerDeps {
   host?: PluginHost;

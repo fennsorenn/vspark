@@ -36,7 +36,6 @@ function put(clipId: string, patch: Partial<ClipPlayback>): void {
   const cur = playbackOf(clipId);
   const doc: ClipPlayback = {
     id: playbackDocId(clipId),
-    clipId,
     state: 'stopped',
     startEpoch: null,
     pausedAtT: null,
@@ -45,7 +44,7 @@ function put(clipId: string, patch: Partial<ClipPlayback>): void {
     ...cur,
     ...patch,
   };
-  putDoc(c, doc, OPTS);
+  putDoc(c, doc, { rtype: 'track_clip', id: clipId }, OPTS);
 }
 
 /** Start from the beginning. */

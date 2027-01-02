@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -85,9 +86,12 @@ describe('clip_playback collection', () => {
       loop: true,
     }).ack;
 
+    expect(parentOf(col.get('pb1')!)).toEqual({
+      rtype: 'track_clip',
+      id: clipId,
+    });
     expect(col.get('pb1')).toMatchObject({
       id: 'pb1',
-      clipId,
       state: 'paused',
       pausedAtT: 2.5,
       speed: 1.5,
@@ -226,7 +230,7 @@ describe('REST transport endpoints write through the mesh', () => {
     const res = await request(app).post(`/api/track-clips/${clipId}/trigger`);
     expect(res.status).toBe(200);
     expect(res.body.data.id).toBe(clipId);
-    expect(doc(clipId)).toMatchObject({ clipId, state: 'playing' });
+    expect(doc(clipId)).toMatchObject({ state: 'playing' });
     expect(typeof doc(clipId)?.startEpoch).toBe('number');
   });
 

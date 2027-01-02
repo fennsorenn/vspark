@@ -4,9 +4,10 @@
 import { describe, it, expect } from 'vitest';
 import type { Look } from '@vspark/shared/looks';
 import { lookGroups } from '../src/components/looks/LooksLibrary';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const look = (id: string, kind: string, order: string, themeId = 't'): Look =>
-  ({
+  asDoc('look', {
     id,
     kind,
     order,
@@ -15,7 +16,7 @@ const look = (id: string, kind: string, order: string, themeId = 't'): Look =>
     template: '',
     css: '',
     vars: {},
-  }) as Look;
+  });
 
 describe('lookGroups', () => {
   it('groups by kind: frame, text, image first, then the rest by name; theme order within', () => {

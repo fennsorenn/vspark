@@ -13,6 +13,7 @@ import {
   sceneNodesNow,
   scenesNow,
 } from '../../mesh/nodes';
+import { parentIdOf, rootsIn } from '../../mesh/tree';
 
 /** Collapsed scene rows of the stage tree (scene ids), per project. */
 export const stageSceneFoldSet = (projectId: string | null | undefined) =>
@@ -30,17 +31,17 @@ export function startNodeRename(nodeId: string): void {
   if (!node) return;
   const projectId = useProjectStore.getState().projectId;
   const ancestors = new Set<string>();
-  let cur = node.parentId ?? null;
-  while (cur && !ancestors.has(cur)) {
-    ancestors.add(cur);
-    cur = byId.get(cur)?.parentId ?? null;
+  let cur = byId.get(parentIdOf(node));
+  while (cur && !ancestors.has(cur.id)) {
+    ancestors.add(cur.id);
+    cur = byId.get(parentIdOf(cur));
   }
   if (ancestors.size)
     updateFoldSet(stageNodeFoldSet(projectId), (s) => {
       for (const id of ancestors) s.delete(id);
       return s;
     });
-  const root = node.rootSceneNodeId;
+  const root = rootsIn(nodes)(node);
   if (root) {
     const sceneIds = [root, ...sceneIdsForContentRoot(scenesNow(), root)];
     updateFoldSet(stageSceneFoldSet(projectId), (s) => {

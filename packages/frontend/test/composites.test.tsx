@@ -30,8 +30,13 @@ import {
   commitLayerDeleteKeepChildren,
   commitLayerPatch,
   commitLayerPath,
+  commitLayerMove,
 } from '../src/mesh/layerWrites';
-import { commitNodeDelete, commitNodePatch } from '../src/mesh/writes';
+import {
+  commitNodeDelete,
+  commitNodePatch,
+  commitNodeMove,
+} from '../src/mesh/writes';
 import { useToastStore } from '../src/store/toastStore';
 import { useFeedDemo } from '../src/mesh/composites';
 import {
@@ -51,6 +56,7 @@ import i18n from '../src/i18n';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
@@ -182,9 +188,9 @@ describe('composite part protection in the write helpers', () => {
   });
 
   it('refuses moving a part to another container but allows reordering', () => {
-    commitLayerPatch('cap', { parentId: null });
-    commitLayerPath('cap', 'parentId', 'cs');
-    expect(layers().get('cap')?.parentId).toBe('root');
+    commitLayerMove('cap', null);
+    commitLayerMove('cap', 'cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('root');
     commitLayerPatch('cap', { orderKey: 'b0' });
     expect(layers().get('cap')?.orderKey).toBe('b0');
   });
@@ -192,11 +198,11 @@ describe('composite part protection in the write helpers', () => {
   it('delete-keeping-children dissolves the composite in the same undo step', async () => {
     await commitLayerDeleteKeepChildren('root', 'cs');
     expect(layers().get('root')).toBeUndefined();
-    expect(layers().get('cap')?.parentId).toBe('cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('cs');
     act(() => {
       testPeer().undo();
     });
-    expect(layers().get('cap')?.parentId).toBe('root');
+    expect(parentIdOf(layers().get('cap'))).toBe('root');
     expect(compositeMarkerOf('compose_layer', layers().get('root'))?.type).toBe(
       'alert'
     );
@@ -228,8 +234,8 @@ describe('composite part protection in the write helpers', () => {
       ],
     });
     expect(await commitNodeDelete('n2')).toBe(false);
-    commitNodePatch('n2', { parentId: null });
-    expect(nodes().get('n2')?.parentId).toBe('n1');
+    commitNodeMove('n2', null);
+    expect(parentIdOf(nodes().get('n2'))).toBe('n1');
   });
 });
 
@@ -305,8 +311,8 @@ describe('composite settings section', () => {
     expect(compositeMarkerOf('compose_layer', layers().get('root'))).toBeNull();
     expect(document.querySelector('.vs-composite-settings')).toBeNull();
     // …and the parts are ordinary now.
-    commitLayerPatch('cap', { parentId: 'cs' });
-    expect(layers().get('cap')?.parentId).toBe('cs');
+    commitLayerMove('cap', 'cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('cs');
   });
 
   it('renders nothing for a plain layer', () => {

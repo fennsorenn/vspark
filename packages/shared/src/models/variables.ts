@@ -12,7 +12,6 @@ import { RUNTIME } from './channels.js';
 @model('variable', { parents: ['project'], ordered: false })
 export class VariableModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }
 
 @model('runtime_variable', {
@@ -22,5 +21,4 @@ export class VariableModel {
 })
 export class RuntimeVariableModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }

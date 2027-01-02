@@ -23,17 +23,18 @@
  */
 import {
   type Collection,
+  HOME_RTYPE,
   isModelClass,
   type MeshPeer,
   type ModelClass,
   modelOf,
   type NodeRef,
-  type Place,
+  parentOf,
   type ValidateContext,
   type WriteHandle,
   type WriteOpts,
 } from '@fennsorenn/mesh';
-import { parentFromFields } from '@vspark/shared/models';
+import { docOfRow, parentOfRow, rowOfDoc } from '@vspark/shared/models';
 import { getDb } from '../db/index.js';
 
 export type Dto = Record<string, unknown>;
@@ -200,56 +201,96 @@ export const rowExists = (table: string, id: unknown): boolean =>
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
 
-// --- where a document sits ------------------------------------------------------
+// --- documents and rows -------------------------------------------------------
 
-/** The type of the document `id`, as far as {@link parentFromFields} asks: is
- *  it a spawned copy? */
-const spawnType = (id: string): string | undefined =>
-  _homePeer?.collection('spawn').get(id) ? 'spawn' : undefined;
+/** TEMP(mesh-0.4, V8): the parent a row names (@vspark/shared/models, rows.ts).
+ *  A project has no column for it: it is this server's. What plays on a spawned
+ *  copy names the copy with the kind of the entity copied. */
+function parentFromRow(rtype: string, row: object): NodeRef | null {
+  if (rtype === 'project')
+    return _homePeer && { rtype: HOME_RTYPE, id: _homePeer.id };
+  const p = parentOfRow(rtype, row);
+  return p &&
+    rtype === 'media_playback' &&
+    _homePeer?.collection('spawn').get(p.id)
+    ? { rtype: 'spawn', id: p.id }
+    : p;
+}
 
-/** TEMP(mesh-0.4, V1b): the parent the fields of a document name. */
-export const fieldsParent = (rtype: string, doc: object): NodeRef | null =>
-  parentFromFields(rtype, doc as Dto, spawnType);
-
-/** TEMP(mesh-0.4, V8): the place of a document that comes from a row, which
- *  says it only in today's columns. Undefined when they name none. */
+/** TEMP(mesh-0.4, V8): the place of a document that comes from a row. Undefined
+ *  when it names none. */
 export const placeFromRow = (
   rtype: string,
-  doc: object
+  row: object
 ): { parent: NodeRef; order: string } | undefined => {
-  const parent = fieldsParent(rtype, doc);
+  const parent = parentFromRow(rtype, row);
   return parent ? { parent, order: '' } : undefined;
 };
 
-/** Write a whole document, new or not, where its fields say it sits.
- *
- *  TEMP(mesh-0.4, V1b): then a create names its parent, and a move is one. */
+/** TEMP(mesh-0.4, V8): a document read from the mesh, as its row: what the
+ *  tables keep and the REST API answers. */
+export function rowOf<T = Dto>(rtype: string, doc: object): T {
+  const parent = parentOf(doc);
+  const chain = parent
+    ? [parent, ...(_homePeer?.tree.ancestors(parent.id) ?? [])]
+    : [];
+  return rowOfDoc(rtype, doc, chain) as T;
+}
+
+/** The project the document `id` is in, or undefined for one in none. */
+export const projectIdOf = (id: string): string | undefined =>
+  _homePeer?.tree.ancestors(id).find((a) => a.rtype === 'project')?.id;
+
+/** The root of the scene a node or layer is in (itself, for a root). */
+export const sceneRootOf = (rtype: string, id: string): string =>
+  _homePeer?.tree.ancestors(id).findLast((a) => a.rtype === rtype)?.id ?? id;
+
+/** Whether the parent of `doc` has a row (see {@link StoredClass.persists}). */
+export function parentHasRow(doc: object): boolean {
+  const p = parentOf(doc);
+  const table = p && TABLES[p.rtype];
+  return !!table && rowExists(table, p.id);
+}
+const TABLES: Record<string, string> = {
+  project: 'projects',
+  scene_node: 'scene_nodes',
+  compose_layer: 'compose_layers',
+  behavior: 'behaviors',
+  action: 'actions',
+  theme: 'themes',
+  track_clip: 'track_clips',
+};
+
+/** Write a whole document, new or not: under `opts.parent`, else where it is
+ *  (or was, for one read from the mesh and since removed), else at this
+ *  server's home. */
 export function putDoc<T extends object>(
   col: Collection<T>,
   doc: object,
-  opts: WriteOpts = {}
+  opts: WriteOpts & { parent?: NodeRef } = {}
 ): WriteHandle {
+  const { parent = parentOf(doc) ?? undefined, ...rest } = opts;
   const id = (doc as { id?: unknown }).id as string;
-  const parent = fieldsParent(col.rtype, doc);
-  const at = _homePeer?.tree.parentOf(id);
   // In place: only its fields. (Creating it again would also move it, a write
   // of its own that others compare.)
-  if (col.get(id) && (!parent || at?.id === parent.id))
-    return col.set(id, '', doc, opts);
-  return col.create(doc as T, { ...opts, ...(parent ? { parent } : {}) });
+  if (
+    col.get(id) &&
+    (!opts.parent || _homePeer?.tree.parentOf(id)?.id === opts.parent.id)
+  )
+    return col.set(id, '', doc, rest);
+  return col.create(doc as T, { ...rest, ...(parent ? { parent } : {}) });
 }
 
-/** TEMP(mesh-0.4, V1b): why a document of ours can't stay as a set leaves it: its
- *  fields name another parent than the one it has in the mesh. */
-export function parentMismatch(
-  rtype: string,
-  doc: object,
-  place: Place | undefined
-): string | undefined {
-  const named = fieldsParent(rtype, doc);
-  const real = place?.parent;
-  if (named?.id === real?.id && named?.rtype === real?.rtype) return undefined;
-  const text = (p: NodeRef | null | undefined) =>
-    p ? `${p.rtype} '${p.id}'` : 'nothing';
-  return `parent-fields: ${rtype} '${(doc as Dto).id}' sits under ${text(real)}, but its fields name ${text(named)}`;
+/** TEMP(mesh-0.4, V8): write a document given as a row (the REST routes, a
+ *  preset), where the row says it sits. */
+export function putRow<T extends object>(
+  col: Collection<T>,
+  row: object,
+  opts: WriteOpts = {}
+): WriteHandle {
+  const parent = parentFromRow(col.rtype, row);
+  return putDoc(col, docOfRow(col.rtype, row), {
+    ...opts,
+    ...(parent ? { parent } : {}),
+  });
 }

@@ -41,6 +41,7 @@ import {
   type VarType,
   type VarValue,
   type VarDecls,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import { useSelectionStore } from '../../store/selectionStore';
 import {
@@ -69,6 +70,7 @@ import {
   useLooks,
   useThemes,
   ensureOwnTheme,
+  moveLook,
 } from '../../mesh/looks';
 import {
   colourSetUses,
@@ -899,7 +901,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
             if (release === null) return;
             // Nothing else asked (no files, presets or elements in use):
             // confirm like the dock's delete does.
-            const own = looks.filter((l) => l.themeId === theme.id);
+            const own = looks.filter((l) => themeIdOf(l) === theme.id);
             if (
               release === '' &&
               elementsUsingLooks(new Set(own.map((l) => l.id))).length === 0 &&
@@ -1119,10 +1121,10 @@ function LookFrameEditor({ look }: { look: Look }) {
   const chooserTitle = useChooserTitle();
   const looks = useLooks();
   const themes = useThemes();
-  const builtin = !look.themeId;
+  const builtin = !themeIdOf(look);
   const lf = look.frame ?? null;
   const target = lf?.look
-    ? findFrameLook(lf.look, looks, look.themeId)
+    ? findFrameLook(lf.look, looks, themeIdOf(look))
     : undefined;
   const value = !lf
     ? NO_PREF
@@ -1194,7 +1196,7 @@ function LookColoursEditor({ look }: { look: Look }) {
   const inherited =
     (origin?.kind === 'compose_layer'
       ? inheritedColourSetId(origin.id, all)
-      : null) || themeColourSetId(themes, COLOURS_DEFAULT, look.themeId);
+      : null) || themeColourSetId(themes, COLOURS_DEFAULT, themeIdOf(look));
   const target = look.colours || inherited;
   const exists = !!target && colourSets(looks).some((l) => l.id === target);
   return (
@@ -1217,7 +1219,7 @@ function LookColoursEditor({ look }: { look: Look }) {
           ]}
           actions={[
             newSet({
-              themeId: look.themeId,
+              themeId: themeIdOf(look),
               assign: (id) => setLookField(look.id, 'colours', id),
             }),
           ]}
@@ -1266,8 +1268,8 @@ function LookEditor({ look }: { look: Look }) {
   const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
   const confirm = useConfirm();
-  const builtin = !look.themeId;
-  const theme = themes.find((th) => th.id === look.themeId);
+  const builtin = !themeIdOf(look);
+  const theme = themes.find((th) => th.id === themeIdOf(look));
   // Its declarations over the variables its code uses (phase 5).
   const decls = lookDecls(look);
   const resolved = resolveLookVars({ ...look, vars: decls }, undefined, themes);
@@ -1296,7 +1298,7 @@ function LookEditor({ look }: { look: Look }) {
   // Folded sections say what is inside (LOOKS-4).
   const lf = look.frame ?? null;
   const frameTarget = lf?.look
-    ? findFrameLook(lf.look, looks, look.themeId)
+    ? findFrameLook(lf.look, looks, themeIdOf(look))
     : undefined;
   const frameSummary = !lf
     ? t('editor.frameNoPref')
@@ -1350,8 +1352,8 @@ function LookEditor({ look }: { look: Look }) {
           <span style={lbl}>{t('editor.inTheme')}</span>
           <select
             className="vs-look-theme"
-            value={look.themeId ?? ''}
-            onChange={(e) => setLookField(look.id, 'themeId', e.target.value)}
+            value={themeIdOf(look) ?? ''}
+            onChange={(e) => moveLook(look.id, e.target.value)}
             style={{ flex: 1, minWidth: 0 }}
           >
             {themes.map((th) => (
@@ -1604,7 +1606,7 @@ export function LookEditorPanel() {
       line = {
         kind: set
           ? t('editor.trail.editingSet')
-          : !look.themeId
+          : !themeIdOf(look)
             ? t('editor.trail.editingBuiltin', { kind: kindLabel(look.kind) })
             : t('editor.trail.editingLook', { kind: kindLabel(look.kind) }),
         title: lookName(look),

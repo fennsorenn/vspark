@@ -122,7 +122,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
-    setupFiles: ['./test/setup.ts'],
+    setupFiles: ['../shared/test/setup.ts', './test/setup.ts'],
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.{ts,tsx}'],

@@ -74,7 +74,7 @@ import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
 import { resetMeshCollab } from './collab.js';
 import { mountsOfShare } from './mounts.js';
 import { resetMeshStreams } from './streams.js';
-import { MODELS } from '@vspark/shared/models';
+import { docOfRow, MODELS } from '@vspark/shared/models';
 import {
   initAudioOutput,
   resetAudioOutput,
@@ -85,9 +85,9 @@ import '../sync/resources.js'; // side effect: register the descriptors
 import {
   type Dto,
   getMeshCollection,
-  parentMismatch,
   placeFromRow,
   rowExists,
+  rowOf,
   serverModels,
   setStoredCollection,
   setStoredPeer,
@@ -143,20 +143,20 @@ export function mirrorIntoMesh(rtype: string, id: string): void {
   const b = storedTypes().find((x) => x.rtype === rtype);
   const r = getResource(rtype);
   if (!col || !b || !r?.load) return;
-  const dto = r.load(id);
-  if (!dto) return;
+  const row = r.load(id);
+  if (!row) return;
   const tsCol = TS_COLS.get(rtype);
-  const row = tsCol
+  const stamp = tsCol
     ? (getDb()
         .prepare(
           `SELECT strftime('%s', ${tsCol}) AS ts FROM ${b.table} WHERE id = ?`
         )
         .get(id) as { ts: string | number | null } | undefined)
     : undefined;
-  const t = row?.ts ? Number(row.ts) * 1000 : 0;
-  col.put(dto, {
+  const t = stamp?.ts ? Number(stamp.ts) * 1000 : 0;
+  col.put(docOfRow(rtype, row), {
     v: { t, c: 0, n: getIdentity().peerId },
-    place: placeFromRow(rtype, dto),
+    place: placeFromRow(rtype, row),
   });
 }
 
@@ -279,10 +279,10 @@ function hydrateCaches(peer: MeshPeer): void {
           place?: Place;
         };
         const doc = JSON.parse(row.doc) as Dto;
-        col.put(doc, {
+        col.put(docOfRow(row.rtype, doc), {
           v: meta.v,
           paths: meta.paths,
-          // Cached before mesh 0.4: where its fields say.
+          // Cached before mesh 0.4: its fields still say where.
           place: meta.place ?? placeFromRow(row.rtype, doc),
         });
         hydrated++;
@@ -370,31 +370,13 @@ function commitSet(apply: () => void): void {
   db.exec(`SAVEPOINT ${sp}`);
   try {
     apply();
-    if (setDepth === 1) checkPlaces();
     db.exec(`RELEASE ${sp}`);
   } catch (e) {
     db.exec(`ROLLBACK TO ${sp}`);
     db.exec(`RELEASE ${sp}`);
     throw e;
   } finally {
-    if (--setDepth === 0) written.clear();
-  }
-}
-
-/** TEMP(mesh-0.4, V1b): the documents of ours the open set wrote or moved, as it
- *  leaves them. */
-const written = new Map<
-  string,
-  { rtype: string; doc: Dto; place: Place | undefined }
->();
-
-/** TEMP(mesh-0.4, V1b): a document's fields and its place in the mesh name the same
- *  parent, whatever wrote it. Checked on the whole set: a move and the fields
- *  that copy it are two writes in one. */
-function checkPlaces(): void {
-  for (const { rtype, doc, place } of written.values()) {
-    const why = parentMismatch(rtype, doc, place);
-    if (why) throw new Error(why);
+    setDepth--;
   }
 }
 
@@ -545,7 +527,6 @@ function bindCollection(
     applyingFromMesh.add(key);
     try {
       if (c.op === 'remove') {
-        written.delete(key);
         if (c.tombstoneCleared) {
           // Only a delete record was forgotten (a complete snapshot for its
           // scope, or a drop): its row goes too.
@@ -574,13 +555,12 @@ function bindCollection(
         saveCached(col, c);
       } else if (c.doc) {
         if (b.persists && !b.persists(c.doc)) return;
-        if (b.rtype !== SHARE_RTYPE)
-          written.set(key, { rtype: b.rtype, doc: c.doc, place: c.place });
-        const prev = b.withPrev ? r.load?.(c.id) : undefined;
+        const was = b.withPrev ? r.load?.(c.id) : undefined;
+        const prev = was && docOfRow(b.rtype, was);
         // Before persisting: a throw here nacks the write and restores the
         // pre-write state on the author.
         b.beforeSave?.(c.doc);
-        r.save?.(c.doc);
+        r.save?.(rowOf(b.rtype, c.doc));
         clearTombstone(b.rtype, c.id);
         const doc = c.doc;
         echoAfterCommit(() => {
@@ -606,7 +586,7 @@ function bindCollection(
       col.putTombstone(env.key, v);
       saveTombstone(b.rtype, env.key, v);
     } else if (env.data)
-      col.put(env.data as Dto, {
+      col.put(docOfRow(b.rtype, env.data as Dto), {
         v,
         place: placeFromRow(b.rtype, env.data as Dto),
       });
@@ -633,7 +613,7 @@ function bindCollection(
     const dto = r.load(row.id);
     if (!dto) continue;
     const t = row.ts ? Number(row.ts) * 1000 : 0;
-    col.put(dto, {
+    col.put(docOfRow(b.rtype, dto), {
       v: { t, c: 0, n: peerId },
       place: placeFromRow(b.rtype, dto),
     });

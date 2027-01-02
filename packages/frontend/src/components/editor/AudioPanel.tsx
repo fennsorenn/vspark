@@ -64,7 +64,12 @@ export function AudioPanel() {
 
   const write = (patch: Partial<AudioSettingsDoc>) => {
     const next = { ...settings, ...patch };
-    putDoc(settingsCol, next, { undo: false });
+    putDoc(
+      settingsCol,
+      next,
+      { rtype: 'project', id: projectId },
+      { undo: false }
+    );
   };
   const toggleScene = (id: string) =>
     write({

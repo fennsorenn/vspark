@@ -7,5 +7,4 @@ import { field, model } from '@fennsorenn/mesh';
 @model('emotion_profile', { parents: ['project'], ordered: false })
 export class EmotionProfileModel {
   @field('uuid') id!: string;
-  @field('uuid') projectId!: string;
 }

@@ -9,7 +9,4 @@ import { field, model } from '@fennsorenn/mesh';
 })
 export class ComposeLayerModel {
   @field('uuid') id!: string;
-  @field('uuid') parentId!: string | null;
-  @field('uuid') rootComposeSceneId!: string;
-  @field('uuid') projectId!: string;
 }

@@ -9,6 +9,7 @@ import { useCollection } from './useCollection';
 import { keyAfter, keyBefore, keyBetween } from '@vspark/shared/orderKeys';
 import {
   sortThemes,
+  themeIdOf,
   type Look,
   type Theme,
   type VarDecl,
@@ -23,9 +24,12 @@ import {
   removeDoc,
   setField,
 } from './docs';
+import { parentOf } from './tree';
 import { useProjectStore } from '../store/projectStore';
+import { actionLabel, watch } from './writeFeedback';
 
-export type LookDoc = Look & { projectId: string };
+/** A stored look; its parent is its theme. */
+export type LookDoc = Look;
 
 const THEME = 'theme';
 const LOOK = 'look';
@@ -39,9 +43,15 @@ export function useThemes(): Theme[] {
   );
   const projectId = useProjectStore((s) => s.projectId);
   return useMemo(
-    () => sortThemes(docs.filter((t) => t.projectId === projectId)),
+    () => sortThemes(docs.filter((t) => parentOf(t)?.id === projectId)),
     [docs, projectId]
   );
+}
+
+/** The looks in any of `themes`. */
+function looksOf(looks: LookDoc[], themes: readonly Theme[]): LookDoc[] {
+  const ids = new Set(themes.map((t) => t.id));
+  return looks.filter((l) => ids.has(themeIdOf(l) ?? ''));
 }
 
 /** The open project's looks (every theme's). */
@@ -49,11 +59,8 @@ export function useLooks(): LookDoc[] {
   const docs = useMeshSelector(useCollection<LookDoc>(LOOK), '**', (c) =>
     c.all()
   );
-  const projectId = useProjectStore((s) => s.projectId);
-  return useMemo(
-    () => docs.filter((l) => l.projectId === projectId),
-    [docs, projectId]
-  );
+  const themes = useThemes();
+  return useMemo(() => looksOf(docs, themes), [docs, themes]);
 }
 
 export function themesNow(): Theme[] {
@@ -61,15 +68,12 @@ export function themesNow(): Theme[] {
   return sortThemes(
     collectionOf<Theme>(THEME)
       .all()
-      .filter((t) => t.projectId === projectId)
+      .filter((t) => parentOf(t)?.id === projectId)
   );
 }
 
 export function looksNow(): LookDoc[] {
-  const projectId = useProjectStore.getState().projectId;
-  return collectionOf<LookDoc>(LOOK)
-    .all()
-    .filter((l) => l.projectId === projectId);
+  return looksOf(collectionOf<LookDoc>(LOOK).all(), themesNow());
 }
 
 // ── Themes ──────────────────────────────────────────────────────────────────
@@ -83,18 +87,21 @@ export async function createTheme(
   const projectId = useProjectStore.getState().projectId;
   if (!projectId) throw new Error('no project');
   const top = themesNow()[0];
-  return createDoc<Theme>(THEME, {
-    id: newId(),
-    projectId,
-    name,
-    sourceId: '',
-    version: '',
-    own: false,
-    vars: {},
-    defaults: {},
-    ...fields,
-    order: keyBefore(top?.order || null),
-  });
+  return createDoc<Theme>(
+    THEME,
+    {
+      id: newId(),
+      name,
+      sourceId: '',
+      version: '',
+      own: false,
+      vars: {},
+      defaults: {},
+      ...fields,
+      order: keyBefore(top?.order || null),
+    },
+    { rtype: 'project', id: projectId }
+  );
 }
 
 /** The project's own theme ("Save as look" lands there), made on first use
@@ -137,26 +144,36 @@ export function removeTheme(id: string): Promise<boolean> {
 
 // ── Looks ───────────────────────────────────────────────────────────────────
 
+/** Add a look to a theme, after the ones it has. */
 export async function createLook(
-  look: Omit<LookDoc, 'id' | 'projectId' | 'order'> & { id?: string }
+  themeId: string,
+  look: Omit<LookDoc, 'id' | 'order'> & { id?: string }
 ): Promise<LookDoc> {
-  const projectId = useProjectStore.getState().projectId;
-  if (!projectId) throw new Error('no project');
   const last = looksNow()
-    .filter((l) => l.themeId === look.themeId)
+    .filter((l) => themeIdOf(l) === themeId)
     .map((l) => l.order ?? '')
     .sort()
     .pop();
-  return createDoc<LookDoc>(LOOK, {
-    ...look,
-    id: look.id ?? newId(),
-    projectId,
-    order: keyAfter(last || null),
-  });
+  return createDoc<LookDoc>(
+    LOOK,
+    { ...look, id: look.id ?? newId(), order: keyAfter(last || null) },
+    { rtype: 'theme', id: themeId }
+  );
 }
 
 export function setLookField(id: string, path: string, value: unknown): void {
   setField(LOOK, id, path, value);
+}
+
+/** Move a look to another theme. */
+export function moveLook(id: string, themeId: string): void {
+  const look = collectionOf<LookDoc>(LOOK).get(id);
+  if (!look || themeIdOf(look) === themeId) return;
+  const parent = { rtype: 'theme', id: themeId };
+  watch(
+    collectionOf<LookDoc>(LOOK).move(id, { parent }).ack,
+    actionLabel(LOOK)
+  );
 }
 
 export function previewLookField(

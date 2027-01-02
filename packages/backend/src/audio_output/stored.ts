@@ -1,6 +1,7 @@
 /** A project's audio output settings (Settings → Audio), stored by this
  *  server (`@stored`, mesh/stored.ts); the audio output manager routes from
  *  them (./manager.ts). */
+import { parentOf } from '@fennsorenn/mesh';
 import { AudioSettingsModel } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
@@ -12,9 +13,10 @@ import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
 /** Audio settings as any writer may put them: of an existing project, under
  *  its derived id, with a known mode and a list of scene ids. */
 export function guardAudioSettings(d: Dto): Dto {
-  if (typeof d.projectId !== 'string' || !rowExists('projects', d.projectId))
+  const projectId = parentOf(d)?.id;
+  if (!projectId || !rowExists('projects', projectId))
     throw new Error('Unknown project.');
-  if (d.id !== audioSettingsId(d.projectId))
+  if (d.id !== audioSettingsId(projectId))
     throw new Error('Audio settings id does not match its project.');
   if (!AUDIO_MODES.includes(d.mode as AudioMode))
     throw new Error('Unknown audio mode.');

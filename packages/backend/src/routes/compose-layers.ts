@@ -10,7 +10,7 @@ import {
   composeAnchorHSchema,
   composeAnchorVSchema,
 } from '@vspark/shared/schema';
-import { putDoc } from '../mesh/stored.js';
+import { putRow, rowOf } from '../mesh/stored.js';
 
 /** `middle` is taken for `center` (an older caller's spelling). */
 const normAnchor = (a: unknown): unknown => (a === 'middle' ? 'center' : a);
@@ -172,7 +172,7 @@ router.post('/projects/:projectId/compose-scenes', async (req, res) => {
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     id: layerId,
     projectId,
     rootComposeSceneId: null,
@@ -317,7 +317,7 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     id: layerId,
     projectId: composeScene.project_id,
     rootComposeSceneId: composeSceneId,
@@ -395,7 +395,7 @@ router.put('/compose-layers/:id', async (req, res) => {
   // Field-presence semantics preserved from the dynamic-UPDATE version: most
   // fields only when !== undefined; parentId/rootComposeSceneId honor an
   // explicit null when the key is present.
-  const next: LayerDto = { ...cur };
+  const next = rowOf<LayerDto>('compose_layer', cur);
   let changed = false;
   for (const k of [
     'name',
@@ -452,7 +452,7 @@ router.put('/compose-layers/:id', async (req, res) => {
   }
   if (!changed) return res.json({ ok: true, data: { id } });
 
-  const outcome = await putDoc(col, next).ack;
+  const outcome = await putRow(col, next).ack;
   if (outcome.status === 'rejected')
     return res
       .status(refusalStatus(outcome.reason))

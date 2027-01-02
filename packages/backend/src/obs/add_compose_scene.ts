@@ -14,6 +14,7 @@
  * scene item, its settings refreshed — so repeated adds don't pile up copies.
  * The source is fitted to the OBS canvas when the sizes differ.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   obsOutputWindowTitle,
   type ObsCommand,
@@ -224,12 +225,12 @@ export async function handleObsCommand(
 ): Promise<ObsCommandReply> {
   if (cmd?.action !== 'add_compose_scene') return { ok: false, error: 'unknown_action' };
   const doc = deps.composeLayer(cmd.composeSceneId);
-  if (!doc || doc.kind !== 'compose_scene' || doc.projectId !== cmd.projectId)
+  if (!doc || doc.kind !== 'compose_scene' || parentOf(doc)?.id !== cmd.projectId)
     return { ok: false, error: 'not_found' };
   const client = deps.clientFor(cmd.projectId);
   if (!client) return { ok: false, error: 'not_connected' };
   return addComposeSceneToObs(client, {
-    scene: doc as unknown as ComposeSceneForObs,
+    scene: { ...doc, projectId: cmd.projectId } as unknown as ComposeSceneForObs,
     viewerOrigin: deps.viewerOrigin,
     target: cmd.target === 'new' ? 'new' : 'current',
     sceneName: cmd.sceneName,

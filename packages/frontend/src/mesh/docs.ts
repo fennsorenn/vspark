@@ -11,14 +11,14 @@
  */
 import {
   type Collection,
-  type DocPatch,
   type NodeRef,
-  setPath,
   type WriteHandle,
   type WriteOpts,
+  withParent,
 } from '@fennsorenn/mesh';
-import { parentFromFields, typedCollection } from '@vspark/shared/models';
+import { typedCollection } from '@vspark/shared/models';
 import { getMeshHandles, meshBatch } from './peer';
+import { parentElementId, parentOf } from './tree';
 import {
   actionLabel,
   reportRejected,
@@ -39,90 +39,96 @@ export function collectionOf<T extends object = Record<string, unknown>>(
 
 // --- where a document sits ---------------------------------------------------
 //
-// TEMP(mesh-0.4, V1b): the mesh manages a document's parent, but the documents
-// still name it in fields of their own too. These write both, in one set: the
-// server refuses a write that leaves them apart.
+// No field says it: a create names the parent, a move changes it, and
+// `parentOf(doc)` reads it (./tree).
 
-const fieldsParent = (rtype: string, doc: object): NodeRef | null =>
-  parentFromFields(rtype, doc as Record<string, unknown>, (id) =>
-    collectionOf('spawn').get(id) ? 'spawn' : undefined
-  );
-
-/** Create `doc` where its fields say it sits. */
-export function createUnder<T extends object>(
+/** Create `doc` under `parent` (this tab's own home when none is given). */
+export const createUnder = <T extends object>(
   col: Collection<T>,
   doc: T,
+  parent?: NodeRef,
   opts: WriteOpts = {}
-): WriteHandle {
-  const parent = fieldsParent(col.rtype, doc);
-  return col.create(doc, { ...opts, ...(parent ? { parent } : {}) });
-}
+): WriteHandle => col.create(doc, { ...opts, ...(parent ? { parent } : {}) });
 
-/** Make a change that leaves document `id` as `next`; when that names another
- *  parent, move the document there with it. The change's handle: a set is
- *  decided whole, so it stands for both. */
-function moving<T extends object>(
-  col: Collection<T>,
-  id: string,
-  next: (doc: T) => object,
-  write: () => WriteHandle,
-  opts?: WriteOpts
-): WriteHandle {
-  const doc = col.get(id);
-  const from = doc && fieldsParent(col.rtype, doc);
-  const to = doc && fieldsParent(col.rtype, next(doc));
-  if (!to || (from?.id === to.id && from.rtype === to.rtype)) return write();
-  return meshBatch(() => {
-    col.move(id, { parent: to }, opts);
-    return write();
-  });
-}
-
-/** Write a whole document: replace it, moving it when its fields name another
- *  parent, or create it where they say. */
-export const putDoc = <T extends { id: string }>(
+/** Write a whole document: replace it where it is, or create it under
+ *  `parent`. */
+export const putDoc = <T extends Doc>(
   col: Collection<T>,
   doc: T,
+  parent?: NodeRef,
   opts: WriteOpts = {}
 ): WriteHandle =>
   col.get(doc.id)
-    ? moving(
-        col,
-        doc.id,
-        () => doc,
-        () => col.set(doc.id, '', doc, opts),
-        opts
-      )
-    : createUnder(col, doc, opts);
+    ? col.set(doc.id, '', doc, opts)
+    : createUnder(col, doc, parent, opts);
 
-/** Set one field, and move the document when that names another parent. */
-export const setAndMove = <T extends object>(
-  col: Collection<T>,
-  id: string,
-  path: string,
-  value: unknown,
-  opts?: { undo?: boolean }
-): WriteHandle =>
-  moving(
-    col,
-    id,
-    (d) => setPath(d, path, value) as object,
-    () => (opts ? col.set(id, path, value, opts) : col.set(id, path, value)),
-    opts
-  );
+/** The kinds of element a scene is made of. */
+export type ElementRtype = 'scene_node' | 'compose_layer';
 
-/** Set several fields, and move the document when they name another parent. */
-export const updateAndMove = <T extends object>(
-  col: Collection<T>,
+/** The root of the scene element `id` is in (its own id for a root). */
+export function sceneRootOf(rtype: ElementRtype, id: string): string {
+  const col = collectionOf(rtype);
+  let at = id;
+  for (let n = 0; n < 1000; n++) {
+    const up = parentElementId(col.get(at));
+    if (up === null) break;
+    at = up;
+  }
+  return at;
+}
+
+/** The project a document of a scene is in. Undefined for a scene another home
+ *  shares with us: what is above its root is not here. */
+export function projectIdOf(doc: object | undefined): string | undefined {
+  const p = parentOf(doc);
+  if (p?.rtype !== 'scene_node' && p?.rtype !== 'compose_layer')
+    return p?.rtype === 'project' ? p.id : undefined;
+  const root = collectionOf(p.rtype).get(sceneRootOf(p.rtype, p.id));
+  const above = parentOf(root);
+  return above?.rtype === 'project' ? above.id : undefined;
+}
+
+/** Where a move puts element `id`: under `parentId`, or at the top of its
+ *  scene for null. */
+export const elementPlace = (
+  rtype: ElementRtype,
   id: string,
-  patch: object
-): WriteHandle =>
-  moving(
-    col,
-    id,
-    (d) => ({ ...d, ...patch }),
-    () => col.update(id, patch as DocPatch<T>)
-  );
+  parentId: string | null
+): NodeRef => ({ rtype, id: parentId ?? sceneRootOf(rtype, id) });
+
+/** Move an element ({@link elementPlace}), with the fields that change along
+ *  with it: one undo step. The handle stands for both, as a set is decided
+ *  whole. An element that is there already only has its fields changed. */
+export function moveElement(
+  rtype: ElementRtype,
+  id: string,
+  parentId: string | null,
+  patch: object = {}
+): WriteHandle | undefined {
+  const col = collectionOf(rtype);
+  const doc = col.get(id);
+  if (!doc) return undefined;
+  const parent = elementPlace(rtype, id, parentId);
+  const moves = parentOf(doc)?.id !== parent.id;
+  const edits = Object.keys(patch).length > 0;
+  if (!moves) return edits ? col.update(id, patch) : undefined;
+  return meshBatch(() => {
+    const moved = col.move(id, { parent });
+    return edits ? col.update(id, patch) : moved;
+  });
+}
+
+/** {@link moveElement} as an action of its own: a refusal is told to the
+ *  user. */
+export function commitMove(
+  rtype: ElementRtype,
+  id: string,
+  parentId: string | null,
+  patch?: object
+): void {
+  const h = moveElement(rtype, id, parentId, patch);
+  if (h) watch(h.ack, actionLabel(rtype));
+}
 
 /** One document, or undefined. */
 export function readDoc<T extends object>(
@@ -154,7 +160,7 @@ export function setField(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = setAndMove(col, id, path, value, opts);
+  const h = opts ? col.set(id, path, value, opts) : col.set(id, path, value);
   watch(h.ack, actionLabel(rtype));
   return h;
 }
@@ -191,23 +197,25 @@ export function patchDoc(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = updateAndMove(col, id, patch);
+  const h = col.update(id, patch);
   watch(h.ack, actionLabel(rtype));
   return h;
 }
 
-/** Create a document the caller has built (id included). Resolves once it is
- *  decided; throws, after telling the user, when it is refused. */
+/** Create a document the caller has built (id included) under `parent`.
+ *  Resolves with it once it is decided; throws, after telling the user, when
+ *  it is refused. */
 export async function createDoc<T extends Doc>(
   rtype: string,
-  doc: T
+  doc: T,
+  parent: NodeRef
 ): Promise<T> {
-  const outcome = await createUnder(collectionOf<T>(rtype), doc).ack;
+  const outcome = await createUnder(collectionOf<T>(rtype), doc, parent).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel(rtype), outcome.reason);
     throw new ReportedError(outcome.reason ?? `${rtype} create refused`);
   }
-  return doc;
+  return withParent(doc, parent);
 }
 
 /** Delete a document and everything contained in it (child documents, and

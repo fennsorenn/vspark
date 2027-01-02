@@ -10,6 +10,7 @@
  * `validate`, so their refusal lives in the editor and the REST delete routes
  * (decided, user 2026-11-08: no delete hook in the sync engine).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   compositeMarkerOf,
   owningComposite,
@@ -21,13 +22,8 @@ import {
 type Dto = Record<string, unknown>;
 type Lookup = (id: string) => Dto | undefined;
 
-const ROOT_KEY: Record<CompositeRootRtype, string> = {
-  compose_layer: 'rootComposeSceneId',
-  scene_node: 'rootSceneNodeId',
-};
-
-const parentOf = (d: Dto | undefined): string | null =>
-  typeof d?.parentId === 'string' ? d.parentId : null;
+const parentIdOf = (d: Dto | undefined): string | null =>
+  parentOf(d)?.id ?? null;
 
 /** The composite root that lists `id` as a part, or null. */
 export function owningCompositeOf(
@@ -39,7 +35,7 @@ export function owningCompositeOf(
   return owningComposite(
     id,
     parentId,
-    (x) => parentOf(get(x)),
+    (x) => parentIdOf(get(x)),
     (x) => compositeMarkerOf(rtype, get(x))
   );
 }
@@ -53,9 +49,8 @@ export function guardPartMove(
   get: Lookup
 ): void {
   if (!prev || typeof next.id !== 'string') return;
-  const was = parentOf(prev);
-  if (was === parentOf(next) && prev[ROOT_KEY[rtype]] === next[ROOT_KEY[rtype]])
-    return;
+  const was = parentIdOf(prev);
+  if (was === parentIdOf(next)) return;
   if (owningCompositeOf(rtype, next.id, was, get))
     throw new Error(PART_MOVE_REFUSED);
 }
@@ -69,7 +64,7 @@ export function partDeleteRefusal(
 ): string | null {
   const doc = get(id);
   if (!doc) return null;
-  return owningCompositeOf(rtype, id, parentOf(doc), get)
+  return owningCompositeOf(rtype, id, parentIdOf(doc), get)
     ? PART_DELETE_REFUSED
     : null;
 }

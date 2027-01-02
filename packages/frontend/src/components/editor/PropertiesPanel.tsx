@@ -145,6 +145,7 @@ import { isNodeLocked, setNodesLocked } from './nodeLock';
 import { LabelRow, UnderControl } from './properties/LabelRow';
 import { FaceSection } from './properties/avatar/FaceSection';
 import { BehaviorsSection } from './properties/avatar/BehaviorsSection';
+import { parentIdOf } from '../../mesh/tree';
 
 interface LightProps {
   lightType: string;
@@ -1097,16 +1098,16 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
-    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    nodes.find((n) => n.id === parentIdOf(comp))?.filePath,
     assets
   );
   const morphTargets = liveOrMetaList(
-    vrmMorphTargetsByNode[comp.nodeId],
+    vrmMorphTargetsByNode[parentIdOf(comp)],
     meta,
     'morphTargets'
   );
   const expressions = liveOrMetaList(
-    vrmExpressionsByNode[comp.nodeId],
+    vrmExpressionsByNode[parentIdOf(comp)],
     meta,
     'expressions'
   );
@@ -1277,7 +1278,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         <GazeSection comp={comp} defaultEnabled={false} />
       )}
 
-      <FaceMappersSection nodeId={comp.nodeId}>
+      <FaceMappersSection nodeId={parentIdOf(comp)}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
             key={id}
@@ -1957,16 +1958,16 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
-    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    nodes.find((n) => n.id === parentIdOf(comp))?.filePath,
     assets
   );
   const morphTargets = liveOrMetaList(
-    vrmMorphTargetsByNode[comp.nodeId],
+    vrmMorphTargetsByNode[parentIdOf(comp)],
     meta,
     'morphTargets'
   );
   const expressions = liveOrMetaList(
-    vrmExpressionsByNode[comp.nodeId],
+    vrmExpressionsByNode[parentIdOf(comp)],
     meta,
     'expressions'
   );
@@ -2233,7 +2234,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
 
       <GazeSection comp={comp} defaultEnabled={true} />
 
-      <FaceMappersSection nodeId={comp.nodeId}>
+      <FaceMappersSection nodeId={parentIdOf(comp)}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
             key={id}
@@ -3113,7 +3114,7 @@ function ApiControllerProps({ comp }: { comp: Behavior }) {
   const { projectId } = useParams<{ projectId: string }>();
   const [copied, setCopied] = useState(false);
   const baseUrl = projectId
-    ? `${window.location.origin}/api/projects/${projectId}/nodes/${comp.nodeId}/api-controller`
+    ? `${window.location.origin}/api/projects/${projectId}/nodes/${parentIdOf(comp)}/api-controller`
     : '';
 
   const copy = () => {
@@ -3570,14 +3571,18 @@ function EmotionDetectionHost({ comp }: { comp: Behavior }) {
   const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
-    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    nodes.find((n) => n.id === parentIdOf(comp))?.filePath,
     assets
   );
   const nameOptions = [
     ...new Set([
-      ...liveOrMetaList(vrmExpressionsByNode[comp.nodeId], meta, 'expressions'),
       ...liveOrMetaList(
-        vrmMorphTargetsByNode[comp.nodeId],
+        vrmExpressionsByNode[parentIdOf(comp)],
+        meta,
+        'expressions'
+      ),
+      ...liveOrMetaList(
+        vrmMorphTargetsByNode[parentIdOf(comp)],
         meta,
         'morphTargets'
       ),
@@ -3594,14 +3599,18 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
 
   // Names the loaded model actually exposes — offered as datalist suggestions.
   const meta = assetMetaForNode(
-    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    nodes.find((n) => n.id === parentIdOf(comp))?.filePath,
     assets
   );
   const nameOptions = [
     ...new Set([
-      ...liveOrMetaList(vrmExpressionsByNode[comp.nodeId], meta, 'expressions'),
       ...liveOrMetaList(
-        vrmMorphTargetsByNode[comp.nodeId],
+        vrmExpressionsByNode[parentIdOf(comp)],
+        meta,
+        'expressions'
+      ),
+      ...liveOrMetaList(
+        vrmMorphTargetsByNode[parentIdOf(comp)],
         meta,
         'morphTargets'
       ),
@@ -4899,7 +4908,7 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
 
 /** A selected behavior's panel (PROP-11): replaces the node's panel while the
  *  behavior is selected. "← <owner>" goes back to the node (or scene) the
- *  behavior belongs to — `behavior.nodeId`, not the selected node, which can
+ *  behavior belongs to — `parentIdOf(behavior)`, not the selected node, which can
  *  be a different one. */
 function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const { t } = useTranslation('properties');
@@ -4913,10 +4922,10 @@ function SelectedBehaviorPanel({ behavior }: { behavior: Behavior }) {
   const description = t(`kinds:behavior.${behavior.kind}.description`, {
     defaultValue: ct?.description ?? '',
   });
-  const ownerNode = nodes.find((n) => n.id === behavior.nodeId);
+  const ownerNode = nodes.find((n) => n.id === parentIdOf(behavior));
   const ownerScene = ownerNode
     ? undefined
-    : scenes.find((s) => s.id === behavior.nodeId);
+    : scenes.find((s) => s.id === parentIdOf(behavior));
   const owner = ownerNode
     ? {
         name: ownerNode.name,

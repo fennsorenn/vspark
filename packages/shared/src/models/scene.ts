@@ -3,7 +3,7 @@
  * camera effects, imported animation clips, the avatar's timeline).
  */
 import { clockField, field, model } from '@fennsorenn/mesh';
-import { type Dto, nonEmpty } from './parentFields.js';
+import { type Dto, nonEmpty } from './rows.js';
 
 /** The remote subtree a scene node points at through
  *  `components.remoteRef { ownerPeerId, remoteObjectId }`, if it has one. */
@@ -34,9 +34,6 @@ export function remoteRefOf(
 @model('scene_node', { parents: ['project', 'scene_node'], ordered: false })
 export class SceneNodeModel {
   @field('uuid') id!: string;
-  @field('uuid') parentId!: string | null;
-  @field('uuid') rootSceneNodeId!: string;
-  @field('uuid') projectId!: string;
   @field('json') components!: Record<string, unknown>;
 
   /** A scene node with a remoteRef mounts the remote scene node it names. */
@@ -56,20 +53,17 @@ export class SceneNodeModel {
 @model('behavior', { parents: ['scene_node'], ordered: false })
 export class BehaviorModel {
   @field('uuid') id!: string;
-  @field('uuid') nodeId!: string;
 }
 
 @model('camera_effect', { parents: ['scene_node'], ordered: false })
 export class CameraEffectModel {
   @field('uuid') id!: string;
-  @field('uuid') nodeId!: string;
 }
 
 /** FBX/BVH imports belong to their source node. */
 @model('animation_clip', { parents: ['scene_node'], ordered: false })
 export class AnimationClipModel {
   @field('uuid') id!: string;
-  @field('uuid') sourceNodeId!: string;
 }
 
 /** A timeline entry belongs to its avatar node; startEpoch and cycleStart
@@ -78,7 +72,6 @@ export class AnimationClipModel {
 @model('scheduled_animation', { parents: ['scene_node'], ordered: false })
 export class ScheduledAnimationModel {
   @field('uuid') id!: string;
-  @field('uuid') avatarNodeId!: string;
   @clockField() @field('timestamp') startEpoch!: number;
   @clockField() @field('timestamp') cycleStart!: number;
 }

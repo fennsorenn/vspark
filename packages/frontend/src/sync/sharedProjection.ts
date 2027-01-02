@@ -19,10 +19,11 @@
  */
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import type { StageObject } from '../store/editorTypes';
-import { type HLC } from '@fennsorenn/mesh';
+import { type HLC, parentOf, withParent } from '@fennsorenn/mesh';
 import { compareHLC } from '@fennsorenn/mesh/integration';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import { sceneNodesNow } from '../mesh/nodes';
+import { docOfRow, parentOfRow } from '@vspark/shared/models';
 
 export const REMOTE_OBJECT_KIND = 'remote_object';
 
@@ -108,23 +109,22 @@ export function isProjected(peerId: string, objectId: string): boolean {
   return (projected.get(peerId)?.get(objectId)?.size ?? 0) > 0;
 }
 
-/** Rewrite an owner-side node DTO into a local, render-ready inner node: attach
- *  the subtree root under the container, keep the rest of the tree, tag it
- *  `remote` (hidden from the tree + read-only). */
+/** Rewrite an owner-side node (a row, which names its parent in fields, or a
+ *  node made here, which carries it) into a local, render-ready inner node:
+ *  attach the subtree root under the container, keep the rest of the tree, tag
+ *  it `remote` (hidden from the tree + read-only). */
 function projectNode(
-  dto: Record<string, unknown>,
+  dto: object,
   peerId: string,
   objectId: string,
   container: StageObject
 ): StageObject {
-  const n = dto as unknown as StageObject;
-  return {
-    ...n,
-    rootSceneNodeId: container.rootSceneNodeId,
-    parentId: n.id === objectId ? container.id : n.parentId,
-    remote: true,
-    remoteOwnerPeerId: peerId,
-  };
+  const n = docOfRow<StageObject>('scene_node', dto);
+  const parent =
+    n.id === objectId
+      ? { rtype: 'scene_node', id: container.id }
+      : (parentOf(dto) ?? parentOfRow('scene_node', dto));
+  return withParent({ ...n, remote: true, remoteOwnerPeerId: peerId }, parent);
 }
 
 /** Apply a fresh snapshot: replace any prior projection of this object. No-op if
@@ -148,7 +148,7 @@ export function applySnapshot(peerId: string, snapshot: ObjectSnapshot): void {
 export function addProjectedNode(
   peerId: string,
   objectId: string,
-  dto: Record<string, unknown>
+  dto: object
 ): void {
   const container = findContainer(peerId, objectId);
   if (!container) return;
@@ -228,7 +228,7 @@ export function ancestorRoute(
   while (cur && ids?.has(cur) && !seen.has(cur)) {
     seen.add(cur);
     route.push(cur);
-    cur = store.projectedNodes.find((x) => x.id === cur)?.parentId;
+    cur = parentOf(store.projectedNodes.find((x) => x.id === cur))?.id;
   }
   if (!route.includes(objectId)) route.push(objectId);
   return route;

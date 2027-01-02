@@ -1,3 +1,4 @@
+import { asDoc } from './helpers/docs.js';
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_FRAME_LOOKS,
@@ -39,7 +40,6 @@ const theme = (
   defaults: Theme['defaults'] = {}
 ): Theme => ({
   id,
-  projectId: 'p',
   name: id.toUpperCase(),
   sourceId: '',
   version: '',
@@ -49,7 +49,7 @@ const theme = (
   defaults,
 });
 
-const look: Look = {
+const look: Look = asDoc<Look>('look', {
   id: 'L',
   themeId: 'a',
   kind: 'frame',
@@ -61,7 +61,7 @@ const look: Look = {
     title: { type: 'text', default: '{name}', order: 1 },
     size: { type: 'length', ref: 'size', order: 2 },
   },
-};
+});
 
 describe('resolveLookVars — theme → look → element', () => {
   const a = theme('a', 'b', { accent: { type: 'color', default: '#ff8800' } });
@@ -74,7 +74,7 @@ describe('resolveLookVars — theme → look → element', () => {
   });
 
   it('a built-in look reads the topmost theme defining the variable', () => {
-    const builtin = { ...look, themeId: null };
+    const builtin = asDoc<Look>('look', { ...look, themeId: null });
     expect(resolveLookVars(builtin, {}, [b, a])[0].value).toBe('#00ff00');
   });
 
@@ -137,7 +137,6 @@ describe('CSS values', () => {
   it('root props: custom properties, toggle attributes, template values', () => {
     const r = resolveLookVars(
       {
-        themeId: null,
         vars: {
           fill: { type: 'toggle', default: true },
           image: { type: 'image', default: 'img' },
@@ -188,8 +187,8 @@ describe('defaults and the picker follow the theme order', () => {
   });
   it('lists theme looks in theme order, built-ins last', () => {
     const looks: Look[] = [
-      { ...look, id: 'x', themeId: 'mid' },
-      { ...look, id: 'y', themeId: 'top' },
+      asDoc<Look>('look', { ...look, id: 'x', themeId: 'mid' }),
+      asDoc<Look>('look', { ...look, id: 'y', themeId: 'top' }),
     ];
     const groups = looksForPicker('frame', looks, [mid, top]);
     expect(groups.map((g) => g.theme?.id ?? 'builtin')).toEqual([
@@ -337,7 +336,6 @@ describe('edges', () => {
   it('lookRootProps: no image, toggle off', () => {
     const r = resolveLookVars(
       {
-        themeId: null,
         vars: {
           fill: { type: 'toggle' },
           image: { type: 'image' },
@@ -355,30 +353,28 @@ describe('edges', () => {
 });
 
 describe('a look names its frame (user decision 2026-12-21)', () => {
-  const frame = (
-    id: string,
-    themeId: string | null,
-    sourceId?: string
-  ): Look => ({
-    id,
-    themeId,
-    kind: 'frame',
-    name: id,
-    template: '',
-    css: '',
-    vars: { title: { type: 'text', default: 'window.exe' } },
-    ...(sourceId ? { sourceId } : {}),
-  });
-  const content = (id: string, f: Look['frame'], themeId = 'T'): Look => ({
-    id,
-    themeId,
-    kind: 'feed',
-    name: id,
-    template: '',
-    css: '',
-    vars: {},
-    frame: f,
-  });
+  const frame = (id: string, themeId: string | null, sourceId?: string): Look =>
+    asDoc('look', {
+      id,
+      themeId,
+      kind: 'frame',
+      name: id,
+      template: '',
+      css: '',
+      vars: { title: { type: 'text', default: 'window.exe' } },
+      ...(sourceId ? { sourceId } : {}),
+    });
+  const content = (id: string, f: Look['frame'], themeId = 'T'): Look =>
+    asDoc('look', {
+      id,
+      themeId,
+      kind: 'feed',
+      name: id,
+      template: '',
+      css: '',
+      vars: {},
+      frame: f,
+    });
   const panel = frame('P', 'T', 'kf-panel');
   const other = frame('P2', 'U', 'kf-panel');
   const looks = [
@@ -439,7 +435,7 @@ describe('derived colours in values (user decision 2026-12-21)', () => {
     },
     broken: { type: 'color', default: 'var(--nothing)' },
   });
-  const lk: Look = {
+  const lk: Look = asDoc<Look>('look', {
     ...look,
     themeId: 'a',
     vars: {
@@ -455,7 +451,7 @@ describe('derived colours in values (user decision 2026-12-21)', () => {
       text: { type: 'color', default: 'contrast-color(var(--glow))', order: 3 },
       bad: { type: 'color', ref: 'broken', default: '#ff0000', order: 4 },
     },
-  };
+  });
   const by = (rs: ReturnType<typeof resolveLookVars>) =>
     Object.fromEntries(rs.map((r) => [r.key, r]));
 
@@ -516,7 +512,7 @@ describe('colour slots (colour-sources step 2)', () => {
     expect(themeDefines(base, 'accent-text')).toBe(true);
     // `frame` is a base slot: not set, so frame-text cannot be computed.
     expect(themeDefines(base, 'frame-text')).toBe(false);
-    const lk: Look = {
+    const lk: Look = asDoc<Look>('look', {
       ...look,
       themeId: null,
       vars: {
@@ -524,7 +520,7 @@ describe('colour slots (colour-sources step 2)', () => {
         row: { type: 'color', ref: 'row', default: '#ff0000' },
         edge: { type: 'color', ref: 'frame-text', default: '#ff0000' },
       },
-    };
+    });
     const r = by(resolveLookVars(lk, {}, [base]));
     expect(r.on).toMatchObject({ value: '#000000', source: 'theme' });
     expect(r.row).toMatchObject({ value: '#202020', source: 'theme' });
@@ -537,11 +533,11 @@ describe('colour slots (colour-sources step 2)', () => {
       ...base.vars,
       'accent-text': { type: 'color', default: '#123456' },
     });
-    const lk: Look = {
+    const lk: Look = asDoc<Look>('look', {
       ...look,
       themeId: null,
       vars: { on: { type: 'color', ref: 'accent-text' } },
-    };
+    });
     expect(by(resolveLookVars(lk, {}, [t])).on!.value).toBe('#123456');
     const rows = Object.fromEntries(resolveThemeVars(t).map((x) => [x.key, x]));
     // Its slot default is what a reset brings back.

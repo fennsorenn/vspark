@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -69,8 +70,7 @@ describe('set_behavior_enabled', () => {
     const list = (
       await request(app).get(
         `/api/scene-nodes/${
-          (getMeshCollection('behavior')!.get(behaviorId) as { nodeId: string })
-            .nodeId
+          parentOf(getMeshCollection('behavior')!.get(behaviorId)!)!.id
         }/behaviors`
       )
     ).body.data as Array<{ id: string; enabled: boolean | number }>;

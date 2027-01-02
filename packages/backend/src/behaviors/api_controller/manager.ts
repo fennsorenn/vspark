@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { Blendshapes, mkEvent } from '@vspark/shared/signal';
 import type {
   GraphDescriptor,
@@ -280,7 +281,7 @@ export class ApiControllerManager {
     if (!col) return;
     // Clear this avatar's existing timeline.
     for (const doc of col.all())
-      if ((doc as { avatarNodeId?: string }).avatarNodeId === avatarNodeId)
+      if (parentOf(doc)?.id === avatarNodeId)
         void col.remove((doc as { id: string }).id).ack;
     if (clips.length === 0 || startedAt == null) return;
     const lengthsMs = clips.map((c) => Math.max(0.001, c.duration) * 1000);
@@ -299,14 +300,16 @@ export class ApiControllerManager {
       const isLast = i === clips.length - 1;
       const loop = isLast && loopMode === 'last';
       const id = randomUUID();
-      void putDoc(col, {
+      const doc = {
         id,
-        avatarNodeId,
         clipId: c.animationId,
         startEpoch: Math.round(epoch),
         speed: 1,
         loop,
         ...cycle,
+      };
+      void putDoc(col, doc, {
+        parent: { rtype: 'scene_node', id: avatarNodeId },
       }).ack;
       epoch += lengthsMs[i];
     });

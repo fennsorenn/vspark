@@ -18,8 +18,9 @@ import {
   pluginHelpTopic,
   type PluginSource,
 } from '../src/plugins/loader';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const doc = (over: Partial<PluginDoc>): PluginDoc => ({
+const doc = (over: Partial<PluginDoc>): PluginDoc => asDoc('plugin', {
   id: 'srv:hello',
   name: { en: 'Hello', de: 'Hallo' },
   pluginId: 'hello',
@@ -148,7 +149,7 @@ describe('editor plugin loader', () => {
 
 describe('plugin names for missing kinds', () => {
   it('finds the plugin a kind belongs to, from our names and peers\'', () => {
-    const name = (server: string, pluginId: string, n: Record<string, string>): PluginNameDoc => ({
+    const name = (server: string, pluginId: string, n: Record<string, string>): PluginNameDoc => asDoc('plugin_name', {
       id: `pn:${server}:${pluginId}`,
       server,
       pluginId,

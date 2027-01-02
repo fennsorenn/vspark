@@ -17,6 +17,8 @@ import type {
 } from '@vspark/shared/audioOutput';
 import { typedCollection, RUNTIME } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
+import { parentIdOf } from '../src/mesh/tree';
 
 const route = (r: Partial<AudioRouteDoc>): AudioRouteDoc => ({
   id: 'ar:P',
@@ -67,7 +69,7 @@ describe('audioEntities', () => {
     scene: string,
     extra: Record<string, unknown> = {}
   ) =>
-    ({
+    asDoc('compose_layer', {
       id,
       kind,
       rootComposeSceneId: scene,
@@ -75,7 +77,7 @@ describe('audioEntities', () => {
       cameraNodeId: null,
       config: {},
       ...extra,
-    }) as never;
+    });
   const assets = [{ id: 'a1', url: '/a1.webm' }] as never;
 
   it('collects media of the scenes, their includes and their 3D cameras, once each', () => {
@@ -102,7 +104,7 @@ describe('audioEntities', () => {
         rootSceneNodeId: 'R',
         components: { video: { sourceUrl: '/v.mp4', muted: false } },
       },
-    ] as never;
+    ].map((n) => asDoc('scene_node', n));
     const out = audioEntities(['S1'], layers, nodes, assets);
     expect(out.map((e) => e.targetId).sort()).toEqual([
       'a',
@@ -176,7 +178,8 @@ describe('Audio tab', () => {
       testPeer().collection('audio_settings').get('as:P') as
         | Record<string, unknown>
         | undefined;
-    expect(settings()).toMatchObject({ mode: 'app', projectId: 'P' });
+    expect(settings()).toMatchObject({ mode: 'app' });
+    expect(parentIdOf(settings())).toBe('P');
     await userEvent.selectOptions(
       container.querySelector('.vs-audio-device') as HTMLSelectElement,
       'Virtual Cable'

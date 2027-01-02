@@ -22,6 +22,7 @@ import {
   type Theme,
   type VarDecls,
   type VarValue,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import {
   getPath,
@@ -253,7 +254,7 @@ export async function removeLooksWithUses(
   const looks = looksNow();
   const ids = new Set(
     'themeId' in target
-      ? looks.filter((l) => l.themeId === target.themeId).map((l) => l.id)
+      ? looks.filter((l) => themeIdOf(l) === target.themeId).map((l) => l.id)
       : 'lookIds' in target
         ? target.lookIds
         : [target.lookId]
@@ -304,8 +305,7 @@ export async function saveAsLook(opts: {
     if (d && v !== null && v !== undefined) decls[k] = { ...d, value: v };
   }
   const themeId = opts.themeId ?? (await ensureOwnTheme(opts.ownThemeName)).id;
-  const look = await createLook({
-    themeId,
+  const look = await createLook(themeId, {
     kind: opts.kind,
     name: opts.name,
     template: from ? from.template : (opts.own.template ?? ''),
@@ -322,8 +322,7 @@ export async function duplicateLook(
   themeId: string,
   name: string
 ): Promise<LookDoc> {
-  return createLook({
-    themeId,
+  return createLook(themeId, {
     kind: source.kind,
     name,
     template: source.template,
@@ -368,9 +367,8 @@ export function newColourSetAssigned(opts: {
     }
     const id = randomUUID();
     acks.push(
-      createLook({
+      createLook(themeId, {
         id,
-        themeId,
         kind: COLOUR_SET_KIND,
         name: opts.name,
         template: '',

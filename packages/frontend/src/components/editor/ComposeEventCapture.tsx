@@ -28,6 +28,7 @@ import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
 import { useComposeKeys } from './composeKeys';
 import { nodeLockedNow } from './nodeLock';
+import { inScene, parentElementId } from '../../mesh/tree';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -298,7 +299,7 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   if (movable && many && many.length > 1 && many.includes(selectedLayerId!)) {
     const all = composeLayersNow();
     const byId = new Map(all.map((l) => [l.id, l]));
-    const items = topmostIds(many, (id) => byId.get(id)?.parentId ?? null)
+    const items = topmostIds(many, (id) => parentElementId(byId.get(id)))
       .map((id) => byId.get(id))
       .filter((l): l is ComposeLayerRecord => !!l)
       .map((layer) => ({ layer, frame: parentFrameFor(layer) }));
@@ -362,9 +363,7 @@ function hoverAt(
   const store = useSelectionStore.getState();
   const storeComposeView = useComposeViewStore.getState();
   const all = composeLayersNow();
-  const layers = all.filter(
-    (l) => l.rootComposeSceneId === storeComposeView.activeComposeSceneId
-  );
+  const layers = inScene(all, storeComposeView.activeComposeSceneId);
   const layerId = hoverLayerAt(rect, layers, x, y);
   const selId = store.selectedComposeLayerId;
   const sel = selId ? layers.find((l) => l.id === selId) : undefined;
@@ -388,9 +387,7 @@ function layerUnderCursor(x: number, y: number): string | null {
   const rect = composeViewportRect.current?.();
   if (!rect) return null;
   const store = useComposeViewStore.getState();
-  const visible = composeLayersNow().filter(
-    (l) => l.rootComposeSceneId === store.activeComposeSceneId
-  );
+  const visible = inScene(composeLayersNow(), store.activeComposeSceneId);
   const ids = layersAtClientPoint(rect, visible, x, y);
   return ids[0] ?? null;
 }
@@ -407,8 +404,9 @@ export function contextMenuTarget(
   if (!rect) return null;
   const store = useSelectionStore.getState();
   const storeComposeView = useComposeViewStore.getState();
-  const layers = composeLayersNow().filter(
-    (l) => l.rootComposeSceneId === storeComposeView.activeComposeSceneId
+  const layers = inScene(
+    composeLayersNow(),
+    storeComposeView.activeComposeSceneId
   );
   const ids = layersAtClientPoint(rect, layers, x, y);
   const selected = store.selections.compose_layer?.ids ?? [];

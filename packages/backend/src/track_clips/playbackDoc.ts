@@ -45,7 +45,6 @@ function put(clipId: string, patch: Partial<ClipPlaybackDoc>): boolean {
   const cur = playbackOf(clipId);
   const doc: ClipPlaybackDoc = {
     id: playbackDocId(clipId),
-    clipId,
     state: 'stopped',
     startEpoch: null,
     pausedAtT: null,
@@ -54,7 +53,7 @@ function put(clipId: string, patch: Partial<ClipPlaybackDoc>): boolean {
     ...cur,
     ...patch,
   };
-  putDoc(c, doc, OPTS);
+  putDoc(c, doc, { ...OPTS, parent: { rtype: 'track_clip', id: clipId } });
   return true;
 }
 

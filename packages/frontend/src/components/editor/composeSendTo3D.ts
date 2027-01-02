@@ -21,6 +21,8 @@ import { nodeWorldMatrixNow } from './nodeTransform';
 
 import { randomUUID } from '@fennsorenn/mesh';
 import { assetNow } from '../../mesh/assets';
+import { rootsIn } from '../../mesh/tree';
+import { sceneRootOf } from '../../mesh/docs';
 /** Placement for a node sent from a 2D compose layer into a camera's 3D scene:
  *  a world position + the billboard/video quad size (world units) chosen so the
  *  node projects to the same rect the 2D layer occupies in the camera's view. */
@@ -141,12 +143,13 @@ export function findOverlappingCameraView(
   const viewport = { width: canonW, height: canonH };
   const sf = layerFrame(viewport, byId.get(source.id) ?? source, byId);
   let best: { layer: ComposeLayerRecord; area: number } | null = null;
+  const rootOf = rootsIn(shown);
   // The saved record is returned; the shown one only measures.
   for (const [i, l] of shown.entries()) {
     if (
       l.kind !== 'camera_view' ||
       !l.cameraNodeId ||
-      l.rootComposeSceneId !== source.rootComposeSceneId
+      rootOf(l) !== rootOf(source)
     )
       continue;
     const cf = layerFrame(viewport, l, byId);
@@ -169,9 +172,8 @@ function sceneResolution(source: ComposeLayerRecord): {
   w: number;
   h: number;
 } {
-  const scene = composeScenesNow().find(
-    (s) => s.id === source.rootComposeSceneId
-  );
+  const sceneId = sceneRootOf('compose_layer', source.id);
+  const scene = composeScenesNow().find((s) => s.id === sceneId);
   return {
     w: scene?.width && scene.width > 0 ? scene.width : DEFAULT_COMPOSE_WIDTH,
     h:
@@ -196,14 +198,13 @@ export function canSendTo3D(source: ComposeLayerRecord): boolean {
 export async function sendComposeLayerTo3D(
   source: ComposeLayerRecord
 ): Promise<void> {
-  const store = useProjectStore.getState();
   const storeSel = useSelectionStore.getState();
   const { w, h } = sceneResolution(source);
   const camView = findOverlappingCameraView(source, composeLayersNow(), w, h);
   if (!camView?.cameraNodeId) return;
   const cameraNode = sceneNodesNow().find((n) => n.id === camView.cameraNodeId);
   if (!cameraNode) return;
-  const sceneId = cameraNode.rootSceneNodeId;
+  const sceneId = rootsIn(sceneNodesNow())(cameraNode);
 
   const byId = new Map(composeLayersNow().map((l) => [l.id, l] as const));
   const place = computeSendTo3DPlacement(
@@ -232,10 +233,6 @@ export async function sendComposeLayerTo3D(
   // layer removal have to be issued together so "send to 3D" is one undo step.
   const draft = (spec: Partial<StageObject>): StageObject => ({
     id: randomUUID(),
-    rootSceneNodeId: sceneId,
-    // The camera's project: a mounted scene's nodes carry their author's.
-    projectId: cameraNode.projectId || (store.projectId ?? ''),
-    parentId: null,
     boneAttachment: null,
     name: source.name,
     kind: 'billboard',
@@ -250,7 +247,6 @@ export async function sendComposeLayerTo3D(
     let node: StageObject;
     if (source.kind === 'video') {
       node = draft({
-        parentId: null,
         name: source.name,
         kind: 'video',
         filePath: null,
@@ -297,7 +293,7 @@ export async function sendComposeLayerTo3D(
     // the camera_view).
     if (storeSel.selectedComposeLayerId === source.id)
       storeSel.selectComposeLayer(null);
-    await commitPromoteLayerToNode(node, source.id);
+    await commitPromoteLayerToNode(node, sceneId, source.id);
     const sceneItem = scenesNow().find(
       (sc) => sc.id === sceneIdsForContentRoot(scenesNow(), sceneId)[0]
     );

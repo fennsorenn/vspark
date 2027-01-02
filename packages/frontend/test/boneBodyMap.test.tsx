@@ -21,10 +21,10 @@ const viewportMock = vi.hoisted(() => ({
 vi.mock('../src/components/editor/Viewport', () => ({
   getNodeGroup: (id: string) => viewportMock.groups.get(id) ?? null,
 }));
-const commitNodePatch = vi.hoisted(() => vi.fn());
+const commitNodeMove = vi.hoisted(() => vi.fn());
 vi.mock('../src/mesh/writes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/mesh/writes')>()),
-  commitNodePatch,
+  commitNodeMove,
 }));
 vi.mock('../src/help/HelpButton', () => ({
   HelpButton: () => <span data-testid="mock-help-button" />,
@@ -48,9 +48,10 @@ import {
   detachFromBoneKeepPlace,
   reattachToBone,
 } from '../src/components/editor/boneReattach';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 function node(o: Partial<StageObject>): StageObject {
-  return {
+  return asDoc('scene_node', {
     id: 'n',
     rootSceneNodeId: 'scene-1',
     projectId: 'proj-1',
@@ -59,12 +60,12 @@ function node(o: Partial<StageObject>): StageObject {
     kind: 'prop',
     components: {},
     ...o,
-  };
+  });
 }
 
 beforeEach(() => {
   viewportMock.groups.clear();
-  commitNodePatch.mockClear();
+  commitNodeMove.mockClear();
   useRigStore.setState({
     hoveredBoneName: null,
     hoveredBoneNodeId: null,
@@ -194,8 +195,7 @@ describe('Attached to (Properties)', () => {
     fireEvent.click(btn);
     fireEvent.click(container.querySelector('button[aria-label="Left hand"]')!);
     await waitFor(() =>
-      expect(commitNodePatch).toHaveBeenCalledWith('ears', {
-        parentId: 'av',
+      expect(commitNodeMove).toHaveBeenCalledWith('ears', 'av', {
         boneAttachment: 'leftHand',
       })
     );
@@ -203,8 +203,7 @@ describe('Attached to (Properties)', () => {
 
     fireEvent.click(container.querySelector('.vs-attached-detach')!);
     await waitFor(() =>
-      expect(commitNodePatch).toHaveBeenLastCalledWith('ears', {
-        parentId: null,
+      expect(commitNodeMove).toHaveBeenLastCalledWith('ears', null, {
         boneAttachment: null,
       })
     );
@@ -237,8 +236,8 @@ describe('boneReattach', () => {
     viewportMock.groups.set('av', avatarGroup);
 
     await reattachToBone('ears', 'av', 'head');
-    const patch = commitNodePatch.mock.calls[0]![1];
-    expect(patch.parentId).toBe('av');
+    const [, parentId, patch] = commitNodeMove.mock.calls[0]!;
+    expect(parentId).toBe('av');
     expect(patch.boneAttachment).toBe('head');
     const t = patch.components.transform;
     expect([t.x, t.y, t.z].map((v: number) => +v.toFixed(5))).toEqual([
@@ -246,8 +245,8 @@ describe('boneReattach', () => {
     ]);
 
     await detachFromBoneKeepPlace('ears');
-    const p2 = commitNodePatch.mock.calls[1]![1];
-    expect(p2.parentId).toBeNull();
+    const [, p2Parent, p2] = commitNodeMove.mock.calls[1]!;
+    expect(p2Parent).toBeNull();
     const w = p2.components.transform;
     expect([w.x, w.y, w.z].map((v: number) => +v.toFixed(5))).toEqual([
       1, 2, 3,
@@ -256,8 +255,7 @@ describe('boneReattach', () => {
 
   it('only moves the attachment when the node is not drawn', async () => {
     await reattachToBone('ears', 'av', 'head');
-    expect(commitNodePatch).toHaveBeenCalledWith('ears', {
-      parentId: 'av',
+    expect(commitNodeMove).toHaveBeenCalledWith('ears', 'av', {
       boneAttachment: 'head',
     });
   });

@@ -5,11 +5,15 @@
  * the move to mesh 0.3), every type is still there, with its clock fields and
  * mounts, and every document still gets the same parent, malformed ones included.
  *
- * TEMP(mesh-0.4, V1b): goes with the parent fields (src/models/parentFields.ts).
+ * TEMP(mesh-0.4, V8): goes with the rows (src/models/rows.ts).
  */
 import { describe, expect, it } from 'vitest';
 import { modelOf } from '@fennsorenn/mesh';
-import { MODELS, parentFromFields } from '../src/models.js';
+import {
+  MODELS,
+  parentOfRow,
+  TYPES_WITH_PARENT_COLUMNS,
+} from '../src/models.js';
 import { MODELS as RECORDS } from './fixtures/models.v6.records.js';
 
 type Dto = Record<string, unknown>;
@@ -112,11 +116,11 @@ describe('documents sit where models version 6 put them', () => {
           id: string;
         } | null;
         // An empty id never named a document: it is no parent now.
-        if (was?.id !== '')
-          expect(
-            parentFromFields(rtype, d),
-            `parent ${JSON.stringify(d)}`
-          ).toEqual(was);
+        // (A type without a table is placed by its writer, mesh 0.4.)
+        if (was?.id !== '' && TYPES_WITH_PARENT_COLUMNS.includes(rtype))
+          expect(parentOfRow(rtype, d), `parent ${JSON.stringify(d)}`).toEqual(
+            was
+          );
         if (rec.mountOf)
           expect(decl.mountOf!(d), `mountOf ${JSON.stringify(d)}`).toEqual(
             (rec.mountOf as Fn)!(d)

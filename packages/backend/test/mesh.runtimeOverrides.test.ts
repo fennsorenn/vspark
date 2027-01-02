@@ -171,7 +171,6 @@ describe('runtime_override collection', () => {
 
     const global = dataFieldCollection()!.get(':headline');
     expect(global?.value).toBe('hello');
-    expect(global?.home).toBe(server.id);
     expect(server.tree.parentOf(':headline')).toEqual({
       rtype: 'home',
       id: server.id,

@@ -3,7 +3,7 @@
 import { MediaPlaybackModel } from '@vspark/shared/models';
 import {
   type Dto,
-  rowExists,
+  parentHasRow,
   stored,
   TAB_READ_DELETE,
 } from '../mesh/stored.js';
@@ -15,8 +15,6 @@ import {
 @stored({ table: 'media_playback', clients: TAB_READ_DELETE })
 export class StoredMediaPlayback extends MediaPlaybackModel {
   static persists(d: Dto): boolean {
-    return d.targetKind === 'compose_layer'
-      ? rowExists('compose_layers', d.targetId)
-      : rowExists('scene_nodes', d.targetId);
+    return parentHasRow(d);
   }
 }

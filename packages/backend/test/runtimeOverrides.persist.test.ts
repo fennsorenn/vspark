@@ -99,18 +99,21 @@ describe('set-param persist', () => {
 
   it('keeps an override for an entity with nothing saved (a spawned copy)', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    runtimeOverrideManager.registerTarget('tmp-1', 'scene-x');
+    runtimeOverrideManager.registerTarget('__spawn:tmp-1', 'scene-x');
     const parent = { rtype: 'scene_node', id: lightId };
     getMeshPeer()!
       .collection('spawn')
-      .put({ id: 'tmp-1', kind: 'scene_node', source: lightId } as never, {
-        v: { t: 1, c: 0, n: 'seed' },
-        place: { parent, order: '' },
-      });
-    runtimeOverrideManager.set('scene_node', 'tmp-1', 'opacity', 0.5, {
+      .put(
+        { id: '__spawn:tmp-1', kind: 'scene_node', source: lightId } as never,
+        {
+          v: { t: 1, c: 0, n: 'seed' },
+          place: { parent, order: '' },
+        }
+      );
+    runtimeOverrideManager.set('scene_node', '__spawn:tmp-1', 'opacity', 0.5, {
       persist: true,
     });
-    expect(overrideOf('tmp-1', 'opacity')?.value).toBe(0.5);
+    expect(overrideOf('__spawn:tmp-1', 'opacity')?.value).toBe(0.5);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
   });

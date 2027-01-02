@@ -20,6 +20,7 @@ import { useProjectStore } from '../src/store/projectStore';
 import { useConnectionsStore } from '../src/store/connectionsStore';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const AUTHOR = 'author-peer';
 const peerUnsubscribe = vi.fn(async () => ({}));
@@ -118,8 +119,8 @@ describe('Connections — Shared with you', () => {
       (document.querySelector('.vs-share-place') as HTMLElement).click()
     );
     await waitFor(() => expect(containers()).toHaveLength(1));
+    expect(parentIdOf(containers()[0])).toBe('s1');
     expect(containers()[0]).toMatchObject({
-      rootSceneNodeId: 's1',
       components: {
         remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'obj' },
       },

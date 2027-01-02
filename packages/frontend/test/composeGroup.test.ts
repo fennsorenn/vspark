@@ -15,13 +15,16 @@ import {
   ungroupLayers,
 } from '../src/components/editor/composeGroup';
 import { groupKey } from '../src/components/editor/composeKeys';
+import { asDoc } from '../../shared/test/helpers/docs';
+import { withParent } from '@fennsorenn/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const layer = (
   id: string,
   parentId: string | null,
   extra: Partial<ComposeLayerRecord> = {}
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     id,
     projectId: 'p1',
     rootComposeSceneId: 'cs',
@@ -41,7 +44,7 @@ const layer = (
     orderKey: 'a0',
     visible: true,
     ...extra,
-  }) as ComposeLayerRecord;
+  });
 
 const scene = layer('cs', null, {
   kind: 'compose_scene',
@@ -56,7 +59,7 @@ function screenBox(id: string, layers: readonly ComposeLayerRecord[]) {
   const byId = new Map(layers.map((l) => [l.id, l]));
   const chain: ComposeLayerRecord[] = [];
   for (let l = byId.get(id); l && l.kind !== 'compose_scene'; )
-    (chain.unshift(l), (l = l.parentId ? byId.get(l.parentId) : undefined));
+    (chain.unshift(l), (l = byId.get(parentIdOf(l))));
   // Walk down from the stage: each level's centre in screen px and angle.
   let pw = 1920;
   let ph = 1080;
@@ -113,6 +116,17 @@ function expectSameBox(
   expect(Math.min(d, 360 - d)).toBeCloseTo(0, 6);
 }
 
+/** A layer moved into `parentId` with a plan's changes. */
+const under = (
+  l: ComposeLayerRecord,
+  parentId: string,
+  c: { patch: Partial<ComposeLayerRecord>; orderKey: string }
+): ComposeLayerRecord =>
+  withParent(
+    { ...l, ...c.patch, orderKey: c.orderKey },
+    { rtype: 'compose_layer', id: parentId }
+  );
+
 /** Apply a plan to a layer list (what the writes would do). */
 function applyGroup(
   layers: ComposeLayerRecord[],
@@ -126,7 +140,7 @@ function applyGroup(
   return [
     ...layers.map((l) => {
       const c = plan.children.find((x) => x.id === l.id);
-      return c ? { ...l, ...c.patch, parentId: 'G', orderKey: c.orderKey } : l;
+      return c ? under(l, 'G', c) : l;
     }),
     group,
   ];
@@ -169,7 +183,7 @@ describe('planGroup / planUngroup (position maths)', () => {
   it('fits the group around its children and keeps them on screen', () => {
     const plan = planGroup(ids, layers, 1920, 1080);
     if ('blocked' in plan) throw new Error(plan.blocked);
-    expect(plan.parentId).toBeNull();
+    expect(plan.parentId).toBe('cs');
     // The bounding box starts at the left-most / top-most edge drawn.
     expect(plan.group.x).toBeCloseTo(100, 6);
     expect(plan.group.y).toBeCloseTo(50, 6);
@@ -211,9 +225,7 @@ describe('planGroup / planUngroup (position maths)', () => {
       .filter((l) => l.id !== 'G')
       .map((l) => {
         const c = un!.children.find((x) => x.id === l.id);
-        return c
-          ? { ...l, ...c.patch, parentId: un!.parentId, orderKey: c.orderKey }
-          : l;
+        return c ? under(l, un!.parentId, c) : l;
       });
     for (const id of ids)
       expectSameBox(screenBox(id, grouped), screenBox(id, after));
@@ -286,17 +298,21 @@ describe('groupLayers / ungroupLayers (documents)', () => {
       height: 300,
       name: 'Group Layer',
     });
-    expect(doc('a')).toMatchObject({ parentId: group.id, x: 0, y: 0 });
-    expect(doc('b')).toMatchObject({ parentId: group.id, x: 300, y: 200 });
-    expect(doc('c').parentId).toBeNull();
+    expect(doc('a')).toMatchObject({ x: 0, y: 0 });
+    expect(parentIdOf(doc('a'))).toBe(group.id);
+    expect(doc('b')).toMatchObject({ x: 300, y: 200 });
+    expect(parentIdOf(doc('b'))).toBe(group.id);
+    expect(parentIdOf(doc('c'))).toBe('cs');
     expect(useSelectionStore.getState().selections.compose_layer?.ids).toEqual([
       group.id,
     ]);
 
     testPeer().undo();
     expect(docs().some((l) => l.kind === 'group')).toBe(false);
-    expect(doc('a')).toMatchObject({ parentId: null, x: 100, y: 100 });
-    expect(doc('b')).toMatchObject({ parentId: null, x: 400, y: 300 });
+    expect(doc('a')).toMatchObject({ x: 100, y: 100 });
+    expect(parentIdOf(doc('a'))).toBe('cs');
+    expect(doc('b')).toMatchObject({ x: 400, y: 300 });
+    expect(parentIdOf(doc('b'))).toBe('cs');
   });
 
   it('ungroups as one undo step and selects the children', () => {
@@ -304,8 +320,10 @@ describe('groupLayers / ungroupLayers (documents)', () => {
     const group = docs().find((l) => l.kind === 'group')!;
     expect(ungroupLayers([group.id])).toBe(true);
     expect(docs().some((l) => l.kind === 'group')).toBe(false);
-    expect(doc('a')).toMatchObject({ parentId: null, x: 100, y: 100 });
-    expect(doc('b')).toMatchObject({ parentId: null, x: 400, y: 300 });
+    expect(doc('a')).toMatchObject({ x: 100, y: 100 });
+    expect(parentIdOf(doc('a'))).toBe('cs');
+    expect(doc('b')).toMatchObject({ x: 400, y: 300 });
+    expect(parentIdOf(doc('b'))).toBe('cs');
     expect(
       [
         ...(useSelectionStore.getState().selections.compose_layer?.ids ?? []),
@@ -314,8 +332,10 @@ describe('groupLayers / ungroupLayers (documents)', () => {
 
     testPeer().undo();
     expect(docs().find((l) => l.id === group.id)?.kind).toBe('group');
-    expect(doc('a')).toMatchObject({ parentId: group.id, x: 0, y: 0 });
-    expect(doc('b')).toMatchObject({ parentId: group.id, x: 300, y: 200 });
+    expect(doc('a')).toMatchObject({ x: 0, y: 0 });
+    expect(parentIdOf(doc('a'))).toBe(group.id);
+    expect(doc('b')).toMatchObject({ x: 300, y: 200 });
+    expect(parentIdOf(doc('b'))).toBe(group.id);
   });
 
   it('does nothing when the layers can’t be grouped', () => {
@@ -325,7 +345,7 @@ describe('groupLayers / ungroupLayers (documents)', () => {
     expect(groupLayers(['a', 'c'])).toBe(false);
     expect(docs().filter((l) => l.kind === 'group')).toHaveLength(1);
     expect(ungroupLayers(['c'])).toBe(false);
-    expect(doc('a').parentId).toBe(group.id);
+    expect(parentIdOf(doc('a'))).toBe(group.id);
   });
 });
 

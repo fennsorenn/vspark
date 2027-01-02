@@ -13,6 +13,7 @@ import type { RuntimeOverrideMap, StageObject } from '../../store/editorTypes';
 import { useOverridesStore } from '../../store/overridesStore';
 import { sceneNodesNow } from '../../mesh/nodes';
 import { runtimeOverridesNow } from '../../mesh/runtime';
+import { parentIdOf } from '../../mesh/tree';
 
 export interface Transform {
   x: number;
@@ -118,7 +119,7 @@ export interface NodeOverrides {
 
 /**
  * A node's world matrix: its resolved transform composed under each ancestor's
- * resolved transform (parentId chain, the nesting the 3D renderer uses).
+ * resolved transform (the chain of parents, the nesting the 3D renderer uses).
  * With `ownScale: false` the node's own scale is left out — output cameras
  * render from their position and rotation only.
  *
@@ -152,7 +153,7 @@ export function nodeWorldMatrix(
     local.compose(pos, quat, scl);
     out.premultiply(local);
     first = false;
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    cur = byId.get(parentIdOf(cur));
   }
   return out;
 }

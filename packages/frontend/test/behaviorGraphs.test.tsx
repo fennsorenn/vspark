@@ -28,6 +28,7 @@ import { type Behavior } from '../src/store/editorTypes';
 import type { BehaviorTemplate } from '../src/api/client';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const TEMPLATE_GRAPH: GraphDescriptor = {
   id: 'breathing:b1',
@@ -234,9 +235,9 @@ describe('commitBehaviorGraphReset', () => {
   it('creates a missing graph owned by the behavior', () => {
     seedBehavior({}, null);
     commitBehaviorGraphReset(behaviors().get('b1')!, TEMPLATE);
-    expect(logic().get('breathing:b1')).toMatchObject({
-      ownerKind: 'behavior',
-      ownerId: 'b1',
+    expect(parentOf(logic().get('breathing:b1'))).toEqual({
+      rtype: 'behavior',
+      id: 'b1',
     });
   });
 

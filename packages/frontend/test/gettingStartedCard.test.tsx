@@ -29,6 +29,7 @@ import { useHelpStore } from '../src/help/helpStore';
 import type { ProjectDoc } from '../src/mesh/projects';
 import { typedCollection, RUNTIME } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const te = (key: string) => i18n.t(key, { ns: 'editor' });
 
@@ -70,6 +71,9 @@ const obsConnected = () =>
     );
   });
 
+const on = (nodeId: string, kind: string, enabled: boolean) =>
+  asDoc('behavior', { id: `${kind}:${nodeId}`, nodeId, kind, enabled });
+
 const card = () => document.querySelector('.vs-getting-started');
 const doneSteps = () =>
   [...document.querySelectorAll('.vs-getting-started li[data-done]')].length;
@@ -87,11 +91,7 @@ describe('gettingStartedDone', () => {
       { id: 'cam', kind: 'camera' },
     ];
     expect(
-      gettingStartedDone(
-        nodes,
-        [{ nodeId: 'a', kind: 'mediapipe_tracker', enabled: true }],
-        true
-      )
+      gettingStartedDone(nodes, [on('a', 'mediapipe_tracker', true)], true)
     ).toEqual({ avatar: true, model: true, tracking: true, obs: true });
   });
 
@@ -103,10 +103,10 @@ describe('gettingStartedDone', () => {
         { id: 'cam', kind: 'camera' },
       ],
       [
-        { nodeId: 'a', kind: 'breathing', enabled: true },
-        { nodeId: 'a', kind: 'vmc_receiver', enabled: false },
-        { nodeId: 'cam', kind: 'vmc_receiver', enabled: true },
-        { nodeId: 'r', kind: 'vmc_receiver', enabled: true },
+        on('a', 'breathing', true),
+        on('a', 'vmc_receiver', false),
+        on('cam', 'vmc_receiver', true),
+        on('r', 'vmc_receiver', true),
       ],
       false
     );

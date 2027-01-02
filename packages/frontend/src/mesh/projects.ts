@@ -26,9 +26,6 @@ export interface ProjectDoc {
   /** Off: the data stays and can be edited, but nothing in it runs. */
   active: boolean;
   createdAt?: string;
-  /** The home (peer id) of the server the project lives on: its parent in
-   *  the mesh tree. The server sets it on create whatever the tab sends. */
-  home?: string;
 }
 
 const OPTS = { undo: false } as const;
@@ -67,9 +64,14 @@ export async function createProject(
     name,
     description,
     active: true,
-    ...(home ? { home } : {}),
   };
-  const outcome = await putDoc(col(), doc, OPTS).ack;
+  // It sits at the server's home: the server it lives on.
+  const outcome = await putDoc(
+    col(),
+    doc,
+    home ? { rtype: 'home', id: home } : undefined,
+    OPTS
+  ).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel('project'), outcome.reason);
     throw new ReportedError(outcome.reason ?? 'project create refused');

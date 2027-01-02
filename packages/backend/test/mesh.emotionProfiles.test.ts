@@ -104,10 +104,9 @@ describe('emotion_profile documents', () => {
     expect(row('p3')).toBeUndefined();
   });
 
-  it('guard: returns a normal document as it is and refuses one without a project', () => {
-    const ok = { id: 'p', projectId, name: 'n', source: 's', captures: [] };
+  it('guard: returns a normal document as it is and refuses one without an id', () => {
+    const ok = { id: 'p', name: 'n', source: 's', captures: [] };
     expect(guardEmotionProfile(ok)).toBe(ok);
-    expect(() => guardEmotionProfile({ id: 'p', captures: [] })).toThrow();
-    expect(() => guardEmotionProfile({ projectId, captures: [] })).toThrow();
+    expect(() => guardEmotionProfile({ captures: [] })).toThrow();
   });
 });

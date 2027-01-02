@@ -1,6 +1,7 @@
 /** The persistent graph variable document type this server stores
  *  (`@stored`, mesh/stored.ts). The short-lived ones are the
  *  `runtime_variable` collection in mesh/variables.ts. */
+import { parentOf } from '@fennsorenn/mesh';
 import { VariableModel } from '@vspark/shared/models';
 import {
   persistentVariableId,
@@ -13,7 +14,7 @@ import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
  *  (project, scope, name) names, in the collection's id scheme, and it
  *  belongs to an existing project. Throws (→ rejected) otherwise. */
 export function guardVariable(d: Dto, prefix: 'var' | 'rvar'): Dto {
-  const ref = variableRef(d.projectId, d.scope, d.name);
+  const ref = variableRef(parentOf(d)?.id, d.scope, d.name);
   if (!ref || ref.scope !== d.scope || ref.name !== d.name)
     throw new Error('A variable needs a project and a name.');
   const want =

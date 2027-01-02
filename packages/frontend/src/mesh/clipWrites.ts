@@ -31,7 +31,7 @@ import type {
   TrackClipEventRecord,
 } from '../api/client';
 
-import { randomUUID } from '@fennsorenn/mesh';
+import { randomUUID, withParent } from '@fennsorenn/mesh';
 const RTYPE = 'track_clip';
 const col = () => collectionOf(RTYPE);
 const subject = () => actionLabel(RTYPE);
@@ -149,8 +149,6 @@ export async function commitClipCreate(
 ): Promise<TrackClipRecord> {
   const clip: TrackClipRecord = {
     id: randomUUID(),
-    ownerNodeId: owner.kind === 'scene_node' ? owner.id : null,
-    ownerLayerId: owner.kind === 'compose_layer' ? owner.id : null,
     name: spec.name,
     duration: spec.duration ?? 2,
     loop: spec.loop ?? false,
@@ -160,8 +158,9 @@ export async function commitClipCreate(
     events: [],
   };
   // Document shape: children keyed by id, empty at birth.
-  await createDoc(RTYPE, { ...clip, lanes: {}, events: {} });
-  return clip;
+  const parent = { rtype: owner.kind, id: owner.id };
+  await createDoc(RTYPE, { ...clip, lanes: {}, events: {} }, parent);
+  return withParent(clip, parent);
 }
 
 /** Delete a clip and its transport document.

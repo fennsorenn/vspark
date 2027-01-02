@@ -7,6 +7,7 @@
  * whose ancestry reaches the project and the home) instead of leaving them alive in the
  * replica after the database's cascade.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -14,7 +15,6 @@ import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getIdentity } from '../src/multiplayer/identity.js';
 import { getDb } from '../src/db/index.js';
-import { getResource } from '../src/sync/registry.js';
 import {
   ACTION_KIND,
   actionGraphId,
@@ -39,15 +39,18 @@ describe('project in the mesh tree', () => {
     return r.body.data.id as string;
   };
 
-  it("names this server's home, whatever a writer sends", async () => {
+  it("sits at this server's home, whatever a writer sends", async () => {
     const projectId = await newProject();
     const projects = getMeshCollection('project')!;
     const own = getIdentity().peerId;
     expect(getMeshPeer()!.id).toBe(own);
-    expect((projects.get(projectId) as Doc).home).toBe(own);
+    expect(parentOf(projects.get(projectId))).toEqual({
+      rtype: 'home',
+      id: own,
+    });
     expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
 
-    // A tab-shaped write with a wrong home: guardProject puts ours back.
+    // A tab-shaped write that names a home: no field of a project.
     await projects.set(projectId, '', {
       id: projectId,
       name: 'Renamed',
@@ -55,7 +58,10 @@ describe('project in the mesh tree', () => {
       active: true,
       home: 'someone-else',
     }).ack;
-    expect((projects.get(projectId) as Doc).home).toBe(own);
+    expect(parentOf(projects.get(projectId))).toEqual({
+      rtype: 'home',
+      id: own,
+    });
     expect((projects.get(projectId) as Doc).name).toBe('Renamed');
     expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
 
@@ -65,7 +71,7 @@ describe('project in the mesh tree', () => {
     }).ack;
     expect(out).toMatchObject({
       status: 'rejected',
-      reason: 'A project stays on the server it was made on.',
+      reason: 'cross-home',
     });
     expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
   });
@@ -123,14 +129,6 @@ describe('project in the mesh tree', () => {
     expect(put.status).toBe(200);
     expect(createdAtOf(viaRest)).toBe(restStamp);
     expect(rowCreatedAt(viaRest)).toBe(restStamp);
-  });
-
-  it('derives home on load from the database', async () => {
-    const projectId = await newProject();
-    expect(getResource('project')!.load(projectId)).toMatchObject({
-      id: projectId,
-      home: getIdentity().peerId,
-    });
   });
 
   it('removes the whole project subtree through the mesh, tombstoned', async () => {

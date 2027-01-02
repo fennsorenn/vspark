@@ -5,7 +5,7 @@
  * (LookChooser, user decision 2026-12-22).
  */
 import { useTranslation } from 'react-i18next';
-import { looksForPicker, type Look } from '@vspark/shared/looks';
+import { looksForPicker, type Look, themeIdOf } from '@vspark/shared/looks';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import { labelKey } from '../editor/composites/CompositeSettings';
@@ -17,11 +17,11 @@ import { LookChooser, type ChooserItem } from './LookChooser';
 
 /** A look's shown name: a theme look's own, a built-in one translated. */
 export function useLookName(): (
-  l: Pick<Look, 'themeId' | 'kind' | 'name' | 'nameKey'>
+  l: Pick<Look, 'kind' | 'name' | 'nameKey'>
 ) => string {
   const { t } = useTranslation('looks');
   return (l) =>
-    l.themeId
+    themeIdOf(l)
       ? l.name
       : l.nameKey
         ? t(l.nameKey, { defaultValue: l.name })

@@ -32,6 +32,7 @@ import {
   type Look,
   type LookKind,
   type Theme,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import type { PluginNameDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
@@ -190,7 +191,7 @@ export function ThemeColours({
             key: l.id,
             label: l.name,
             look: l,
-            group: (l.themeId && name.get(l.themeId)) || t('picker.builtin'),
+            group: name.get(themeIdOf(l) ?? '') || t('picker.builtin'),
           })),
         ]}
         onPick={(k) =>

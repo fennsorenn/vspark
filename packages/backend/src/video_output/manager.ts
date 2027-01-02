@@ -102,6 +102,7 @@ export function routeAllVideo(): VideoRouteDoc[] {
   const out: VideoRouteDoc[] = [];
   for (const projectId of projects) {
     const next = routeVideo(
+      projectId,
       videoSettingsOf(projectId),
       byProject.get(projectId) ?? [],
       onAirOf(projectId)
@@ -109,7 +110,10 @@ export function routeAllVideo(): VideoRouteDoc[] {
     out.push(next);
     const prev = _routes.get(videoRouteId(projectId));
     if (!prev || JSON.stringify(prev) !== JSON.stringify(next))
-      putDoc(_routes, next as RouteDoc, { channel: RUNTIME });
+      putDoc(_routes, next as RouteDoc, {
+        channel: RUNTIME,
+        parent: { rtype: 'project', id: projectId },
+      });
   }
   return out;
 }

@@ -1,26 +1,27 @@
 /**
  * Several scene nodes or compose layers at once (multi-select,
  * dev-notes/plans/multi-select.md): what a delete covers, and the delete
- * itself as ONE undo action. Both kinds are trees of documents with a
- * `parentId`; a composite's part goes only with its composite
+ * itself as ONE undo action. Both kinds are trees of documents; a composite's part goes only with its composite
  * (mesh/composites.ts), so parts are left out rather than refused one by one.
  */
-import { collectionOf, patchDoc, setAndMove } from './docs';
+import { collectionOf, commitMove, moveElement, sceneRootOf } from './docs';
 import { meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
 import { isCompositeRoot, markerPath, owningCompositeId } from './composites';
 import type { CompositeRootRtype } from '@vspark/shared/composites';
 import type { StageObject } from '../store/editorTypes';
 import { topmostIds } from '../store/listSelection';
+import { childrenIn, parentElementId } from './tree';
 
-type Tree = { id: string; parentId?: string | null };
+type Tree = { id: string };
 
 const docsOf = (rtype: CompositeRootRtype) =>
   collectionOf<Tree>(rtype).all() as Tree[];
 
+/** The element directly above one: null for a scene root. */
 export function parentIn(rtype: CompositeRootRtype) {
   const byId = new Map(docsOf(rtype).map((d) => [d.id, d]));
-  return (id: string) => byId.get(id)?.parentId ?? null;
+  return (id: string) => parentElementId(byId.get(id));
 }
 
 export interface DeletePlan {
@@ -42,7 +43,7 @@ export function elementsDeletePlan(
   );
   const set = new Set(ok);
   const withChildren = ok.filter((id) =>
-    docs.some((d) => d.parentId === id && !set.has(d.id))
+    childrenIn(docs, id).some((d) => !set.has(d.id))
   ).length;
   return { ids: ok, skippedParts: ids.length - ok.length, withChildren };
 }
@@ -79,9 +80,8 @@ export async function commitElementsDelete(
       if (isCompositeRoot(rtype, id))
         out.push(col.set(id, markerPath(rtype), null).ack);
       const to = keeper(id);
-      for (const c of docs)
-        if (c.parentId === id && !dead.has(c.id))
-          out.push(setAndMove(col, c.id, 'parentId', to).ack);
+      for (const c of childrenIn(docs, id))
+        if (!dead.has(c.id)) out.push(moveElement(rtype, c.id, to)!.ack);
     }
     for (const id of dead) out.push(col.remove(id).ack);
     return out;
@@ -93,7 +93,7 @@ export async function commitElementsDelete(
   return !refused;
 }
 
-/** Move several scene nodes under `parentId` (on `bone` of it, or none) as
+/** Move several scene nodes under `parentId` (null: the top of their scene; on `bone` of it, or none) as
  *  ONE undo action. A node inside another of them goes along with it;
  *  composite parts and moves into a node's own subtree are left out. Scene
  *  nodes have no stored sibling order, so the slot among siblings isn't kept.
@@ -111,18 +111,15 @@ export function commitNodesMove(
     return false;
   };
   const moving = topmostIds(ids, parentOf).filter((id) => {
-    const node = col.get(id);
-    if (!node || inside(id, parentId)) return false;
-    if (
-      (node.parentId ?? null) !== parentId &&
-      owningCompositeId('scene_node', id)
-    )
-      return false;
-    return true;
+    if (!col.get(id) || inside(id, parentId)) return false;
+    return (
+      parentOf(id) === (parentId ?? sceneRootOf('scene_node', id)) ||
+      !owningCompositeId('scene_node', id)
+    );
   });
   meshBatch(() => {
     for (const id of moving)
-      patchDoc('scene_node', id, { parentId, boneAttachment: bone });
+      commitMove('scene_node', id, parentId, { boneAttachment: bone });
   });
   return moving;
 }

@@ -39,6 +39,7 @@ import {
 } from '../src/mesh/actions';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const P = 'proj-actions';
 const actions = () => typedCollection<ActionRecord>(testPeer(), 'action');
@@ -339,14 +340,14 @@ describe('Action drawer', () => {
     const a = actions().all()[0]!;
     expect(a).toMatchObject({
       kind: ACTION_KIND,
-      projectId: P,
       name: 'Chat command reply 1',
     });
+    expect(parentOf(a)).toEqual({ rtype: 'project', id: P });
     expect(settingsOf(a.id).trigger.type).toBe('chat_command');
     expect(settingsOf(a.id).steps['0'].type).toBe('reply');
-    expect(logic().get(actionGraphId(a.id))).toMatchObject({
-      ownerKind: 'action',
-      ownerId: a.id,
+    expect(parentOf(logic().get(actionGraphId(a.id)))).toEqual({
+      rtype: 'action',
+      id: a.id,
     });
     await waitFor(() =>
       expect(container.querySelector('.vs-action-trigger-card')).toBeTruthy()

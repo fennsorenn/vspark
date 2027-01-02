@@ -1,3 +1,4 @@
+import { parentOf, withParent } from '@fennsorenn/mesh';
 import { describe, it, expect } from 'vitest';
 import {
   isSpawnId,
@@ -21,7 +22,6 @@ const spawn = (over: Partial<SpawnDoc> = {}): SpawnDoc => ({
   sceneId: 's1',
   overrides: {
     hidden: false,
-    parentId: null,
     components: { transform: { x: 5 } },
   },
   startedAt: 1000,
@@ -31,7 +31,6 @@ const spawn = (over: Partial<SpawnDoc> = {}): SpawnDoc => ({
 
 const node = {
   id: 'n1',
-  parentId: 'g1',
   hidden: true,
   name: 'Card',
   components: { transform: { x: 1, y: 2, opacity: 0.5 }, tags: ['a'] },
@@ -57,16 +56,29 @@ describe('spawn helpers', () => {
   it('a copy is its source with the overrides, under the spawn id', () => {
     expect(spawnedCopy(node, spawn())).toEqual({
       id: '__spawn:a',
-      parentId: null,
       hidden: false,
       name: 'Card',
       components: { transform: { x: 5, y: 2, opacity: 0.5 }, tags: ['a'] },
     });
   });
 
+  it('a copied node stands at the top of the scene, a layer with its source', () => {
+    const src = withParent(node, { rtype: 'scene_node', id: 'g1' });
+    expect(parentOf(spawnedCopy(src, spawn()))).toEqual({
+      rtype: 'scene_node',
+      id: 's1',
+    });
+    const at = { rtype: 'compose_layer', id: 'l0' };
+    expect(
+      parentOf(
+        spawnedCopy(withParent(node, at), spawn({ kind: 'compose_layer' }))
+      )
+    ).toEqual(at);
+  });
+
   it('the spawn is its clip’s transport', () => {
     const pb = spawnPlayback(spawn());
-    expect(pb).toMatchObject({ clipId: 'c1', state: 'playing', loop: false });
+    expect(pb).toMatchObject({ state: 'playing', loop: false });
     expect(playheadAt(pb, 1500)).toBe(0.5);
     expect(spawnPlayback(spawn({ endsAt: null })).loop).toBe(true);
   });

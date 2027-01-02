@@ -15,7 +15,6 @@ export const RUNTIME_VARIABLE_RTYPE = 'runtime_variable';
 /** One graph variable, persistent or short-lived (same shape in both). */
 export interface VariableDoc {
   id: string;
-  projectId: string;
   /** '' = the shared namespace; a Logic graph id = private to that graph. */
   scope: string;
   name: string;

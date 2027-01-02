@@ -5,6 +5,7 @@ import {
   canArrange,
 } from '../src/components/editor/composeArrange';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const FW = 1000;
 const FH = 500;
@@ -13,7 +14,7 @@ function rec(
   id: string,
   over: Partial<ComposeLayerRecord> = {}
 ): ComposeLayerRecord {
-  return {
+  return asDoc('compose_layer', {
     id,
     kind: 'image',
     parentId: null,
@@ -28,7 +29,7 @@ function rec(
     visible: true,
     config: {},
     ...over,
-  } as ComposeLayerRecord;
+  });
 }
 const run = (
   mode: Parameters<typeof arrangeLayers>[0],

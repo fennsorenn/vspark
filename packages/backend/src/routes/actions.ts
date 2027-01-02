@@ -173,9 +173,8 @@ router.post('/projects/:projectId/actions', async (req, res) => {
   if (!def) return fail(res, 400, `unknown action kind "${body.kind}"`);
   if (!getMeshCollection('action')) return fail(res, 500, 'store not ready');
   const id = body.id ?? randomUUID();
-  const refused = await actionLifecycle.create({
+  const refused = await actionLifecycle.create(req.params.projectId, {
     id,
-    projectId: req.params.projectId,
     kind: body.kind,
     name: body.name ?? def.label,
     enabled: body.enabled ?? true,

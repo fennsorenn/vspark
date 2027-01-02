@@ -17,7 +17,9 @@
  * Throws {@link SceneNodeInvalid} so the REST route can map it to a 400 while
  * the mesh path turns it into a rejected ack.
  */
-import type { StoreView } from '@fennsorenn/mesh';
+import { parentOf, type StoreView } from '@fennsorenn/mesh';
+
+type Dto = Record<string, unknown>;
 
 export class SceneNodeInvalid extends Error {
   constructor(message: string) {
@@ -26,17 +28,21 @@ export class SceneNodeInvalid extends Error {
   }
 }
 
-/** A scene or compose root a tab writes whole must belong to a project of
- *  this server's. The mesh holds only those (projects are never shared), so
- *  "the project is in the store" is "its home is us". Without this a tab could plant a root in any project id. */
-function assertClientRoot(
-  d: Record<string, unknown>,
-  what: string,
-  store: StoreView
-): void {
-  if (typeof d.projectId === 'string' && store.get('project', d.projectId))
-    return;
-  throw new Error(`${what} must belong to a project on this server`);
+/** The root of the scene the node or layer `at` is in, as the store has the tree
+ *  (`at` itself for a root). A document under check says its own place. */
+export function rootIn(
+  store: StoreView,
+  rtype: 'scene_node' | 'compose_layer',
+  at: object
+): string {
+  let id = (at as { id: string }).id;
+  const seen = new Set<string>();
+  let up = parentOf(at) ?? store.parentOf(rtype, id);
+  while (up?.rtype === rtype && !seen.has(up.id)) {
+    seen.add((id = up.id));
+    up = store.parentOf(rtype, id);
+  }
+  return id;
 }
 
 /** The project a scene belongs to, or undefined when it isn't a scene. */
@@ -44,9 +50,10 @@ export function sceneProjectId(
   sceneId: string,
   store: StoreView
 ): string | undefined {
-  const doc = store.get('scene_node', sceneId);
-  return doc?.kind === 'scene' && typeof doc.projectId === 'string'
-    ? doc.projectId
+  const up = store.parentOf('scene_node', sceneId);
+  return up?.rtype === 'project' &&
+    store.get('scene_node', sceneId)?.kind === 'scene'
+    ? up.id
     : undefined;
 }
 
@@ -100,72 +107,54 @@ export function assertSceneInstanceValid(
   }
 }
 
-/**
- * Guard a whole-doc scene_node write authored by a browser client.
- *
- * Returns the doc with `projectId` re-derived from the scene it lives in: the
- * client supplies one when creating, and the server owning the row decides what
- * it actually is rather than trusting the writer. A doc whose scene isn't in
- * the store is refused: this runs where the server decides the write, and a
- * scene it doesn't hold is in no tree of its (nor one it holds from a peer).
- */
-export function guardClientSceneNode(
-  d: Record<string, unknown>,
+/** A scene or compose root a tab writes must belong to a project of this
+ *  server's. The mesh holds only those (projects are never shared), so "the
+ *  project is in the store" is "its home is us". */
+function assertClientRoot(
+  d: Dto,
+  kind: 'scene' | 'compose_scene',
+  what: string,
   store: StoreView
-): Record<string, unknown> {
-  const rootId =
-    typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
-  // A scene row itself (kind 'scene') is its own root.
-  if (!rootId || rootId === d.id) {
-    if (d.kind !== 'scene') throw new Error('only a scene can be its own root');
-    assertClientRoot(d, 'a scene', store);
-    return d;
-  }
-  const projectId = sceneProjectId(rootId, store);
-  if (!projectId) throw new SceneNodeInvalid(`scene ${rootId} not found`);
-
-  if (d.kind === 'scene_instance')
-    assertSceneInstanceValid(rootId, projectId, d.properties, store);
-
-  return d.projectId === projectId ? d : { ...d, projectId };
+): void {
+  if (d.kind !== kind) throw new Error(`only ${what} can be its own root`);
+  const project = parentOf(d);
+  if (project?.rtype !== 'project' || !store.get('project', project.id))
+    throw new Error(`${what} must belong to a project on this server`);
 }
 
 /**
- * Guard a whole-doc compose_layer write authored by a browser client.
+ * Guard a scene_node write authored by a browser client. A node whose scene isn't
+ * in the store is refused: this runs where the server decides the write, and a
+ * scene it doesn't hold is in no tree of its (nor one it holds from a peer).
+ */
+export function guardClientSceneNode(d: Dto, store: StoreView): void {
+  const rootId = rootIn(store, 'scene_node', d);
+  if (rootId === d.id) return assertClientRoot(d, 'scene', 'a scene', store);
+  const projectId = sceneProjectId(rootId, store);
+  if (!projectId) throw new SceneNodeInvalid(`scene ${rootId} not found`);
+  if (d.kind === 'scene_instance')
+    assertSceneInstanceValid(rootId, projectId, d.properties, store);
+}
+
+/**
+ * Guard a compose_layer write authored by a browser client.
  *
  * Compose layers have no cross-document invariant to check the way
  * `scene_instance` does — ordering is a per-sibling fractional key, which can't
- * be made inconsistent by a single write. What the server does own is
- * `projectId`: it is re-derived from the compose scene the layer belongs to
- * rather than taken from the writer. A doc whose compose scene isn't in the
+ * be made inconsistent by a single write. A layer whose compose scene isn't in the
  * store is refused, as for a scene node.
  */
-export function guardClientComposeLayer(
-  d: Record<string, unknown>,
-  store: StoreView
-): Record<string, unknown> {
-  const rootId =
-    typeof d.rootComposeSceneId === 'string' ? d.rootComposeSceneId : undefined;
-  // A compose_scene row is its own root and carries no parent scene.
-  if (!rootId || rootId === d.id) {
-    if (d.kind !== 'compose_scene')
-      throw new Error('only a compose scene can be its own root');
-    assertClientRoot(d, 'a compose scene', store);
-    return d;
-  }
-  const root = store.get('compose_layer', rootId);
-  const rootProject =
-    typeof root?.projectId === 'string' ? root.projectId : undefined;
-  if (!rootProject) throw new Error(`compose scene ${rootId} not found`);
-  return d.projectId === rootProject ? d : { ...d, projectId: rootProject };
+export function guardClientComposeLayer(d: Dto, store: StoreView): void {
+  const rootId = rootIn(store, 'compose_layer', d);
+  if (rootId === d.id)
+    return assertClientRoot(d, 'compose_scene', 'a compose scene', store);
+  if (store.parentOf('compose_layer', rootId)?.rtype !== 'project')
+    throw new Error(`compose scene ${rootId} not found`);
 }
 
 /**
- * Client-authored camera effects and behaviors.
- *
- * Both hang off a scene node and carry no project scope of their own, so the
- * only thing a client can get wrong here is the owner: a tab must not attach an
- * effect or a behavior to a node this server does not have.
+ * Client-authored camera effects and behaviors: a tab must not attach one to a
+ * node this server does not have.
  *
  * Throwing NACKs the write, which rolls the tab's optimistic copy back. That
  * matters because `persists` would not: it gates SQLite only, so a doc that
@@ -173,13 +162,12 @@ export function guardClientComposeLayer(
  * an effect on a node that does not exist.
  */
 export function guardClientNodeChild(
-  d: Record<string, unknown>,
+  d: Dto,
   what: string,
   store: StoreView
-): Record<string, unknown> {
-  const nodeId = typeof d.nodeId === 'string' ? d.nodeId : undefined;
-  if (!nodeId) throw new Error(`${what}: nodeId is required`);
-  if (!store.get('scene_node', nodeId))
+): Dto {
+  const nodeId = parentOf(d)?.id;
+  if (!nodeId || !store.get('scene_node', nodeId))
     throw new Error(`${what}: node ${nodeId} not found`);
   return d;
 }

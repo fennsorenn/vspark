@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -14,7 +15,7 @@ import { guardPluginAccount, guardPluginApp } from '../src/plugins/accounts/guar
 import { oauthRedirectUri, pkcePair } from '../src/plugins/accounts/oauth.js';
 import { pluginCollection, publishPlugins } from '../src/mesh/plugins.js';
 import { statusCollection } from '../src/mesh/status.js';
-import { putDoc } from './helpers/mesh.js';
+import { putDoc, asDoc } from './helpers/mesh.js';
 
 /**
  * Plugin-system phase 3: provider accounts. The fixture plugin "hello"
@@ -107,7 +108,8 @@ describe('connecting an account', () => {
     expect(tokenRequests[0]!.get('client_id')).toBe('client-123');
 
     const doc = accounts().all()[0] as Record<string, unknown>;
-    expect(doc).toMatchObject({ projectId, provider: 'hello:svc', label: 'user-tok1', isDefault: true, identity: { token: 'tok1' } });
+    expect(parentOf(doc)?.id).toBe(projectId);
+    expect(doc).toMatchObject({ provider: 'hello:svc', label: 'user-tok1', isDefault: true, identity: { token: 'tok1' } });
     expect(JSON.stringify(doc)).not.toContain('ref1'); // tokens never in the document
     const row = getDb().prepare('SELECT credentials FROM plugin_accounts WHERE id = ?').get(doc.id as string) as { credentials: string };
     expect(JSON.parse(row.credentials)).toMatchObject({ accessToken: 'tok1', refreshToken: 'ref1' });
@@ -199,12 +201,12 @@ describe('provider info and guards', () => {
   });
 
   it('tabs cannot change what the server established; app fields are limited to the declared ones', () => {
-    const prev = { id: 'a', projectId: 'p', provider: 'x:y', identity: { u: 1 }, label: 'old' };
+    const prev = { id: 'a', provider: 'x:y', identity: { u: 1 }, label: 'old' };
     const out = guardPluginAccount({ ...prev, provider: 'x:z', identity: {}, label: 'new' }, prev, true);
     expect(out).toMatchObject({ provider: 'x:y', identity: { u: 1 }, label: 'new' });
-    expect(() => guardPluginAccount({ id: 'a', projectId: 'p', provider: 'bad' }, undefined, false)).toThrow();
-    expect(guardPluginApp({ id: 'p:x:y', projectId: 'p', provider: 'x:y', fields: { clientId: ' c ', other: 'o' } }, ['clientId']).fields).toEqual({ clientId: 'c' });
-    expect(() => guardPluginApp({ id: 'wrong', projectId: 'p', provider: 'x:y' })).toThrow();
+    expect(() => guardPluginAccount({ id: 'a', provider: 'bad' }, undefined, false)).toThrow();
+    expect(guardPluginApp(asDoc('plugin_app', { id: 'p:x:y', projectId: 'p', provider: 'x:y', fields: { clientId: ' c ', other: 'o' } }), ['clientId']).fields).toEqual({ clientId: 'c' });
+    expect(() => guardPluginApp(asDoc('plugin_app', { id: 'wrong', projectId: 'p', provider: 'x:y' }))).toThrow();
   });
 
   it('PKCE challenge is the S256 of the verifier', async () => {
@@ -245,7 +247,7 @@ describe('secret app fields (stop-gap)', () => {
     expect(JSON.parse(row.secrets)).toEqual({ clientSecret: 's3cr3t' });
     // A tab cannot smuggle the secret into fields nor fake the flag.
     expect(guardPluginApp(
-      { id: 'p:hello:conf', projectId: 'p', provider: 'hello:conf', fields: { clientId: 'a', clientSecret: 'leak' }, hasSecret: { clientId: true } },
+      asDoc('plugin_app', { id: 'p:hello:conf', projectId: 'p', provider: 'hello:conf', fields: { clientId: 'a', clientSecret: 'leak' }, hasSecret: { clientId: true } }),
       ['clientId'],
       { hasSecret: {} },
       true

@@ -33,6 +33,7 @@ import { NotFound } from '../components/NotFound';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useTranslation } from 'react-i18next';
 import { useAssets } from '../mesh/assets';
+import { inScene, rootsIn } from '../mesh/tree';
 
 /** The output page (OBS window / browser source): rendering may take more of
  *  the main thread here than in the editor — there is no editor UI to keep
@@ -132,9 +133,8 @@ function ViewerContent() {
   const firstSceneId = scenes[0]?.id;
   // The camera's scene root → the project's scene showing it (for a mounted
   // scene, the mount: mesh/nodes.ts).
-  const targetRoot = nodeId
-    ? nodes.find((n) => n.id === nodeId)?.rootSceneNodeId
-    : undefined;
+  const target = nodeId ? nodes.find((n) => n.id === nodeId) : undefined;
+  const targetRoot = target && rootsIn(nodes)(target);
   const targetSceneId = targetRoot
     ? sceneIdsForContentRoot(scenes, targetRoot)[0]
     : undefined;
@@ -158,9 +158,7 @@ function ViewerContent() {
   // ── Compose-scene mode: stream a whole compose scene (its layer stack,
   //    including camera_view 3D). The broadcast IS the compose output. ──
   if (composeSceneId) {
-    const stackLayers = composeLayers.filter(
-      (l) => l.rootComposeSceneId === composeSceneId
-    );
+    const stackLayers = inScene(composeLayers, composeSceneId);
     const scene = composeScenes.find((s) => s.id === composeSceneId);
     const { width: canonW, height: canonH } = composeSceneResolution(scene);
     return (
@@ -203,7 +201,7 @@ function ViewerContent() {
       {liveCamNode && (
         <CameraCanvas
           cameraNode={liveCamNode}
-          sceneId={liveCamNode.rootSceneNodeId}
+          sceneId={rootsIn(nodes)(liveCamNode)}
         />
       )}
     </div>

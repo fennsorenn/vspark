@@ -188,7 +188,6 @@ describe('runtime patches in the writer tree', () => {
       source: 'inner',
       sceneId: SCENE,
       clip: CLIP,
-      home: x.server.id,
     });
     expect(x.server.tree.parentOf(ref.tmpNodeId)?.id).toBe(x.server.id);
     expect(x.server.decider.isSelf('spawn', ref.tmpNodeId)).toBe(true);
@@ -267,7 +266,6 @@ describe('runtime patches in the writer tree', () => {
     expect(col.get(patch('score'))).toMatchObject({
       scope: 'inner',
       scopeKind: 'scene_node',
-      home: x.server.id,
       field: 'score',
       value: 3,
     });
@@ -325,7 +323,6 @@ describe('runtime patches in the writer tree', () => {
     await x.flush();
     const doc = dataFieldCollection()!.get(dataFieldKey(x.mountId, 'score'));
     expect(doc).toMatchObject({ scope: x.mountId, scopeKind: 'scene_node' });
-    expect(doc?.home).toBeUndefined();
     expect(x.server.tree.parentOf(doc!.id)?.id).toBe(x.mountId);
   });
 

@@ -55,6 +55,7 @@ import { SliderInput } from './numericInputs';
 import { useFoldMap } from '../../lib/folds';
 import { SubHeading } from './properties/SubHeading';
 import { LabelRow, UnderControl } from './properties/LabelRow';
+import { parentOf } from '../../mesh/tree';
 
 // ── Sources ──────────────────────────────────────────────────────────────────
 
@@ -149,13 +150,14 @@ function useBehaviorMixOutputs(): Record<string, MixOutputs> {
   const key = useMeshSelector(useCollection<RawLogic>('logic'), '**', (c) => {
     const out: Record<string, MixOutputs> = {};
     for (const g of c.all()) {
-      if (g.ownerKind !== 'behavior') continue;
+      const owner = parentOf(g);
+      if (owner?.rtype !== 'behavior') continue;
       const o = graphMixOutputs(
         Object.values(g.descriptor?.nodes ?? {}).flatMap((n) =>
           n ? [n.kind] : []
         )
       );
-      if (o.bones || o.blendshapes) out[g.ownerId] = o;
+      if (o.bones || o.blendshapes) out[owner.id] = o;
     }
     return JSON.stringify(out);
   });

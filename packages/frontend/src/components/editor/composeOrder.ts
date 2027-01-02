@@ -11,19 +11,14 @@ import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
 import { commitLayerPatch } from '../../mesh/layerWrites';
+import { childrenIn, parentElementId } from '../../mesh/tree';
 
 /** The layer's siblings (itself included) in paint order, back first. */
 export function siblingsInPaintOrder(
   layer: ComposeLayerRecord,
   all: readonly ComposeLayerRecord[] = composeLayersNow()
 ): ComposeLayerRecord[] {
-  return all
-    .filter(
-      (l) =>
-        l.rootComposeSceneId === layer.rootComposeSceneId &&
-        (l.parentId ?? null) === (layer.parentId ?? null)
-    )
-    .sort(compareByOrder);
+  return childrenIn(all, parentElementId(layer)).sort(compareByOrder);
 }
 
 /** The order key that puts the layer at `target` in the back→front sequence

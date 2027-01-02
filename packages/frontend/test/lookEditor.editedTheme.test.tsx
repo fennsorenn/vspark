@@ -10,17 +10,19 @@ import { act, renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 import type { Section } from '../src/mesh/themeAssets';
 import { useLookEditStore } from '../src/store/lookEditStore';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const theme = (id: string, name: string, order: string): Theme => ({
-  id,
-  projectId: 'proj-1',
-  name,
-  sourceId: '',
-  version: '',
-  order,
-  own: true,
-  vars: {},
-});
+const theme = (id: string, name: string, order: string): Theme =>
+  asDoc('theme', {
+    id,
+    projectId: 'proj-1',
+    name,
+    sourceId: '',
+    version: '',
+    order,
+    own: true,
+    vars: {},
+  });
 const THEMES = [theme('A', 'Alpha', 'a'), theme('B', 'Beta', 'b')];
 const LOOKS: Look[] = [
   {
@@ -32,7 +34,7 @@ const LOOKS: Look[] = [
     css: '',
     vars: {},
   },
-];
+].map((d) => asDoc('look', d));
 
 vi.mock('../src/mesh/looks', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/looks')>()),

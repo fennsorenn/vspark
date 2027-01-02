@@ -26,6 +26,7 @@
  * Tabs don't subscribe to this type, so they never receive these frames over
  * /mesh (no double with the /ws broadcast).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { nodeStreamId, STREAM, typedCollection } from '@vspark/shared/models';
 import { collabSceneForNode } from '../multiplayer/collabScene.js';
@@ -39,7 +40,6 @@ export const STREAM_IDLE_MS = 2000;
 interface StreamFrame {
   /** `nodeStreamId(nodeId, kind)` */
   id: string;
-  nodeId: string;
   kind: string;
   payload: Record<string, unknown>;
 }
@@ -60,7 +60,7 @@ export function initMeshStreams(
   _col.observe('**', (c) => {
     if (c.origin === peer.id || !c.doc) return; // our own publish — tabs got /ws
     // The node the frame sits under: what its writer may write to.
-    const nodeId = peer.tree.parentOf(c.id)?.id;
+    const nodeId = parentOf(c.doc)?.id;
     if (nodeId === undefined) return;
     // A node of a scene we share, or of a collab scene shared with us;
     // anything else (a placed object's node) is dropped here.
@@ -77,7 +77,7 @@ export function publishNodeStream(
 ): void {
   if (!_col) return;
   const id = nodeStreamId(nodeId, kind);
-  const frame: StreamFrame = { id, nodeId, kind, payload };
+  const frame: StreamFrame = { id, kind, payload };
   if (_col.get(id)) _col.set(id, '', frame, { channel: STREAM });
   else
     _col.create(frame, {

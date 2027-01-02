@@ -1,5 +1,6 @@
 /** The logic (signal graph) document type this server stores (`@stored`,
  *  mesh/stored.ts). */
+import { parentOf } from '@fennsorenn/mesh';
 import type { ValidateContext } from '@fennsorenn/mesh';
 import { LogicModel } from '@vspark/shared/models';
 import {
@@ -7,7 +8,12 @@ import {
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
 import { getDb } from '../db/index.js';
-import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import {
+  type Dto,
+  parentHasRow,
+  stored,
+  TAB_AUTHORED,
+} from '../mesh/stored.js';
 import { behaviorGraphLifecycle } from '../behaviors/graphLifecycle.js';
 import { validateBehaviorGraph } from '../behaviors/storedGraph.js';
 import { logicLifecycle } from './lifecycle.js';
@@ -23,7 +29,8 @@ export class StoredLogic extends LogicModel {
    *  behavior's manager, not in LogicManager, so its manager rebuilds it
    *  instead. */
   static onSaved(d: Dto): void {
-    if (d.ownerKind === 'behavior') behaviorGraphLifecycle.onGraphCommitted();
+    if (parentOf(d)?.rtype === 'behavior')
+      behaviorGraphLifecycle.onGraphCommitted();
     else logicLifecycle.onCommitted(d.id as string);
   }
 
@@ -57,10 +64,11 @@ export class StoredLogic extends LogicModel {
    *  metadata. */
   static validate(data: unknown, { prev }: ValidateContext<Dto>): Dto {
     const d = data as Dto;
+    const owner = parentOf(d)?.rtype;
     if (d.descriptor) {
       const descriptor = toGraphDescriptor(d.descriptor as GraphDescriptorDoc);
       const prevDoc = (prev as Dto | undefined)?.descriptor;
-      if (d.ownerKind === 'behavior')
+      if (owner === 'behavior')
         validateBehaviorGraph(
           descriptor,
           prevDoc ? toGraphDescriptor(prevDoc as GraphDescriptorDoc) : undefined
@@ -68,7 +76,7 @@ export class StoredLogic extends LogicModel {
       else
         validateDescriptor(
           descriptor,
-          String(d.ownerKind),
+          String(owner),
           prevDoc ? toGraphDescriptor(prevDoc as GraphDescriptorDoc) : undefined
         );
     }
@@ -76,14 +84,6 @@ export class StoredLogic extends LogicModel {
   }
 
   static persists(d: Dto): boolean {
-    return d.ownerKind === 'project'
-      ? rowExists('projects', d.ownerId)
-      : d.ownerKind === 'scene_node'
-        ? rowExists('scene_nodes', d.ownerId)
-        : d.ownerKind === 'action'
-          ? rowExists('actions', d.ownerId)
-          : d.ownerKind === 'behavior'
-            ? rowExists('behaviors', d.ownerId)
-            : rowExists('compose_layers', d.ownerId);
+    return parentHasRow(d);
   }
 }

@@ -17,7 +17,7 @@ import {
   paramBaseValue,
   type ParamTargetKind,
 } from '@vspark/shared/paramPaths';
-import { putDoc } from '../mesh/stored.js';
+import { putDoc, putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -236,7 +236,7 @@ async function insertClip(
   const col = clipsCol();
   if (!col) return null;
   const clipId = (id as string) ?? randomUUID();
-  await putDoc(col, {
+  await putRow(col, {
     id: clipId,
     ownerNodeId: 'ownerNodeId' in owner ? owner.ownerNodeId : null,
     ownerLayerId: 'ownerLayerId' in owner ? owner.ownerLayerId : null,

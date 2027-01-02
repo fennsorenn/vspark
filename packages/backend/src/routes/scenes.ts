@@ -6,7 +6,7 @@ import { keyAfter } from '@vspark/shared/orderKeys';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
-import { putDoc } from '../mesh/stored.js';
+import { putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -237,14 +237,14 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
   });
 
   const writes = [
-    putDoc(nodes, node({ id, rootSceneNodeId: id, name, kind: 'scene' })),
+    putRow(nodes, node({ id, rootSceneNodeId: id, name, kind: 'scene' })),
   ];
   if (populate) {
     const camId = randomUUID();
     const composeSceneId = randomUUID();
     const cameraViewId = randomUUID();
     writes.push(
-      putDoc(
+      putRow(
         nodes,
         node({
           id: camId,
@@ -272,7 +272,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     ] as const) {
       const lightId = randomUUID();
       writes.push(
-        putDoc(
+        putRow(
           nodes,
           node({
             id: lightId,
@@ -295,7 +295,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     }
     // Default compose scene with the camera's view in it.
     writes.push(
-      putDoc(
+      putRow(
         layers,
         layer({
           id: composeSceneId,
@@ -303,7 +303,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
           kind: 'compose_scene',
         })
       ),
-      putDoc(
+      putRow(
         layers,
         layer({
           id: cameraViewId,

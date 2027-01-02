@@ -24,11 +24,13 @@ import { randomUUID, setPath } from '@fennsorenn/mesh';
 import { meshBatch } from './peer';
 import {
   collectionOf,
+  commitMove,
   createDoc,
+  elementPlace,
+  moveElement,
   patchDoc,
   previewField,
   removeDoc,
-  setAndMove,
   setField,
 } from './docs';
 import { actionLabel, reportRejected } from './writeFeedback';
@@ -46,6 +48,7 @@ import { useLiveViewStore } from '../store/liveViewStore';
 import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type StageObject } from '../store/editorTypes';
 import { api } from '../api/client';
+import { childrenIn, inScene } from './tree';
 
 const RTYPE = 'scene_node';
 
@@ -100,12 +103,6 @@ export function commitNodePath(
   path: string,
   value: unknown
 ): void {
-  // A composite's part stays in its container (mesh/composites.ts).
-  if (
-    path === 'parentId' &&
-    partMoveBlocked(RTYPE, nodeId, (value as string | null) ?? null)
-  )
-    return;
   const remote = projected(nodeId);
   if (remote) {
     void api.updateNode(nodeId, restPatch(remote, path, value));
@@ -120,11 +117,6 @@ export function commitNodePatch(
   nodeId: string,
   patch: Partial<StageObject>
 ): void {
-  if (
-    'parentId' in patch &&
-    partMoveBlocked(RTYPE, nodeId, patch.parentId ?? null)
-  )
-    return;
   const node = projected(nodeId);
   if (node) {
     // REST takes whole top-level fields: merge the patch's nested fields into
@@ -133,6 +125,23 @@ export function commitNodePatch(
     return;
   }
   patchDoc(RTYPE, nodeId, patch);
+}
+
+/** Move a node under `parentId` (null: the top of its scene), with the fields
+ *  that change along with it, as one undo step. */
+export function commitNodeMove(
+  nodeId: string,
+  parentId: string | null,
+  patch: Partial<StageObject> = {}
+): void {
+  // A composite's part stays in its container (mesh/composites.ts).
+  if (partMoveBlocked(RTYPE, nodeId, parentId)) return;
+  const node = projected(nodeId);
+  if (node) {
+    void api.updateNode(nodeId, { ...mergeFields(node, patch), parentId });
+    return;
+  }
+  commitMove(RTYPE, nodeId, parentId, patch);
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
@@ -177,13 +186,14 @@ export async function commitNodeDeleteKeepChildren(
   const col = collectionOf(RTYPE);
   if (!col.get(nodeId)) return false;
   if (partDeleteBlocked(RTYPE, nodeId)) return false;
-  const children = sceneNodesNow().filter((n) => n.parentId === nodeId);
+  const to = elementPlace(RTYPE, nodeId, newParentId).id;
+  const children = childrenIn(sceneNodesNow(), nodeId);
   // Keeping a composite's parts means dissolving it first, in the same undo
   // action — otherwise its parts couldn't leave it.
   const composite = isCompositeRoot(RTYPE, nodeId);
   const acks = meshBatch(() => [
     ...(composite ? [col.set(nodeId, markerPath(RTYPE), null).ack] : []),
-    ...children.map((c) => setAndMove(col, c.id, 'parentId', newParentId).ack),
+    ...children.map((c) => moveElement(RTYPE, c.id, to)!.ack),
     col.remove(nodeId).ack,
   ]);
   const outcomes = await Promise.all(acks);
@@ -194,7 +204,7 @@ export async function commitNodeDeleteKeepChildren(
 }
 
 /** Create a node in scene `sceneId` (a scene's id or a mount's: the node goes
- *  under the scene's content root). The backend re-derives `projectId` and
+ *  under the scene's content root), or under its node `parentId`. The backend
  *  validates the doc. */
 export function commitNodeCreate(
   sceneId: string,
@@ -208,45 +218,50 @@ export function commitNodeCreate(
     properties?: StageObject['properties'];
   }
 ): Promise<StageObject> {
-  const root = sceneContentRoot(sceneId);
-  // A mounted scene's nodes are its author's: they carry the author's
-  // project, like the scene root they hang off.
-  const rootDoc =
-    root !== sceneId ? collectionOf<StageObject>(RTYPE).get(root) : undefined;
-  return createDoc<StageObject>(RTYPE, {
-    id: randomUUID(),
-    rootSceneNodeId: root,
-    projectId: rootDoc?.projectId ?? useProjectStore.getState().projectId ?? '',
-    parentId: spec.parentId ?? null,
-    boneAttachment: spec.boneAttachment ?? null,
-    name: spec.name,
-    kind: spec.kind,
-    filePath: spec.filePath ?? null,
-    components: spec.components ?? {},
-    properties: spec.properties ?? {},
-    hidden: false,
-  });
+  return createDoc<StageObject>(
+    RTYPE,
+    {
+      id: randomUUID(),
+      boneAttachment: spec.boneAttachment ?? null,
+      name: spec.name,
+      kind: spec.kind,
+      filePath: spec.filePath ?? null,
+      components: spec.components ?? {},
+      properties: spec.properties ?? {},
+      hidden: false,
+    },
+    { rtype: RTYPE, id: spec.parentId ?? sceneContentRoot(sceneId) }
+  );
 }
 
 // --- scenes -------------------------------------------------------------------
+
+/** Create a `kind: 'scene'` root node in the open project. */
+const createScene = (
+  id: string,
+  name: string,
+  components: Record<string, unknown>
+): Promise<StageObject> =>
+  createDoc<StageObject>(
+    RTYPE,
+    {
+      id,
+      boneAttachment: null,
+      name,
+      kind: 'scene',
+      filePath: null,
+      components,
+      properties: {},
+      hidden: false,
+    },
+    { rtype: 'project', id: useProjectStore.getState().projectId ?? '' }
+  );
 
 /** Create an empty scene (a `kind: 'scene'` root node) in the open project.
  *  Resolves the new scene's id. */
 export async function commitSceneCreate(name: string): Promise<string> {
   const id = randomUUID();
-  await createDoc<StageObject>(RTYPE, {
-    id,
-    rootSceneNodeId: id,
-    projectId: useProjectStore.getState().projectId ?? '',
-    parentId: null,
-    boneAttachment: null,
-    name,
-    kind: 'scene',
-    filePath: null,
-    components: {},
-    properties: {},
-    hidden: false,
-  });
+  await createScene(id, name, {});
   return id;
 }
 
@@ -269,24 +284,12 @@ export function commitSceneMount(share: ShareDoc): string {
   const name = share.offer?.name ?? share.root.id.slice(0, 8);
   // Applied to the replica at once; a refusal is reported by createDoc and
   // rolls the mount back.
-  createDoc<StageObject>(RTYPE, {
-    id,
-    rootSceneNodeId: id,
-    projectId: useProjectStore.getState().projectId ?? '',
-    parentId: null,
-    boneAttachment: null,
-    name,
-    kind: 'scene',
-    filePath: null,
-    components: {
-      remoteRef: {
-        ownerPeerId: share.home,
-        remoteObjectId: share.root.id,
-        name,
-      },
+  createScene(id, name, {
+    remoteRef: {
+      ownerPeerId: share.home,
+      remoteObjectId: share.root.id,
+      name,
     },
-    properties: {},
-    hidden: false,
   }).catch(() => {});
   return id;
 }
@@ -326,12 +329,8 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
 /** The compose camera views that show one of the cameras under content root
  *  `rootId`. */
 function cameraViewsOf(rootId: string) {
-  const inScene = new Set(
-    sceneNodesNow()
-      .filter((n) => n.rootSceneNodeId === rootId)
-      .map((n) => n.id)
-  );
+  const shown = new Set(inScene(sceneNodesNow(), rootId).map((n) => n.id));
   return composeLayersNow().filter(
-    (l) => l.cameraNodeId && inScene.has(l.cameraNodeId)
+    (l) => l.cameraNodeId && shown.has(l.cameraNodeId)
   );
 }

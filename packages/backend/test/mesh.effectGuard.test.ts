@@ -4,7 +4,7 @@ import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { guardClientNodeChild } from '../src/mesh/docGuards.js';
-import { putDoc } from './helpers/mesh.js';
+import { putDoc, asDoc } from './helpers/mesh.js';
 
 /**
  * Guarding client-authored camera effects.
@@ -70,7 +70,7 @@ describe('camera_effect client guard', () => {
   it('rejects an effect whose node this server does not have', () => {
     expect(() =>
       guardClientNodeChild(
-        effect({ nodeId: 'ghost' }),
+        asDoc('camera_effect', effect({ nodeId: 'ghost' })),
         'camera_effect',
         store()
       )
@@ -81,12 +81,12 @@ describe('camera_effect client guard', () => {
     const { nodeId: _drop, ...orphan } = effect();
     expect(() =>
       guardClientNodeChild(orphan, 'camera_effect', store())
-    ).toThrow(/nodeId is required/);
+    ).toThrow(/not found/);
   });
 
   it('passes a real node through unchanged', () => {
-    const d = effect();
-    expect(guardClientNodeChild(d, 'camera_effect', store())).toEqual(d);
+    const d = asDoc('camera_effect', effect());
+    expect(guardClientNodeChild(d, 'camera_effect', store())).toBe(d);
   });
 
   it('still serves the REST create path', async () => {

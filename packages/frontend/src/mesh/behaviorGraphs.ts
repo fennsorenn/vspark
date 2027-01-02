@@ -1,6 +1,6 @@
 /**
  * Behaviors' stored graphs on the mesh: the `logic` document a behavior owns
- * (ownerKind 'behavior'), its Modified / template-update state, and Reset.
+ * (its parent is the behavior), its Modified / template-update state, and Reset.
  * See dev-notes/modules/component-managers.md → "Stored, editable graphs".
  *
  * The graph is an ordinary Logic document, so the canvas edits it through
@@ -29,6 +29,7 @@ import {
   type RawLogic,
 } from '../api/client';
 import type { Behavior } from '../store/editorTypes';
+import { isUnder } from './tree';
 
 export interface BehaviorGraphStatus {
   /** No graph is stored (the behavior runs its template; Reset creates it). */
@@ -41,7 +42,7 @@ export interface BehaviorGraphStatus {
 }
 
 const owns = (behaviorId: string) => (g: RawLogic | undefined) =>
-  !!g && g.ownerKind === 'behavior' && g.ownerId === behaviorId;
+  !!g && isUnder(g, 'behavior', behaviorId);
 
 /** The graph a behavior owns, in runtime form (undefined when missing). */
 export function useBehaviorGraph(behaviorId: string): LogicRecord | undefined {
@@ -138,14 +139,16 @@ export function commitBehaviorGraphReset(
   meshBatch(() => {
     const h = existing
       ? logic.set(id, 'descriptor', descriptor)
-      : createUnder(logic, {
-          id,
-          ownerKind: 'behavior',
-          ownerId: behavior.id,
-          name: template.label,
-          enabled: true,
-          descriptor,
-        } as unknown as RawLogic);
+      : createUnder(
+          logic,
+          {
+            id,
+            name: template.label,
+            enabled: true,
+            descriptor,
+          } as unknown as RawLogic,
+          { rtype: 'behavior', id: behavior.id }
+        );
     watch(h.ack, actionLabel('logic'));
     if (behavior.templateFingerprint !== template.fingerprint)
       watch(

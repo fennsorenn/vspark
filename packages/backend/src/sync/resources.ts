@@ -83,6 +83,33 @@ interface CameraEffectRow {
   config: string;
 }
 
+/** A row names its scene's root and its project, a document only its parent
+ *  (TEMP(mesh-0.4, V8)). One that went to another scene or project takes the
+ *  rows below it along. */
+function moveRowsBelow(
+  table: 'scene_nodes' | 'compose_layers',
+  rootColumn: 'root_scene_node_id' | 'root_compose_scene_id',
+  id: string,
+  projectId: string,
+  rootId: string | null
+): void {
+  const db = getDb();
+  const was = db
+    .prepare(
+      `SELECT project_id AS project, ${rootColumn} AS root FROM ${table} WHERE id = ?`
+    )
+    .get(id) as { project: string; root: string | null } | undefined;
+  if (!was || (was.project === projectId && was.root === rootId)) return;
+  // (The top level of a scene names only the root.)
+  db.prepare(
+    `WITH RECURSIVE below(id) AS (
+       SELECT id FROM ${table} WHERE (parent_id = ?1 OR ${rootColumn} = ?1) AND id != ?1
+       UNION SELECT t.id FROM ${table} t JOIN below b ON t.parent_id = b.id)
+     UPDATE ${table} SET project_id = ?2, ${rootColumn} = ?3
+     WHERE id IN (SELECT id FROM below)`
+  ).run(id, projectId, rootId ?? id);
+}
+
 defineResource<ReturnType<typeof rowToNode>>({
   rtype: 'scene_node',
   cls: 'document',
@@ -94,6 +121,13 @@ defineResource<ReturnType<typeof rowToNode>>({
     return r ? rowToNode(r) : undefined;
   },
   save: (dto) => {
+    moveRowsBelow(
+      'scene_nodes',
+      'root_scene_node_id',
+      dto.id,
+      dto.projectId,
+      dto.rootSceneNodeId
+    );
     getDb()
       .prepare(
         `INSERT INTO scene_nodes
@@ -251,6 +285,13 @@ defineResource<ReturnType<typeof rowToLayer>>({
     return r ? rowToLayer(r) : undefined;
   },
   save: (dto) => {
+    moveRowsBelow(
+      'compose_layers',
+      'root_compose_scene_id',
+      dto.id,
+      dto.projectId,
+      dto.rootComposeSceneId ?? null
+    );
     getDb()
       .prepare(
         `INSERT INTO compose_layers
@@ -1507,9 +1548,6 @@ defineResource({
       description: r.description ?? '',
       active: r.active !== 0,
       createdAt: r.created_at,
-      // Every project document is this server's own, so its home is this
-      // server's peer id — derived, not stored (no column).
-      home: getIdentity().peerId,
     };
   },
   save: (dto) => {

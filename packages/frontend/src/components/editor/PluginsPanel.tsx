@@ -39,6 +39,7 @@ import {
   sectionStyle,
 } from './AccountsPanel';
 import { useFold } from '../../lib/folds';
+import { parentIdOf } from '../../mesh/tree';
 
 type Tab = 'installed' | 'browse';
 
@@ -76,7 +77,7 @@ export function PluginsPanel() {
   const catalog = useMeshAll(useCollection<PluginCatalogDoc>('plugin_catalog'));
   const server = getMeshHandles()?.serverPeerId;
   const loaded = useMeshAll(useCollection<PluginDoc>('plugin')).filter(
-    (p) => p.server === server
+    (p) => parentIdOf(p) === server
   );
   const host = useServerStatus('plugins', 'main') as unknown as
     | PluginHostStatus

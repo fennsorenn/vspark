@@ -6,11 +6,9 @@ import { field, model } from '@fennsorenn/mesh';
 @model('theme', { parents: ['project'], ordered: false })
 export class ThemeModel {
   @field('uuid') id!: string;
-  @field('uuid') projectId!: string;
 }
 
 @model('look', { parents: ['theme'], ordered: false })
 export class LookModel {
   @field('uuid') id!: string;
-  @field('uuid') themeId!: string;
 }

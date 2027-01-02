@@ -1,3 +1,4 @@
+import { asDoc } from './helpers/mesh.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   OutputWindowManager,
@@ -10,9 +11,9 @@ const ORIGIN = 'http://localhost:5173';
 
 function scene(
   id: string,
-  over: Partial<ComposeSceneDoc> = {}
+  over: Partial<ComposeSceneDoc> & { projectId?: string } = {}
 ): ComposeSceneDoc {
-  return {
+  return asDoc('compose_layer', {
     id,
     projectId: 'p1',
     kind: 'compose_scene',
@@ -21,7 +22,7 @@ function scene(
     height: 1080,
     config: { obsWindowCapture: true },
     ...over,
-  };
+  });
 }
 
 class FakeProcess implements OutputProcess {

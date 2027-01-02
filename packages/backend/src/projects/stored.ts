@@ -8,8 +8,7 @@ import { emitProjectLoaded } from '../plugins/projectEvents.js';
 import { projectActivationChanged } from './activation.js';
 
 /** A project as any writer may put it: a name, a description, the switch.
- *  `home` (its parent in the tree) is always this server's own peer id,
- *  whatever the writer sent: every project document is this server's.
+ *  It sits at this server's home: every project document is this server's.
  *  `createdAt` is stamped here on a create (neither the tabs nor the REST
  *  route send one) and kept as it was on every later write, so a project
  *  made since the server started carries it too, not only one loaded from
@@ -31,7 +30,6 @@ export function guardProject(d: Dto, prev?: Dto): Dto {
         : typeof d.createdAt === 'string'
           ? d.createdAt
           : sqliteNow(),
-    home: getIdentity().peerId,
   };
 }
 
@@ -48,8 +46,8 @@ function sqliteNow(): string {
 export class StoredProject extends ProjectModel {
   static validate(data: unknown, ctx: ValidateContext<Dto>): Dto {
     const { prev, parent } = ctx;
-    // The mesh doesn't refuse a home it has never heard of; moved there, the
-    // project would no longer be this server's.
+    // Moved to another home, the project would no longer be this server's. (The
+    // mesh refuses that too, since 0.5.)
     if (parent?.rtype === HOME_RTYPE && parent.id !== getIdentity().peerId)
       throw new Error('A project stays on the server it was made on.');
     return guardProject(data as Dto, prev as Dto | undefined);

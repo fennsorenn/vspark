@@ -39,6 +39,7 @@ import {
   useBehaviorGraphControls,
 } from '../BehaviorGraphBar';
 import { headerOwnerOf, ownGraph, type HeaderOwner } from './logicHeaderModel';
+import { parentIdOf } from '../../../mesh/tree';
 
 interface Props {
   graphId: string;
@@ -355,7 +356,7 @@ function BehaviorTitle({
   const behavior = useMeshDoc(useCollection<Behavior>('behavior'), behaviorId);
   const node = useMeshDoc(
     useCollection<Named>('scene_node'),
-    behavior?.nodeId ?? ''
+    parentIdOf(behavior)
   );
   const caption = node?.name
     ? t('header.ownerBehavior', { name: node.name })

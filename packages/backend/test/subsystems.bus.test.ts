@@ -23,8 +23,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { MODELS, parentFromFields } from '@vspark/shared/models';
-import { createMeshPeer } from '@fennsorenn/mesh';
+import { MODELS, parentOfRow } from '@vspark/shared/models';
+import { createMeshPeer, parentOf } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,
@@ -85,7 +85,7 @@ describe('RuntimeOverrideManager', () => {
   const rows = () =>
     (overrideCollection()?.all() ?? []).map((d) => ({
       targetKind: d.targetKind,
-      targetId: d.targetId,
+      targetId: parentOf(d)?.id,
       paramPath: d.paramPath,
       value: d.value,
     }));
@@ -140,10 +140,7 @@ describe('RuntimeOverrideManager', () => {
       // Containment is what lets an override ride an existing scene-subtree
       // grant without the grant naming this rtype.
       expect(
-        parentFromFields(
-          'runtime_override',
-          overrideCollection()!.get('scene_node:node-2b:opacity')! as never
-        )
+        parentOf(overrideCollection()!.get('scene_node:node-2b:opacity')!)
       ).toEqual({ rtype: 'scene_node', id: 'node-2b' });
     });
 
@@ -449,7 +446,7 @@ describe('MediaControlManager', () => {
   it('the playback document hangs off its target, like overrides do', () => {
     // So a subtree grant on the scene routes it to every peer holding it.
     expect(
-      parentFromFields('media_playback', {
+      parentOfRow('media_playback', {
         targetKind: 'scene_node',
         targetId: 'node-9',
       })

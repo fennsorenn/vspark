@@ -314,10 +314,11 @@ describe('a scene shared with this server', () => {
     const res = await created;
     expect(res.status).toBe(201);
     const lamp = res.body.data.id as string;
-    expect(x.authorNodes.get(lamp)).toMatchObject({
-      rootSceneNodeId: SCENE,
-      projectId: AUTHOR_PROJECT,
-    });
+    expect(x.author.peer.tree.ancestors(lamp).map((a) => a.id)).toEqual([
+      SCENE,
+      AUTHOR_PROJECT,
+      AUTHOR,
+    ]);
 
     const del = request(app)
       .delete('/api/scene-nodes/inner')

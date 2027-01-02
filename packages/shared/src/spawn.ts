@@ -14,6 +14,7 @@
  * and every tab (renderers, clip evaluator) derive from the document, so all of
  * them agree without anything else crossing the wire.
  */
+import { withParent } from '@fennsorenn/mesh';
 import type { ClipPlaybackDoc } from './clipPlayback.js';
 
 export const SPAWN_RTYPE = 'spawn';
@@ -38,14 +39,11 @@ export interface SpawnDoc {
   /** The track clip (owned by `source`) that runs on the copy. */
   clip: string;
   /** The source's scene (a scene root node, or a compose scene layer): the
-   *  spawn's containment parent unless `home` is set, so a collab grant on
-   *  the scene carries it. */
+   *  spawn's parent, so a collab grant on the scene carries it. A copy of
+   *  another home's content (a mounted scene's) hangs off its writer's home
+   *  instead (a writer-tree patch, mesh-home-tree.md phase 6), and this field
+   *  alone names the source's scene. */
   sceneId: string;
-  /** Set when the source is another home's (a mounted scene's) content: the
-   *  writing server's peer id. The spawn then hangs off the writer's home,
-   *  not the source's scene (a writer-tree patch, mesh-home-tree.md phase 6).
-   *  `sceneId` still names the source's scene. */
-  home?: string;
   /** Fields laid over the source document: plain objects merge key by key,
    *  everything else replaces. */
   overrides: Record<string, unknown>;
@@ -74,12 +72,17 @@ export function overlay<T>(base: T, over: Record<string, unknown>): T {
   return out as T;
 }
 
-/** The copy a spawn shows: its source with the overrides, under its own id. */
+/** The copy a spawn shows: its source with the overrides, under its own id. A
+ *  copied node stands at the top of the scene (its overrides hold the source's
+ *  world pose); a copied layer stays where its source is. */
 export function spawnedCopy<T extends { id: string }>(
   source: T,
   spawn: SpawnDoc
 ): T {
-  return { ...overlay(source, spawn.overrides), id: spawn.id };
+  const copy = { ...overlay(source, spawn.overrides), id: spawn.id };
+  return spawn.kind === 'scene_node'
+    ? withParent(copy, { rtype: 'scene_node', id: spawn.sceneId })
+    : copy;
 }
 
 /** Whether a spawn has run past its end at `now`. */
@@ -114,7 +117,6 @@ export function spawnEndsAt(
 export function spawnPlayback(spawn: SpawnDoc): ClipPlaybackDoc {
   return {
     id: spawn.id,
-    clipId: spawn.clip,
     state: 'playing',
     startEpoch: spawn.startedAt,
     pausedAtT: null,

@@ -16,6 +16,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { usePrompt } from '../DialogProvider';
 import { useLogicRecords } from '../../mesh/logicReads';
 import { LogicRowName } from './RowNames';
+import { isUnder } from '../../mesh/tree';
 
 /** Inline, expandable list of standalone logic attached to a single scene
  *  node or compose layer — mirrors ClipsSection. Selecting a graph opens it
@@ -52,11 +53,12 @@ export function LogicSection({
   const logic = useMemo(
     () =>
       Object.values(allLogic)
-        .filter(
-          (g) =>
-            g.ownerKind ===
-              (owner.kind === 'node' ? 'scene_node' : 'compose_layer') &&
-            g.ownerId === owner.id
+        .filter((g) =>
+          isUnder(
+            g,
+            owner.kind === 'node' ? 'scene_node' : 'compose_layer',
+            owner.id
+          )
         )
         .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
     [allLogic, owner.kind, owner.id]

@@ -15,6 +15,7 @@ import { collectionOf } from './docs';
 import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';
 import type { ComposeLayerRecord } from '../api/client';
+import { isUnder, rootsIn } from './tree';
 
 const RTYPE = 'compose_layer';
 
@@ -23,13 +24,15 @@ function inProject(
   projectId: string | null,
   live: Record<string, Partial<ComposeLayerRecord>>
 ): ComposeLayerRecord[] {
-  const out: ComposeLayerRecord[] = [];
-  for (const d of docs) {
-    if (!projectId || d.projectId !== projectId) continue;
-    const l = live[d.id];
-    out.push(l ? { ...d, ...l } : d);
-  }
-  return out;
+  if (!projectId) return [];
+  const rootOf = rootsIn(docs);
+  // Every scene is among the documents; its parent is the project.
+  const scenes = new Set(
+    docs.filter((d) => isUnder(d, 'project', projectId)).map((d) => d.id)
+  );
+  return docs
+    .filter((d) => scenes.has(rootOf(d)))
+    .map((d) => (live[d.id] ? { ...d, ...live[d.id] } : d));
 }
 
 /** Every compose document of the open project, scenes included. */

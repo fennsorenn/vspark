@@ -15,6 +15,8 @@ import { collectionOf } from './docs';
 import { useProjectStore } from '../store/projectStore';
 import type { AssetFile } from '../api/client';
 import { guessAssetKind } from '../assetKind';
+import { parentOf } from './tree';
+import { withParent } from '@fennsorenn/mesh';
 
 const RTYPE = 'asset_file';
 
@@ -26,9 +28,8 @@ const views = new WeakMap<AssetDoc, AssetFile>();
 export function assetFromDoc(d: AssetDoc): AssetFile {
   let v = views.get(d);
   if (!v) {
-    v = {
+    const file: AssetFile = {
       id: d.id,
-      projectId: d.projectId,
       name: d.originalName,
       storedPath: d.storedPath,
       url: d.storedPath,
@@ -37,6 +38,7 @@ export function assetFromDoc(d: AssetDoc): AssetFile {
       metadata: d.metadata ?? null,
       missing: !!d.missing,
     };
+    v = withParent(file, parentOf(d) ?? null);
     views.set(d, v);
   }
   return v;
@@ -46,7 +48,7 @@ export function assetFromDoc(d: AssetDoc): AssetFile {
 function ofProject(docs: AssetDoc[], projectId: string | null): AssetFile[] {
   if (!projectId) return [];
   return docs
-    .filter((d) => d.projectId === projectId)
+    .filter((d) => parentOf(d)?.id === projectId)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .map(assetFromDoc);
 }

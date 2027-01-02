@@ -13,6 +13,7 @@ import { testPeer, hold } from './helpers/mesh';
 import * as w from '../src/mesh/playbackWrites';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const NOW = 1_700_000_000_000;
 type Pb = {
@@ -55,11 +56,11 @@ describe('transport writes', () => {
     setup();
     w.commitPlay('c1');
     expect(doc()).toMatchObject({
-      clipId: 'c1',
       state: 'playing',
       startEpoch: NOW,
       pausedAtT: null,
     });
+    expect(parentIdOf(doc())).toBe('c1');
   });
 
   it('pause freezes at the current playhead', () => {
@@ -115,7 +116,7 @@ describe('transport writes', () => {
     w.previewSeek('c1', 3);
     expect(doc()).toMatchObject({ state: 'paused', pausedAtT: 3 }); // what shows
     expect(committed()).toMatchObject({ state: 'playing', startEpoch: NOW });
-    expect(doc()?.clipId).toBe('c1'); // per-field overlays, never a root one
+    expect(doc()?.speed).toBe(1); // per-field overlays, never a root one
 
     w.commitSeek('c1', 3);
     expect(committed()).toMatchObject({ state: 'paused', pausedAtT: 3 });

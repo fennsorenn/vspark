@@ -21,7 +21,6 @@ export interface PluginDoc {
    *  ({@link PluginNameDoc}). */
   name: Record<string, string>;
   pluginId: string;
-  server: string;
   version: string;
   description: Record<string, string>;
   author: string;
@@ -61,8 +60,6 @@ export function splitPluginDocId(id: string): {
  *  the `plugin` document. Id {@link pluginNameId}. */
 export interface PluginNameDoc {
   id: string;
-  /** Peer id of the server that loaded the plugin. */
-  server: string;
   pluginId: string;
   /** Localized names (`{ en, de, … }`). */
   name: Record<string, string>;
@@ -79,7 +76,6 @@ export function pluginNameId(server: string, pluginId: string): string {
  *  values and which secret ones are set (`PluginApiKeyIdentity`). */
 export interface PluginAccountDoc {
   id: string;
-  projectId: string;
   /** `<pluginId>:<provider>`. */
   provider: string;
   label: string;
@@ -98,7 +94,6 @@ export interface PluginApiKeyIdentity {
  *  id `<projectId>:<provider>` (e.g. `{ clientId }`). Non-secret fields only. */
 export interface PluginAppDoc {
   id: string;
-  projectId: string;
   provider: string;
   /** Non-secret fields only. */
   fields: Record<string, string>;
@@ -136,8 +131,6 @@ export interface PluginProviderInfo {
  *  fields that name it. Id = `<pluginId>:<statusId>`. */
 export interface PluginStatusDoc {
   id: string;
-  /** The publishing server's peer id: the document hangs off its home. */
-  home: string;
   pluginId: string;
   statusId: string;
   state: 'missing' | 'busy' | 'ready' | 'error';
@@ -161,8 +154,6 @@ export interface PluginCommandReply {
  *  or both. Id = plugin id. */
 export interface PluginCatalogDoc {
   id: string;
-  /** The publishing server's peer id: the document hangs off its home. */
-  home: string;
   pluginId: string;
   name: Record<string, string>;
   description: Record<string, string>;

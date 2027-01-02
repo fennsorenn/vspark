@@ -3,7 +3,6 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 /** One entry on an avatar's animation timeline (a scheduled_animation doc). */
 export interface ScheduledAnimation {
   id: string;
-  avatarNodeId: string;
   clipId: string;
   /** Clock-anchored start time (ms). Translated to this client's clock. */
   startEpoch: number;
@@ -34,7 +33,6 @@ export type ClipPlayback = ClipPlaybackDoc;
  *  replica, keyed by clip id. */
 export interface AnimationClipMeta {
   id: string;
-  sourceNodeId: string;
   sourceFilePath: string;
   duration: number;
 }
@@ -99,9 +97,6 @@ export interface NodeProperties {
 
 export interface StageObject {
   id: string;
-  rootSceneNodeId: string;
-  projectId: string;
-  parentId: string | null;
   boneAttachment?: string | null;
   name: string;
   kind: string;
@@ -136,7 +131,6 @@ export interface SceneItem {
 
 export interface Behavior {
   id: string;
-  nodeId: string;
   kind: string;
   enabled: boolean;
   config: Record<string, unknown>;

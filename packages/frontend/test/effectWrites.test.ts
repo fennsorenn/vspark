@@ -21,7 +21,6 @@ describe('camera_effect writes', () => {
   it('a created effect is in the store at once, and one undo removes it', async () => {
     const doc = await commitEffectCreate('cam-1', { kind: 'bloom' });
     expect(effects().get(doc.id)).toMatchObject({
-      nodeId: 'cam-1',
       kind: 'bloom',
       enabled: true,
     });

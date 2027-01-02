@@ -38,6 +38,7 @@ import {
   settingText,
 } from './nodeInputs';
 import { portLabel, settingLabel, type LabelT } from './portLabel';
+import { parentOf } from '../../../mesh/tree';
 
 const labelStyle: React.CSSProperties = {
   fontSize: 11,
@@ -81,10 +82,8 @@ export function SignalNodeProperties({
     if (!record) return undefined;
     const descriptor = record.descriptor;
     // As on the canvas: a behavior's graph infers as its scene node's.
-    const ownerKind =
-      record.ownerKind === 'behavior'
-        ? 'scene_node'
-        : (record.ownerKind as LogicOwnerKind) || undefined;
+    const owner = parentOf(record)?.rtype as LogicOwnerKind | undefined;
+    const ownerKind = owner === 'behavior' ? 'scene_node' : owner;
     const mirror = buildMirror(descriptor, kindMap, ownerKind);
     return buildNodes(descriptor, kindMap, mirror, {}, graphId, overrides).find(
       (n) => n.id === nodeId

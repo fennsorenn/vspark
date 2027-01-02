@@ -16,7 +16,6 @@ import { collectionOf, putDoc } from './docs';
 
 interface VariableDoc {
   id: string;
-  projectId: string;
   scope: string;
   name: string;
   value: unknown;
@@ -48,7 +47,8 @@ export function writeVariable(
   const id = persistent ? pid : rid;
   const doc: VariableDoc = {
     id,
-    ...ref,
+    scope: ref.scope,
+    name: ref.name,
     value: JSON.parse(JSON.stringify(value ?? null)),
   };
   const target = collectionOf<VariableDoc>(
@@ -57,7 +57,7 @@ export function writeVariable(
   const other = collectionOf<VariableDoc>(
     persistent ? 'runtime_variable' : 'variable'
   );
-  putDoc(target, doc, { undo: false });
+  putDoc(target, doc, { rtype: 'project', id: ref.projectId }, { undo: false });
   const otherId = persistent ? rid : pid;
   if (other.get(otherId)) other.remove(otherId, { undo: false });
 }

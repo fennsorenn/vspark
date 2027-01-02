@@ -19,7 +19,7 @@ import {
   resetMeshObsCommands,
   setObsCommandHandler,
 } from '../src/mesh/obsCommands.js';
-import { command, putDoc } from './helpers/mesh.js';
+import { command, putDoc, asDoc } from './helpers/mesh.js';
 
 interface FakeInput {
   inputName: string;
@@ -358,7 +358,8 @@ describe('handleObsCommand', () => {
   };
   const deps = (client: ObsRequester | null) => ({
     clientFor: () => client,
-    composeLayer: (id: string) => (id === 'cs1' ? doc : undefined),
+    composeLayer: (id: string) =>
+      id === 'cs1' ? asDoc('compose_layer', doc) : undefined,
     viewerOrigin: ORIGIN,
   });
 

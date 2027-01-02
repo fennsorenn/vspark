@@ -8,7 +8,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { _ws } from './shared.js';
-import { putDoc } from '../mesh/stored.js';
+import { putDoc, putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -59,7 +59,7 @@ router.post('/scene-nodes/:nodeId/effects', async (req, res) => {
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
   const effectId = id ?? randomUUID();
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     id: effectId,
     nodeId: req.params.nodeId,
     kind,

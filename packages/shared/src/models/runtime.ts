@@ -5,8 +5,8 @@ import { clockField, field, model } from '@fennsorenn/mesh';
 import { RUNTIME, STREAM } from './channels.js';
 
 /** Runtime state hangs off the entity it targets: a node, a layer, or a
- *  spawned copy of one (then `targetKind` is the kind of the copied entity, and
- *  the parent the `spawn` document). */
+ *  spawned copy of one (the `spawn` document). `targetKind` is the entity's
+ *  kind, for a copy that of the entity copied: the parent doesn't say it. */
 @model('runtime_override', {
   channels: [RUNTIME],
   parents: ['scene_node', 'compose_layer', 'spawn'],
@@ -15,16 +15,15 @@ import { RUNTIME, STREAM } from './channels.js';
 export class RuntimeOverrideModel {
   @field('string') id!: string;
   @field('string') targetKind!: string;
-  @field('uuid') targetId!: string;
 }
 
 /** A spawned copy (@vspark/shared/spawn): written by the server whose graph
  *  spawned it, gone when it ends and on that server's restart. A spawn of
  *  the writer's own content hangs off its source's scene (a scene root node
  *  or a compose scene), so a collab grant on the scene carries it. A spawn of
- *  another home's content (a mounted scene's clip) carries `home` = its
- *  writer and hangs off the writer's home: a writer-tree patch
- *  (dev-notes/plans/mesh-home-tree.md, phase 6). A runtime override on the
+ *  another home's content (a mounted scene's clip) hangs off its writer's
+ *  home: a writer-tree patch (dev-notes/plans/mesh-home-tree.md, phase 6), for
+ *  which `sceneId` still names the source's scene. A runtime override on the
  *  copy hangs off the spawn. startedAt / endsAt are on the writer's clock. */
 @model('spawn', {
   channels: [RUNTIME],
@@ -33,7 +32,6 @@ export class RuntimeOverrideModel {
 })
 export class SpawnModel {
   @field('string') id!: string;
-  @field('string') home!: string;
   @field('string') kind!: string;
   @field('uuid') sceneId!: string;
   @clockField() @field('timestamp') startedAt!: number;
@@ -42,9 +40,9 @@ export class SpawnModel {
 
 /** A data field scoped to an entity of the writer's own home hangs off it;
  *  a global one (scope '') hangs off the home of the server that publishes
- *  it (`home`). A field scoped to another home's entity (a mounted scene's
- *  node or layer) carries both the scope and `home` = its writer, and hangs
- *  off the writer's home: a writer-tree patch (mesh-home-tree.md, phase 6). */
+ *  it. A field scoped to another home's entity (a mounted scene's node or
+ *  layer) hangs off its writer's home too, and only `scope` names the entity: a
+ *  writer-tree patch (mesh-home-tree.md, phase 6). */
 @model('data_field', {
   channels: [RUNTIME],
   parents: ['home', 'scene_node', 'compose_layer', 'spawn'],
@@ -52,13 +50,12 @@ export class SpawnModel {
 })
 export class DataFieldModel {
   @field('string') id!: string;
-  @field('string') home!: string;
   @field('string') scopeKind!: string | null;
   @field('string') scope!: string;
 }
 
 /** A status about a document hangs off it; a status about the server itself
- *  (no `of`) hangs off that server's home (`home`). */
+ *  hangs off that server's home. */
 @model('server_status', {
   channels: [RUNTIME],
   parents: ['home', 'behavior', 'plugin_account'],
@@ -66,8 +63,6 @@ export class DataFieldModel {
 })
 export class ServerStatusModel {
   @field('string') id!: string;
-  @field('json') of!: { rtype: string; id: string } | null;
-  @field('string') home!: string;
 }
 
 /** Server-to-server only: pose, blendshape and IK frames on collab nodes. One
@@ -82,7 +77,6 @@ export class ServerStatusModel {
 })
 export class NodeStreamModel {
   @field('string') id!: string;
-  @field('uuid') nodeId!: string;
   @field('string') kind!: string;
   @field('json') payload!: Record<string, unknown>;
 }

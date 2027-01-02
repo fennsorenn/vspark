@@ -134,7 +134,8 @@ export function useAudioOutput(
       obsActive,
       ...(source === 'window' ? { devices } : {}),
     };
-    putDoc(presence, doc, { channel: RUNTIME });
+    // It sits at this tab's own home.
+    putDoc(presence, doc, undefined, { channel: RUNTIME });
   }, [presence, myId, projectId, page, sceneId, source, obsActive, devices]);
   useEffect(
     () => () => {

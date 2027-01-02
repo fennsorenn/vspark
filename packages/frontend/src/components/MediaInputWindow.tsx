@@ -11,6 +11,7 @@ import { useSceneNodes } from '../mesh/nodes';
 import { useFold } from '../lib/folds';
 import { useMediaStore } from '../store/mediaStore';
 import { FloatingWindow } from './FloatingWindow';
+import { parentIdOf } from '../mesh/tree';
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
@@ -258,7 +259,7 @@ export function MediaInputWindow({
   const allBehaviors = useAllBehaviors();
   const projectNodes = useSceneNodes();
   const behaviors = allBehaviors.filter((b) =>
-    projectNodes.some((n) => n.id === b.nodeId)
+    projectNodes.some((n) => n.id === parentIdOf(b))
   );
   const resolvedLipsyncId =
     lipsyncBehaviorId ??

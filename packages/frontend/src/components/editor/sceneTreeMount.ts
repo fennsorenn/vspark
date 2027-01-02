@@ -12,6 +12,7 @@
  */
 import type { StageObject } from '../../store/editorTypes';
 import { sceneContentRoot } from '../../mesh/nodes';
+import { inScene, parentIdOf, rootsIn } from '../../mesh/tree';
 
 /** Kinds that render no child nodes (renderNodeElement's leaf branches). */
 export const CHILDLESS_KINDS: ReadonlySet<string> = new Set([
@@ -54,19 +55,20 @@ export function selectSceneNodes(
 ): StageObject[] {
   // A mounted scene's nodes hang off the shared scene's root (mesh/nodes.ts).
   const root = sceneContentRoot(opts.sceneId);
-  return nodes.filter(
+  return inScene(nodes, root).filter(
     (n) =>
-      n.rootSceneNodeId === root &&
       n.id !== opts.omitNodeId &&
       (n.id === opts.viewCameraId || !opts.omitKinds?.includes(n.kind))
   );
 }
 
 /** Whether the scene tree mounts `nodeId` nested in its parents' groups, given
- *  the canvas' node set (from {@link selectSceneNodes}). */
+ *  the canvas' node set (from {@link selectSceneNodes}) and the root of its
+ *  scene. */
 export function isMountedInTree(
   nodeId: string,
-  sceneNodes: readonly StageObject[]
+  sceneNodes: readonly StageObject[],
+  rootId: string
 ): boolean {
   const byId = new Map(sceneNodes.map((n) => [n.id, n] as const));
   const seen = new Set<string>();
@@ -75,8 +77,8 @@ export function isMountedInTree(
   while (cur) {
     if (seen.has(cur.id)) return false;
     seen.add(cur.id);
-    if (!cur.parentId) return true;
-    const parent = byId.get(cur.parentId);
+    if (parentIdOf(cur) === rootId) return true;
+    const parent = byId.get(parentIdOf(cur));
     if (!parent) return false;
     if (CHILDLESS_KINDS.has(parent.kind) || FLAT_MOUNTED_KINDS.has(parent.kind))
       return false;
@@ -102,6 +104,8 @@ export function viewCameraMount(
   if (!node) return null;
   return {
     node,
-    mount: isMountedInTree(viewCameraId, sceneNodes) ? 'tree' : 'world',
+    mount: isMountedInTree(viewCameraId, sceneNodes, rootsIn(nodes)(node))
+      ? 'tree'
+      : 'world',
   };
 }

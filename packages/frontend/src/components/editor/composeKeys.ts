@@ -24,6 +24,7 @@ import {
   movedLayerPosition,
   type ComposeFrame,
 } from './composeLayerInteractions';
+import { parentElementId } from '../../mesh/tree';
 
 /** Idle time after the last arrow press before the nudges are written: a
  *  burst of presses is one write, one undo step. */
@@ -86,7 +87,7 @@ function nudgeTargets(): ComposeLayerRecord[] {
   const byId = new Map(all.map((l) => [l.id, l]));
   const many = st.selections.compose_layer?.ids ?? [];
   const ids = many.length
-    ? topmostIds(many, (id) => byId.get(id)?.parentId ?? null)
+    ? topmostIds(many, (id) => parentElementId(byId.get(id)))
     : st.selectedComposeLayerId
       ? [st.selectedComposeLayerId]
       : [];

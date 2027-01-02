@@ -5,7 +5,7 @@ import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { assertSceneInstanceValid } from '../mesh/docGuards.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
-import { putDoc } from '../mesh/stored.js';
+import { projectIdOf, putRow, rowOf } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -40,10 +40,9 @@ router.get('/scenes/:sceneId/nodes', (req, res) => {
       .map((d) =>
         store.get<Record<string, unknown>>('scene_node', d.id as string)
       )
-      .filter(
-        (d): d is Record<string, unknown> =>
-          !!d && d.rootSceneNodeId === rootId && d.kind !== 'scene'
-      )
+      .filter((d) => !!d && d.kind !== 'scene')
+      .map((d) => rowOf('scene_node', d!))
+      .filter((d) => d.rootSceneNodeId === rootId)
       .map(nodeRowOf);
     return res.json({ ok: true, data });
   }
@@ -55,7 +54,7 @@ router.get('/scenes/:sceneId/nodes', (req, res) => {
   res.json({ ok: true, data });
 });
 
-/** A scene node document in the shape of its `scene_nodes` row. */
+/** A scene node in the shape of its `scene_nodes` row. */
 function nodeRowOf(d: Record<string, unknown>): Record<string, unknown> {
   return {
     id: d.id,
@@ -110,35 +109,29 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
     });
   const id = randomUUID();
   // A mount resolves to the scene it points at; that scene's root (ours, or
-  // cached from the server that shared it) names the project the node
-  // belongs to. The write goes through the mesh, which sends a node of a
-  // shared scene to its author to decide.
+  // cached from the server that shared it) has to be here. The write goes
+  // through the mesh, which sends a node of a shared scene to its author to
+  // decide.
   const peer = getMeshPeer();
   const rootSceneNodeId = peer
     ? contentRootOf(peer, req.params.sceneId)
     : req.params.sceneId;
   const rootDoc = getMeshCollection('scene_node')?.get(rootSceneNodeId);
-  const sceneRow =
-    rootDoc?.kind === 'scene' && typeof rootDoc.projectId === 'string'
-      ? { project_id: rootDoc.projectId }
-      : (getDb()
-          .prepare(
-            "SELECT project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-          )
-          .get(rootSceneNodeId) as { project_id: string } | undefined);
-  if (!sceneRow)
+  if (rootDoc?.kind !== 'scene')
     return res.status(404).json({
       ok: false,
       error: { status: 404, message: 'scene not found', code: 'NOT_FOUND' },
     });
 
   // scene_instance validation is shared with the mesh `validate` hook, so a
-  // client-authored create is refused on exactly the same grounds.
-  if (kind === 'scene_instance') {
+  // client-authored create is refused on exactly the same grounds. (The author
+  // of a shared scene checks it: its project is not here.)
+  const projectId = projectIdOf(rootSceneNodeId);
+  if (kind === 'scene_instance' && projectId) {
     try {
       assertSceneInstanceValid(
         rootSceneNodeId,
-        sceneRow.project_id,
+        projectId,
         properties,
         getMeshPeer()!.store()
       );
@@ -173,9 +166,8 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
     components: components ?? {},
     properties: properties ?? {},
   };
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     ...node,
-    projectId: sceneRow.project_id,
     hidden: false,
   }).ack;
   if (outcome.status === 'rejected')
@@ -217,7 +209,7 @@ router.put('/scene-nodes/:id', async (req, res) => {
   // filePath/components only when non-null; parentId/boneAttachment/hidden
   // when the key is present (explicit null/false allowed); properties
   // shallow-merge onto the current bag.
-  const next: Record<string, unknown> = { ...cur };
+  const next = rowOf('scene_node', cur);
   if (name != null) next.name = name;
   if (kind != null) next.kind = kind;
   if (filePath != null) next.filePath = filePath;
@@ -235,7 +227,7 @@ router.put('/scene-nodes/:id', async (req, res) => {
     next.properties = mergedProperties;
   }
 
-  const outcome = await putDoc(col, next).ack;
+  const outcome = await putRow(col, next).ack;
   if (outcome.status === 'rejected')
     return res
       .status(refusalStatus(outcome.reason))
@@ -363,7 +355,7 @@ router.post('/scene-nodes/:nodeId/clips', async (req, res) => {
     )
     .get(nodeId, sourceFilePath, clipIndex ?? 0) as { id: string } | undefined;
   const id = existing?.id ?? randomUUID();
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     id,
     name,
     sourceNodeId: nodeId,

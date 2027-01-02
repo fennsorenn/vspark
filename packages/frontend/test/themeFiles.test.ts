@@ -10,36 +10,39 @@ import {
   themeFileOf,
   type ThemeFileBody,
 } from '../src/mesh/themeFiles';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const theme = (over: Partial<Theme> = {}): Theme => ({
-  id: 't1',
-  projectId: 'p',
-  name: 'Cozy',
-  sourceId: '',
-  version: '',
-  order: 'a',
-  own: false,
-  vars: {
-    font: { type: 'font', default: 'serif' },
-    wood: { type: 'image', default: 'asset-1' },
-    gone: null,
-  },
-  defaults: { frame: 'l1', image_frame: null, chat: '' },
-  presets: { p1: { name: 'Badge', rootKind: 'compose_layer', payload: {} } },
-  ...over,
-});
+const theme = (over: Partial<Theme> = {}): Theme =>
+  asDoc('theme', {
+    id: 't1',
+    projectId: 'p',
+    name: 'Cozy',
+    sourceId: '',
+    version: '',
+    order: 'a',
+    own: false,
+    vars: {
+      font: { type: 'font', default: 'serif' },
+      wood: { type: 'image', default: 'asset-1' },
+      gone: null,
+    },
+    defaults: { frame: 'l1', image_frame: null, chat: '' },
+    presets: { p1: { name: 'Badge', rootKind: 'compose_layer', payload: {} } },
+    ...over,
+  });
 
-const look = (over: Partial<Look> = {}): Look => ({
-  id: 'l1',
-  themeId: 't1',
-  kind: 'frame',
-  name: 'Wood',
-  template: '',
-  css: ':scope { border: 2px solid var(--accent); }',
-  vars: { accent: { type: 'color', ref: 'accent' } },
-  order: 'a',
-  ...over,
-});
+const look = (over: Partial<Look> = {}): Look =>
+  asDoc('look', {
+    id: 'l1',
+    themeId: 't1',
+    kind: 'frame',
+    name: 'Wood',
+    template: '',
+    css: ':scope { border: 2px solid var(--accent); }',
+    vars: { accent: { type: 'color', ref: 'accent' } },
+    order: 'a',
+    ...over,
+  });
 
 let n = 0;
 const ids = () => `new-${++n}`;
@@ -200,11 +203,9 @@ describe('theme files', () => {
     expect(plan.looks[0]!.look.frame).toBeNull();
 
     // An update drops a value the file no longer has.
-    const have = plan.looks.map((l) => ({
-      ...l.look,
-      id: l.id,
-      themeId: plan.themeId,
-    })) as Look[];
+    const have: Look[] = plan.looks.map((l) =>
+      asDoc('look', { ...l.look, id: l.id, themeId: plan.themeId })
+    );
     const next = structuredClone(body);
     next.looks[1]!.frame = { look: 'kf-panel' };
     const upd = planThemeImport(

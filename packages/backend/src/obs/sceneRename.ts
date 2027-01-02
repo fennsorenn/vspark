@@ -15,6 +15,7 @@
  * renamed onto a name OBS already uses. Needs the OBS connection: a rename
  * while OBS is not connected is not carried over later.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   obsSourceName,
   windowCaptureSettings,
@@ -129,7 +130,6 @@ interface SceneDoc {
   id?: unknown;
   kind?: unknown;
   name?: unknown;
-  projectId?: unknown;
 }
 
 /**
@@ -144,7 +144,7 @@ export function composeSceneRenameWatcher(
     const next = new Map<string, { name: string; projectId: string }>();
     for (const d of docs) {
       if (d.kind !== 'compose_scene' || typeof d.id !== 'string') continue;
-      next.set(d.id, { name: str(d.name), projectId: str(d.projectId) });
+      next.set(d.id, { name: str(d.name), projectId: parentOf(d)?.id ?? '' });
     }
     if (known)
       for (const [id, cur] of next) {

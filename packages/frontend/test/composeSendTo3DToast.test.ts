@@ -11,21 +11,23 @@ import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useLayoutStore } from '../src/store/layoutStore';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const layer = (over: Record<string, unknown>) => ({
-  parentId: null,
-  rootComposeSceneId: 'cs',
-  x: 0,
-  y: 0,
-  width: 1920,
-  height: 1080,
-  anchorH: 'left',
-  anchorV: 'top',
-  rotation: 0,
-  config: {},
-  hidden: false,
-  ...over,
-});
+const layer = (over: Record<string, unknown>) =>
+  asDoc('compose_layer', {
+    parentId: null,
+    rootComposeSceneId: 'cs',
+    x: 0,
+    y: 0,
+    width: 1920,
+    height: 1080,
+    anchorH: 'left',
+    anchorV: 'top',
+    rotation: 0,
+    config: {},
+    hidden: false,
+    ...over,
+  });
 
 describe('Send to 3D', () => {
   it('toasts where the layer went; Show in 3D selects the new node', async () => {

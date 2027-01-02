@@ -12,6 +12,7 @@ import type {
   AnimationClipMeta,
   ScheduledAnimation,
 } from './store/editorTypes';
+import { parentIdOf } from './mesh/tree';
 
 /** Playback layer driving a clock-anchored playhead. `startEpoch` is in this
  *  client's clock; 0 means "anchored to the epoch" (the idle base loop, so every
@@ -71,7 +72,7 @@ function pickActive(
   let active: ActiveEntry | null = null;
   let nextStartMs: number | null = null;
   for (const e of scheduled) {
-    if (e.avatarNodeId !== nodeId) continue;
+    if (parentIdOf(e) !== nodeId) continue;
     const clip = clips[e.clipId];
     if (!clip) continue; // not yet synced/preloaded — re-resolves when it lands
     const occ = scheduledOccurrence(e, nowMs);

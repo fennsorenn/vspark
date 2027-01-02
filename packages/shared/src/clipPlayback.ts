@@ -11,10 +11,10 @@
  * to answer REST transport calls and to spot a finished clip, and a second copy
  * of the arithmetic would drift from this one silently.
  */
-/** A track clip's transport state — the `clip_playback` document. */
+/** A track clip's transport state — the `clip_playback` document, whose parent
+ *  is the clip. */
 export interface ClipPlaybackDoc {
   id: string;
-  clipId: string;
   state: 'playing' | 'paused' | 'stopped';
   /** Clock-anchored start (ms), localized onto the reading peer's clock. */
   startEpoch: number | null;

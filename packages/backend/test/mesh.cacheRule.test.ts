@@ -85,10 +85,10 @@ const rowIds = (sceneId: string) =>
 
 /** The scene's documents in this server's replica. */
 const cachedIds = (sceneId: string) =>
-  getMeshCollection('scene_node')!
-    .all()
-    .filter((d) => d.rootSceneNodeId === sceneId)
-    .map((d) => d.id as string)
+  getMeshPeer()!
+    .tree.subtree(sceneId)
+    .filter((r) => r.rtype === 'scene_node')
+    .map((r) => r.id)
     .sort();
 
 const tombstoneRows = () =>
@@ -193,7 +193,9 @@ describe('a mounted scene is a cache in the replica', () => {
     const leaf = JSON.parse(meta().find((r) => r.id === 'leaf')!.meta);
     delete leaf.place;
     getDb()
-      .prepare("UPDATE mesh_cache SET meta = ? WHERE id = 'leaf'")
+      .prepare(
+        "UPDATE mesh_cache SET meta = ?, doc = json_set(doc, '$.parentId', 'inner') WHERE id = 'leaf'"
+      )
       .run(JSON.stringify(leaf));
     x.author.peer.close();
     x.tab.peer.close();
@@ -203,6 +205,9 @@ describe('a mounted scene is a cache in the replica', () => {
     expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
     expect(again.tree.parentOf('inner')?.id).toBe(SCENE);
     expect(again.tree.parentOf('leaf')?.id).toBe('inner');
+    expect(getMeshCollection('scene_node')!.get('leaf')).not.toHaveProperty(
+      'parentId'
+    );
   });
 
   it('deleting the mount drops the cache, here and at our tabs', async () => {

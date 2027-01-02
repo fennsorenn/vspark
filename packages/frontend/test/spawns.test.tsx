@@ -19,6 +19,7 @@ import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
 import { useProjectStore } from '../src/store/projectStore';
 import { useOverridesStore } from '../src/store/overridesStore';
 import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const NOW = 1_700_000_000_000;
 const SEED = { v: { t: 1, c: 0, n: 'seed' } };
@@ -102,11 +103,10 @@ describe('useWithSpawns', () => {
     expect(copy).toMatchObject({
       kind: 'group',
       name: 'Card',
-      parentId: null,
       hidden: false,
-      rootSceneNodeId: 'scene-1',
-      projectId: useProjectStore.getState().projectId,
     });
+    // At the top of the scene, as `parentId: null` in the overrides says.
+    expect(parentOf(copy)).toEqual({ rtype: 'scene_node', id: 'scene-1' });
     expect((copy?.components?.transform as Record<string, unknown>).x).toBe(5);
     // The plain list is untouched.
     const plain = renderHook(() => useSceneNodes(), { wrapper }).result.current;
@@ -151,11 +151,9 @@ describe('useWithSpawns', () => {
       () => useWithSpawns('compose_layer', useComposeLayers()),
       { wrapper }
     );
-    expect(result.current.find((l) => l.id === '__spawn:a')).toMatchObject({
-      name: 'Caption',
-      visible: true,
-      rootComposeSceneId: 'cs1',
-    });
+    const copy = result.current.find((l) => l.id === '__spawn:a');
+    expect(copy).toMatchObject({ name: 'Caption', visible: true });
+    expect(parentOf(copy)).toEqual({ rtype: 'compose_layer', id: 'cs1' });
   });
 });
 

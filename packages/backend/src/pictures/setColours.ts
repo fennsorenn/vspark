@@ -10,6 +10,8 @@
  * (global, then the project's); one following "the element's picture" has
  * none here, so it falls back like an element without a picture.
  */
+import { projectIdOf } from '../mesh/stored.js';
+import { parentOf } from '@fennsorenn/mesh';
 import {
   COLOURS_DEFAULT,
   ELEMENT_PICTURE,
@@ -87,10 +89,10 @@ function sourceColours(
 export function defaultSetColours(projectId: string): Record<string, string> {
   const looks = (
     (getMeshCollection('look')?.all() ?? []) as unknown as Look[]
-  ).filter((l) => (l as { projectId?: string }).projectId === projectId);
+  ).filter((l) => projectIdOf(l.id) === projectId);
   const themes = sortThemes(
     ((getMeshCollection('theme')?.all() ?? []) as unknown as Theme[]).filter(
-      (t) => (t as { projectId?: string }).projectId === projectId
+      (t) => parentOf(t)?.id === projectId
     )
   );
   const id = themeColourSetId(themes, COLOURS_DEFAULT);

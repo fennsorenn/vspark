@@ -11,6 +11,7 @@ import {
   colourSetSettings,
   type Look,
   type Theme,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import {
   createTheme,
@@ -29,6 +30,7 @@ import {
 } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const theme = (id: string, order: string, extra: Partial<Theme> = {}) => ({
   id,
@@ -89,7 +91,7 @@ describe('save as look', () => {
     expect(look.name).toBe('Guest');
     expect(look.css).toContain('var(--color)');
     expect(look.vars.color).toMatchObject({ value: '#ff0000', ref: 'frame' });
-    expect(themesNow().find((t) => t.id === look.themeId)?.own).toBe(true);
+    expect(themesNow().find((t) => t.id === themeIdOf(look))?.own).toBe(true);
   });
 
   it('from Custom code: its code and declarations', async () => {
@@ -312,7 +314,7 @@ describe('+ New colour set… (LOOKS-9)', () => {
     const set = looksNow().find((l) => l.id === id)!;
     expect(set.kind).toBe(COLOUR_SET_KIND);
     expect(colourSetSettings(set.vars).mode).toBe('harmonic');
-    const own = themesNow().find((t) => t.id === set.themeId)!;
+    const own = themesNow().find((t) => t.id === themeIdOf(set))!;
     expect(own).toMatchObject({ own: true, name: 'My looks' });
     expect(cfg('S').colours).toEqual({ id });
     await done;
@@ -331,23 +333,24 @@ describe('+ New colour set… (LOOKS-9)', () => {
       ownThemeName: 'My looks',
       assign: () => {},
     });
-    expect(looksNow().find((l) => l.id === id)?.themeId).toBe('cozy');
+    expect(themeIdOf(looksNow().find((l) => l.id === id))).toBe('cozy');
     expect(themesNow().map((t) => t.id)).toEqual(['cozy']);
   });
 });
 
 describe('colour set usage (LOOKS-12)', () => {
   it('counts what picks the set and names the themes it is default or fallback of', () => {
-    const look = (id: string, extra: Partial<Look> = {}): Look => ({
-      id,
-      themeId: 'cozy',
-      kind: 'text',
-      name: id,
-      template: '',
-      css: '',
-      vars: {},
-      ...extra,
-    });
+    const look = (id: string, extra: Partial<Look> = {}): Look =>
+      asDoc('look', {
+        id,
+        themeId: 'cozy',
+        kind: 'text',
+        name: id,
+        template: '',
+        css: '',
+        vars: {},
+        ...extra,
+      });
     const themes = [
       { ...theme('cozy', 'a0'), projectId: 'p', defaults: { colours: 'fern' } },
       {

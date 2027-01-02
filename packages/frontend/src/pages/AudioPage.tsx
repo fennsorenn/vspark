@@ -37,6 +37,7 @@ import {
   useMediaPlayback,
 } from '../components/editor/mediaFollower';
 import { useAssetUrl, useAssets } from '../mesh/assets';
+import { inScene, rootsIn } from '../mesh/tree';
 
 /** A video or audio entity the audio page plays. */
 export interface AudioEntity {
@@ -71,8 +72,7 @@ export function audioEntities(
   const add3d = (rootId: string) => {
     if (seen3d.has(rootId)) return;
     seen3d.add(rootId);
-    for (const n of nodes) {
-      if (n.rootSceneNodeId !== rootId) continue;
+    for (const n of inScene(nodes, rootId)) {
       const c = (n.components ?? {}) as Record<string, Record<string, unknown>>;
       const v = c.video;
       const a = c.audio;
@@ -100,8 +100,7 @@ export function audioEntities(
   const addScene = (sceneId: string) => {
     if (seenScenes.has(sceneId)) return;
     seenScenes.add(sceneId);
-    for (const l of layers) {
-      if (l.rootComposeSceneId !== sceneId) continue;
+    for (const l of inScene(layers, sceneId)) {
       const cfg = l.config ?? {};
       if (l.kind === 'video' || l.kind === 'audio') {
         const src = assetUrl(l.assetId);
@@ -122,7 +121,7 @@ export function audioEntities(
         addScene(cfg.includeSceneId);
       else if (l.kind === 'camera_view' && l.cameraNodeId) {
         const cam = nodes.find((n) => n.id === l.cameraNodeId);
-        if (cam?.rootSceneNodeId) add3d(cam.rootSceneNodeId);
+        if (cam) add3d(rootsIn(nodes)(cam));
       }
     }
   };

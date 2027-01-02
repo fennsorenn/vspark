@@ -18,6 +18,7 @@ import {
   shareIdFor,
   type MeshPeer,
   type ShareDoc,
+  parentOf,
 } from '@fennsorenn/mesh';
 import { remoteRefOf, typedCollection } from '@vspark/shared/models';
 
@@ -71,9 +72,11 @@ export function mountProjectsOfShare(
   shareId: string
 ): string[] {
   const out: string[] = [];
-  for (const m of mountsOfShare(peer, shareId))
-    if (typeof m.projectId === 'string' && !out.includes(m.projectId))
-      out.push(m.projectId);
+  for (const m of mountsOfShare(peer, shareId)) {
+    const project = parentOf(m);
+    if (project?.rtype === 'project' && !out.includes(project.id))
+      out.push(project.id);
+  }
   return out;
 }
 
@@ -128,9 +131,6 @@ export async function createSceneMount(
   ).create(
     {
       id,
-      rootSceneNodeId: id,
-      projectId,
-      parentId: null,
       boneAttachment: null,
       name,
       kind: 'scene',

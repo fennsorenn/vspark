@@ -10,8 +10,6 @@ import { clockField, field, model } from '@fennsorenn/mesh';
 })
 export class TrackClipModel {
   @field('uuid') id!: string;
-  @field('uuid') ownerNodeId!: string | null;
-  @field('uuid') ownerLayerId!: string | null;
 }
 
 /** Transport state belongs to its clip. Its id is not the
@@ -19,7 +17,6 @@ export class TrackClipModel {
 @model('clip_playback', { parents: ['track_clip'], ordered: false })
 export class ClipPlaybackModel {
   @field('uuid') id!: string;
-  @field('uuid') clipId!: string;
   @clockField() @field('timestamp') startEpoch!: number;
 }
 
@@ -33,6 +30,5 @@ export class ClipPlaybackModel {
 export class MediaPlaybackModel {
   @field('string') id!: string;
   @field('string') targetKind!: string;
-  @field('uuid') targetId!: string;
   @clockField() @field('timestamp') startEpoch!: number;
 }

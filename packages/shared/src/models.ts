@@ -29,9 +29,11 @@ export {
   type CommandType,
 } from './models/commands.js';
 export {
-  parentFromFields,
-  TYPES_WITH_PARENT_FIELDS,
-} from './models/parentFields.js';
+  docOfRow,
+  parentOfRow,
+  rowOfDoc,
+  TYPES_WITH_PARENT_COLUMNS,
+} from './models/rows.js';
 export { nodeStreamId } from './models/runtime.js';
 export { remoteRefOf } from './models/scene.js';
 /** The model classes, by name (for backend subclasses and tests). */

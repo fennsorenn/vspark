@@ -16,31 +16,33 @@ import { findOverlappingCameraView } from '../src/components/editor/composeSendT
 import { ComposeSelectionOverlay } from '../src/components/editor/ComposeSelectionOverlay';
 import { RUNTIME } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
   extra: Partial<ComposeLayerRecord> = {}
-): ComposeLayerRecord => ({
-  id,
-  projectId: 'p1',
-  rootComposeSceneId: 'cs',
-  cameraNodeId: null,
-  parentId: null,
-  name: id,
-  kind: 'image',
-  assetId: null,
-  config: {},
-  x: 0,
-  y: 0,
-  width: 100,
-  height: 100,
-  rotation: 0,
-  anchorH: 'left',
-  anchorV: 'top',
-  orderKey: 'a',
-  visible: true,
-  ...extra,
-});
+): ComposeLayerRecord =>
+  asDoc('compose_layer', {
+    id,
+    projectId: 'p1',
+    rootComposeSceneId: 'cs',
+    cameraNodeId: null,
+    parentId: null,
+    name: id,
+    kind: 'image',
+    assetId: null,
+    config: {},
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    rotation: 0,
+    anchorH: 'left',
+    anchorV: 'top',
+    orderKey: 'a',
+    visible: true,
+    ...extra,
+  });
 
 /** A graph's runtime override of one param path of a layer. */
 function graphSets(id: string, paramPath: string, value: number) {

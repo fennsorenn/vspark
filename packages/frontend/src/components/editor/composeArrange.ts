@@ -23,6 +23,7 @@ import { meshBatch } from '../../mesh/peer';
 import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
 import { parentPxSize } from './composeHitTest';
 import type { ContextMenuItem } from './ContextMenu';
+import { parentIdOf, rootsIn } from '../../mesh/tree';
 
 export type ArrangeMode =
   | 'gapsH'
@@ -166,7 +167,7 @@ export function arrangeLayers(
     );
   const groups = new Map<string, ComposeLayerRecord[]>();
   for (const l of chosen) {
-    const key = l.parentId ?? '';
+    const key = parentIdOf(l);
     groups.set(key, [...(groups.get(key) ?? []), l]);
   }
   const put = (id: string, p: Patch) => out.set(id, { ...out.get(id), ...p });
@@ -226,7 +227,7 @@ export function canArrange(
   for (const id of selected) {
     const l = layers.find((x) => x.id === id);
     if (!l || l.kind === 'compose_scene' || l.config.locked === true) continue;
-    const key = l.parentId ?? '';
+    const key = parentIdOf(l);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.values()].some((n) => n >= need);
@@ -237,7 +238,8 @@ export function arrangeNow(mode: ArrangeMode, ids: readonly string[]): void {
   const all = composeAllNow();
   const first = all.find((l) => ids.includes(l.id));
   if (!first) return;
-  const scene = all.find((l) => l.id === first.rootComposeSceneId);
+  const sceneId = rootsIn(all)(first);
+  const scene = all.find((l) => l.id === sceneId);
   const patches = arrangeLayers(
     mode,
     ids,

@@ -7,6 +7,7 @@ import { useAllBehaviors } from '../../mesh/behaviorReads';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
+import { parentIdOf } from '../../mesh/tree';
 
 /** The behavior kinds the Media window serves (MediaInputWindow resolves
  *  only these, and only enabled ones). */
@@ -20,7 +21,7 @@ export function useProjectUsesMedia(): boolean {
   return useMemo(() => {
     const ids = new Set(nodes.map((n) => n.id));
     return behaviors.some(
-      (b) => b.enabled && MEDIA_KINDS.has(b.kind) && ids.has(b.nodeId)
+      (b) => b.enabled && MEDIA_KINDS.has(b.kind) && ids.has(parentIdOf(b))
     );
   }, [behaviors, nodes]);
 }

@@ -9,6 +9,7 @@
  * A node's scope is its `scope` setting, or the graph's own id when a
  * `logic_id` node is wired in (see @vspark/shared/variables).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { toGraphDescriptor } from './signal';
 import {
   COMPOSITE_TYPES,
@@ -47,31 +48,13 @@ export interface ProjectDocs {
   lookup: (rtype: string, id: string) => Doc | undefined;
 }
 
-/** The project a graph belongs to. A graph document has no project of its
- *  own: it belongs to its owner — the project itself, an action, a layer, a
- *  scene node, or a behavior (whose node has the project). */
+/** The project a graph belongs to: the one above its owner (the project
+ *  itself, an action, a layer, a scene node, or a behavior). '' when a document
+ *  on the way up isn't there. */
 export function graphProject(g: Doc, lookup: ProjectDocs['lookup']): string {
-  const id = typeof g.ownerId === 'string' ? g.ownerId : '';
-  const of = (rtype: string, docId: string) => {
-    const p = lookup(rtype, docId)?.projectId;
-    return typeof p === 'string' ? p : '';
-  };
-  switch (g.ownerKind) {
-    case 'project':
-      return id;
-    case 'action':
-      return of('action', id);
-    case 'compose_layer':
-      return of('compose_layer', id);
-    case 'scene_node':
-      return of('scene_node', id);
-    case 'behavior': {
-      const node = lookup('behavior', id)?.nodeId;
-      return typeof node === 'string' ? of('scene_node', node) : '';
-    }
-    default:
-      return typeof g.projectId === 'string' ? g.projectId : '';
-  }
+  let at = parentOf(g);
+  while (at && at.rtype !== 'project') at = parentOf(lookup(at.rtype, at.id));
+  return at?.id ?? '';
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -112,7 +95,7 @@ function* projectNodes(projectId: string, docs: ProjectDocs) {
 
 const actionSettings = (projectId: string, actions: Doc[]) =>
   actions
-    .filter((a) => a.projectId === projectId)
+    .filter((a) => parentOf(a)?.id === projectId)
     .map((a) => (a.settings ?? {}) as Doc);
 
 /** Variable names in use in `scope` ('' = the shared namespace). */
@@ -123,7 +106,7 @@ export function variableNames(
 ): string[] {
   const out = new Set<string>();
   for (const v of docs.variables)
-    if (v.projectId === projectId && v.scope === scope) out.add(str(v.name));
+    if (parentOf(v)?.id === projectId && v.scope === scope) out.add(str(v.name));
   for (const n of projectNodes(projectId, docs))
     if (VARIABLE_NODE_KINDS.has(n.kind) && !n.scopeUnknown && n.scope === scope)
       out.add(str(n.cfg.name));

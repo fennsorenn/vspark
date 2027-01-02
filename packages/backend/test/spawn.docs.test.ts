@@ -98,7 +98,6 @@ describe('spawn documents', () => {
       sceneId: scene.id,
       overrides: {
         hidden: false,
-        parentId: null,
         boneAttachment: null,
         // The source's world pose, not its local one.
         components: { transform: { x: 1, y: 3, z: 3, sx: 1 } },

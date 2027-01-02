@@ -158,6 +158,7 @@ export function routeAll(): AudioRouteDoc[] {
       windows.push(projectId);
     const prev = _routes.get(audioRouteId(projectId)) ?? null;
     const next = routeAudio(
+      projectId,
       settings,
       byProject.get(projectId) ?? [],
       onAirOf(projectId),
@@ -165,7 +166,10 @@ export function routeAll(): AudioRouteDoc[] {
     );
     out.push(next);
     if (!prev || JSON.stringify(prev) !== JSON.stringify(next))
-      putDoc(_routes, next as RouteDoc, { channel: RUNTIME });
+      putDoc(_routes, next as RouteDoc, {
+        channel: RUNTIME,
+        parent: { rtype: 'project', id: projectId },
+      });
   }
   const key = windows.sort().join(',');
   if (audioWindowsOf && key !== lastWindows) {

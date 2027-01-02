@@ -75,6 +75,7 @@ import {
 import { compositeOf } from '../../mesh/composites';
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions } from './AssetOptions';
+import { sceneRootOf } from '../../mesh/docs';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
@@ -210,9 +211,8 @@ export function ComposeLayerProperties({
 
   // The compose scene this layer belongs to defines the % reference frame.
   const composeScenes = useComposeScenes();
-  const parentScene = composeScenes.find(
-    (cs) => cs.id === layer.rootComposeSceneId
-  );
+  const sceneId = sceneRootOf('compose_layer', layer.id);
+  const parentScene = composeScenes.find((cs) => cs.id === sceneId);
   const frameW = parentScene?.width ?? 1920;
   const frameH = parentScene?.height ?? 1080;
 
@@ -509,7 +509,7 @@ export function ComposeLayerProperties({
           >
             <option value="">{t('properties.optionNone')}</option>
             {composeScenes
-              .filter((cs) => cs.id !== layer.rootComposeSceneId)
+              .filter((cs) => cs.id !== sceneId)
               .map((cs) => (
                 <option key={cs.id} value={cs.id}>
                   {cs.name}

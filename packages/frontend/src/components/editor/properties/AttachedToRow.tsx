@@ -8,6 +8,7 @@ import { HelpButton } from '../../../help/HelpButton';
 import { BoneBodyMap, boneLabel, useBoneLookup } from '../BoneBodyMap';
 import { detachFromBoneKeepPlace, reattachToBone } from '../boneReattach';
 import { LabelRow } from './LabelRow';
+import { parentElementId } from '../../../mesh/tree';
 
 const btn: CSSProperties = {
   display: 'inline-flex',
@@ -27,12 +28,12 @@ const btn: CSSProperties = {
 /** "Attached to: Head ▾" for a node attached to a bone of its parent. The
  *  button opens the parent's body map (with a search for every bone) to pick
  *  another bone; Detach moves it to the scene's top level. Both keep the node
- *  where it is on screen (boneReattach.ts). Reads and writes the node
- *  document's parentId / boneAttachment only. */
+ *  where it is on screen (boneReattach.ts). Reads and writes the node's
+ *  parent and boneAttachment only. */
 export function AttachedToRow({ node }: { node: StageObject }) {
   const { t } = useTranslation(['properties', 'sceneGraph']);
   const [open, setOpen] = useState(false);
-  const parent = useSceneNode(node.parentId ?? null);
+  const parent = useSceneNode(parentElementId(node));
   const bonesOf = useBoneLookup();
   const bone = node.boneAttachment;
   if (!bone || !parent) return null;

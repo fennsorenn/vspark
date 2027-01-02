@@ -26,10 +26,11 @@ import {
   type PartRtype,
 } from '@vspark/shared/composites';
 import { useMemo } from 'react';
-import { collectionOf, previewField, setField } from './docs';
+import { collectionOf, elementPlace, previewField, setField } from './docs';
 import { meshBatch } from './peer';
 import { pushToast } from '../store/toastStore';
 import i18n from '../i18n';
+import { parentElementId } from './tree';
 
 type Doc = Record<string, unknown>;
 
@@ -38,10 +39,8 @@ type Doc = Record<string, unknown>;
 const docOf = (rtype: string, id: string): Doc | undefined =>
   collectionOf<Doc>(rtype).get(id);
 
-const parentOf = (rtype: string, id: string): string | null => {
-  const p = docOf(rtype, id)?.parentId;
-  return typeof p === 'string' ? p : null;
-};
+const parentOf = (rtype: string, id: string): string | null =>
+  parentElementId(docOf(rtype, id));
 
 /** The marker + type definition on a root, or null when it isn't a
  *  composite this build knows. */
@@ -78,14 +77,15 @@ export function refusePartMove(rtype: CompositeRootRtype, id: string): boolean {
   return true;
 }
 
-/** Whether moving `id` under `newParentId` would take a part out of place —
+/** Whether moving `id` under `newParentId` (null: the top of its scene) would take a part out of place —
  *  and if so, tell the user. Reordering (same parent) is always fine. */
 export function partMoveBlocked(
   rtype: CompositeRootRtype,
   id: string,
   newParentId: string | null
 ): boolean {
-  if (parentOf(rtype, id) === newParentId) return false;
+  if (parentOf(rtype, id) === elementPlace(rtype, id, newParentId).id)
+    return false;
   return refusePartMove(rtype, id);
 }
 

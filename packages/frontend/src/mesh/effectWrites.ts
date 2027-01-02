@@ -43,11 +43,14 @@ export function commitEffectCreate(
     config?: Record<string, unknown>;
   }
 ): Promise<CameraEffectRecord> {
-  return createDoc<CameraEffectRecord>(RTYPE, {
-    id: spec.id ?? randomUUID(),
-    nodeId,
-    kind: spec.kind,
-    enabled: spec.enabled !== false,
-    config: spec.config ?? {},
-  });
+  return createDoc<CameraEffectRecord>(
+    RTYPE,
+    {
+      id: spec.id ?? randomUUID(),
+      kind: spec.kind,
+      enabled: spec.enabled !== false,
+      config: spec.config ?? {},
+    },
+    { rtype: 'scene_node', id: nodeId }
+  );
 }

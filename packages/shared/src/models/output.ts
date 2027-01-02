@@ -25,7 +25,6 @@ export class ViewerPresenceModel {
 @model('audio_settings', { parents: ['project'], ordered: false })
 export class AudioSettingsModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }
 
 @model('audio_route', {
@@ -35,13 +34,11 @@ export class AudioSettingsModel {
 })
 export class AudioRouteModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }
 
 @model('video_settings', { parents: ['project'], ordered: false })
 export class VideoSettingsModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }
 
 @model('video_route', {
@@ -51,5 +48,4 @@ export class VideoSettingsModel {
 })
 export class VideoRouteModel {
   @field('string') id!: string;
-  @field('uuid') projectId!: string;
 }

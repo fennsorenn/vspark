@@ -16,6 +16,7 @@ import {
 import type { StageObject } from '../src/store/editorTypes';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 type Node = StageObject & Record<string, unknown>;
 const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
@@ -84,14 +85,12 @@ describe('mount documents', () => {
     expect(nodes().get(id)).toMatchObject({
       id,
       kind: 'scene',
-      rootSceneNodeId: id,
-      projectId: 'p1',
-      parentId: null,
       name: 'Stage',
       components: {
         remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S', name: 'Stage' },
       },
     });
+    expect(parentOf(nodes().get(id))).toEqual({ rtype: 'project', id: 'p1' });
     // One undo step takes it back out.
     expect(testPeer().undo()).toBe(true);
     expect(nodes().get(id)).toBeUndefined();
@@ -151,8 +150,9 @@ describe('mount documents', () => {
     );
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       name: 'Lamp',
-      rootSceneNodeId: 'S',
-      projectId: 'author-project',
+    });
+    expect(create.mock.calls[0]?.[1]).toMatchObject({
+      parent: { rtype: 'scene_node', id: 'S' },
     });
   });
 

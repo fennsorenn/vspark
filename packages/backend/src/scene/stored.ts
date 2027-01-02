@@ -3,7 +3,7 @@
  * effects, the animation clips imported from them and the avatar's timeline
  * (`@stored`, mesh/stored.ts). Behaviors are in behaviors/stored.ts.
  */
-import { isClientParticipant } from '@fennsorenn/mesh';
+import { isClientParticipant, parentOf } from '@fennsorenn/mesh';
 import {
   AnimationClipModel,
   CameraEffectModel,
@@ -14,7 +14,7 @@ import { getDb } from '../db/index.js';
 import {
   type Dto,
   getMeshCollection,
-  rowExists,
+  parentHasRow,
   stored,
   storedPeer,
   TAB_AUTHORED,
@@ -23,6 +23,7 @@ import {
 import {
   guardClientNodeChild,
   guardClientSceneNode,
+  rootIn,
 } from '../mesh/docGuards.js';
 import { sharedRoot } from '../mesh/mounts.js';
 import {
@@ -89,7 +90,7 @@ export class StoredSceneNode extends SceneNodeModel {
     data: unknown,
     { origin, prev, decides, store, afterCommit }: ValidateContext<Dto>
   ): Dto {
-    let d = { ...(data as Dto) };
+    const d = { ...(data as Dto) };
     // Composite parts stay in their container, whoever writes (see
     // composites/guard.ts).
     guardPartMove('scene_node', d, prev, (id) => store.get('scene_node', id));
@@ -99,12 +100,10 @@ export class StoredSceneNode extends SceneNodeModel {
     // rolls its optimistic copy back. Only where this server decides the
     // write: a tab's write to a scene mounted from a peer is decided (and
     // checked) by its author.
-    if (decides && isClientParticipant(origin))
-      d = guardClientSceneNode(d, store);
-    const rootId =
-      typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
+    if (decides && isClientParticipant(origin)) guardClientSceneNode(d, store);
     const peer = storedPeer();
-    if (!rootId || !peer) return d;
+    if (!peer) return d;
+    const rootId = rootIn(store, 'scene_node', d);
     // A doc of a scene shared with us (a collab scene: its share's root is
     // the scene root). The document stays as the author wrote it.
     if (!sharedRoot(peer, rootId)) return d;
@@ -137,7 +136,7 @@ export class StoredCameraEffect extends CameraEffectModel {
   }
 
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.nodeId);
+    return parentHasRow(d);
   }
 }
 
@@ -146,7 +145,7 @@ export class StoredCameraEffect extends CameraEffectModel {
 @stored({ table: 'animation_clips', clients: TAB_READ_DELETE })
 export class StoredAnimationClip extends AnimationClipModel {
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.sourceNodeId);
+    return parentHasRow(d);
   }
 
   /**
@@ -186,9 +185,9 @@ export class StoredAnimationClip extends AnimationClipModel {
     // path verbatim until the follow-up re-points it). The follow-up dedupes
     // per (id, path) and skips content we already hold, so repeated
     // arrivals of the same path are no-ops.
-    const node = store.get('scene_node', String(d.sourceNodeId));
-    const rootId = node?.rootSceneNodeId;
-    if (typeof rootId === 'string') {
+    const node = parentOf(d);
+    if (node) {
+      const rootId = rootIn(store, 'scene_node', node);
       const id = d.id as string;
       afterCommit(() => queueAnimationAssetFollowUp(id, incoming, rootId));
     }
@@ -207,6 +206,6 @@ export class StoredAnimationClip extends AnimationClipModel {
 @stored({ table: 'scheduled_animations', clients: TAB_READ_DELETE })
 export class StoredScheduledAnimation extends ScheduledAnimationModel {
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.avatarNodeId);
+    return parentHasRow(d);
   }
 }

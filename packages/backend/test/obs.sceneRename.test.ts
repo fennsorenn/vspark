@@ -3,6 +3,7 @@
  * captures point at the new title, default-named sources and the "Add to OBS"
  * scene follow, names the user changed in OBS stay.
  */
+import { withParent } from '@fennsorenn/mesh';
 import { describe, expect, it, vi } from 'vitest';
 import {
   composeSceneRenameWatcher,
@@ -193,12 +194,11 @@ describe('composeSceneRenameWatcher', () => {
   it('reports compose scenes whose name changed, not the first sighting', () => {
     const onRename = vi.fn();
     const check = composeSceneRenameWatcher(onRename);
-    const scene = (id: string, name: string) => ({
-      id,
-      kind: 'compose_scene',
-      name,
-      projectId: 'p1',
-    });
+    const scene = (id: string, name: string) =>
+      withParent(
+        { id, kind: 'compose_scene', name },
+        { rtype: 'project', id: 'p1' }
+      );
     check([scene('s1', 'Main'), { id: 'l1', kind: 'image', name: 'Logo' }]);
     expect(onRename).not.toHaveBeenCalled();
     check([

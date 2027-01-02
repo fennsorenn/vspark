@@ -30,6 +30,7 @@ import {
   type Look,
   type VarDecls,
   type VarValue,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import {
   PICTURE_SOURCES,
@@ -266,7 +267,6 @@ export function ColourSetEditor({ look }: { look: Look }) {
       if (d && d.type === 'color' && !isColourSetSetting(k)) vars[k] = d;
     return resolveThemeVars({
       id: look.id,
-      projectId: '',
       name: look.name,
       sourceId: '',
       version: '',
@@ -364,14 +364,14 @@ export function ColourSetEditor({ look }: { look: Look }) {
                     resolvesTo: themeColourSetId(
                       themes,
                       COLOURS_FALLBACK,
-                      look.themeId
+                      themeIdOf(look)
                     ),
                   }),
                   ...fallbackItems,
                 ]}
                 actions={[
                   newSet({
-                    themeId: look.themeId,
+                    themeId: themeIdOf(look),
                     assign: (id) => write('fallback', id),
                   }),
                 ]}

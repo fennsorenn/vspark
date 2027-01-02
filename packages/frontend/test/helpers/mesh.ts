@@ -4,9 +4,12 @@
  * shared declarations. It is not a participant, so it decides its own writes —
  * a test writes, reads back, and undoes exactly as the app does.
  *
- * Write documents with `putDoc(testPeer().collection('scene_node'), {...})`: it
+ * Write documents with `putDoc(testPeer().collection('scene_node'), {...})`, each
+ * as one flat record that also names what it belongs to (`nodeId`, `parentId` ...,
+ * shared/test/helpers/docs.ts): it
  * puts each where its fields say it sits, on stubs when a test doesn't make the
- * parent itself.
+ * parent itself. What a test hands to a component or a pure function is an
+ * `asDoc(rtype, {...})`.
  */
 import { vi } from 'vitest';
 import {
@@ -15,6 +18,7 @@ import {
   type GrantOffer,
   type MeshPeer,
   type NodeRef,
+  parentOf,
   type Rights,
   SHARE_RTYPE,
   type ShareDoc,
@@ -22,14 +26,12 @@ import {
   type WriteHandle,
   type WriteOpts,
 } from '@fennsorenn/mesh';
-import {
-  MODELS,
-  parentFromFields,
-  TAB_TYPES,
-  typedCollection,
-} from '@vspark/shared/models';
+import { MODELS, TAB_TYPES, typedCollection } from '@vspark/shared/models';
+import { asDoc, fieldsIn, placeIn } from '../../../shared/test/helpers/docs';
 import { useProjectStore } from '../../src/store/projectStore';
 import { setEditorState } from './stores';
+
+export { asDoc };
 
 let current: MeshPeer | null = null;
 
@@ -66,8 +68,8 @@ function ensureHeld(peer: MeshPeer, ref: NodeRef): void {
     {
       id: ref.id,
       ...(ref.rtype === 'project'
-        ? { name: '', home: peer.id }
-        : { projectId: STUB_PROJECT.id, kind: 'stub' }),
+        ? { name: '' }
+        : { kind: 'stub', stub: true }),
     },
     { v: { t: 0, c: 0, n: 'stub' }, place: { parent, order: '' } }
   );
@@ -77,12 +79,53 @@ function ensureHeld(peer: MeshPeer, ref: NodeRef): void {
 export const hold = (rtype: string, id: string): void =>
   ensureHeld(testPeer(), { rtype, id });
 
-/** Where a document's fields say it sits, held in the peer. A document that
- *  names no parent gets a stub one. */
-function parentOf(peer: MeshPeer, rtype: string, doc: object): NodeRef {
-  const named = parentFromFields(rtype, doc as Record<string, unknown>, (id) =>
-    peer.collection('spawn').get(id) ? 'spawn' : undefined
-  );
+/** The types that make up a scene: what names the scene root in a record, and
+ *  the kind of a root. */
+const IN_SCENE: Record<string, { root: string; kind: string }> = {
+  scene_node: { root: 'rootSceneNodeId', kind: 'scene' },
+  compose_layer: { root: 'rootComposeSceneId', kind: 'compose_scene' },
+};
+
+/** The scene root a flat element record is under, held in the peer: the one it
+ *  names, else one stub scene per project. */
+function heldRoot(peer: MeshPeer, rtype: string, d: Record<string, any>) {
+  const { root, kind } = IN_SCENE[rtype]!;
+  const parent = d.projectId
+    ? { rtype: 'project', id: d.projectId as string }
+    : STUB_PROJECT;
+  const id = d[root] && d[root] !== d.id ? d[root] : `stub-scene:${parent.id}`;
+  ensureHeld(peer, parent);
+  const col = peer.collection(rtype) as Collection<any>;
+  if (!col.get(id))
+    col.put(
+      { id, name: '', kind, components: {}, properties: {}, stub: true },
+      { v: { t: 0, c: 0, n: 'stub' }, place: { parent, order: '' } }
+    );
+  return { rtype, id: id as string };
+}
+
+/** Where a flat record says it sits (or a document carries), held in the peer.
+ *  One that names no parent gets a stub one. */
+function parentFor(peer: MeshPeer, rtype: string, doc: object): NodeRef {
+  const d = doc as Record<string, any>;
+  const carried = parentOf(doc);
+  // An element's parent nobody seeded (yet): a stub scene of its project.
+  if (carried?.rtype === rtype && !peer.collection(rtype).get(carried.id))
+    return heldRoot(peer, rtype, { ...d, [IN_SCENE[rtype]!.root]: carried.id });
+  if (!carried && IN_SCENE[rtype] && d.kind !== IN_SCENE[rtype]!.kind) {
+    const root = heldRoot(peer, rtype, d);
+    if (!d.parentId) return root;
+    const col = peer.collection(rtype) as Collection<any>;
+    if (!col.get(d.parentId))
+      col.put(
+        { id: d.parentId, kind: 'stub', stub: true },
+        { v: { t: 0, c: 0, n: 'stub' }, place: { parent: root, order: '' } }
+      );
+    return { rtype, id: d.parentId };
+  }
+  const at = carried ?? placeIn(rtype, doc);
+  const named =
+    at && peer.collection('spawn').get(at.id) ? { ...at, rtype: 'spawn' } : at;
   const allowed = peer.collection(rtype).cfg.parents;
   const parent =
     named ??
@@ -100,8 +143,8 @@ export function putDoc(
   opts: WriteOpts = {},
   peer: MeshPeer = testPeer()
 ): WriteHandle {
-  const parent = parentOf(peer, col.rtype, doc);
-  return col.create(doc, { ...opts, parent });
+  const parent = parentFor(peer, col.rtype, doc);
+  return col.create(fieldsIn(col.rtype, doc), { ...opts, parent });
 }
 
 /** Load a document, as from a snapshot: no write, nothing to undo. */
@@ -111,8 +154,8 @@ export function loadDoc(
   opts: { v: { t: number; c: number; n: string } },
   peer: MeshPeer = testPeer()
 ): void {
-  const parent = parentOf(peer, col.rtype, doc);
-  col.put(doc, { ...opts, place: { parent, order: '' } });
+  const parent = parentFor(peer, col.rtype, doc);
+  col.put(fieldsIn(col.rtype, doc), { ...opts, place: { parent, order: '' } });
 }
 
 /** The peer as `getMeshHandles()` returns it in the app. */
@@ -221,9 +264,9 @@ export function seedEditor(state: Record<string, unknown>): void {
 export function docsOf<T extends object = Record<string, unknown>>(
   rtype: string
 ): T[] {
-  return typedCollection<T & { kind?: string }>(testPeer(), rtype)
+  return typedCollection<T & { stub?: boolean }>(testPeer(), rtype)
     .all()
-    .filter((d) => d.kind !== 'stub');
+    .filter((d) => !d.stub);
 }
 
 /** A track clip in record form (lists) → its document form (keyed by id), as

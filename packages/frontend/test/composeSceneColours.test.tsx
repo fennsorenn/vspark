@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 // Record the inherited choice on the DOM, so the test can see which choice
 // wraps a layer, and every choice passed in, so it can see their identity.
@@ -32,27 +33,28 @@ const row = (
   id: string,
   kind: ComposeLayerRecord['kind'],
   extra: Partial<ComposeLayerRecord> = {}
-): ComposeLayerRecord => ({
-  id,
-  projectId: 'p1',
-  rootComposeSceneId: 'cs1',
-  cameraNodeId: null,
-  parentId: null,
-  name: id,
-  kind,
-  assetId: null,
-  config: {},
-  x: 0,
-  y: 0,
-  width: 100,
-  height: 100,
-  rotation: 0,
-  anchorH: 'left',
-  anchorV: 'top',
-  orderKey: 'a',
-  visible: true,
-  ...extra,
-});
+): ComposeLayerRecord =>
+  asDoc('compose_layer', {
+    id,
+    projectId: 'p1',
+    rootComposeSceneId: 'cs1',
+    cameraNodeId: null,
+    parentId: null,
+    name: id,
+    kind,
+    assetId: null,
+    config: {},
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    rotation: 0,
+    anchorH: 'left',
+    anchorV: 'top',
+    orderKey: 'a',
+    visible: true,
+    ...extra,
+  });
 
 describe('compose scene colours', () => {
   it('the scene’s colour choice reaches its layers', () => {

@@ -13,12 +13,13 @@ import {
 } from '../src/components/editor/composeHitTest';
 import { RUNTIME } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
   extra: Partial<ComposeLayerRecord> = {}
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     id,
     projectId: 'p1',
     rootComposeSceneId: 'cs',
@@ -38,7 +39,7 @@ const L = (
     orderKey: 'a',
     visible: true,
     ...extra,
-  }) as ComposeLayerRecord;
+  });
 
 /** A graph's `visible` override on a layer (the test peer is reset per test). */
 function graphShows(id: string, value: boolean) {

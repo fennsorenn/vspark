@@ -12,14 +12,12 @@ import { clipboardOf } from '../src/clipboard';
 import { testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const kindsOn = (rtype: string, nodeId: string) =>
-  typedCollection<{ id: string; nodeId: string; kind: string }>(
-    testPeer(),
-    rtype
-  )
+  typedCollection<{ id: string; kind: string }>(testPeer(), rtype)
     .all()
-    .filter((x) => x.nodeId === nodeId)
+    .filter((x) => parentIdOf(x) === nodeId)
     .map((x) => x.kind)
     .sort();
 

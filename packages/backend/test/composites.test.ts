@@ -4,12 +4,13 @@
  * be moved to another container or deleted on its own — whoever writes —
  * until the composite is dissolved. See @vspark/shared/composites.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { widgetLookSettings } from '@vspark/shared/looks';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshPeer, getMeshCollection } from '../src/mesh/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import {
   ALERT_COMPOSITE,
@@ -136,10 +137,10 @@ describe('composites — listing and placing', () => {
     expect(marker.type).toBe('alert');
     const { parts } = marker;
     for (const role of ['badgeImage', 'badgeVideo', 'caption', 'sound'])
-      expect(layers().get(parts[role])?.parentId, role).toBe(rootId);
+      expect(parentOf(layers().get(parts[role]))?.id, role).toBe(rootId);
     expect(getMeshCollection('track_clip')!.get(parts.fade)).toBeDefined();
     const graph = getMeshCollection('logic')!.get(parts.queue) as Doc;
-    expect(graph.ownerId).toBe(rootId);
+    expect(parentOf(graph)?.id).toBe(rootId);
     // Stored in document form (keyed by node id), so per-node paths address
     // the node — the preset itself carries lists.
     const nodes = (graph.descriptor as Doc).nodes as Record<string, Doc>;
@@ -326,9 +327,11 @@ describe('composites — part protection', () => {
       .send({ parentId: null });
     expect(res.status).toBe(409);
     expect(res.body.error.message).toBe(PART_MOVE_REFUSED);
-    expect(layers().get(parts.caption)?.parentId).toBe(rootId);
+    expect(parentOf(layers().get(parts.caption))?.id).toBe(rootId);
 
-    const outcome = await layers().set(parts.caption, 'parentId', null).ack;
+    const outcome = await layers().move(parts.caption, {
+      parent: { rtype: 'compose_layer', id: target.composeSceneId },
+    }).ack;
     expect(outcome.status).toBe('rejected');
   });
 
@@ -400,7 +403,7 @@ describe('composites — part protection', () => {
     expect(move.status).toBe(409);
     const del = await request(app).delete(`/api/scene-nodes/${message}`);
     expect(del.status).toBe(409);
-    expect(nodes().get(message)?.parentId).toBe(root);
+    expect(parentOf(nodes().get(message))?.id).toBe(root);
 
     await request(app)
       .put(`/api/scene-nodes/${root}`)
@@ -440,11 +443,10 @@ describe('placing a new widget on the server (audit 2026-12-22)', () => {
   };
   const goalVariables = (rootId: string) => {
     const ids = new Set([rootId]);
-    for (const l of layers().all())
-      if (ids.has(String(l.parentId))) ids.add(String(l.id));
+    for (const r of getMeshPeer()!.tree.subtree(rootId)) ids.add(r.id);
     return getMeshCollection('logic')!
       .all()
-      .filter((g) => ids.has(String(g.ownerId)))
+      .filter((g) => ids.has(String(parentOf(g)?.id)))
       .flatMap(
         (g) =>
           Object.values(

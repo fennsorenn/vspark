@@ -43,6 +43,7 @@
  *
  * See dev-notes/modules/data-channels.md.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   dataFieldCollection,
   dataFieldKey,
@@ -148,7 +149,6 @@ export class DataChannelManager {
     // A field of no entity (global, a project's) and a patch hang off this
     // server's home, any other off its entity.
     const scopeKind = this._scopeKind(scope);
-    const home = !scopeKind || patch ? runtimeHome() : null;
     const col = dataFieldCollection();
     if (!col) return;
     putDoc(
@@ -157,12 +157,14 @@ export class DataChannelManager {
         id,
         scope,
         scopeKind,
-        ...(home ? { home } : {}),
         ...(seeded && patch ? { seeded: true } : {}),
         field,
         value,
       },
-      OPTS
+      // No parent named: this server's home.
+      scopeKind && !patch
+        ? { ...OPTS, parent: { rtype: scopeKind, id: scope } }
+        : OPTS
     );
   }
 
@@ -174,7 +176,7 @@ export class DataChannelManager {
     );
     if (!this._crossHome(scope)) return all.filter((d) => !isDataFieldPatch(d));
     const home = runtimeHome();
-    return all.filter((d) => isDataFieldPatch(d) && d.home === home);
+    return all.filter((d) => isDataFieldPatch(d) && parentOf(d)?.id === home);
   }
 
   /** Remove every patch of ours scoped to `scope`. Not routed through
@@ -187,7 +189,7 @@ export class DataChannelManager {
     for (const d of col.all())
       if (
         d.scope === scope &&
-        d.home === home &&
+        parentOf(d)?.id === home &&
         d.id.startsWith('~') &&
         col.get(d.id)
       )

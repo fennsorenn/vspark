@@ -5,6 +5,7 @@ import { join } from 'path';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
+    setupFiles: ['../shared/test/setup.ts'],
     // Force an in-memory SQLite DB for the whole suite. `DB_PATH` in
     // src/db/index.ts is read once at module load, so a test file that imports
     // the db module statically (before its beforeEach sets the env) would

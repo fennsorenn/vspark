@@ -40,7 +40,12 @@ export function VideoPanel() {
   // audio settings.
   const write = (patch: Partial<VideoSettingsDoc>) => {
     const next = { ...settings, ...patch };
-    putDoc(settingsCol, next, { undo: false });
+    putDoc(
+      settingsCol,
+      next,
+      { rtype: 'project', id: projectId },
+      { undo: false }
+    );
   };
 
   const slowed = route?.offAir.length ?? 0;

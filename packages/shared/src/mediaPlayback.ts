@@ -16,10 +16,11 @@
  */
 import type { MediaCommand, MediaTargetKind } from './types.js';
 
+/** An entity's playback state; its parent is the entity. */
 export interface MediaPlaybackDoc {
   id: string;
+  /** The entity's kind; on a spawned copy, that of the entity copied. */
   targetKind: MediaTargetKind;
-  targetId: string;
   state: 'playing' | 'paused' | 'stopped';
   /** Wall-clock ms at which position 0 played (a clock field: each peer
    *  receives it on its own clock). Set while playing. */
@@ -51,7 +52,6 @@ export function emptyMediaPlayback(
   return {
     id: mediaPlaybackDocId(targetId),
     targetKind,
-    targetId,
     state: 'stopped',
     startEpoch: null,
     pausedAtT: null,

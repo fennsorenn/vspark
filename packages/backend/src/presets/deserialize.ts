@@ -40,7 +40,7 @@ import {
   wireSceneTapTargets,
   wireMocapSources,
 } from '@vspark/shared/signal';
-import { putDoc } from '../mesh/stored.js';
+import { putRow } from '../mesh/stored.js';
 
 interface PresetPayload {
   format: string;
@@ -181,7 +181,7 @@ async function commit(
 ): Promise<void> {
   const col = getMeshCollection(rtype);
   if (!col) throw new Error(`store not ready (${rtype})`);
-  const outcome = await putDoc(col, doc).ack;
+  const outcome = await putRow(col, doc).ack;
   if (outcome.status === 'rejected')
     throw new Error(`${rtype} ${id} rejected: ${outcome.reason}`);
 }

@@ -13,6 +13,7 @@ import { useViewportStore } from '../src/store/viewportStore';
 import { type StageObject } from '../src/store/editorTypes';
 import { RUNTIME } from '@vspark/shared/models';
 import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const runtime = { channel: RUNTIME } as const;
 const wrap = (ui: ReactNode) => (
@@ -104,12 +105,12 @@ describe('LiveMark', () => {
 
 describe('default lights', () => {
   const node = (over: Partial<StageObject>): StageObject =>
-    ({
+    asDoc('scene_node', {
       id: 'x',
       kind: 'avatar',
       rootSceneNodeId: 's1',
       ...over,
-    }) as StageObject;
+    });
 
   it('a scene has lights when one of its shown nodes is a light', () => {
     expect(sceneHasLights([node({ kind: 'light' })], 's1')).toBe(true);

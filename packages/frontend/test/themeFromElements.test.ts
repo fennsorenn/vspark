@@ -5,9 +5,10 @@
 import { describe, it, expect } from 'vitest';
 import { BUILTIN_LOOKS, type Look } from '@vspark/shared/looks';
 import { degreeOf } from '../src/components/looks/themeFromElements';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const builtinFrames = BUILTIN_LOOKS.filter((l) => l.kind === 'frame');
-const themeLook: Look = {
+const themeLook: Look = asDoc('look', {
   id: 'mine',
   themeId: 't',
   kind: 'frame',
@@ -15,7 +16,7 @@ const themeLook: Look = {
   template: '',
   css: '',
   vars: {},
-};
+});
 const looks = [...BUILTIN_LOOKS, themeLook];
 
 describe('customized elements', () => {

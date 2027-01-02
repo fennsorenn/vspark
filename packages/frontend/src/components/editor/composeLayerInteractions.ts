@@ -10,6 +10,7 @@ import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
 import { layerShownNow } from './composeHitTest';
+import { childrenIn, parentElementId } from '../../mesh/tree';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing layer previews
 
@@ -67,7 +68,7 @@ export interface SnapTargets {
  *  hidden layers are ignored, rotated ones count by their bounding box.
  *  Pure — unit-tested in composeSnap.test.ts. */
 export function siblingSnapTargets(
-  layer: Pick<ComposeLayerRecord, 'id' | 'parentId' | 'rootComposeSceneId'>,
+  layer: ComposeLayerRecord,
   layers: readonly ComposeLayerRecord[],
   fw: number,
   fh: number,
@@ -76,12 +77,8 @@ export function siblingSnapTargets(
   const x: number[] = [];
   const y: number[] = [];
   if (fw <= 0 || fh <= 0) return { x, y };
-  const parent = layer.parentId ?? null;
-  for (const l of layers) {
-    if (l.id === layer.id || l.kind === 'compose_scene') continue;
-    if (l.rootComposeSceneId !== layer.rootComposeSceneId) continue;
-    if ((l.parentId ?? null) !== parent) continue;
-    if (!shown(l)) continue;
+  for (const l of childrenIn(layers, parentElementId(layer))) {
+    if (l.id === layer.id || !shown(l)) continue;
     const cfg = l.config;
     const w = toPxBasis(l.width, cfg, 'widthUnit', fw);
     const h = toPxBasis(l.height, cfg, 'heightUnit', fh);

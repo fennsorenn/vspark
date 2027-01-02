@@ -14,6 +14,7 @@ import { commitElementsDelete, elementsDeletePlan } from '../mesh/elementBatch';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
 import { partDeleteBlocked } from '../mesh/composites';
+import { childrenIn, parentElementId } from '../mesh/tree';
 
 /** Whether the editor-wide Delete key deletes the selected scene element or
  *  layer: only while the Stage or Compose view shows, and not from inside a
@@ -66,8 +67,7 @@ export function useDeleteElement() {
       // A composite's part goes only with the composite — say so before
       // asking to confirm.
       if (partDeleteBlocked('compose_layer', id)) return;
-      const childrenOf = (pid: string) =>
-        composeLayersNow().filter((l) => l.parentId === pid);
+      const childrenOf = (pid: string) => childrenIn(composeLayersNow(), pid);
       const directChildren = childrenOf(id);
 
       if (directChildren.length === 0) {
@@ -102,7 +102,7 @@ export function useDeleteElement() {
         // Subtree removed explicitly, children before parents, as one action.
         await commitLayerDelete(id);
       } else {
-        await commitLayerDeleteKeepChildren(id, layer.parentId ?? null);
+        await commitLayerDeleteKeepChildren(id, parentElementId(layer));
       }
     },
     [confirm, choose, t]
@@ -183,8 +183,7 @@ export function useDeleteElement() {
       const node = sceneNodesNow().find((n) => n.id === id);
       if (!node) return;
       if (partDeleteBlocked('scene_node', id)) return;
-      const childrenOf = (pid: string) =>
-        sceneNodesNow().filter((n) => n.parentId === pid);
+      const childrenOf = (pid: string) => childrenIn(sceneNodesNow(), pid);
       const directChildren = childrenOf(id);
 
       try {
@@ -227,7 +226,7 @@ export function useDeleteElement() {
         } else {
           // Detach the children onto this node's parent, then remove it — also
           // one undo action, so the reparents don't unwind separately.
-          await commitNodeDeleteKeepChildren(id, node.parentId ?? null);
+          await commitNodeDeleteKeepChildren(id, parentElementId(node));
         }
       } catch (e: unknown) {
         notifyError(t('sceneGraph:nodes.failDelete'), e);

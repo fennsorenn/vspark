@@ -24,7 +24,6 @@ export const PLUGIN_STATUS_RTYPE = 'plugin_status';
 
 let _catalog: Collection<PluginCatalogDoc> | null = null;
 let _statuses: Collection<PluginStatusDoc> | null = null;
-let _home = '';
 let _handler: ((cmd: PluginCommand) => Promise<PluginCommandReply>) | null =
   null;
 
@@ -32,7 +31,6 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
   if (_catalog) return;
   _catalog = typedCollection<PluginCatalogDoc>(peer, PLUGIN_CATALOG_RTYPE);
   _statuses = typedCollection<PluginStatusDoc>(peer, PLUGIN_STATUS_RTYPE);
-  _home = peer.id;
   for (const rtype of [PLUGIN_CATALOG_RTYPE, PLUGIN_STATUS_RTYPE])
     peer.grants.grant({
       id: 'tabs:' + rtype,
@@ -53,16 +51,15 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
 export function resetMeshPluginCatalog(): void {
   _catalog = null;
   _statuses = null;
-  _home = '';
 }
 
 /** Publish (or with `undefined` remove) one plugin status document. */
 export function setPluginStatusDoc(
   id: string,
-  doc: Omit<PluginStatusDoc, 'home'> | undefined
+  doc: PluginStatusDoc | undefined
 ): void {
   if (!_statuses) return;
-  if (doc) putDoc(_statuses, { ...doc, home: _home }, { channel: RUNTIME });
+  if (doc) putDoc(_statuses, doc, { channel: RUNTIME });
   else if (_statuses.get(id)) _statuses.remove(id);
 }
 
@@ -75,14 +72,13 @@ export function setPluginCommandHandler(
 
 /** Bring the catalog documents and the host status in line. */
 export function publishCatalog(
-  docs: Omit<PluginCatalogDoc, 'home'>[],
+  docs: PluginCatalogDoc[],
   status: PluginHostStatus
 ): void {
   if (_catalog) {
     const want = new Set(docs.map((d) => d.id));
     for (const d of _catalog.all()) if (!want.has(d.id)) _catalog.remove(d.id);
-    for (const d of docs)
-      putDoc(_catalog, { ...d, home: _home }, { channel: RUNTIME });
+    for (const d of docs) putDoc(_catalog, d, { channel: RUNTIME });
   }
   publishStatus(
     'plugins',

@@ -17,6 +17,7 @@ import {
   type Theme,
   type Look,
   type VarValue,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import { LookVarsEditor } from './LookVarsEditor';
 import { PALETTE } from './ColourSetEditor';
@@ -56,7 +57,7 @@ export function useColourSetItems(skip?: string): ChooserItem[] {
   const sets = colourSets(looks);
   return themes.flatMap((th) =>
     sets
-      .filter((s) => s.themeId === th.id && s.id !== skip)
+      .filter((s) => themeIdOf(s) === th.id && s.id !== skip)
       .map((s) => ({ key: s.id, label: s.name, look: s, group: th.name }))
   );
 }
@@ -145,7 +146,7 @@ export function ColourSetSection({
   const resolvesTo =
     ownLook?.colours ||
     inheritedColourSetId(layer.id, all) ||
-    themeColourSetId(themes, COLOURS_DEFAULT, ownLook?.themeId);
+    themeColourSetId(themes, COLOURS_DEFAULT, themeIdOf(ownLook));
   return (
     <>
       <div style={{ ...sectionHeader, display: 'flex', alignItems: 'center' }}>

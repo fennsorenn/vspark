@@ -5,27 +5,30 @@ import type {
   WriteHandle,
   WriteOpts,
 } from '@fennsorenn/mesh';
-import {
-  commandMailboxId,
-  type CommandType,
-  parentFromFields,
-} from '@vspark/shared/models';
+import { commandMailboxId, type CommandType } from '@vspark/shared/models';
 import { soundCueId } from '@vspark/shared';
+import { fieldsIn, placeIn } from '../../../shared/test/helpers/docs.js';
 
-/** Create or replace a document where its fields say it sits.
- *  TEMP(mesh-0.4, V1b): then a create names its parent. */
+export { asDoc, fieldsIn, placeIn } from '../../../shared/test/helpers/docs.js';
+
+/** Create or replace a document given as a flat record (shared
+ *  test/helpers/docs.ts) under the parent it names; without one, at the
+ *  writer's home. */
 export function putDoc(
   col: Collection<any>,
   doc: object,
   opts: WriteOpts = {}
 ): WriteHandle {
-  const d = doc as Record<string, unknown>;
-  return col.create(d, { ...opts, parent: parentFromFields(col.rtype, d)! });
+  const parent = placeIn(col.rtype, doc);
+  return col.create(fieldsIn(col.rtype, doc), {
+    ...opts,
+    ...(parent ? { parent } : {}),
+  });
 }
 
 /** What `Collection.put` needs beside the stamp to place a document. */
 export const placeOf = (rtype: string, doc: object) => ({
-  parent: parentFromFields(rtype, doc as Record<string, unknown>),
+  parent: placeIn(rtype, doc),
   order: '',
 });
 
@@ -60,12 +63,12 @@ export function seedNodes(peer: MeshPeer, ...ids: string[]): void {
   });
   const project = { rtype: 'project', id: 'seed-project' };
   (peer.collection('project') as Collection<any>).put(
-    { id: project.id, name: 'Seed', home: peer.id },
+    { id: project.id, name: 'Seed' },
     at(home)
   );
   for (const id of ids)
     (peer.collection('scene_node') as Collection<any>).put(
-      { id, kind: 'group', projectId: project.id, rootSceneNodeId: id },
+      { id, kind: 'group' },
       at(project)
     );
 }
@@ -74,7 +77,7 @@ export function seedNodes(peer: MeshPeer, ...ids: string[]): void {
 export function seedBehavior(peer: MeshPeer, id: string, nodeId: string): void {
   seedNodes(peer, nodeId);
   (peer.collection('behavior') as Collection<any>).put(
-    { id, nodeId, kind: 'seed' },
+    { id, kind: 'seed' },
     {
       v: SEED,
       place: { parent: { rtype: 'scene_node', id: nodeId }, order: '' },
@@ -94,7 +97,7 @@ export function hearCues(peer: MeshPeer, rootId: string) {
 /** A project the peer merely holds. */
 export function seedProject(peer: MeshPeer, id: string): void {
   (peer.collection('project') as Collection<any>).put(
-    { id, name: 'Seed', home: peer.id },
+    { id, name: 'Seed' },
     { v: SEED, place: { parent: { rtype: 'home', id: peer.id }, order: '' } }
   );
 }

@@ -27,6 +27,7 @@ import {
   spawnPlayback,
   type SpawnDoc,
 } from '@vspark/shared/spawn';
+import { parentIdOf } from '../mesh/tree';
 
 interface NodeAccumulator {
   position?: Record<'x' | 'y' | 'z', number | undefined>;
@@ -65,7 +66,7 @@ export function useTrackClipEvaluator(): void {
       // over. A clip with no document is not playing anywhere.
       const playbackEntries = collectionOf<ClipPlayback>('clip_playback')
         .all()
-        .map((p) => [p.clipId, p] as const);
+        .map((p) => [parentIdOf(p), p] as const);
       // A spawned copy runs its source's clip with the spawn as its transport
       // (@vspark/shared/spawn).
       const spawns = spawnsNow();

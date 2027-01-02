@@ -11,8 +11,6 @@ import { field, model } from '@fennsorenn/mesh';
 })
 export class LogicModel {
   @field('uuid') id!: string;
-  @field('string') ownerKind!: string;
-  @field('uuid') ownerId!: string;
 }
 
 /** A project-level workflow (dev-notes/modules/actions.md); hangs off its
@@ -20,5 +18,4 @@ export class LogicModel {
 @model('action', { parents: ['project'], ordered: false })
 export class ActionModel {
   @field('uuid') id!: string;
-  @field('uuid') projectId!: string;
 }

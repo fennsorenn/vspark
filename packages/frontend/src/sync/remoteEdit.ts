@@ -11,8 +11,8 @@
  */
 import type { StageObject } from '../store/editorTypes';
 import { canWriteObject } from '../store/connectionsStore';
-import { setRemoteWriteRouter } from '../api/client';
-import { randomUUID } from '@fennsorenn/mesh';
+import { setRemoteWriteRouter, type NodeEdit } from '../api/client';
+import { parentOf, randomUUID, withParent } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import {
   owningProjectionRoot,
@@ -35,10 +35,13 @@ export function isWritableRemoteNode(n: StageObject): boolean {
 
 /** The owner only applies content (structure is owner-authoritative), so send the
  *  node's editable fields; parentId is informational for create. */
-function nodeDto(n: StageObject): Record<string, unknown> {
+function nodeDto(
+  n: StageObject,
+  parentId = parentOf(n)?.id
+): Record<string, unknown> {
   return {
     id: n.id,
-    parentId: n.parentId,
+    parentId,
     name: n.name,
     kind: n.kind,
     filePath: n.filePath,
@@ -66,7 +69,7 @@ function send(owner: string, env: SyncEnvelope): void {
 export function routeRemoteWrite(
   op: 'update' | 'delete',
   id: string,
-  data?: Partial<StageObject>
+  data?: NodeEdit
 ): boolean {
   const node = sceneNodesNow().find((n) => n.id === id);
   if (!node?.remote || !node.remoteOwnerPeerId) return false;
@@ -86,11 +89,12 @@ export function routeRemoteWrite(
   }
   // update — the optimistic patch is already in the store node.
   recordPendingWrite(owner, root, id, 'update');
+  const { parentId, ...fields } = data ?? {};
   send(owner, {
     rtype: 'scene_node',
     op: 'upsert',
     key: id,
-    data: nodeDto({ ...node, ...(data ?? {}) } as StageObject),
+    data: nodeDto({ ...node, ...fields }, parentId ?? undefined),
   });
   return true;
 }
@@ -112,11 +116,8 @@ export function createRemoteChild(
   if (!root || !canWriteObject(owner, root)) return null;
 
   const id = randomUUID();
-  const node: StageObject = {
+  const fields: StageObject = {
     id,
-    parentId: parent.id, // owner-side id — the owner derives structure from it
-    rootSceneNodeId: parent.rootSceneNodeId,
-    projectId: parent.projectId,
     name,
     kind,
     filePath: null,
@@ -127,7 +128,9 @@ export function createRemoteChild(
     remote: true,
     remoteOwnerPeerId: owner,
   };
-  addProjectedNode(owner, root, node as unknown as Record<string, unknown>); // optimistic
+  // The parent's id is the owner's: the owner derives structure from it.
+  const node = withParent(fields, { rtype: 'scene_node', id: parent.id });
+  addProjectedNode(owner, root, node); // optimistic
   recordPendingWrite(owner, root, id, 'create');
   send(owner, {
     rtype: 'scene_node',

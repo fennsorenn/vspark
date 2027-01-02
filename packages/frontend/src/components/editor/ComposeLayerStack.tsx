@@ -23,7 +23,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useOverridesStore } from '../../store/overridesStore';
-import { useSceneNode } from '../../mesh/nodes';
+import { useSceneNode, sceneNodesNow } from '../../mesh/nodes';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
@@ -73,6 +73,9 @@ import {
 import { compositeOf, useFeedDemo } from '../../mesh/composites';
 import type { WidgetStates } from '@vspark/shared/composites';
 import { useAssetUrl } from '../../mesh/assets';
+import { inScene, parentElementId, parentIdOf, rootsIn } from '../../mesh/tree';
+import { projectIdOf } from '../../mesh/docs';
+import { groupLayerOf } from './composeHitTest';
 
 interface ComposeLayerStackProps {
   layers: ComposeLayerRecord[];
@@ -218,7 +221,7 @@ function CameraViewLayer({
       <CameraCanvas
         key={stageSizeKey}
         cameraNode={cam}
-        sceneId={cam.rootSceneNodeId}
+        sceneId={rootsIn(sceneNodesNow())(cam)}
         composeLayerId={layer.id}
         active={shown}
         selectionGlow={mode === 'editor' ? { viewName: layer.name } : undefined}
@@ -247,9 +250,7 @@ function SceneIncludeLayer({
       ? layer.config.includeSceneId
       : null;
   const projectLayers = useComposeLayers();
-  const targetLayers = targetId
-    ? projectLayers.filter((l) => l.rootComposeSceneId === targetId)
-    : null;
+  const targetLayers = targetId ? inScene(projectLayers, targetId) : null;
   if (!targetId) return <Placeholder text={t('stack.noScene')} mode={mode} />;
   if (includeChain.includes(targetId)) {
     return <Placeholder text={t('stack.recursiveInclude')} mode={mode} />;
@@ -876,7 +877,7 @@ function FeedLayer({
   const fields = useFeedDemo(
     'compose_layer',
     layer,
-    useFeedFields(layer.projectId, layer.id),
+    useFeedFields(projectIdOf(layer), layer.id),
     mode === 'editor'
   );
   // The widget type's say on idle / changed (a look's `State` replaces it).
@@ -1152,11 +1153,14 @@ export function ComposeLayerStack({
   // parent) — so it can never be orphaned out of the render entirely. This
   // mirrors ComposeTree's nesting logic. `group` layers stay in the map as
   // transparent container boxes; only the compose_scene root is excluded.
-  const present = new Set(layers.map((l) => l.id));
+  const present = new Set(
+    layers.filter((l) => l.kind !== 'compose_scene').map((l) => l.id)
+  );
   const childrenByParent = new Map<string | null, ComposeLayerRecord[]>();
   for (const l of layers) {
     if (l.kind === 'compose_scene') continue;
-    const key = l.parentId && present.has(l.parentId) ? l.parentId : null;
+    const up = parentElementId(l);
+    const key = up && present.has(up) ? up : null;
     if (!childrenByParent.has(key)) childrenByParent.set(key, []);
     childrenByParent.get(key)!.push(l);
   }
@@ -1171,23 +1175,20 @@ export function ComposeLayerStack({
     if (mode !== 'editor' || !selectedId) return ids;
     const byId = new Map(layers.map((l) => [l.id, l]));
     // Walk up to the branch root (the top-level layer of the tree this item
-    // sits on — its parent is null or not part of the rendered set).
+    // sits on — its parent is the scene or not part of the rendered set).
     let root = byId.get(selectedId);
     const upGuard = new Set<string>();
-    while (
-      root &&
-      root.parentId &&
-      byId.has(root.parentId) &&
-      !upGuard.has(root.id)
-    ) {
+    while (root && !upGuard.has(root.id)) {
       upGuard.add(root.id);
-      root = byId.get(root.parentId);
+      const up = groupLayerOf(root, byId);
+      if (!up) break;
+      root = up;
     }
     if (!root) return ids;
     // Collect the root's entire subtree (the whole branch).
     const childrenBy = new Map<string, ComposeLayerRecord[]>();
     for (const l of layers) {
-      const key = l.parentId ?? '';
+      const key = parentIdOf(l);
       if (!childrenBy.has(key)) childrenBy.set(key, []);
       childrenBy.get(key)!.push(l);
     }
@@ -1203,7 +1204,7 @@ export function ComposeLayerStack({
 
   const sceneId =
     layers.find((l) => l.kind === 'compose_scene')?.id ??
-    layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
+    (layers[0] && rootsIn(layers)(layers[0]));
   const sceneRow = useComposeScenes().find((l) => l.id === sceneId);
   const sceneColours = useMemo(
     () => colourChoiceOf(sceneRow?.config),
@@ -1234,7 +1235,7 @@ export function ComposeLayerStack({
     >
       {/* The scene's colour set (an included scene without one inherits
           the including scene's). */}
-      <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
+      <SourcePictures projectId={projectIdOf(sceneRow ?? layers[0])}>
         <InheritColours choice={sceneColours}>{siblings}</InheritColours>
       </SourcePictures>
     </div>

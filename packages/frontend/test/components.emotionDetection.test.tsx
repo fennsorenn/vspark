@@ -27,6 +27,7 @@ import {
 } from '@vspark/shared/emotionDetection';
 import { typedCollection } from '@vspark/shared/models';
 import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const tp = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(`emotionDetection.${key}`, { ns: 'properties', ...opts });
@@ -112,7 +113,8 @@ describe('EmotionDetectionProps', () => {
       'emotion_profile'
     ).all();
     expect(profiles).toHaveLength(1);
-    expect(profiles[0]).toMatchObject({ projectId: 'proj-1', captures: [] });
+    expect(profiles[0]).toMatchObject({ captures: [] });
+    expect(parentIdOf(profiles[0])).toBe('proj-1');
     expect(config().profileId).toBe(profiles[0].id);
   });
 

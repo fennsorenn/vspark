@@ -9,6 +9,7 @@
  * in memory while the plugin is active.
  * See dev-notes/modules/plugins.md#accounts.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import type { PluginAccountDoc } from '@vspark/shared/types';
@@ -27,7 +28,7 @@ import type {
   PluginAccount,
   PluginAccountsApi,
 } from './api.js';
-import { putDoc } from '../../mesh/stored.js';
+import { putRow } from '../../mesh/stored.js';
 
 export type RegisteredProvider = AccountProviderDef & {
   pluginId: string;
@@ -94,7 +95,7 @@ export async function setAppSecret(
   if (!col) return { ok: false, error: 'not_ready' };
   const id = `${projectId}:${provider}`;
   if (!col.get(id)) {
-    const out = await putDoc(col, {
+    const out = await putRow(col, {
       id,
       projectId,
       provider,
@@ -144,7 +145,7 @@ function docToAccount(d: PluginAccountDoc): PluginAccount {
     | undefined;
   return {
     id: d.id,
-    projectId: d.projectId,
+    projectId: parentOf(d)?.id ?? '',
     provider: d.provider,
     label: d.label,
     identity: d.identity ?? {},
@@ -158,7 +159,7 @@ function rowsOf(projectId: string, provider: string): PluginAccountDoc[] {
   const col = accounts();
   if (col)
     return (col.all() as unknown as PluginAccountDoc[])
-      .filter((d) => d.projectId === projectId && d.provider === provider)
+      .filter((d) => parentOf(d)?.id === projectId && d.provider === provider)
       .sort((a, b) =>
         String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))
       );
@@ -202,12 +203,13 @@ export function emitAccountsChanged(provider: string, projectId: string): void {
 export const pluginAccountLifecycle = {
   onSaved(d: Record<string, unknown>): void {
     const doc = d as unknown as PluginAccountDoc;
+    const projectId = parentOf(d)?.id ?? '';
     // One default per (project, provider): the newest default wins.
     if (doc.isDefault)
-      for (const other of rowsOf(doc.projectId, doc.provider))
+      for (const other of rowsOf(projectId, doc.provider))
         if (other.id !== doc.id && other.isDefault)
           accounts()?.set(other.id, 'isDefault', false);
-    emitAccountsChanged(doc.provider, doc.projectId);
+    emitAccountsChanged(doc.provider, projectId);
   },
   onRemoving(id: string): void {
     // The document may already be gone from the replica; the row is not yet.
@@ -240,7 +242,7 @@ export function upsertAccount(opts: {
   const isDefault = existing
     ? existing.isDefault
     : rowsOf(opts.projectId, opts.provider).length === 0;
-  putDoc(col, {
+  putRow(col, {
     id,
     projectId: opts.projectId,
     provider: opts.provider,
@@ -278,7 +280,7 @@ async function refresh(
   if (provider.auth.kind !== 'oauth_pkce')
     throw new Error(`provider ${account.provider} has no tokens`);
   if (!tokens.refreshToken) throw new ReauthRequired('no refresh token');
-  const app = appCredentials(account.projectId, account.provider);
+  const app = appCredentials(parentOf(account)?.id ?? '', account.provider);
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: tokens.refreshToken,

@@ -11,7 +11,7 @@
  * same way a behavior's signal graph is.
  *
  * Ownership is polymorphic (project / scene_node / compose_layer), which the
- * document carries as `ownerKind` + `ownerId`; a create just has to say which.
+ * document has as its parent; a create just has to say which.
  */
 import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
 import { meshBatch } from './peer';
@@ -25,7 +25,8 @@ import {
 } from '@vspark/shared/signal';
 import type { LogicRecord, RawLogic } from '../api/client';
 
-import { randomUUID } from '@fennsorenn/mesh';
+import { randomUUID, withParent } from '@fennsorenn/mesh';
+import { isUnder, parentOf } from './tree';
 export type LogicOwner =
   | { kind: 'project'; id: string }
   | { kind: 'scene_node'; id: string }
@@ -37,7 +38,7 @@ const RTYPE = 'logic';
 export const logicFor = (owner: LogicOwner): LogicRecord[] =>
   collectionOf<RawLogic>(RTYPE)
     .all()
-    .filter((g) => g.ownerKind === owner.kind && g.ownerId === owner.id)
+    .filter((g) => isUnder(g, owner.kind, owner.id))
     .map((g) => logicRecordOf(g)!)
     .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
 
@@ -109,8 +110,8 @@ export const commitGraphNodeConfig = (
  *  owner; a behavior's running graph with no stored copy has the id shape
  *  `kind:behaviorId`. */
 function behaviorOwnerOf(logicId: string): string | null {
-  const doc = collectionOf<RawLogic>(RTYPE).get(logicId);
-  if (doc) return doc.ownerKind === 'behavior' ? doc.ownerId : null;
+  const owner = parentOf(collectionOf<RawLogic>(RTYPE).get(logicId));
+  if (owner) return owner.rtype === 'behavior' ? owner.id : null;
   const sep = logicId.indexOf(':');
   return sep > 0 && sep < logicId.length - 1 ? logicId.slice(sep + 1) : null;
 }
@@ -210,8 +211,6 @@ export function commitLogicCreate(
   const id = randomUUID();
   const doc: LogicRecord = {
     id,
-    ownerKind: owner.kind,
-    ownerId: owner.id,
     name,
     enabled: true,
     descriptor: descriptor ?? {
@@ -224,8 +223,10 @@ export function commitLogicCreate(
   };
   // The doc goes over in DOCUMENT form (descriptor children keyed by id); the
   // record returned to the caller keeps the runtime form the UI works in.
-  return createDoc(RTYPE, {
-    ...doc,
-    descriptor: toDescriptorDoc(doc.descriptor),
-  }).then(() => doc);
+  const parent = { rtype: owner.kind, id: owner.id };
+  return createDoc(
+    RTYPE,
+    { ...doc, descriptor: toDescriptorDoc(doc.descriptor) },
+    parent
+  ).then(() => withParent(doc, parent));
 }

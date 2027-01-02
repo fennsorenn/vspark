@@ -11,6 +11,7 @@ import {
 } from '../src/mesh/elementBatch';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { typedCollection } from '@vspark/shared/models';
+import { parentIdOf } from '../src/mesh/tree';
 
 type Doc = Record<string, unknown> & { id: string };
 const nodes = () => typedCollection<Doc>(testPeer(), 'scene_node');
@@ -49,7 +50,7 @@ function seed() {
   });
 }
 
-const parentOf = (id: string) => nodes().get(id)?.parentId ?? null;
+const parentOf = (id: string) => parentIdOf(nodes().get(id));
 
 describe('several scene nodes', () => {
   it('moves the topmost of them, skipping parts and cycles, in one undo', () => {
@@ -62,8 +63,8 @@ describe('several scene nodes', () => {
     expect(parentOf('C')).toBe('A');
     expect(parentOf('part')).toBe('W');
     expect(testPeer().undo()).toBe(true);
-    expect(parentOf('B')).toBeNull();
-    expect(parentOf('C')).toBeNull();
+    expect(parentOf('B')).toBe('s1');
+    expect(parentOf('C')).toBe('s1');
     expect(testPeer().undoStatus().canUndo).toBe(false);
   });
 
@@ -77,7 +78,7 @@ describe('several scene nodes', () => {
     await commitElementsDelete('scene_node', ['A', 'B'], true);
     expect(nodes().get('A')).toBeUndefined();
     expect(nodes().get('B')).toBeUndefined();
-    expect(parentOf('a1')).toBeNull();
+    expect(parentOf('a1')).toBe('s1');
     expect(testPeer().undo()).toBe(true);
     expect(parentOf('a1')).toBe('A');
     expect(nodes().get('B')).toBeDefined();

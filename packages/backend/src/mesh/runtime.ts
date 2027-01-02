@@ -49,8 +49,9 @@ export const RUNTIME_OVERRIDE_RTYPE = 'runtime_override';
 export interface RuntimeOverrideDoc {
   /** `${targetKind}:${targetId}:${paramPath}` */
   id: string;
+  /** The kind of the entity it is on (its parent); on a spawned copy, that of
+   *  the entity copied. */
   targetKind: ParamTargetKind;
-  targetId: string;
   paramPath: string;
   value: number | string | boolean;
   [k: string]: unknown;
@@ -95,7 +96,12 @@ export const DATA_FIELD_RTYPE = 'data_field';
  *  other; a whole-scope document would reinstate that clobber at the LWW layer,
  *  and the alternative — a dotted path per field — cannot survive a field label
  *  containing a dot, and the labels are arbitrary user text from `set_data`'s
- *  input ports. */
+ *  input ports.
+ *
+ *  It hangs off the entity it is scoped to. A field of no entity, and a
+ *  writer-tree patch (a field this server publishes into a scope of another
+ *  home's entity, a mounted scene's node or layer, keyed by
+ *  {@link dataFieldPatchKey}), hangs off the writing server's home. */
 export interface DataFieldDoc {
   /** `${scope}:${field}` — scope is an entity id or '' for global, so it never
    *  contains a colon and the single split is unambiguous. */
@@ -104,12 +110,6 @@ export interface DataFieldDoc {
   /** What `scope` names; `null` for the global scope, and for a project's,
    *  which belong to no entity. */
   scopeKind: 'scene_node' | 'compose_layer' | null;
-  /** The writing server's peer id. Set on fields that belong to no entity,
-   *  and on writer-tree patches: a field this server publishes into a scope
-   *  of another home's entity (a mounted scene's node or layer), keyed by
-   *  {@link dataFieldPatchKey}. Both hang off that server's home document.
-   *  Absent on fields scoped to our own entities. */
-  home?: string;
   /** Set on a patch written by `seed` (a declared field's placeholder,
    *  before the first publish). Readers rank it below the author's field;
    *  the first real publish rewrites the patch without it. */

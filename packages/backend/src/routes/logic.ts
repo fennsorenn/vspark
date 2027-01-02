@@ -20,7 +20,7 @@ import {
   type GraphDescriptorDoc,
 } from '@vspark/shared/signal';
 import { type LogicRow } from '../logic/manager.js';
-import { putDoc } from '../mesh/stored.js';
+import { putRow } from '../mesh/stored.js';
 
 /** The collection, or null when the mesh isn't up (tests that skip it). */
 const logicCol = () => getMeshCollection('logic');
@@ -37,7 +37,7 @@ async function commit(
     res.status(500).json({ ok: false, error: { message: 'store not ready' } });
     return false;
   }
-  const outcome = await putDoc(col, doc).ack;
+  const outcome = await putRow(col, doc).ack;
   if (outcome.status === 'rejected') {
     // A refusal here is a rejected descriptor far more often than a broken
     // store, and that is a 400 — same status the manager's throw produced.

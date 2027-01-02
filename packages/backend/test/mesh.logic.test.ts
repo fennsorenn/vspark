@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -173,10 +174,9 @@ describe('logic collection', () => {
     await request(app)
       .post(`/api/projects/${projectId}/logic`)
       .send({ id: 'seeded', name: 'Seeded' });
-    expect(getMeshCollection('logic')!.get('seeded')).toMatchObject({
-      name: 'Seeded',
-      ownerKind: 'project',
-    });
+    const doc = getMeshCollection('logic')!.get('seeded');
+    expect(doc).toMatchObject({ name: 'Seeded' });
+    expect(parentOf(doc)).toEqual({ rtype: 'project', id: projectId });
   });
 
   it('lands REST edits and deletes in the collection too', async () => {

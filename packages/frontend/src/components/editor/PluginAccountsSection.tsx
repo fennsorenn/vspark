@@ -42,6 +42,7 @@ import {
   sectionStyle,
 } from './AccountsPanel';
 import { useFold } from '../../lib/folds';
+import { parentIdOf } from '../../mesh/tree';
 
 const STATUS_COLOR: Record<string, string> = {
   connected: '#4ade80',
@@ -224,7 +225,7 @@ function ApiKeyProviderBlock({
   const ns = `plugin-${plugin.pluginId}`;
   const accounts = useMeshAll(
     useCollection<PluginAccountDoc>('plugin_account')
-  ).filter((a) => a.projectId === projectId && a.provider === provider.id);
+  ).filter((a) => parentIdOf(a) === projectId && a.provider === provider.id);
   const statuses = useServerStatuses('plugin_account');
   // 'new' = the add form; an account id = editing that account.
   const [editing, setEditing] = useState<string | null>(null);
@@ -410,7 +411,7 @@ function ProviderBlock({
   const ns = `plugin-${plugin.pluginId}`;
   const accounts = useMeshAll(
     useCollection<PluginAccountDoc>('plugin_account')
-  ).filter((a) => a.projectId === projectId && a.provider === provider.id);
+  ).filter((a) => parentIdOf(a) === projectId && a.provider === provider.id);
   const appId = `${projectId}:${provider.id}`;
   const app = useMeshAll(useCollection<PluginAppDoc>('plugin_app')).find(
     (a) => a.id === appId
@@ -449,12 +450,11 @@ function ProviderBlock({
   const setAppField = async (path: string, value: string) => {
     if (app) setField('plugin_app', appId, `fields.${path}`, value);
     else
-      await createDoc<PluginAppDoc>('plugin_app', {
-        id: appId,
-        projectId,
-        provider: provider.id,
-        fields: { [path]: value },
-      });
+      await createDoc<PluginAppDoc>(
+        'plugin_app',
+        { id: appId, provider: provider.id, fields: { [path]: value } },
+        { rtype: 'project', id: projectId }
+      );
   };
   const open = (accountId?: string) =>
     window.open(
@@ -702,7 +702,7 @@ export function PluginAccountsSection({ projectId }: { projectId: string }) {
   const server = getMeshHandles()?.serverPeerId;
   const plugins = useMeshAll(useCollection<PluginDoc>('plugin')).filter(
     (p) =>
-      p.server === server &&
+      parentIdOf(p) === server &&
       p.status === 'active' &&
       (p.providers?.length ?? 0) > 0
   );

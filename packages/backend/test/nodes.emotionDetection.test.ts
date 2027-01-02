@@ -3,6 +3,7 @@
  * raw ARKit frames in through the tap, calibration captures into the project's
  * profile document, detected emotions out through the blendshape interceptor.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { Blendshapes } from '@vspark/shared/signal';
@@ -185,7 +186,7 @@ describe('EmotionDetectionManager', () => {
     expect(before).toBeUndefined();
     manager.publishStatuses();
     const doc = statusCollection()!.get(statusId('emotion', 'b1'))!;
-    expect(doc.of).toEqual({ rtype: 'behavior', id: 'b1' });
+    expect(parentOf(doc)).toEqual({ rtype: 'behavior', id: 'b1' });
     expect(doc.emotions).toEqual(['happy', 'angry']);
     manager.publishStatuses();
     expect(statusCollection()!.get(statusId('emotion', 'b1'))).toBe(doc);

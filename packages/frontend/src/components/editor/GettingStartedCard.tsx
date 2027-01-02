@@ -27,6 +27,7 @@ import { useHelpStore } from '../../help/helpStore';
 import { HelpButton } from '../../help/HelpButton';
 import { highlightControl } from '../../lib/uiHighlight';
 import { useObsLink } from './OutputPopover';
+import { parentIdOf } from '../../mesh/tree';
 
 /** Projects created on or after this day are "new" and show the card; older
  *  ones never do. The day the card shipped. */
@@ -61,7 +62,7 @@ export function gettingStartedDone(
     filePath?: string | null;
     remote?: boolean;
   }[],
-  behaviors: readonly { nodeId: string; kind: string; enabled?: boolean }[],
+  behaviors: readonly { kind: string; enabled?: boolean }[],
   obsConnected: boolean
 ): Record<GettingStartedStep, boolean> {
   const avatars = nodes.filter((n) => !n.remote && AVATAR_KINDS.has(n.kind));
@@ -71,7 +72,7 @@ export function gettingStartedDone(
     model: avatars.some((n) => !!n.filePath),
     tracking: behaviors.some(
       (b) =>
-        avatarIds.has(b.nodeId) &&
+        avatarIds.has(parentIdOf(b)) &&
         TRACKING_KINDS.has(b.kind) &&
         b.enabled !== false
     ),

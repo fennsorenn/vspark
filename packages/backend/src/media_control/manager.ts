@@ -14,6 +14,7 @@
  *
  * See dev-notes/modules/media.md.
  */
+import { isSpawnId } from '@vspark/shared/spawn';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,9 +57,20 @@ export function mediaPlaybackOf(
 
 /** Write an entity's playback document. Playback is a view action, not a
  *  document edit: never undoable (like clip transport). */
-export function putMediaPlayback(doc: MediaPlaybackDoc): void {
+export function putMediaPlayback(
+  targetId: string,
+  doc: MediaPlaybackDoc
+): void {
   const col = playbackCol();
-  if (col) putDoc(col, doc, { undo: false });
+  if (col)
+    putDoc(col, doc, {
+      undo: false,
+      // (A spawned copy's hangs off the spawn document.)
+      parent: {
+        rtype: isSpawnId(targetId) ? 'spawn' : doc.targetKind,
+        id: targetId,
+      },
+    });
 }
 
 const volumeOf = (volume: number | undefined): { volume?: number } =>
@@ -81,7 +93,8 @@ export class MediaControlManager {
     const cur =
       mediaPlaybackOf(targetId) ?? emptyMediaPlayback(targetKind, targetId);
     const next = applyMediaCommand(cur, command, now);
-    if (next !== cur || !mediaPlaybackOf(targetId)) putMediaPlayback(next);
+    if (next !== cur || !mediaPlaybackOf(targetId))
+      putMediaPlayback(targetId, next);
   }
 
   /** Play a collection sound once in every tab of the project that may play

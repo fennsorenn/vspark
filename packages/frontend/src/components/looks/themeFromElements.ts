@@ -18,6 +18,7 @@ import {
   type Look,
   type LookRef,
   type Theme,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import type { CompositeRootRtype } from '@vspark/shared/composites';
 import { composeLayersNow } from '../../mesh/compose';
@@ -63,7 +64,7 @@ export function degreeOf(
   if (ref.id === null) return 'code';
   const look = findLook(ref.id, looks);
   if (!look) return null;
-  if (look.themeId === null && look.id !== builtinLooksOf(kind)[0]?.id)
+  if (themeIdOf(look) === null && look.id !== builtinLooksOf(kind)[0]?.id)
     return 'look';
   return hasValues(ref) ? 'values' : null;
 }

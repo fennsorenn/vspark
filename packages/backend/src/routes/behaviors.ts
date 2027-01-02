@@ -22,7 +22,7 @@ import {
   behaviorTemplateGraph,
 } from '../behaviors/templates.js';
 import { toDescriptorDoc } from '@vspark/shared/signal';
-import { putDoc } from '../mesh/stored.js';
+import { putDoc, putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -83,7 +83,7 @@ router.post('/scene-nodes/:nodeId/behaviors', async (req, res) => {
       .json({ ok: false, error: { message: 'store not ready' } });
   const compId = id ?? randomUUID();
   const resolvedConfig = config ?? _defaultConfigFor(kind);
-  const outcome = await putDoc(col, {
+  const outcome = await putRow(col, {
     id: compId,
     nodeId: req.params.nodeId,
     kind,

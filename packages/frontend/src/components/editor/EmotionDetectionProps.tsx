@@ -31,6 +31,7 @@ import { useServerStatus } from '../../mesh/runtime';
 import { useProjectStore } from '../../store/projectStore';
 import { type Behavior } from '../../store/editorTypes';
 import { NumInput } from './numericInputs';
+import { parentIdOf } from '../../mesh/tree';
 
 /** Seconds a capture records, and the countdown before it starts. */
 const CAPTURE_SECONDS = 3;
@@ -101,7 +102,11 @@ export function EmotionOverrideNote({ nodeId }: { nodeId: string }) {
   const keys = new Set<string>();
   let active = false;
   for (const b of useAllBehaviors()) {
-    if (b.nodeId !== nodeId || b.kind !== 'emotion_detection' || !b.enabled)
+    if (
+      parentIdOf(b) !== nodeId ||
+      b.kind !== 'emotion_detection' ||
+      !b.enabled
+    )
       continue;
     active = true;
     const stored = (b.config as { emotions?: unknown } | undefined)?.emotions;
@@ -152,7 +157,7 @@ export function EmotionDetectionProps({
 
   const profiles = useMeshAll(
     useCollection<EmotionProfileDoc>('emotion_profile')
-  ).filter((p) => p.projectId === projectId);
+  ).filter((p) => parentIdOf(p) === projectId);
   const profile = profiles.find((p) => p.id === config.profileId);
   const status = useServerStatus('emotion', comp.id) as
     | EmotionStatusDoc
@@ -170,15 +175,18 @@ export function EmotionDetectionProps({
   const newProfile = async () => {
     if (!projectId) return;
     const id = randomUUID();
-    await createDoc<EmotionProfileDoc>('emotion_profile', {
-      id,
-      projectId,
-      name: t('emotionDetection.profileDefaultName', {
-        n: profiles.length + 1,
-      }),
-      source: '',
-      captures: [],
-    });
+    await createDoc<EmotionProfileDoc>(
+      'emotion_profile',
+      {
+        id,
+        name: t('emotionDetection.profileDefaultName', {
+          n: profiles.length + 1,
+        }),
+        source: '',
+        captures: [],
+      },
+      { rtype: 'project', id: projectId }
+    );
     save({ profileId: id });
   };
   const deleteProfile = async () => {

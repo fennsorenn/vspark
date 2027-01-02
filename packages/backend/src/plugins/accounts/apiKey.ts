@@ -7,6 +7,7 @@
  * non-secret values and which secrets are set (`PluginApiKeyIdentity`).
  * See dev-notes/modules/plugins.md#accounts.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { randomUUID } from 'node:crypto';
 import type {
   PluginAccountDoc,
@@ -16,7 +17,7 @@ import { getDb } from '../../db/index.js';
 import { getMeshCollection } from '../../mesh/index.js';
 import type { AccountField, ApiKeyAuth } from './api.js';
 import { PROVIDERS, emitAccountsChanged, setAccountStatus } from './store.js';
-import { putDoc } from '../../mesh/stored.js';
+import { putRow } from '../../mesh/stored.js';
 
 /** Secret fields are required unless they say otherwise; others are not. */
 export const isRequired = (f: AccountField): boolean =>
@@ -127,7 +128,7 @@ export async function saveApiKeyAccount(cmd: {
     cmd.accountId &&
     (!existing ||
       existing.provider !== cmd.provider ||
-      existing.projectId !== cmd.projectId)
+      parentOf(existing)?.id !== cmd.projectId)
   )
     return { ok: false, error: 'unknown_account' };
 
@@ -161,9 +162,9 @@ export async function saveApiKeyAccount(cmd: {
   const isDefault = existing
     ? existing.isDefault
     : !(col.all() as unknown as PluginAccountDoc[]).some(
-        (d) => d.projectId === cmd.projectId && d.provider === cmd.provider
+        (d) => parentOf(d)?.id === cmd.projectId && d.provider === cmd.provider
       );
-  const out = await putDoc(col, {
+  const out = await putRow(col, {
     id,
     projectId: cmd.projectId,
     provider: cmd.provider,

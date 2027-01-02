@@ -22,7 +22,8 @@ const layerDoc = (id: string, projectId: string, kind = 'image') => ({
   projectId,
   kind,
   name: id,
-  rootComposeSceneId: kind === 'compose_scene' ? null : 'cs-1',
+  rootComposeSceneId:
+    kind === 'compose_scene' ? null : projectId === 'p1' ? 'cs-1' : 'cs-2',
   parentId: null,
   orderKey: 'a0',
 });
@@ -33,8 +34,8 @@ describe('compose hooks', () => {
     useProjectStore.setState({ projectId: 'p1' });
     putDoc(col(), layerDoc('cs-1', 'p1', 'compose_scene'));
     putDoc(col(), layerDoc('l1', 'p1'));
-    putDoc(col(), layerDoc('l2', 'other'));
     putDoc(col(), layerDoc('cs-2', 'other', 'compose_scene'));
+    putDoc(col(), layerDoc('l2', 'other'));
     const layers = renderHook(() => useComposeLayers(), { wrapper });
     const scenes = renderHook(() => useComposeScenes(), { wrapper });
     expect(layers.result.current.map((l) => l.id)).toEqual(['l1']);

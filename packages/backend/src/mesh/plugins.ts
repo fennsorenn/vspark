@@ -15,6 +15,7 @@
  *   server's home, which the grants are rooted at.
  * - Plugin code is not here: it is served as static files (`/plugin-files`).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
@@ -104,7 +105,6 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
     id: `${serverPeerId}:${m.id}`,
     name: m.name,
     pluginId: m.id,
-    server: serverPeerId,
     version: m.version,
     description: m.description,
     author: m.author,
@@ -157,7 +157,6 @@ export function pluginNameDoc(
 ): PluginNameDoc {
   return {
     id: pluginNameId(serverPeerId, p.manifest.id),
-    server: serverPeerId,
     pluginId: p.manifest.id,
     name: p.manifest.name,
   };
@@ -172,9 +171,9 @@ export function publishPlugins(plugins: LoadedPlugin[]): void {
     plugins.map((p) => pluginNameId(self, p.manifest.id))
   );
   for (const d of _col.all())
-    if (d.server === self && !want.has(d.id)) _col.remove(d.id);
+    if (parentOf(d)?.id === self && !want.has(d.id)) _col.remove(d.id);
   for (const d of _names.all())
-    if (d.server === self && !wantNames.has(d.id)) _names.remove(d.id);
+    if (parentOf(d)?.id === self && !wantNames.has(d.id)) _names.remove(d.id);
   for (const p of want.values()) {
     putDoc(_col, pluginDoc(self, p), { channel: RUNTIME });
     const n = pluginNameDoc(self, p);

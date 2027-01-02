@@ -19,6 +19,7 @@
  * root, the template as `vars.<key>`; a `toggle` is also a `data-<key>`
  * attribute on the root, so CSS can switch on it (`:scope[data-fill]`).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   COMPOSITE_TYPES,
   matchTemplatePreset,
@@ -135,8 +136,6 @@ export type LookKind = string;
 
 export interface Look {
   id: string;
-  /** null: built in. */
-  themeId: string | null;
   kind: LookKind;
   name: string;
   /** htm body; empty: the element's content goes straight into the root. */
@@ -159,6 +158,10 @@ export interface Look {
    *  or scene, else the theme's default set (user decision 2026-12-21). */
   colours?: string;
 }
+
+/** The theme a look is in (its parent in the mesh); null for one built in. */
+export const themeIdOf = (look: object | null | undefined): string | null =>
+  parentOf(look)?.id ?? null;
 
 /** The frame a look names: a frame look (its id, or in a theme file its
  *  source id) and values for it, or `look: null` for none. */
@@ -221,7 +224,6 @@ export interface ThemeFile {
 
 export interface Theme {
   id: string;
-  projectId: string;
   name: string;
   /** Identity of an imported theme across versions; the own theme's is ''. */
   sourceId: string;
@@ -746,7 +748,7 @@ export function themeColourSetId(
  *  the inherited one (groups, scene), the theme's default — nearest first
  *  (user decision 2026-12-21). */
 export function lookColourSetId(
-  look: Pick<Look, 'themeId' | 'colours'>,
+  look: Pick<Look, 'colours'>,
   chain: { element?: string | null; inherited?: string | null },
   themes: readonly Theme[]
 ): string | null {
@@ -754,7 +756,7 @@ export function lookColourSetId(
     chain.element ||
     look.colours ||
     chain.inherited ||
-    themeColourSetId(themes, COLOURS_DEFAULT, look.themeId)
+    themeColourSetId(themes, COLOURS_DEFAULT, themeIdOf(look))
   );
 }
 
@@ -778,7 +780,7 @@ export function resolveColourSet(
   const fallbackId = themeColourSetId(
     ctx.themes,
     COLOURS_FALLBACK,
-    first?.themeId
+    themeIdOf(first)
   );
   const seen = new Set<string>();
   let cur = first;
@@ -889,7 +891,7 @@ export function orderedVars(vars: VarDecls): [string, VarDecl][] {
  * values.
  */
 export function resolveLookVars(
-  look: Pick<Look, 'themeId' | 'vars'>,
+  look: Pick<Look, 'vars'>,
   own: Record<string, VarValue> | undefined,
   themes: readonly Theme[],
   ctx: { name?: string } = {}
@@ -898,9 +900,8 @@ export function resolveLookVars(
   /** Where each value came from: the theme (computed in its scope) or the
    *  look / element (computed in the look's scope, below). */
   const themeOf = new Map<string, Theme>();
-  const owning = look.themeId
-    ? themes.find((t) => t.id === look.themeId)
-    : undefined;
+  const themeId = themeIdOf(look);
+  const owning = themeId ? themes.find((t) => t.id === themeId) : undefined;
   for (const [key, decl] of orderedVars(look.vars)) {
     let bound: VarValue = decl.default ?? null;
     let boundSource: ResolvedVar['boundSource'] =
@@ -910,7 +911,7 @@ export function resolveLookVars(
     let boundTheme: ResolvedVar['boundTheme'];
     if (decl.ref) {
       const ref = decl.ref;
-      const from = look.themeId
+      const from = themeId
         ? owning && themeDefines(owning, ref)
           ? owning
           : undefined
@@ -1170,7 +1171,6 @@ export function discoverVars(code: {
  *  what its code uses (a built-in look's are all declared). A declaration
  *  removed (null) hides a found one. */
 export function lookDecls(look: {
-  themeId: string | null;
   vars: VarDecls;
   template?: string;
   css?: string;
@@ -1245,7 +1245,7 @@ export function looksForPicker(
   const out: { theme: Theme | null; looks: Look[] }[] = [];
   for (const t of sortThemes(themes)) {
     const of = looks
-      .filter((l) => l.themeId === t.id && l.kind === kind)
+      .filter((l) => themeIdOf(l) === t.id && l.kind === kind)
       .sort(byOrder);
     if (of.length) out.push({ theme: t, looks: of });
   }
@@ -1299,7 +1299,6 @@ export const FRAME_REPEATS = ['stretch', 'repeat', 'round', 'space'] as const;
 export const BUILTIN_FRAME_LOOKS: Look[] = [
   {
     id: FRAME_LOOK_IDS.solid,
-    themeId: null,
     kind: 'frame',
     name: 'solid',
     template: '',
@@ -1312,7 +1311,6 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
   },
   {
     id: FRAME_LOOK_IDS.dashed,
-    themeId: null,
     kind: 'frame',
     name: 'dashed',
     template: '',
@@ -1325,7 +1323,6 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
   },
   {
     id: FRAME_LOOK_IDS.double,
-    themeId: null,
     kind: 'frame',
     name: 'double',
     template: '',
@@ -1339,7 +1336,6 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
   },
   {
     id: FRAME_LOOK_IDS.glow,
-    themeId: null,
     kind: 'frame',
     name: 'glow',
     template: '',
@@ -1353,7 +1349,6 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
   },
   {
     id: FRAME_LOOK_IDS.gradient,
-    themeId: null,
     kind: 'frame',
     name: 'gradient',
     template: '',
@@ -1375,7 +1370,6 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
   },
   {
     id: FRAME_LOOK_IDS.image,
-    themeId: null,
     kind: 'frame',
     name: 'image',
     template: '',
@@ -1488,7 +1482,6 @@ function textLook(
   });
   return {
     id: TEXT_LOOK_IDS[name],
-    themeId: null,
     kind: 'text',
     name,
     template: '',
@@ -1574,7 +1567,6 @@ export const IMAGE_LOOK_IDS = {
 export const BUILTIN_IMAGE_LOOKS: Look[] = [
   {
     id: IMAGE_LOOK_IDS.plain,
-    themeId: null,
     kind: 'image',
     name: 'plain',
     template: '',
@@ -1585,7 +1577,6 @@ export const BUILTIN_IMAGE_LOOKS: Look[] = [
   },
   {
     id: IMAGE_LOOK_IDS.mask,
-    themeId: null,
     kind: 'image',
     name: 'mask',
     template: '',
@@ -1806,7 +1797,7 @@ export function findFrameLook(
   const bySource = looks.filter(
     (l) => l.kind === 'frame' && l.sourceId === ref
   );
-  return bySource.find((l) => l.themeId === themeId) ?? bySource[0];
+  return bySource.find((l) => themeIdOf(l) === (themeId ?? null)) ?? bySource[0];
 }
 
 /** The frame a look names, resolved: the frame look (with the look's values
@@ -1818,7 +1809,7 @@ export function lookFrameOf(
 ): Look | null {
   const lf = look?.frame;
   if (!lf || !lf.look) return null;
-  const frame = findFrameLook(lf.look, looks, look!.themeId);
+  const frame = findFrameLook(lf.look, looks, themeIdOf(look));
   if (!frame) return null;
   const set = Object.entries(lf.vars ?? {}).filter(
     ([k, v]) => v !== null && v !== undefined && frame.vars[k]
@@ -2083,7 +2074,6 @@ export function presetLook(
     : `composites:option.${site.setting.key}.${preset.id}`;
   return {
     id: `builtin:${def.type}.${preset.id}`,
-    themeId: null,
     kind: def.type,
     name: preset.id,
     nameKey,
