@@ -609,6 +609,15 @@ them.
        copy of the order-key helpers until V7; `endsWithWriter: false` on the runtime
        channel until V5.
 
+106. **V1a accepted** (supervising session, delegated, 2027-01-02): 213/214 e2e (the known
+     `cov-video-offair-frames`), e2e:mp 8/8, frontend 1,863/1,864 (`nodeLock` times out
+     under coverage on 0.3 too); shared branch coverage 87.8% (87.4% before). A sound cue
+     older than the link's sound switch is dropped, so peers with sounds off never receive
+     it (follows decision 105). The typed collection casts go in V8. Left for the user:
+     the backend crashes without a display once a hotkey action exists (older bug), and a
+     gap in mesh 0.4.0: recreating an existing document under a home the server has never
+     heard of is not refused (vspark blocks it for projects; the mesh needs a fix).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
