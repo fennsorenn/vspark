@@ -294,7 +294,7 @@ morph-target lists also read persisted metadata keyed by `node.filePath` (see
 
 ### Inline sections
 
-**BehaviorsSection** (component renamed from `NodeComponentsSection`): shows ordered list of `behaviors` rows for the selected node (sorted by `sort_order`). Excludes camera effects. Supports enable toggle and remove.
+**BehaviorsSection** (component renamed from `NodeComponentsSection`): shows ordered list of `behaviors` rows for the selected node (in the order the mesh keeps, see [mesh.md](mesh.md#sibling-order); no UI moves one). Excludes camera effects. Supports enable toggle and remove.
 
 **CameraEffectsSection**: shown only for camera nodes. Lists `camera_effects` rows for this node. Supports enable toggle and remove.
 

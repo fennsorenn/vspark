@@ -191,6 +191,7 @@ PUT  /api/assistant-config  updates the AI Assistant settings; apiKey only overw
 | `077_mesh_keys.sql` | Adds `mesh_public_key` and `mesh_secret_key` to `server_identity`: the key pair the server signs its mesh writes with. See [mesh.md](mesh.md#signing-key). |
 | `078_scene_type.ts` | Run-fn: scenes are the mesh type `scene`. Changes the type name where one is stored beside a scene's id: share roots in `grants`, `mesh_shares` (root, types, grants) and `mesh_cache` (a cached scene, and the place of what sits right below one). `scene_nodes` stays as it is. Old delete records of scenes keep `scene_node` and age out. See [mesh.md](mesh.md#homes-and-the-tree). |
 | `079_grant_documents.ts` | Run-fn: rebuilds `grants` to hold this server's share `grant` documents. Author `collab_scenes` rows become `collab:` grants (and `collab-sounds:` where sounds were on), other readable `grants` rows `share:` grants; `collab_scenes` is dropped. See [mesh.md](mesh.md#grants). |
+| `080_sibling_order.ts` | Run-fn: the order columns hold the mesh's order key. Gives compose layers, themes, looks and behaviors new keys in their present order (a project's compose scenes and themes as one list); `behaviors.order_key` replaces `sort_order`. See [mesh.md](mesh.md#sibling-order). |
 
 All tables carry `project_id` FK for strict workspace isolation. The `behaviors.config` column (table renamed from `node_components` in migration 022) stores behavior config JSON including the `_nodeState` sub-key for graph persistence.
 

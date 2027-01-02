@@ -293,8 +293,6 @@ export interface ComposeLayerRecord {
   rotation: number;
   anchorH: ComposeAnchorH;
   anchorV: ComposeAnchorV;
-  /** Sibling order: string fractional key, ascending = back→front, tie-broken
-   *  by id. Among the layers with the same parent. */
   visible: boolean;
 }
 

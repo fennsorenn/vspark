@@ -151,7 +151,7 @@ was done in V1a.
   goes after its siblings.
 - **Migration 080** gives every list new keys in its present order, a project's scenes and
   themes as one list, and turns `behaviors.sort_order` into `order_key`. An archive from
-  before is converted when it is read.
+  before gets keys for its behaviors when it is read; its other lists keep theirs.
 - **Theme files** list their looks in order. A file with order keys is still sorted by them.
 - **A spawned copy** of a layer is drawn right in front of its source.
 - **No UI moves a behavior.** The plan asks for an e2e test of that; the order is covered by

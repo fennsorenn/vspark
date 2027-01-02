@@ -86,8 +86,9 @@ get `-2`, `-3`…, Live2D bundles are renamed as a whole; then `discoverAssets`.
    migrations (`newer_version`).
 2. A file whose manifest does not list migration `070_light_aim.ts` has its unrotated
    directional and spot lights aimed where they used to shine, the same rewrite as the
-   migration ([scene-graph.md](scene-graph.md#light-aim)). Other data migrations are
-   not replayed on import.
+   migration ([scene-graph.md](scene-graph.md#light-aim)). Behaviors with a `sort_order`
+   (a file from before migration 080) get order keys in that order. Other data migrations
+   are not replayed on import.
 3. Remap ids. Files outside the project's folder (shared or another project's)
    keep their path when free or identical; otherwise they are copied into
    `<newPid>/imported/` and references are rewritten.

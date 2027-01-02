@@ -270,10 +270,11 @@ export function layersAtClientPoint(
   const vh = viewportRect.height / s;
   if (px < 0 || py < 0 || px > vw || py > vh) return [];
   const byId = new Map(layers.map((l) => [l.id, l] as const));
-  // Front-most first, which is what a "topmost hit" caller wants. Siblings
-  // are listed in paint order, and a group's children paint inside the group's
-  // own slot — so rank by the whole path from the root, not one flat order across nesting levels (a back group's child is still behind a
-  // front sibling of that group). A layer paints over its own ancestors.
+  // Front-most first, which is what a "topmost hit" caller wants. Siblings are
+  // listed in paint order, and a group's children paint inside the group's own
+  // slot — so rank by the whole path from the root, not one flat order across
+  // nesting levels (a back group's child is still behind a front sibling of
+  // that group). A layer paints over its own ancestors.
   const rank = new Map(layers.map((l, i) => [l.id, i] as const));
   const pathOf = (l: ComposeLayerRecord): number[] => {
     const path: number[] = [];

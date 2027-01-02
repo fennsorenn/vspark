@@ -15,7 +15,7 @@ packaged app:
 5. `packages/backend/bundle.mjs` alias (the desktop bundle)
 
 `packages/backend/tsconfig.json` `paths` lists some subpaths too, but needs no
-entry: the newer ones (`models`, `orderKeys`, `legacyMesh`) resolve through the
+entry: the newer ones (`models`, `legacyMesh`) resolve through the
 package exports.
 
 `@vspark/shared/placement` (branch `bugfix/core-audit-bugs`) is an example; see [composites.md](composites.md#placement-defaults).
@@ -85,7 +85,7 @@ Declarations live in `types/<domain>.ts` (table above); the list below is by top
 - `AnimationClip` — id, name, sourceNodeId, sourceFilePath, clipIndex, label, startTime, endTime, duration, fps
 - `AssetFile` — id, projectId, originalName, storedPath, mimeType, size, hash, isDeduplicated, and optional `metadata: VrmAssetMetadata | null` (the frontend DTO parses the `metadata` JSON column in `api/client.ts`).
 - `VrmAssetMetadata` — `{ bones, materials, morphTargets, expressions }`, all string lists, extracted server-side from a VRM/GLB's embedded glTF JSON at upload time (VRM 0.x + 1.0; `null` for non-GLB) — see `vrm/metadata.ts` `extractVrmMetadata`, [backend-api.md](backend-api.md). Read-only UI-population data keyed by asset; not used by live rendering/pose/material-apply.
-- `Behavior` (the behavioral-driver record, formerly `NodeComponent`) — id, nodeId, kind, enabled, config (any), sortOrder. The frontend record type is `Behavior` / `BehaviorRecord` (in `store/editorTypes.ts` / `api/client.ts`); persisted in the `behaviors` table.
+- `Behavior` (the behavioral-driver record, formerly `NodeComponent`) — id, nodeId, kind, enabled, config (any). Its place among the node's behaviors is kept by the mesh ([mesh.md](mesh.md#sibling-order)). The frontend record type is `Behavior` / `BehaviorRecord` (in `store/editorTypes.ts` / `api/client.ts`); persisted in the `behaviors` table.
 - `Logic` — `{ id, ownerKind: LogicOwnerKind, ownerId, name, enabled, descriptor, ... }` — the user-built standalone-signal-graph record (formerly `Graph`); `LogicOwnerKind = 'project' | 'scene_node' | 'compose_layer'`.
 - `TrackingMix` / `TrackingMixSource` — `SceneNodeProperties.trackingMix = { order?: string[]; sources?: Record<behaviorId | 'animation', { bones?, blendshapes? }> }`, the per-avatar-node per-source influence weights (Zod-validated; absent weight = 1, clamped 0..2). Replaced `PoseSource` / `PoseSection` / `PoseSectionInfluence` and `SceneNodeProperties.poseSource` ("partial tracking", removed; data migrated by migration 044). Helpers live in the `@vspark/shared/trackingMix` subpath (`trackingMix.ts`). See [animation.md](animation.md) (Tracking Mix).
 - `SceneNodeProperties.trackingGracePeriod` — seconds (Zod `min(0.1).max(60)`, optional). How long a tracking dropout is tolerated before a source reports a loss and the avatar returns to idle — the *when* to `blendTransitionTime`'s *how fast*. Per-node rather than per-behavior so every tracking source on the avatar shares one window; read backend-side via `behaviors/tracking_grace.ts` `trackingGraceMs()` and frontend-side by the `Viewport.tsx` server→client pose watchdog. Mirrored in both frontend `NodeProperties` interfaces. See [animation.md](animation.md) (Tracking-loss grace period).
