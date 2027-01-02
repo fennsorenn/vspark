@@ -85,6 +85,11 @@ describe('what a notice says', () => {
     expect(messages()).toEqual([]);
   });
 
+  it('says nothing of a preview: the write that ends the drag reports it', async () => {
+    await report([refused('denied'), { channel: 'preview' }]);
+    expect(messages()).toEqual([]);
+  });
+
   it('says that an undo was refused, not that a save was', async () => {
     await report([refused('x'), { replay: 'undo' }]);
     await report([refused(), { replay: 'redo' }]);

@@ -38,7 +38,7 @@
     "redoRefused": "Wiederholen nicht möglich: vom Server abgelehnt.",
     "redoRefusedWithReason": "Wiederholen nicht möglich: {{reason}}",
     "reason": {
-      "crossHome": "Diese Änderungen betreffen Dokumente verschiedener Server und wurden deshalb nicht übernommen.",
+      "crossHome": "Inhalte lassen sich nicht von einem Server auf einen anderen verschieben.",
       "authorityOffline": "Der Server, der darüber entscheidet, ist nicht erreichbar."
     }
   },

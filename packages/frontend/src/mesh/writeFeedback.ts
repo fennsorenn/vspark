@@ -37,8 +37,7 @@ export function actionLabel(rtype: string): string {
 /** Refusal reasons the mesh itself gives (not a guard), each a code rather
  *  than words, so they are translated here. Any other reason is shown as is. */
 const MESH_REASONS: Record<string, string> = {
-  // A set of writes reached documents decided by two different homes; the
-  // mesh refuses the whole set when it is written, so none of it was made.
+  // Content would move out of its server's tree, or into another server's.
   'cross-home': 'write.reason.crossHome',
   // The writer's way to the deciding home is down, so nobody could decide.
   'authority-offline': 'write.reason.authorityOffline',
@@ -103,6 +102,8 @@ export function observeOutcomes(peer: Pick<MeshPeer, 'onOutcome'>): () => void {
   return peer.onOutcome((outcome, write) => {
     // The home changed the value and the document shows it: nothing was lost.
     if (outcome.status === 'corrected') return;
+    // A gesture still going on: the write that ends it is told about.
+    if (write.channel === 'preview') return;
     if (!batch) {
       const now = (batch = new Map());
       queueMicrotask(() => {

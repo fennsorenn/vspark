@@ -11,10 +11,9 @@ the rest.
 
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
 parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
-removal), V3 (scenes as a type of their own, a tab holds the open project) and V4
-(grants) are on the integration branch `feature/mesh-vspark`. V6 (write outcomes) is
-implemented on `feature/mesh-0.4-messages`, built before V5. V7 (sibling order) is
-implemented on `feature/mesh-0.4-order`, gates pending. V5 and V8 are planned. What stays in place only for a while is listed in
+removal), V3 (scenes as a type of their own, a tab holds the open project), V4
+(grants), V6 (write outcomes, built before V5) and V7 (sibling order) are on the
+integration branch `feature/mesh-vspark`. V5 and V8 are planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
@@ -90,8 +89,8 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V3 | implemented (`feature/mesh-vspark`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
 | V4 | implemented (`feature/mesh-vspark`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
 | V5 | planned | runtime values as layers of their document |
-| V6 | implemented (`feature/mesh-0.4-messages`) | one observer for write outcomes ([Write outcomes](#write-outcomes-are-visible)); its mailbox half was done in V1a |
-| V7 | implemented on `feature/mesh-0.4-order`, gates pending | the mesh keeps the order of layers, themes, looks and behaviors ([Sibling order](#sibling-order)) |
+| V6 | implemented (`feature/mesh-vspark`) | one observer for write outcomes ([Write outcomes](#write-outcomes-are-visible)); its mailbox half was done in V1a |
+| V7 | implemented (`feature/mesh-vspark`) | the mesh keeps the order of layers, themes, looks and behaviors ([Sibling order](#sibling-order)) |
 | V8 | planned | the mesh's storage adapter replaces the persistence tap |
 
 Temporary code carries `TEMP(mesh-0.4, <phase>)`. A phase is not done while

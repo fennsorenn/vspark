@@ -1,8 +1,8 @@
 # vspark on mesh 0.4: V1 and after
 
 > **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0;
-> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 and V3 merged into
-> the integration branch `feature/mesh-vspark`. From here on every phase branches from
+> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2, V3, V4, V6 and V7
+> merged into the integration branch `feature/mesh-vspark`. From here on every phase branches from
 > `feature/mesh-vspark` and merges back into it; `dev` gets everything together at the end
 > (see "Integration branch").
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
