@@ -329,7 +329,7 @@ reads them. Fields and place must name the same parent:
   document where its fields say. `setAndMove` and `updateAndMove` change fields
   and, when they name another parent, move the document in the same batch.
   `setField`, `patchDoc` and `createDoc` use them. `putDoc` on a document that is
-  there only replaces it; it does not move it.
+  there replaces it, and moves it if its fields name another parent.
 - **Backend** (`backend/src/mesh/stored.ts`): `putDoc` writes a whole document,
   new or not, and moves it if its fields name another parent. `placeFromRow` gives
   the place of a document loaded from SQLite (until V8).
