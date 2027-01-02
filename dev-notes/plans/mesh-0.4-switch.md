@@ -1,6 +1,6 @@
 # V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
 
-> **Status:** V1a done and accepted (decision 106); V1b WIP
+> **Status:** V1a done and accepted (decision 106); V1b paused until mesh 0.5.0 is published
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
 > file holds what was settled for V1 and what V1 leaves in place only for a while.
 
@@ -19,6 +19,13 @@
 - **The mesh signs with its own key pair**, stored beside the identity key in
   `server_identity`. The identity key signs challenges that come from others, so the two
   stay apart.
+
+## Settled for V1b (user, 2027-01-02)
+
+- **The parent is on the object, but not as a data field.** From mesh 0.5 every document
+  the mesh hands out carries its parent under a symbol key, and `parentOf(doc)` reads it.
+  V1b drops the parent fields and its helpers and components read `parentOf(node)`; they
+  need no peer. A changed parent is always a move.
 
 ## Temporary settings
 
