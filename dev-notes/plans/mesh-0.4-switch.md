@@ -1,6 +1,6 @@
 # V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
 
-> **Status:** V1a done and accepted (decision 106); V1b built on mesh 0.5.0, waiting for review
+> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
 > file holds what was settled for V1 and what V1 leaves in place only for a while.
 
@@ -63,3 +63,11 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 | Rows: `packages/shared/src/models/rows.ts` turns a document into the record with today's parent columns and back, for SQLite, the REST answers and the old `/ws` echoes | no converter for stored data; the tap and the tables stay as they are | **V8** |
 | `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents | the model classes don't declare every field yet, and 0.4 types a collection by its class | **V8** (decision 106) |
 | `packages/shared/src/legacyMesh.ts`: 0.3 helpers 0.4 no longer exports, for the object-share relay and the client mesh's clock | those paths run beside the mesh and aren't part of 0.4 | with those paths: W7 of `mesh-sole-channel.md` |
+
+## Open
+
+- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** timed out once (30 s; it
+  normally takes about 3 s) in the multiplayer runs of V1b. Its cause isn't known: the
+  trace was overwritten by the next run. Afterwards it passed 16 of 16 times on the branch
+  and 10 of 10 on `dev` before the switch (mesh 0.3). If it fails again, keep
+  `e2e/test-results` before rerunning.
