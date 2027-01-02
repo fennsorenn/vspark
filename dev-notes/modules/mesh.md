@@ -11,9 +11,8 @@ the rest.
 
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
 parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
-removal) is on the integration branch `feature/mesh-vspark`. V3 (scenes as a type of
-their own, a tab holds the open project) is implemented on
-`feature/mesh-0.4-scenes`. V4 to V8 are planned. What stays in place only for a while is listed in
+removal), V3 (scenes as a type of their own, a tab holds the open project) and V4
+(grants) are on the integration branch `feature/mesh-vspark`. V5 to V8 are planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
