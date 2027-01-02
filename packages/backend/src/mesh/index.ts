@@ -508,7 +508,7 @@ function bindCollection(
         // Before persisting: a throw here nacks the write and restores the
         // pre-write state on the author.
         b.beforeSave?.(c.doc);
-        r.save?.(rowOf(b.rtype, c.doc));
+        r.save?.(rowOf(b.rtype, c.doc, c.place?.order));
         clearTombstone(b.rtype, c.id);
         const doc = c.doc;
         echoAfterCommit(() => {

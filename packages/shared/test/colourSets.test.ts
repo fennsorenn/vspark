@@ -68,7 +68,6 @@ const theme = (defaults: Record<string, string | null>, id = 't'): Theme => ({
   name: id,
   sourceId: '',
   version: '',
-  order: 'a',
   own: false,
   vars: { font: { type: 'font', default: 'serif' } },
   defaults,

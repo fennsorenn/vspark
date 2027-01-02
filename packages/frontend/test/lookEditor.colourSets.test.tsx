@@ -18,7 +18,6 @@ const THEME: Theme = asDoc('theme', {
   name: 'Cozy',
   sourceId: '',
   version: '',
-  order: 'a',
   own: true,
   vars: {
     accent: { type: 'color', default: '#ff8800', order: 0 },

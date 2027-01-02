@@ -7,7 +7,6 @@ import {
   subscribeCutoutInsets,
   type CutoutInsets,
 } from './composeCutout';
-import { compareByOrder } from '@vspark/shared/orderKeys';
 import {
   createContext,
   useContext,
@@ -970,13 +969,6 @@ function Placeholder({
   );
 }
 
-/** Siblings stack by DOM order (later = on top), so we render ASCENDING by
- *  orderKey: lowest first (back), highest last (front). This matches the
- *  tree, where the top row is the front-most layer. */
-function orderSiblings(layers: ComposeLayerRecord[]): ComposeLayerRecord[] {
-  return [...layers].sort(compareByOrder);
-}
-
 /** In the editor, a selected layer (and its container ancestors) is forced to at
  *  least this opacity so a near-invisible layer can still be seen and
  *  manipulated. Never applied in viewer mode. */
@@ -1012,7 +1004,7 @@ function LayerView({
   // width/height (and % units) resolve against this layer's content box and
   // their rotation composes with ours — i.e. children are positioned, rotated
   // and sized relative to their parent rather than the viewport.
-  const kids = orderSiblings(childrenByParent.get(layer.id) ?? []);
+  const kids = childrenByParent.get(layer.id) ?? [];
   const baseStyle = layerStyle(layer, clipOverride, runtimeOverride);
   const shown =
     useContext(LayerShownContext) &&
@@ -1164,7 +1156,9 @@ export function ComposeLayerStack({
     if (!childrenByParent.has(key)) childrenByParent.set(key, []);
     childrenByParent.get(key)!.push(l);
   }
-  const roots = orderSiblings(childrenByParent.get(null) ?? []);
+  // Siblings stack by DOM order (later = on top), and come in paint order. This
+  // matches the tree, where the top row is the front-most layer.
+  const roots = childrenByParent.get(null) ?? [];
 
   // Editor-only: floor the opacity of the selected layer and its container
   // whole branch (top-level ancestor + its entire subtree) so a near-invisible

@@ -110,9 +110,7 @@ export function sortKinds(kinds: Iterable<string>): string[] {
 /** The looks of theme `themeId` by kind: one list per kind (sortKinds),
  *  each in the theme's order. */
 export function lookGroups(looks: readonly Look[], themeId: string): Look[][] {
-  const own = looks
-    .filter((l) => themeIdOf(l) === themeId)
-    .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
+  const own = looks.filter((l) => themeIdOf(l) === themeId);
   return sortKinds(own.map((l) => l.kind)).map((k) =>
     own.filter((l) => l.kind === k)
   );

@@ -44,6 +44,7 @@ import { refreshAllBehaviorManagers } from '../behaviors/refresh.js';
 import { logicLifecycle } from '../logic/lifecycle.js';
 import { TABLES, paramCount } from './tables.js';
 import { planRemap, remapRows, remapper, type Rows } from './remap.js';
+import { keysBetween } from '../db/migrations/orderKeys037.js';
 import {
   LIGHT_AIM_MIGRATION,
   parseComponents,
@@ -396,6 +397,8 @@ function importProject(
     tables.scene_nodes
   )
     tables.scene_nodes = aimArchivedLights(tables.scene_nodes);
+  // A file from before behaviors had an order key names their order in a number.
+  if (tables.behaviors) tables.behaviors = withOrderKeys(tables.behaviors);
 
   const map = planRemap(tables);
   const remap = remapper(map);
@@ -484,6 +487,19 @@ function importProject(
     projectName: name,
     assetCount: moves.length,
   };
+}
+
+/** Archived behaviors with a `sort_order`, each node's in that order
+ *  (migration 080). */
+function withOrderKeys(
+  list: Record<string, unknown>[]
+): Record<string, unknown>[] {
+  if (!list.some((r) => 'sort_order' in r)) return list;
+  const sorted = [...list].sort(
+    (a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)
+  );
+  const keys = keysBetween(null, null, sorted.length);
+  return sorted.map((r, i) => ({ ...r, order_key: keys[i] }));
 }
 
 /** Archived scene-node rows with unrotated directional and spot lights aimed

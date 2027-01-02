@@ -211,7 +211,6 @@ describe("a widget type's default frame", () => {
       name: 'T',
       sourceId: '',
       version: '',
-      order: 'a0',
       own: false,
       vars: {},
       defaults,

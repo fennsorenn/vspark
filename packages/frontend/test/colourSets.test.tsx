@@ -45,7 +45,6 @@ const THEME: Theme = {
   name: 'T',
   sourceId: '',
   version: '',
-  order: 'a',
   own: false,
   vars: {},
   defaults: { colours: 'base', colours_fallback: 'base' },

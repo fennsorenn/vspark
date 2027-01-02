@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithProviders } from './helpers/render';
-import { docsOf, seedEditor } from './helpers/mesh';
+import { childIds, docsOf, seedEditor } from './helpers/mesh';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 import { resetFoldsForTests } from '../src/lib/folds';
@@ -42,7 +42,6 @@ const { startLayerRename } =
 type Layer = {
   id: string;
   name: string;
-  orderKey: string;
   visible: boolean;
   config: Record<string, unknown>;
 };
@@ -88,6 +87,11 @@ function seed(layers: Record<string, unknown>[]) {
 
 const doc = (id: string) =>
   docsOf<Layer>('compose_layer').find((l) => l.id === id)!;
+/** Whether layer `a` is painted over its sibling `b`. */
+const inFront = (a: string, b: string) => {
+  const ids = childIds('compose_layer', 'cs');
+  return ids.indexOf(a) > ids.indexOf(b);
+};
 const rowOf = (c: HTMLElement, id: string) =>
   c.querySelector<HTMLElement>(`.vs-layer-row[data-attach-id="${id}"]`)!;
 /** The menu's labels, without the key hints and submenu arrows. */
@@ -157,10 +161,10 @@ describe('compose layer menu (B10)', () => {
     const { container } = renderWithProviders(<ComposeTree />);
     fireEvent.contextMenu(rowOf(container, 'c'));
     click('.vs-layer-menu-front');
-    expect(doc('c').orderKey > doc('a').orderKey).toBe(true);
+    expect(inFront('c', 'a')).toBe(true);
     expect(restackLayer('c', 'front')).toBe(false); // there already
     expect(restackLayer('c', 'back')).toBe(true);
-    expect(doc('c').orderKey < doc('b').orderKey).toBe(true);
+    expect(inFront('c', 'b')).toBe(false);
   });
 
   it('locks and hides every selected layer from the multi menu', () => {
@@ -374,19 +378,19 @@ describe('compose canvas menu (B10)', () => {
       fireEvent.keyDown(window, { key, code: key, ctrlKey: true, shiftKey });
     // Ctrl+↑: one step forward (past b, still behind a).
     press('ArrowUp');
-    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
-    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
+    expect(inFront('c', 'b')).toBe(true);
+    expect(inFront('c', 'a')).toBe(false);
     // Ctrl+Shift+↑: all the way to the front.
     press('ArrowUp', true);
-    expect(doc('c').orderKey > doc('a').orderKey).toBe(true);
+    expect(inFront('c', 'a')).toBe(true);
     // Ctrl+↓: one step back (behind a, in front of b).
     press('ArrowDown');
-    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
-    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
+    expect(inFront('c', 'a')).toBe(false);
+    expect(inFront('c', 'b')).toBe(true);
     // Ctrl+Shift+↓: all the way to the back. The layer did not move (no
     // nudge): plain arrows nudge, Ctrl+arrows restack.
     press('ArrowDown', true);
-    expect(doc('c').orderKey < doc('b').orderKey).toBe(true);
+    expect(inFront('c', 'b')).toBe(false);
     expect(doc('c').y).toBe(0);
   });
 
@@ -399,11 +403,11 @@ describe('compose canvas menu (B10)', () => {
     const { container } = renderWithProviders(<ComposeTree />);
     fireEvent.contextMenu(rowOf(container, 'c'));
     click('.vs-layer-menu-forward');
-    expect(doc('c').orderKey > doc('b').orderKey).toBe(true);
-    expect(doc('c').orderKey < doc('a').orderKey).toBe(true);
+    expect(inFront('c', 'b')).toBe(true);
+    expect(inFront('c', 'a')).toBe(false);
     fireEvent.contextMenu(rowOf(container, 'c'));
     click('.vs-layer-menu-backward');
-    expect(doc('c').orderKey < doc('b').orderKey).toBe(true);
+    expect(inFront('c', 'b')).toBe(false);
   });
 
   it('groups with Ctrl+G and ungroups with Ctrl+Shift+G (B24)', () => {

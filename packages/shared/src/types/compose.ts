@@ -42,10 +42,6 @@ export interface ComposeLayer {
   rotation: number;
   anchorH: ComposeAnchorH;
   anchorV: ComposeAnchorV;
-  /** Sibling order: a string fractional key, sorted lexicographically and
-   *  tie-broken by `id`. Ascending = back→front. Scoped to the sibling set
-   *  (rootComposeSceneId, parentId). See fracIndex. */
-  orderKey: string;
   visible: boolean;
   createdAt: string;
   updatedAt: string;

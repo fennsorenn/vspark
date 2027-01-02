@@ -1,16 +1,16 @@
 /**
  * Stack order of a compose layer among its siblings: the Properties Stack
  * order buttons, the layer menu's Arrange entries and their keys
- * (Ctrl+Shift+↑ / ↓ to the front / back, Ctrl+↑ / ↓ one step) all re-key
+ * (Ctrl+Shift+↑ / ↓ to the front / back, Ctrl+↑ / ↓ one step) all go
  * through here.
  *
- * Paint order is ascending `orderKey`, so index 0 is the back and the last
- * index the front. A move writes one key, not a renumbering of the group.
+ * Siblings come in paint order, so index 0 is the back and the last index the
+ * front.
  */
-import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
-import { commitLayerPatch } from '../../mesh/layerWrites';
+import { slotAt } from '../../mesh/docs';
+import { commitLayerMove } from '../../mesh/layerWrites';
 import { childrenIn, parentElementId } from '../../mesh/tree';
 
 /** The layer's siblings (itself included) in paint order, back first. */
@@ -18,22 +18,18 @@ export function siblingsInPaintOrder(
   layer: ComposeLayerRecord,
   all: readonly ComposeLayerRecord[] = composeLayersNow()
 ): ComposeLayerRecord[] {
-  return childrenIn(all, parentElementId(layer)).sort(compareByOrder);
+  return childrenIn(all, parentElementId(layer));
 }
 
-/** The order key that puts the layer at `target` in the back→front sequence
- *  of `siblings` (which includes it). */
-export function orderKeyAt(
+/** Move the layer to `target` in the back→front sequence of `siblings` (which
+ *  includes it). */
+export function moveInStack(
   siblings: readonly ComposeLayerRecord[],
-  layerId: string,
+  layer: ComposeLayerRecord,
   target: number
-): string {
-  const rest = siblings.filter((l) => l.id !== layerId);
-  const clamped = Math.max(0, Math.min(target, rest.length));
-  return keyBetween(
-    rest[clamped - 1]?.orderKey ?? null,
-    rest[clamped]?.orderKey ?? null
-  );
+): void {
+  const rest = siblings.filter((l) => l.id !== layer.id);
+  commitLayerMove(layer.id, parentElementId(layer), slotAt(rest, target));
 }
 
 /** Where the layer sits among its siblings: whether it is already at the
@@ -69,6 +65,6 @@ export function restackLayer(layerId: string, to: RestackTarget): boolean {
         : to === 'forward'
           ? idx + 1
           : idx - 1;
-  commitLayerPatch(layerId, { orderKey: orderKeyAt(sibs, layerId, target) });
+  moveInStack(sibs, layer, target);
   return true;
 }

@@ -143,8 +143,6 @@ export interface Look {
   /** Scoped to the look's root (`:scope` is the root). */
   css: string;
   vars: VarDecls;
-  /** Order within its theme (fractional index). */
-  order?: string;
   /** Built-in looks: the shown name as a translation key. */
   nameKey?: string;
   /** A look from a theme file: its id there (an update matches by it). */
@@ -201,6 +199,8 @@ export interface ThemeFile {
     template: string;
     css: string;
     vars: VarDecls;
+    /** In files from before mesh 0.4 the looks sort by it; in newer ones they
+     *  are listed in order. */
     order?: string;
     /** The look's frame; `look` is a source id here. */
     frame?: LookFrame | null;
@@ -228,8 +228,6 @@ export interface Theme {
   /** Identity of an imported theme across versions; the own theme's is ''. */
   sourceId: string;
   version: string;
-  /** Position in the project's theme list (fractional index). */
-  order: string;
   /** The project's own theme ("Save as look" lands there). */
   own: boolean;
   vars: VarDecls;
@@ -860,18 +858,6 @@ export function themesWithSetColours(
   return themesWithColors(themes, new Map(themes.map((t) => [t.id, colours])));
 }
 
-const byOrder = <T extends { order?: string }>(a: T, b: T) =>
-  (a.order ?? '') < (b.order ?? '')
-    ? -1
-    : (a.order ?? '') > (b.order ?? '')
-      ? 1
-      : 0;
-
-/** Themes top first. */
-export function sortThemes(themes: readonly Theme[]): Theme[] {
-  return [...themes].sort(byOrder);
-}
-
 /** A look's variables in editor order. */
 export function orderedVars(vars: VarDecls): [string, VarDecl][] {
   return (
@@ -1225,7 +1211,7 @@ export function defaultLookFor(
   themes: readonly Theme[],
   fallback: string | null
 ): string | null {
-  for (const t of sortThemes(themes)) {
+  for (const t of themes) {
     const v = t.defaults?.[kind];
     // '' / absent: this theme has no say (documents cannot drop a key, so
     // "no default" is stored as ''); null: none.
@@ -1243,10 +1229,8 @@ export function looksForPicker(
   themes: readonly Theme[]
 ): { theme: Theme | null; looks: Look[] }[] {
   const out: { theme: Theme | null; looks: Look[] }[] = [];
-  for (const t of sortThemes(themes)) {
-    const of = looks
-      .filter((l) => themeIdOf(l) === t.id && l.kind === kind)
-      .sort(byOrder);
+  for (const t of themes) {
+    const of = looks.filter((l) => themeIdOf(l) === t.id && l.kind === kind);
     if (of.length) out.push({ theme: t, looks: of });
   }
   out.push({
@@ -1797,7 +1781,9 @@ export function findFrameLook(
   const bySource = looks.filter(
     (l) => l.kind === 'frame' && l.sourceId === ref
   );
-  return bySource.find((l) => themeIdOf(l) === (themeId ?? null)) ?? bySource[0];
+  return (
+    bySource.find((l) => themeIdOf(l) === (themeId ?? null)) ?? bySource[0]
+  );
 }
 
 /** The frame a look names, resolved: the frame look (with the look's values

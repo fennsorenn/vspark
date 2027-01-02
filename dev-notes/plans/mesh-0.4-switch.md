@@ -140,6 +140,23 @@ was done in V1a.
 - **A refused undo or redo** has words of its own.
 - **Quiet:** a clip reaching its end (`commitEnded`), which every tab writes unasked.
 
+## V7: sibling order
+
+- **The mesh orders layers, themes, looks and behaviors.** `orderKey`, `order` and
+  `sortOrder` are gone from the documents. Lists read with `children` / `subtree` come in
+  order; a write names the sibling it goes beside (`slotAt` in `frontend/src/mesh/docs.ts`).
+  Concurrent inserts into one gap are sorted out by the home.
+- **The tables keep the key** (`order_key`, for themes and looks `sort_key`), and the REST
+  rows still show it. Setting it over REST is no longer possible: a new layer or behavior
+  goes after its siblings.
+- **Migration 080** gives every list new keys in its present order, a project's scenes and
+  themes as one list, and turns `behaviors.sort_order` into `order_key`. An archive from
+  before is converted when it is read.
+- **Theme files** list their looks in order. A file with order keys is still sorted by them.
+- **A spawned copy** of a layer is drawn right in front of its source.
+- **No UI moves a behavior.** The plan asks for an e2e test of that; the order is covered by
+  unit tests instead (`behaviorWrites.test.tsx`, `mesh.siblingOrder.test.ts`).
+
 ## Integration branch
 
 **Settled (user, 2027-01-02):** no mesh release per fix. `feature/mesh-vspark` runs on the
@@ -164,8 +181,6 @@ its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 | Temporary                                                                                                                                                               | Why                                                                                                  | Removed in                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `pnpm.overrides` in the root `package.json` (JSON has no comments, so no marker there)                                                                                  | the phases use mesh fixes that aren't published yet                                                  | the final merge into `dev`                     |
-| `ordered: false` on every model                                                                                                                                         | sibling order is still app data (`orderKey`, `order`, `sort_order`)                                  | **V7**                                         |
-| Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...)                                                                                                | 0.4 no longer exports them                                                                           | **V7**                                         |
 | The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`)                                                                                      | as in 0.3: a mounted scene keeps its overrides while its author is offline                           | **V5**                                         |
 | `scene` isn't lazy                                                                                                                                                      | the server has no storage loader yet, and a peer without one asks its links for what it doesn't hold | **V8**                                         |
 | Rows: `packages/shared/src/models/rows.ts` turns a document into the record with today's parent columns and back, for SQLite, the REST answers and the old `/ws` echoes | no converter for stored data; the tap and the tables stay as they are                                | **V8**                                         |

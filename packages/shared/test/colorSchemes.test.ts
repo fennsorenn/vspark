@@ -40,7 +40,6 @@ describe('themesWithColors', () => {
       name: 'T',
       sourceId: '',
       version: '',
-      order: 'a',
       own: false,
       vars: { line: { type: 'length', default: '4px' } },
       defaults: {},

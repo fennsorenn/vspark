@@ -30,8 +30,13 @@ const nodeRef = (id: unknown, isScene: IsScene): NodeRef | null =>
 const isNode = (r: NodeRef | undefined): boolean =>
   r?.rtype === 'scene' || r?.rtype === 'scene_node';
 
+/** The types with a sibling order: their rows keep the mesh's order key in
+ *  `orderKey`. Rows under one parent sort by it, then by id. */
+const ORDERED = new Set(['compose_layer', 'theme', 'look', 'behavior']);
+
 interface RowForm {
-  /** The fields of a row that say where the document sits. */
+  /** The fields of a row that say where the document sits, but for its place
+   *  among its siblings. */
   fields: readonly string[];
   /** The parent they name. */
   parent(row: Dto, isScene: IsScene): NodeRef | null;
@@ -182,6 +187,12 @@ export const parentOfRow = (
   isScene: IsScene = () => false
 ): NodeRef | null => ROWS[rtype]?.parent(row as Dto, isScene) ?? null;
 
+/** The order key a row names; '' for none. */
+export const orderOfRow = (rtype: string, row: object): string => {
+  const key = ORDERED.has(rtype) && (row as Dto).orderKey;
+  return typeof key === 'string' ? key : '';
+};
+
 /** The document a row holds: the row without the fields that say where it
  *  sits. */
 export function docOfRow<T extends object = Dto>(
@@ -190,15 +201,19 @@ export function docOfRow<T extends object = Dto>(
 ): T {
   const out = { ...row } as Dto;
   for (const f of ROWS[rtype]?.fields ?? []) delete out[f];
+  if (ORDERED.has(rtype)) delete out.orderKey;
   return out as T;
 }
 
-/** The row of a document below `chain` (its ancestors, nearest first). */
+/** The row of a document below `chain` (its ancestors, nearest first), with its
+ *  order key if the caller knows it. */
 export const rowOfDoc = (
   rtype: string,
   doc: object,
-  chain: readonly NodeRef[]
+  chain: readonly NodeRef[],
+  orderKey?: string
 ): Dto => ({
   ...(doc as Dto),
   ...ROWS[rtype]?.from(chain, (doc as Dto).id as string),
+  ...(orderKey !== undefined && ORDERED.has(rtype) ? { orderKey } : {}),
 });

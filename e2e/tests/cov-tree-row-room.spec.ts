@@ -76,12 +76,9 @@ test('compose tree: a layer name keeps its room while idle', async ({
       })
     ).json()
   ).data.id as string;
-  for (const [name, orderKey] of [
-    ['Background', 'B'],
-    ['Overlay', 'V'],
-  ] as const)
+  for (const name of ['Background', 'Overlay'])
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind: 'group', width: 100, height: 100, orderKey },
+      data: { name, kind: 'group', width: 100, height: 100 },
     });
 
   await page.goto(`/editor/${projectId}`);

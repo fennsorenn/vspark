@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { open } from 'fs/promises';
-import { zipSync, strToU8 } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { makeTestApp } from './helpers/testApp.js';
 import { mirrorRow } from './helpers/mesh.js';
 
@@ -282,6 +282,46 @@ describe('project export / import', () => {
     await expect(
       roundTrip(pid, { data: false, assets: true, secrets: false })
     ).rejects.toMatchObject({ code: 'no_target_project' });
+  });
+
+  it('orders behaviors of a file from before they had an order key', async () => {
+    const { pid, node } = seed();
+    const d = db.getDb();
+    for (const [id, kind] of [
+      ['comp-8-1700000000000', 'lipsync'],
+      ['comp-9-1700000000000', 'vmc_receiver'],
+    ])
+      d.prepare(
+        "INSERT INTO behaviors (id, node_id, kind, enabled, config) VALUES (?, ?, ?, 1, '{}')"
+      ).run(id, node, kind);
+    const out = await archive.exportProject(pid, {
+      data: true,
+      assets: false,
+      secrets: false,
+    });
+    const files = unzipSync(new Uint8Array(readFileSync(out.path)));
+    rmSync(out.path, { force: true });
+    const data = JSON.parse(strFromU8(files['data.json'])) as {
+      tables: Record<string, Row[]>;
+    };
+    const number: Row = { breathing: 2, lipsync: 0, vmc_receiver: 1 };
+    data.tables.behaviors = data.tables.behaviors.map((r) => {
+      const { order_key: _, ...rest } = r;
+      return { ...rest, sort_order: number[r.kind as string] };
+    });
+    files['data.json'] = strToU8(JSON.stringify(data));
+    const res = await archive.importArchive(bytesSource(zipSync(files)));
+    made.push(res.projectId);
+    const there = rowOf(
+      "SELECT id FROM scene_nodes WHERE project_id = ? AND kind = 'vrm'",
+      res.projectId
+    )!;
+    expect(
+      mesh
+        .getMeshCollection('behavior')!
+        .children(String(there.id))
+        .map((b) => (b as unknown as Row).kind)
+    ).toEqual(['lipsync', 'vmc_receiver', 'breathing']);
   });
 
   it('refuses an export with nothing selected', async () => {

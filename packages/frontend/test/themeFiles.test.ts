@@ -19,7 +19,6 @@ const theme = (over: Partial<Theme> = {}): Theme =>
     name: 'Cozy',
     sourceId: '',
     version: '',
-    order: 'a',
     own: false,
     vars: {
       font: { type: 'font', default: 'serif' },
@@ -40,7 +39,6 @@ const look = (over: Partial<Look> = {}): Look =>
     template: '',
     css: ':scope { border: 2px solid var(--accent); }',
     vars: { accent: { type: 'color', ref: 'accent' } },
-    order: 'a',
     ...over,
   });
 
@@ -53,7 +51,6 @@ describe('theme files', () => {
       look(),
       look({
         id: 'l2',
-        order: 'b',
         vars: { bg: { type: 'image', value: 'asset-2' } },
       }),
       look({ id: 'other', themeId: 't2' }),
@@ -65,6 +62,22 @@ describe('theme files', () => {
     expect(body.defaults).toEqual({ frame: 'l1', image_frame: null, chat: '' });
     expect(Object.keys(body.presets)).toEqual(['p1']);
     expect(assetIds.sort()).toEqual(['asset-1', 'asset-2']);
+  });
+
+  it('keeps the looks in order; a file from before 0.4 sorts by its keys', () => {
+    const looks = ['z', 'a', 'm'].map((id) => look({ id, name: id }));
+    const { body } = themeFileOf(theme(), looks);
+    expect(body.looks.map((l) => l.sourceId)).toEqual(['z', 'a', 'm']);
+    const names = (b: ThemeFileBody) =>
+      planThemeImport(b, {}, [], [], ids).looks.map((l) => l.look.name);
+    expect(names(body)).toEqual(['z', 'a', 'm']);
+    // Byte by byte: 'V' comes before 'k'.
+    const keys = ['k', 'V', 'z'];
+    const old = {
+      ...body,
+      looks: body.looks.map((l, i) => ({ ...l, order: keys[i] })),
+    };
+    expect(names(old)).toEqual(['a', 'z', 'm']);
   });
 
   it('reading into another project: a new theme, ids and files remapped', () => {
@@ -176,13 +189,11 @@ describe('theme files', () => {
       id: 'l2',
       kind: 'spotify_now_playing',
       sourceId: 'kf-np',
-      order: 'b',
       frame: { look: 'l1', vars: { title: 'Now playing', gone: null } },
     });
     const bare = look({
       id: 'l3',
       kind: 'spotify_cover',
-      order: 'c',
       frame: { look: null },
     });
     const { body } = themeFileOf(theme(), [panel, np, bare]);

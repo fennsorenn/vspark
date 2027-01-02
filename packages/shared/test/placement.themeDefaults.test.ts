@@ -11,7 +11,6 @@ const theme = (defaults: Theme['defaults']): Theme => ({
   name: 'T',
   sourceId: '',
   version: '',
-  order: 'a0',
   own: false,
   vars: {},
   defaults,

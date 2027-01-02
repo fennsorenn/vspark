@@ -295,7 +295,6 @@ export interface ComposeLayerRecord {
   anchorV: ComposeAnchorV;
   /** Sibling order: string fractional key, ascending = back→front, tie-broken
    *  by id. Among the layers with the same parent. */
-  orderKey: string;
   visible: boolean;
 }
 
@@ -502,7 +501,6 @@ export function mapComposeLayer(
     rotation: Number(r.rotation ?? 0),
     anchorH: (r.anchor_h ?? r.anchorH ?? 'left') as ComposeAnchorH,
     anchorV: (r.anchor_v ?? r.anchorV ?? 'top') as ComposeAnchorV,
-    orderKey: String(r.order_key ?? r.orderKey ?? ''),
     visible: r.visible === undefined ? true : Boolean(r.visible),
   };
   return placed('compose_layer', r, layer, {

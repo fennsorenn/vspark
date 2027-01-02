@@ -66,7 +66,7 @@ export class SceneNodeModel extends SceneObject {
   }
 }
 
-@model('behavior', { parents: SCENE_PARENTS, ordered: false })
+@model('behavior', { parents: SCENE_PARENTS })
 export class BehaviorModel {
   @field('uuid') id!: string;
 }

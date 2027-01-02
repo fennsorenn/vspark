@@ -15,7 +15,6 @@ const THEME: Theme = asDoc('theme', {
   name: 'Cozy',
   sourceId: '',
   version: '',
-  order: 'a',
   own: true,
   vars: {},
 });

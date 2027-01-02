@@ -6,11 +6,10 @@ import type { Look } from '@vspark/shared/looks';
 import { lookGroups } from '../src/components/looks/LooksLibrary';
 import { asDoc } from '../../shared/test/helpers/docs';
 
-const look = (id: string, kind: string, order: string, themeId = 't'): Look =>
+const look = (id: string, kind: string, themeId = 't'): Look =>
   asDoc('look', {
     id,
     kind,
-    order,
     themeId,
     name: id,
     template: '',
@@ -22,12 +21,12 @@ describe('lookGroups', () => {
   it('groups by kind: frame, text, image first, then the rest by name; theme order within', () => {
     const groups = lookGroups(
       [
-        look('goal', 'goal', 'a'),
-        look('win', 'frame', 'c'),
-        look('tag', 'text', 'd'),
-        look('chat', 'chat_overlay', 'e'),
-        look('panel', 'frame', 'b'),
-        look('other', 'frame', 'a', 'u'),
+        look('goal', 'goal'),
+        look('tag', 'text'),
+        look('chat', 'chat_overlay'),
+        look('panel', 'frame'),
+        look('win', 'frame'),
+        look('other', 'frame', 'u'),
       ],
       't'
     );
@@ -40,6 +39,6 @@ describe('lookGroups', () => {
   });
 
   it('a theme without looks: no groups', () => {
-    expect(lookGroups([look('x', 'frame', 'a', 'u')], 't')).toEqual([]);
+    expect(lookGroups([look('x', 'frame', 'u')], 't')).toEqual([]);
   });
 });

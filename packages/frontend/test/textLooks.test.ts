@@ -24,7 +24,6 @@ const theme = (defaults: Theme['defaults']): Theme => ({
   name: 'T',
   sourceId: '',
   version: '',
-  order: 'a0',
   own: false,
   vars: {},
   defaults,
@@ -83,7 +82,6 @@ describe('removing a text look in use', () => {
           template: '',
           css: '',
           vars: {},
-          order: 'a0',
         },
       ],
       composeLayers: [

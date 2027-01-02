@@ -26,7 +26,12 @@ import {
   type WriteHandle,
   type WriteOpts,
 } from '@fennsorenn/mesh';
-import { MODELS, TAB_TYPES, typedCollection } from '@vspark/shared/models';
+import {
+  MODELS,
+  orderOfRow,
+  TAB_TYPES,
+  typedCollection,
+} from '@vspark/shared/models';
 import { asDoc, fieldsIn, placeIn } from '../../../shared/test/helpers/docs';
 import { useProjectStore } from '../../src/store/projectStore';
 import { setEditorState } from './stores';
@@ -173,7 +178,8 @@ export function putDoc(
   return col.create(fieldsIn(col.rtype, doc), { ...opts, parent });
 }
 
-/** Load a document, as from a snapshot: no write, nothing to undo. */
+/** Load a document, as from a snapshot: no write, nothing to undo. Its place
+ *  among its siblings is its record's `orderKey`. */
 export function loadDoc(
   col: Collection<any>,
   doc: object,
@@ -181,7 +187,10 @@ export function loadDoc(
   peer: MeshPeer = testPeer()
 ): void {
   const parent = parentFor(peer, col.rtype, doc);
-  col.put(fieldsIn(col.rtype, doc), { ...opts, place: { parent, order: '' } });
+  col.put(fieldsIn(col.rtype, doc), {
+    ...opts,
+    place: { parent, order: orderOfRow(col.rtype, doc) },
+  });
 }
 
 /** The peer as `getMeshHandles()` returns it in the app. */
@@ -281,6 +290,12 @@ export function seedEditor(state: Record<string, unknown>): void {
   }
   setEditorState(rest);
 }
+
+/** The ids of `parentId`'s children of one type, in sibling order. */
+export const childIds = (rtype: string, parentId: string): string[] =>
+  testPeer()
+    .tree.children(parentId, rtype)
+    .map((c) => c.id);
 
 /** One collection's documents, in the test peer (stub parents left out). */
 export function docsOf<T extends object = Record<string, unknown>>(

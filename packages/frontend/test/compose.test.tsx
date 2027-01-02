@@ -25,7 +25,6 @@ const layerDoc = (id: string, projectId: string, kind = 'image') => ({
   rootComposeSceneId:
     kind === 'compose_scene' ? null : projectId === 'p1' ? 'cs-1' : 'cs-2',
   parentId: null,
-  orderKey: 'a0',
 });
 const col = () => testPeer().collection('compose_layer');
 

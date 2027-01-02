@@ -47,13 +47,7 @@ export function multiEditScope(): MultiEditScope | null {
 }
 
 /** Top-level fields that belong to one item and are never copied. */
-const OWN_FIELDS = new Set([
-  'id',
-  'name',
-  'kind',
-  'boneAttachment',
-  'orderKey',
-]);
+const OWN_FIELDS = new Set(['id', 'name', 'kind', 'boneAttachment']);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

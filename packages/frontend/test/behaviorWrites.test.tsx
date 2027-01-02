@@ -36,6 +36,19 @@ describe('behavior writes', () => {
     expect(behaviors().get(b.id)).toBeUndefined();
   });
 
+  it('a node lists its behaviors in order, also after one is moved', () => {
+    hold('scene_node', 'n1');
+    for (const id of ['z', 'y', 'x'])
+      void commitBehaviorCreate('n1', { id, kind: 'breathing' });
+    const { result } = renderHook(() => useNodeBehaviors('n1'), { wrapper });
+    const ids = () => result.current.map((b) => b.id);
+    expect(ids()).toEqual(['z', 'y', 'x']);
+    act(() => void behaviors().move('x', { before: 'y' }));
+    expect(ids()).toEqual(['z', 'x', 'y']);
+    act(() => void testPeer().undo());
+    expect(ids()).toEqual(['z', 'y', 'x']);
+  });
+
   it('a config edit is one committed write, undone in one step', async () => {
     hold('scene_node', 'n1');
     const b = await commitBehaviorCreate('n1', {

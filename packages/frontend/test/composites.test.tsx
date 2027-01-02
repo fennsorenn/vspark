@@ -24,7 +24,7 @@ import {
   unregisterCompositeContributions,
   type CompositeView,
 } from '@vspark/shared/composites';
-import { testPeer, seedEditor, seedClip } from './helpers/mesh';
+import { childIds, testPeer, seedEditor, seedClip } from './helpers/mesh';
 import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,
@@ -191,8 +191,10 @@ describe('composite part protection in the write helpers', () => {
     commitLayerMove('cap', null);
     commitLayerMove('cap', 'cs');
     expect(parentIdOf(layers().get('cap'))).toBe('root');
-    commitLayerPatch('cap', { orderKey: 'b0' });
-    expect(layers().get('cap')?.orderKey).toBe('b0');
+    commitLayerMove('cap', 'root', { at: 'end' });
+    expect(childIds('compose_layer', 'root').at(-1)).toBe('cap');
+    commitLayerMove('cap', 'root', { at: 'start' });
+    expect(childIds('compose_layer', 'root')[0]).toBe('cap');
   });
 
   it('delete-keeping-children dissolves the composite in the same undo step', async () => {

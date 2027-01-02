@@ -105,7 +105,6 @@ describe('node preview playback', () => {
         name: 'L',
         rootComposeSceneId: 'cs',
         parentId: null,
-        orderKey: 'a0',
         ...doc,
       } as never,
       { v: { t: 1, c: 0, n: 'seed' } }

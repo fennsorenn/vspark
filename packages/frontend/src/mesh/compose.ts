@@ -9,45 +9,40 @@
  * composeLayerInteractions).
  */
 import { useMemo } from 'react';
+import type { Collection } from '@fennsorenn/mesh';
 import { useMeshDoc, useMeshSelector } from '@fennsorenn/mesh-react';
 import { useCollection } from './useCollection';
 import { collectionOf } from './docs';
 import { useProjectStore } from '../store/projectStore';
 import { useLiveViewStore } from '../store/liveViewStore';
 import type { ComposeLayerRecord } from '../api/client';
-import { isUnder, rootsIn } from './tree';
 
 const RTYPE = 'compose_layer';
 
-function inProject(
+/** The open project's compose documents. Those under one parent are listed in
+ *  paint order, back to front. */
+const inProject = (
+  col: Collection<ComposeLayerRecord>,
+  projectId: string | null
+): ComposeLayerRecord[] => (projectId ? col.subtree(projectId) : []);
+
+const withLive = (
   docs: ComposeLayerRecord[],
-  projectId: string | null,
   live: Record<string, Partial<ComposeLayerRecord>>
-): ComposeLayerRecord[] {
-  if (!projectId) return [];
-  const rootOf = rootsIn(docs);
-  // Every scene is among the documents; its parent is the project.
-  const scenes = new Set(
-    docs.filter((d) => isUnder(d, 'project', projectId)).map((d) => d.id)
-  );
-  return docs
-    .filter((d) => scenes.has(rootOf(d)))
-    .map((d) => (live[d.id] ? { ...d, ...live[d.id] } : d));
-}
+): ComposeLayerRecord[] =>
+  docs.map((d) => (live[d.id] ? { ...d, ...live[d.id] } : d));
 
 /** Every compose document of the open project, scenes included. */
 export function useComposeAll(): ComposeLayerRecord[] {
+  const projectId = useProjectStore((s) => s.projectId);
   const docs = useMeshSelector(
     useCollection<ComposeLayerRecord>(RTYPE),
     '**',
-    (c) => c.all()
+    (c) => inProject(c, projectId),
+    { deps: [projectId] }
   );
-  const projectId = useProjectStore((s) => s.projectId);
   const live = useLiveViewStore((s) => s.liveLayers);
-  return useMemo(
-    () => inProject(docs, projectId, live),
-    [docs, projectId, live]
-  );
+  return useMemo(() => withLive(docs, live), [docs, live]);
 }
 
 /** The open project's compose layers (not the scene roots). */
@@ -64,12 +59,12 @@ export function useComposeScenes(): ComposeLayerRecord[] {
 
 /** Imperative reads (event handlers, hit tests), live fields included. */
 export function composeAllNow(): ComposeLayerRecord[] {
-  const s = useProjectStore.getState();
-  const sLive = useLiveViewStore.getState();
-  return inProject(
-    collectionOf<ComposeLayerRecord>(RTYPE).all(),
-    s.projectId,
-    sLive.liveLayers
+  return withLive(
+    inProject(
+      collectionOf<ComposeLayerRecord>(RTYPE),
+      useProjectStore.getState().projectId
+    ),
+    useLiveViewStore.getState().liveLayers
   );
 }
 

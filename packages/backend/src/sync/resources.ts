@@ -66,7 +66,7 @@ interface BehaviorRow {
   kind: string;
   enabled: number;
   config: string;
-  sort_order: number;
+  order_key: string;
   /** Fingerprint of the template output its graph was generated from
    *  (migration 047); null when unknown. */
   template_fingerprint: string | null;
@@ -185,7 +185,7 @@ defineResource({
       kind: r.kind,
       enabled: r.enabled === 1,
       config: JSON.parse(r.config || '{}'),
-      sortOrder: r.sort_order ?? 0,
+      orderKey: r.order_key,
       // The behavior's graph is a separate `logic` document it owns
       // (owner_kind 'behavior'); this says which template output that graph
       // was generated from. See behaviors/graphLifecycle.ts.
@@ -199,19 +199,19 @@ defineResource({
       kind: string;
       enabled: boolean;
       config: Record<string, unknown>;
-      sortOrder?: number;
+      orderKey?: string;
       templateFingerprint?: string | null;
     };
     getDb()
       .prepare(
-        `INSERT INTO behaviors (id, node_id, kind, enabled, config, sort_order, template_fingerprint)
+        `INSERT INTO behaviors (id, node_id, kind, enabled, config, order_key, template_fingerprint)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            node_id    = excluded.node_id,
            kind       = excluded.kind,
            enabled    = excluded.enabled,
            config     = excluded.config,
-           sort_order = excluded.sort_order,
+           order_key  = excluded.order_key,
            template_fingerprint = excluded.template_fingerprint,
            updated_at = datetime('now')`
       )
@@ -221,7 +221,7 @@ defineResource({
         d.kind,
         d.enabled ? 1 : 0,
         JSON.stringify(d.config ?? {}),
-        d.sortOrder ?? 0,
+        d.orderKey ?? '',
         d.templateFingerprint ?? null
       );
   },
@@ -1200,7 +1200,7 @@ defineResource({
       name: r.name,
       sourceId: r.source_id,
       version: r.version,
-      order: r.sort_key,
+      orderKey: r.sort_key,
       own: r.own === 1,
       vars: parseJson(r.vars, {}),
       defaults: parseJson(r.defaults, {}),
@@ -1233,7 +1233,7 @@ defineResource({
         typeof d.name === 'string' ? d.name : '',
         typeof d.sourceId === 'string' ? d.sourceId : '',
         typeof d.version === 'string' ? d.version : '',
-        typeof d.order === 'string' ? d.order : '',
+        typeof d.orderKey === 'string' ? d.orderKey : '',
         d.own ? 1 : 0,
         JSON.stringify(d.vars ?? {}),
         JSON.stringify(d.defaults ?? {}),
@@ -1264,7 +1264,7 @@ defineResource({
       template: r.template,
       css: r.css,
       vars: parseJson(r.vars, {}),
-      order: r.sort_key,
+      orderKey: r.sort_key,
       sourceId: r.source_id ?? '',
       frame: parseJson(r.frame, null),
       colours: typeof r.colours === 'string' ? r.colours : '',
@@ -1299,7 +1299,7 @@ defineResource({
         typeof d.template === 'string' ? d.template : '',
         typeof d.css === 'string' ? d.css : '',
         JSON.stringify(d.vars ?? {}),
-        typeof d.order === 'string' ? d.order : '',
+        typeof d.orderKey === 'string' ? d.orderKey : '',
         typeof d.sourceId === 'string' ? d.sourceId : '',
         d.frame && typeof d.frame === 'object' ? JSON.stringify(d.frame) : null,
         typeof d.colours === 'string' && d.colours ? d.colours : null

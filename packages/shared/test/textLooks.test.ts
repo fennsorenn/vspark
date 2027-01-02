@@ -23,7 +23,6 @@ const theme = (defaults: Record<string, string | null>, vars = {}): Theme => ({
   name: 'T',
   sourceId: '',
   version: '',
-  order: 'a',
   own: false,
   vars,
   defaults,

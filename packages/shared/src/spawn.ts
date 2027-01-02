@@ -136,8 +136,9 @@ export function retargetToSpawn<
 }
 
 /** `docs` plus the copies of the spawns of `kind` whose source is among
- *  them (and that have not ended at `now`). Copies are added after the
- *  documents; a spawn whose source is not in `docs` adds nothing. */
+ *  them (and that have not ended at `now`). Each is listed right
+ *  after its source, so it is drawn just in front of it; a spawn whose source
+ *  is not in `docs` adds nothing. */
 export function withSpawnedCopies<T extends { id: string }>(
   docs: T[],
   spawns: readonly SpawnDoc[],
@@ -145,13 +146,16 @@ export function withSpawnedCopies<T extends { id: string }>(
   now = Date.now()
 ): T[] {
   let byId: Map<string, T> | null = null;
-  let out: T[] | null = null;
+  const copies = new Map<string, T[]>();
   for (const sp of spawns) {
     if (sp.kind !== kind || spawnEnded(sp, now)) continue;
     byId ??= new Map(docs.map((d) => [d.id, d]));
     const src = byId.get(sp.source);
     if (!src) continue;
-    (out ??= [...docs]).push(spawnedCopy(src, sp));
+    const mine = copies.get(src.id);
+    if (mine) mine.push(spawnedCopy(src, sp));
+    else copies.set(src.id, [spawnedCopy(src, sp)]);
   }
-  return out ?? docs;
+  if (!copies.size) return docs;
+  return docs.flatMap((d) => [d, ...(copies.get(d.id) ?? [])]);
 }

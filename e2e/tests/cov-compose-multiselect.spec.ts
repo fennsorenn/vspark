@@ -74,14 +74,9 @@ test('cov-compose-multiselect: select, move, delete and undo several layers', as
       })
     ).json()
   ).data.id as string;
-  for (const [name, orderKey] of [
-    ['Back', 'F'],
-    ['Mid', 'V'],
-    ['Upper', 'k'],
-    ['Front', 's'],
-  ] as const)
+  for (const name of ['Back', 'Mid', 'Upper', 'Front'])
     await request.post(`/api/compose-scenes/${sceneId}/layers`, {
-      data: { name, kind: 'group', orderKey },
+      data: { name, kind: 'group' },
     });
 
   await page.goto(`/editor/${projectId}`);

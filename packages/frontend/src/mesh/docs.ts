@@ -12,6 +12,7 @@
 import {
   type Collection,
   type NodeRef,
+  type PlaceOpts,
   type WriteHandle,
   type WriteOpts,
   withParent,
@@ -37,12 +38,27 @@ export function collectionOf<T extends object = Record<string, unknown>>(
 // No field says it: a create names the parent, a move changes it, and
 // `parentOf(doc)` reads it (./tree).
 
+/** Where among its siblings a document goes: before or after one of them, or
+ *  first or last (the default for a new one). Lists come in sibling order. */
+export type SlotOpts = Omit<PlaceOpts, 'parent'>;
+
+/** The slot that puts documents at `index` of `siblings` (in order, without
+ *  the ones that go there). */
+export function slotAt(
+  siblings: readonly { id: string }[],
+  index: number
+): SlotOpts {
+  const at = Math.max(0, Math.min(index, siblings.length));
+  if (at > 0) return { after: siblings[at - 1]!.id };
+  return siblings.length ? { before: siblings[0]!.id } : { at: 'end' };
+}
+
 /** Create `doc` under `parent` (this tab's own home when none is given). */
 export const createUnder = <T extends object>(
   col: Collection<T>,
   doc: T,
   parent?: NodeRef,
-  opts: WriteOpts = {}
+  opts: WriteOpts & SlotOpts = {}
 ): WriteHandle => col.create(doc, { ...opts, ...(parent ? { parent } : {}) });
 
 /** Write a whole document: replace it where it is, or create it under
@@ -105,24 +121,26 @@ export const elementPlace = (
   parentId: string | null
 ): NodeRef => elementRef(rtype, parentId ?? sceneRootOf(rtype, id));
 
-/** Move an element ({@link elementPlace}), with the fields that change along
- *  with it: one undo step. The handle stands for both, as a set is decided
- *  whole. An element that is there already only has its fields changed. */
+/** Move an element ({@link elementPlace}), to `slot` among its siblings there
+ *  (default: after them), with the fields that change along with it: one undo
+ *  step. The handle stands for both, as a set is decided whole. Without a slot,
+ *  an element that is there already only has its fields changed. */
 export function moveElement(
   rtype: ElementRtype,
   id: string,
   parentId: string | null,
-  patch: object = {}
+  patch: object = {},
+  slot?: SlotOpts
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   const doc = col.get(id);
   if (!doc) return undefined;
   const parent = elementPlace(rtype, id, parentId);
-  const moves = parentOf(doc)?.id !== parent.id;
+  const moves = !!slot || parentOf(doc)?.id !== parent.id;
   const edits = Object.keys(patch).length > 0;
   if (!moves) return edits ? col.update(id, patch) : undefined;
   return meshBatch(() => {
-    const moved = col.move(id, { parent });
+    const moved = col.move(id, { parent, ...slot });
     return edits ? col.update(id, patch) : moved;
   });
 }
@@ -132,9 +150,10 @@ export function commitMove(
   rtype: ElementRtype,
   id: string,
   parentId: string | null,
-  patch?: object
+  patch?: object,
+  slot?: SlotOpts
 ): void {
-  moveElement(rtype, id, parentId, patch);
+  moveElement(rtype, id, parentId, patch, slot);
 }
 
 /** One document, or undefined. */
@@ -205,15 +224,18 @@ export function patchDoc(
   return col.update(id, patch);
 }
 
-/** Create a document the caller has built (id included) under `parent`.
+/** Create a document the caller has built (id included) under `parent`, after
+ *  the ones there unless `slot` says otherwise.
  *  Resolves with it once it is decided; throws when it is refused
  *  (the user has been told then). */
 export async function createDoc<T extends Doc>(
   rtype: string,
   doc: T,
-  parent: NodeRef
+  parent: NodeRef,
+  slot?: SlotOpts
 ): Promise<T> {
-  const outcome = await createUnder(collectionOf<T>(rtype), doc, parent).ack;
+  const outcome = await createUnder(collectionOf<T>(rtype), doc, parent, slot)
+    .ack;
   if (!stands(outcome)) throw new ReportedError(`${rtype} create refused`);
   return withParent(doc, parent);
 }
