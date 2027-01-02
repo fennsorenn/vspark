@@ -44,8 +44,7 @@ Lets a signal graph show a *copy* of a node or layer with one of its clips playi
 
 1. Reads the clip from the `track_clip` collection; its parent is the source.
 2. Reads the source from its collection and works out its scene and overrides (above).
-3. Registers the spawn id with `runtimeOverrideManager.registerTarget(id, sceneId)`, so `set_*_param` writes against the copy during the same event chain find a scene without a database row.
-4. Writes the `spawn` document. `endsAt` is `spawnEndsAt(startedAt, clip, timeout)`; `loop` is the clip's.
+3. Writes the `spawn` document. `set_*_param` writes against the copy in the same event chain find it there. `endsAt` is `spawnEndsAt(startedAt, clip, timeout)`; `loop` is the clip's.
 
 The `spawn_clip` node has an optional `timeout` input (Float, seconds; editable inline on the card when unwired). Empty, 0, negative or non-numeric means no timeout, and the node then calls `spawn(clipId)` without one. It emits `spawned: Event<SpawnRef>` with `{ tmpNodeId, tmpClipId, kind }`. Both ids are the spawn's id: the clip that runs on the copy is its source's clip, and the spawn document is that run. Downstream `set_*_param`, `set_text` and `media_control` nodes can wire this event into their optional `spawnRef` input to address the copy for that fire (overriding `targetId`, and for `set_text` overriding `targetKind`). See [media.md](media.md).
 
@@ -58,9 +57,9 @@ A spawn ends when its document is removed. The manager removes the spawns **it w
   - a write of `stopped` that is the clip **running to its end** is not a stop: the sweep's own finish stops are marked as such, and a tab's finish stop is recognised by `isFinishStop` (the previous transport was playing, not looping, and its playhead is within 0.25 s of the duration). Every tab running the evaluator writes `stopped` when it sees the end, and the sweep does too, so one finish usually arrives as several writes; a `stopped` write with no playing transport before it, within 2 s (`FINISH_ECHO_S`) of the clip's last finish, is taken as one of those repeats. A stop after that window ends the spawns, so stopping an idle clip still works; a stop of an idle clip inside the window is ignored (a known gap of the time-window rule, chosen by Claude, 2026-12-23, not decided by the user). So a spawn fired while the source's own run was playing keeps its own end. Pausing doesn't end spawns. (Inferred by Claude, 2026-12-23: the decision says "stopping"; finishing and pausing were read as not stopping.)
 - when its project is switched off: `reconcileProjectClips(projectId, false)` reports every clip of the project to `onClipStopped`, playing or not;
 - on `stop(spawnId)`. Nothing in the app calls it;
-- when its source, the source's scene, or its clip is removed: the manager taps `onCommitted` on the `scene_node`, `compose_layer` and `track_clip` collections. A spawn whose clip is gone could never finish, and tabs would draw it unanimated. Since mesh 0.4 a removed scene takes the spawns below it along by itself; the tap is still needed for the clip, and for copies that hang off our home.
+- when its source or its clip is removed (removing the scene removes the source): the manager taps `onCommitted` on the `scene_node`, `compose_layer` and `track_clip` collections. A spawn whose clip is gone could never finish, and tabs would draw it unanimated. The tap is needed because both are references: the spawn hangs off the scene (or off our home), not off its source or clip.
 
-Ending a spawn also clears the runtime overrides on the copy (`runtimeOverrideManager.clearAllForTarget`).
+The runtime overrides on the copy hang off the spawn document and go with it.
 
 ### Clip event markers
 
@@ -96,7 +95,7 @@ A spawn the mounting server's graphs make of mounted content (**Decided**, user,
 ## Cross-references
 
 - [track-clips.md](track-clips.md) — the lifecycle sweep (`onSweep`), the derived-playhead arithmetic a spawn's run uses.
-- [runtime-overrides.md](runtime-overrides.md) — `set_*_param` writes against a copy; `registerTarget`.
+- [runtime-overrides.md](runtime-overrides.md) — `set_*_param` writes against a copy.
 - [signal-graph.md](signal-graph.md) — `spawn_clip` is the producer node; `SpawnRef` is the named type carrying the spawn id out to downstream consumers.
 - [scene-graph.md](scene-graph.md) / [compose.md](compose.md) — copies are drawn by the same renderers as documents.
 - [mesh.md](mesh.md) — the `RUNTIME` channel, where documents sit.

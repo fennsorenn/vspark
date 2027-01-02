@@ -1,8 +1,11 @@
-# V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
+# V1 and V2: vspark on mesh 0.4
 
-> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0
+> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0;
+> V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 implemented on
+> `feature/mesh-0.4-ids`, waiting for review, not merged.
 > The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
-> file holds what was settled for V1 and what V1 leaves in place only for a while.
+> file holds what was settled for V1, what V1 leaves in place only for a while, and what V2
+> changed.
 
 ## Settled (user, 2027-01-02)
 
@@ -49,6 +52,34 @@
   (`packages/shared/test/helpers/docs.ts`). `toEqual` against a plain literal ignores the
   parent a document carries (`packages/shared/test/setup.ts`); against a document made with
   `withParent` it compares it.
+
+## V2: ids and removal
+
+Removing a document removes everything below it in the mesh, so the app no longer does it.
+`node_stream` ids and the home stamps, planned for V2, were already done in V1a / V1b.
+
+**Removed**
+
+- `clearStatusOf` and its call in the persistence tap; the status clear of plugin accounts.
+- `RuntimeOverrideManager.clearAllForTarget` and `StoredComposeLayer.onRemoving`.
+- `registerTarget` and its target-to-scene cache: `set` asks the replica (`ownsDocument`)
+  whether this server holds and decides the target, else it drops the write with a log.
+- `removePlayback`, and the separate playback removal in `commitClipDelete`. Undo of a clip
+  delete brings its playback back from the home.
+- The per-child removals in `commitPromoteLayerToNode`.
+- `viewerPresenceHome`: a presence's page is its parent, never read from its id.
+
+**Kept**, because they follow a reference, not the tree
+
+- `camera_view` layers of a removed camera (`removeCameraViewsOf`).
+- Spawns by source or clip (the spawn manager's tap). Its scene check is gone: removing a
+  scene removes the source.
+- Graph variables (`deleteVariablesInScope`).
+- Data-field patches about a mounted scene.
+- `clearStatus(kind, key)`: a stopped or disabled behavior or connection still exists.
+
+New e2e:mp test: iFacialMocap frames on A's avatar reach B's tab, and end when the avatar
+is deleted.
 
 ## Temporary settings
 

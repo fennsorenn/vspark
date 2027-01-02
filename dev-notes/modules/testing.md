@@ -158,8 +158,9 @@ The Playwright `webServer` block (in `e2e/playwright.config.ts`) boots a real ba
 and B, separate databases and identities) and a frontend per backend, then runs
 `e2e/tests-mp/`: pairing, a collab scene shared by A and mounted by B, edits in
 both directions (REST read-back on the other server), a rename in B's editor
-showing up in A's editor, a drag on A previewing live on B, and B's tab getting
-A's tab's traffic over a direct link. Since phase 5 of
+showing up in A's editor, a drag on A previewing live on B, B's tab getting
+A's tab's traffic over a direct link, and iFacialMocap frames (sent over UDP) on
+A's avatar reaching B's tab and ending when the avatar is deleted. Since phase 5 of
 [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) a mount is a document of
 B's project (`POST /api/connections/collab/mount` answers `{ mountId }`), and
 three tests cover it: deleting the mount over REST leaves A's scene untouched,

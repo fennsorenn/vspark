@@ -10,8 +10,9 @@ rtype ([Undo / redo](#undo--redo-per-peer)), direct tab↔tab links
 the rest.
 
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
-parent in a field) are implemented on `feature/mesh-0.4-switch`, on the 0.5
-packages. V2 to V8 are planned. What stays in place only for a while is listed in
+parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
+removal) is implemented on `feature/mesh-0.4-ids`, waiting for review. V3 to V8
+are planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
@@ -83,7 +84,7 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | --- | --- | --- |
 | V1a | implemented | vspark runs on 0.4 |
 | V1b | implemented | no document names its parent in a field; code reads `parentOf(doc)` (mesh 0.5) |
-| V2 | planned | ids and removal: app cleanups below a removed document go |
+| V2 | implemented, waiting for review (`feature/mesh-0.4-ids`) | ids and removal: app cleanups below a removed document are gone |
 | V3 | planned | scenes as a type of their own; a tab subscribes per project |
 | V4 | planned | grants issued in one place; collab and object shares as grant documents |
 | V5 | planned | runtime values as layers of their document |
@@ -391,7 +392,7 @@ parent a document carries (`packages/shared/test/setup.ts`); against a document 
 
 | under | types |
 | --- | --- |
-| its home | `project`, `plugin`, `plugin_name`, `plugin_catalog`, `plugin_status`; `data_field` of no entity (global, or a project's) and a `server_status` about the server itself; writer-tree patches: a `spawn` or scoped `data_field` about another home's content (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
+| its home | `project`, `plugin`, `plugin_name`, `plugin_catalog`, `plugin_status`; `data_field` of no entity (global, or a project's) and a `server_status` about the server itself; writer-tree patches: a `spawn` or scoped `data_field` about another home's content (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
 | its project | scene roots (`scene_node` of kind `scene`) and compose scenes (`compose_layer` of kind `compose_scene`), `action`, project logic (`logic`), `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
 | an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses about a document, looks (their theme), `node_stream` (its node), a shared scene's sound mailbox |
 | its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
@@ -559,8 +560,8 @@ linked (mesh doc,
 [Presence documents](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#presence-documents)).
 
 vspark's user: `viewer_presence` (`RUNTIME` channel) — each viewer and audio page
-publishes one under its own home (its id `vp:<address>` names it,
-`viewerPresenceHome`), and the backend routes the project's audio from them. A
+publishes one under its own home (its parent says which page it is of; the id
+is never parsed), and the backend routes the project's audio from them. A
 page may publish only its own (`guardPresence`, which runs on the server's
 cache: `decides: false`, origin = the tab). The server's grant to its tabs on
 `viewer_presence` is read only. See [audio-output.md](audio-output.md).
@@ -985,6 +986,20 @@ bring them back. To delete a document but keep its children
 (`commitDocDeleteKeepChildren`), move the children out first, then remove the
 document, all in one batch.
 
+**Don't clean up below a removed document by hand; only references need it.**
+Statuses, runtime overrides and clip playback go with the document they hang
+off. Undoing a clip delete brings its playback back from the home. What only names a
+document by id does not, so these cleanups stay:
+
+- `camera_view` layers of a removed camera (`removeCameraViewsOf`);
+- spawns of a removed source or clip (the spawn manager's tap, see
+  [spawn.md](spawn.md#ending-a-spawn));
+- variables of a removed graph (`deleteVariablesInScope`);
+- data-field patches about a mounted scene, which hang off our home.
+
+`clearStatus(kind, key)` also stays, for something that stops but still exists:
+a stopped behavior, a disabled connection.
+
 **Deleting a project goes through the mesh** since phase 1 of the home-tree
 plan. A project's content hangs off the project document, so removing the project
 takes its whole subtree — scene roots with their
@@ -1366,8 +1381,7 @@ v0.18.0, see [emotion-detection.md](emotion-detection.md#status-server_status-ki
 Producers call `publishStatus(kind, key, fields, of?)` (merges into the existing
 doc) or `publishTracking({ behaviorId, ... })`, and `clearStatus(kind, key)` to
 drop one. A status about a document (`of`) is created under it: it is visible wherever that document is, and
-`clearStatusOf(id)` — called from the persistence tap on every remove — drops it
-with the document. All of these no-op before the mesh is up. The frontend reads
+goes when the document is removed. All of these no-op before the mesh is up. The frontend reads
 them straight from the replica: `useServerStatus` / `useServerStatuses` in
 `mesh/runtime.ts`, `useTrackingStatuses` in `mesh/behaviorReads.ts`.
 
@@ -1504,7 +1518,7 @@ Outside that plan:
   `relayCollaboratorCues`). Registered from `initBackendMesh` so a mesh peer
   cannot exist without them.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its
-  `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.
+  `publishStatus` / `publishTracking` / `clearStatus` helpers.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection;
   read/write through `variables/store.ts`.
 - `packages/backend/src/auth/clients.ts`, `auth/routes.ts` — tab credentials,
