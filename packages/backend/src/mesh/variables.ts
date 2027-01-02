@@ -28,15 +28,6 @@ let _col: Collection<VariableDoc> | null = null;
 export function initRuntimeVariables(peer: MeshPeer): void {
   if (_col) return;
   _col = typedCollection<VariableDoc>(peer, RUNTIME_VARIABLE_RTYPE);
-  peer.grants.grant({
-    // Our tabs read them, and write them too: a widget's Start / Pause
-    // buttons put the timer state, and the nodes holding it react.
-    id: 'tabs:' + RUNTIME_VARIABLE_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [RUNTIME_VARIABLE_RTYPE],
-    rights: { read: true, create: true, update: true, delete: true },
-  });
 }
 
 /** The collection, or null before the mesh is up. */

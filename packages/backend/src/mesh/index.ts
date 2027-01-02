@@ -67,7 +67,8 @@ import {
 } from './hotkeyCommands.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
-import { resetMeshCollab } from './collab.js';
+import { refreshShareGrants } from './grants.js';
+import { grantTabs } from './tabRights.js';
 import { mountsOfShare } from './mounts.js';
 import { resetMeshStreams } from './streams.js';
 import { docOfRow, MODELS } from '@vspark/shared/models';
@@ -90,11 +91,8 @@ import {
   type StoredBinding,
   storedBinding,
   type StoredClass,
-  type TabRights,
 } from './stored.js';
 import { AUTOLOADED_STORED } from './stored.autoload.generated.js';
-
-export type { TabRights };
 
 /** Every type this server stores: the `@stored` classes (./stored.ts),
  *  listed by `pnpm autoload` from their annotations. Order doesn't matter
@@ -293,50 +291,6 @@ function hydrateCaches(peer: MeshPeer): void {
   if (hydrated) console.log(`[mesh] hydrated ${hydrated} cached document(s)`);
 }
 
-/** Grant this server's tabs `rights` on the documents of `types` in this
- *  server's tree (rooted at its home). A grant to the server's own id covers
- *  its participants (its tabs) and no one else; grants are a whitelist, so a
- *  type without one is unreachable from tabs. The id is derived from the
- *  rights (`tabs:<r|u|c|d letters>`), so granting a group again replaces it. */
-export function grantTabs(
-  peer: MeshPeer,
-  types: readonly string[],
-  rights: TabRights
-): string {
-  return peer.grants.grant({
-    id: 'tabs:' + rightsKey(rights),
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types,
-    rights,
-  });
-}
-
-/** `rucd`-style letters for a set of rights, in that order. */
-function rightsKey(r: TabRights): string {
-  return (
-    (r.read ? 'r' : '') +
-    (r.update ? 'u' : '') +
-    (r.create ? 'c' : '') +
-    (r.delete ? 'd' : '')
-  );
-}
-
-/** One tab grant per distinct set of rights among the bindings. */
-function grantTabsForBindings(
-  peer: MeshPeer,
-  bindings: readonly StoredBinding[]
-): void {
-  const groups = new Map<string, { rights: TabRights; types: string[] }>();
-  for (const b of bindings) {
-    const key = rightsKey(b.clients);
-    const g = groups.get(key) ?? { rights: b.clients, types: [] };
-    g.types.push(b.rtype);
-    groups.set(key, g);
-  }
-  for (const g of groups.values()) grantTabs(peer, g.types, g.rights);
-}
-
 /** Where the blob cache lives: `<install dir>/blob-cache/<pid>`, or under
  *  VSPARK_BLOBS_DIR (tests, custom installs). One folder per process, so two
  *  backends on one install (or parallel test workers) never empty each
@@ -406,8 +360,8 @@ export function initBackendMesh(): MeshPeer {
 
   for (const b of storedTypes()) bindCollection(peer, peerId, b);
   hydrateCaches(peer);
-  // A grant to our own id covers our tabs and no one else: what they may do.
-  grantTabsForBindings(peer, storedTypes());
+  grantTabs(peer);
+  refreshShareGrants(peer);
   // Runtime state (graph-driven param overrides) lives on its own
   // channel rather than in the stored types: it never touches SQLite, so it has no
   // table, no resource and no persistence tap. Registered here rather than at
@@ -469,7 +423,6 @@ export function resetBackendMesh(): void {
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetMeshSpawns();
-  resetMeshCollab();
   resetMeshStreams();
   resetAudioOutput();
   resetVideoOutput();

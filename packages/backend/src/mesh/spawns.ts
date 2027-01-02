@@ -15,14 +15,6 @@ let _col: Collection<SpawnDoc> | null = null;
 export function initMeshSpawns(peer: MeshPeer): void {
   if (_col) return;
   _col = typedCollection<SpawnDoc>(peer, SPAWN_RTYPE);
-  peer.grants.grant({
-    // Our tabs read them; only this server writes them.
-    id: 'tabs:' + SPAWN_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [SPAWN_RTYPE],
-    rights: { read: true },
-  });
 }
 
 /** The collection, or null before the mesh is up. */

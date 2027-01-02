@@ -4,7 +4,7 @@
  * document type mirrors the table (dev-notes/plans/project-export-import.md).
  *
  * Left out on purpose: runtime state (clip / media playback, scheduled
- * animations, presence), sharing and collaboration rows (collab_scenes,
+ * animations, presence), sharing and collaboration rows (grants,
  * shares — they name peers of this install), audit logs, and everything
  * install-wide (players, grants, peers, client credentials).
  */

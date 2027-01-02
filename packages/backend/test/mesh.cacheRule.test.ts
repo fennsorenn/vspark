@@ -29,6 +29,7 @@ import {
 import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
+import { oldShareTables } from './helpers/oldShareTables.js';
 import m074 from '../src/db/migrations/074_cache_tombstones.js';
 import { putDoc, removeTree, sceneOf } from './helpers/mesh.js';
 
@@ -258,6 +259,7 @@ describe('migration 074 (cache tombstones)', () => {
   });
 
   it("deletes mounted scenes' delete records and keeps the others", () => {
+    oldShareTables();
     const db = getDb();
     db.prepare(
       `INSERT INTO collab_scenes (scene_id, peer_id, role, project_id)

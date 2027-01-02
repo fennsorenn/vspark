@@ -14,16 +14,17 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { resetDb } from './helpers/testDb.js';
+import { makeTestApp } from './helpers/testApp.js';
+import { mirrorRow } from './helpers/mesh.js';
 
 async function setup() {
-  await resetDb();
+  await makeTestApp({ mesh: true });
   const shares = await import('../src/multiplayer/shares.js');
   return shares;
 }
 
 async function setupWithNode() {
-  await resetDb();
+  await makeTestApp({ mesh: true });
   const { getDb } = await import('../src/db/index.js');
   const { randomUUID } = await import('crypto');
 
@@ -40,9 +41,13 @@ async function setupWithNode() {
     .prepare(
       `INSERT INTO scene_nodes
          (id, project_id, root_scene_node_id, parent_id, name, kind, components, properties, hidden)
-       VALUES (?, ?, ?, NULL, 'TestNode', 'avatar', '{}', '{}', 0)`
+       VALUES ('scene', ?, 'scene', NULL, 'S', 'scene', '{}', '{}', 0),
+              (?, ?, 'scene', NULL, 'TestNode', 'avatar', '{}', '{}', 0)`
     )
-    .run(sceneNodeId, projectId, sceneNodeId);
+    .run(projectId, sceneNodeId, projectId);
+  await mirrorRow('project', projectId);
+  await mirrorRow('scene', 'scene');
+  await mirrorRow('scene_node', sceneNodeId);
 
   const shares = await import('../src/multiplayer/shares.js');
   return { shares, projectId, sceneNodeId, getDb };
@@ -155,48 +160,33 @@ describe('findOwningRoot', () => {
 });
 
 // ---------------------------------------------------------------------------
-// sync/grants DAO — rooted grants and the rights rule.
+// Share grants: one per (kind, grantee, root), and the rights rule.
 // ---------------------------------------------------------------------------
 
-describe('sync/grants (rooted)', () => {
+describe('share grants', () => {
   const noDesc = () => false;
 
-  it('addGrant upserts on (grantee, root) and keeps the row id', async () => {
-    await setup();
-    const g = await import('../src/sync/grants.js');
-    const root = { rtype: 'scene_node', id: 'obj' };
-    const first = g.addGrant({
-      grantee: 'peer-1',
-      root,
-      rights: { read: true },
-    });
-    const again = g.addGrant({
-      grantee: 'peer-1',
-      root,
-      rights: { read: true, update: true },
-    });
-    expect(again).toBe(first);
-    const [stored] = g.grantsForEntity(root);
-    expect(stored).toMatchObject({
-      id: first,
-      grantee: 'peer-1',
-      root,
-      rights: { read: true, update: true, create: false, delete: false },
-    });
-    expect(stored.types).toContain('scene_node');
-    expect(stored.types).toContain('behavior');
-    g.removeGrant('peer-1', root);
-    expect(g.grantsForEntity(root)).toEqual([]);
-  });
-
-  it('canAccess applies the rights rule: create below the root, no delete of the root', async () => {
-    await setup();
-    const g = await import('../src/sync/grants.js');
-    g.addGrant({
+  it('sharing again with other rights changes the one grant', async () => {
+    const shares = await setup();
+    const { shareGrants } = await import('../src/mesh/grants.js');
+    shares.addShare('object', 'obj', 'peer-1');
+    shares.addShare('object', 'obj', 'peer-1', true);
+    expect(shareGrants()).toHaveLength(1);
+    expect(shareGrants()[0]).toMatchObject({
+      id: 'share:peer-1:obj',
       grantee: 'peer-1',
       root: { rtype: 'scene_node', id: 'obj' },
       rights: { read: true, update: true, create: true, delete: true },
     });
+    expect(shareGrants()[0].types).toContain('behavior');
+    shares.removeShare('obj', 'peer-1');
+    expect(shareGrants()).toEqual([]);
+  });
+
+  it('canAccess applies the rights rule: create below the root, no delete of the root', async () => {
+    const shares = await setup();
+    const g = await import('../src/mesh/grants.js');
+    shares.addShare('object', 'obj', 'peer-1', true);
     const at = { rtype: 'scene_node', id: 'obj' };
     expect(g.canAccess('peer-1', at, 'read', noDesc)).toBe(true);
     expect(g.canAccess('peer-1', at, 'update', noDesc)).toBe(true);

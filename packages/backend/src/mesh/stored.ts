@@ -1,13 +1,13 @@
 /**
  * `@stored`: what this server adds to a document type it keeps in SQLite —
- * the table, its own tabs' rights, its server-side checks and the side
+ * the table, its server-side checks and the side
  * effects of a committed document. Put on a backend subclass of the type's
  * shared model class (`@vspark/shared/models`), next to the domain code its
  * hooks call; the persistence plumbing in ./index.ts binds every class in the
  * generated list (./stored.autoload.generated.ts, `pnpm autoload`).
  *
  * ```ts
- * @stored({ table: 'audio_settings', clients: TAB_AUTHORED })
+ * @stored({ table: 'audio_settings' })
  * export class StoredAudioSettings extends AudioSettingsModel {
  *   static validate(data: unknown): Dto { return guardAudioSettings(data as Dto); }
  * }
@@ -23,6 +23,7 @@
  */
 import {
   type Collection,
+  GRANT_RTYPE,
   HOME_RTYPE,
   isModelClass,
   type MeshPeer,
@@ -39,35 +40,15 @@ import { getDb } from '../db/index.js';
 
 export type Dto = Record<string, unknown>;
 
-export type TabRights = {
-  read?: boolean;
-  update?: boolean;
-  create?: boolean;
-  delete?: boolean;
-};
-/** Tabs author these documents (mesh write helpers in frontend/src/mesh/). */
-export const TAB_AUTHORED: TabRights = {
-  read: true,
-  update: true,
-  create: true,
-  delete: true,
-};
-/** Servers write these; tabs display them and remove them only together with
- *  the node they belong to. */
-export const TAB_READ_DELETE: TabRights = { read: true, delete: true };
-
 export interface StoredOptions {
   /** The SQLite table the type's rows live in. */
   table: string;
-  /** What this server's own tabs may do on the collection. Grants are a
-   *  whitelist: tabs get exactly these rights and nothing else. */
-  clients: TabRights;
   /** Hand `onSaved` the document as it was persisted before this write (read
    *  back from SQLite ahead of the save; undefined on a create). For side
    *  effects that depend on what changed rather than on the new state
    *  alone. */
   withPrev?: boolean;
-  /** The type, for a mesh built-in type (`share`) that has no model class
+  /** The type, for a mesh built-in type (`share`, `grant`) that has no model class
    *  of vspark's to extend. Otherwise it comes from the model. */
   rtype?: string;
 }
@@ -112,7 +93,6 @@ export interface StoredClass {
 export interface StoredBinding {
   rtype: string;
   table: string;
-  clients: TabRights;
   withPrev: boolean;
   beforeSave?: (dto: Dto) => void;
   persists?: (dto: Dto) => boolean;
@@ -146,7 +126,6 @@ export function storedBinding(cls: StoredClass): StoredBinding {
   return {
     rtype,
     table: o.table,
-    clients: o.clients,
     withPrev: o.withPrev ?? false,
     beforeSave: cls.beforeSave && ((d) => cls.beforeSave!(d)),
     persists: cls.persists && ((d) => cls.persists!(d)),
@@ -221,10 +200,10 @@ export const sceneOrNode = (
 });
 
 /** TEMP(mesh-0.4, V8): the parent a row names (@vspark/shared/models, rows.ts).
- *  A project has no column for it: it is this server's. What plays on a spawned
+ *  A project or a grant has no column for it: it is this server's. What plays on a spawned
  *  copy names the copy with the kind of the entity copied. */
 function parentFromRow(rtype: string, row: object): NodeRef | null {
-  if (rtype === 'project')
+  if (rtype === 'project' || rtype === GRANT_RTYPE)
     return _homePeer && { rtype: HOME_RTYPE, id: _homePeer.id };
   const p = parentOfRow(rtype, row, isSceneId);
   return p &&

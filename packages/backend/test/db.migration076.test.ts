@@ -7,12 +7,14 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { runMigrations, closeDb, getDb } from '../src/db/index.js';
+import { oldShareTables } from './helpers/oldShareTables.js';
 import m076 from '../src/db/migrations/076_mesh_shares.js';
 
 beforeEach(async () => {
   process.env.VSPARK_DB_PATH = ':memory:';
   closeDb();
   await runMigrations();
+  oldShareTables();
 });
 afterEach(() => closeDb());
 

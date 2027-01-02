@@ -104,6 +104,26 @@ is deleted.
   every link for each id it doesn't know. The read hooks keep their project filters until
   then: they also leave out the content of placed objects, which the tab holds too.
 
+## V4: grants
+
+- **What a tab may do is one table** (`TAB_RIGHTS`, `packages/backend/src/mesh/tabRights.ts`),
+  typed over every mesh type, so a new type needs an entry to compile. It replaces
+  `@stored({ clients })` and the `tabs:` grants each module issued.
+- **What this server shares is its `grant` documents** (`mesh/grants.ts`), kept in the
+  `grants` table and loaded before the server serves. Ids: `share:`, `collab:` and
+  `collab-sounds:` + `<peer>:<root id>`. Gone: the grants re-issued at every start, the
+  mirror of the `grants` rows, `collab_scenes`, `sync/grants.ts`,
+  `multiplayer/collabScene.ts` and its index of shared nodes. Migration 079 converts both
+  tables.
+- **A collab link has one grant.** Before, a second, narrower one lay beside it. So the
+  legacy write path (`_share_write`) now lets a collab peer create and delete inside the
+  scene too, as the mesh already did.
+- **At start** the stored grants get the types of this version and the current name of what
+  they share.
+- **Plugin names** go to whoever holds a share of ours: a rule over the share grants
+  (`mesh/plugins.ts`), issued anew at each start, as the tab grants are.
+- **Undo:** grants are never on the undo stack; the mesh sees to that.
+
 ## Integration branch
 
 **Settled (user, 2027-01-02):** no mesh release per fix. `feature/mesh-vspark` runs on the

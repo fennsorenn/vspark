@@ -81,19 +81,6 @@ export function initAudioOutput(peer: MeshPeer): void {
   _ownId = peer.id;
   _presence = typedCollection<PresenceDoc>(peer, VIEWER_PRESENCE_RTYPE);
   _routes = typedCollection<RouteDoc>(peer, AUDIO_ROUTE_RTYPE);
-  for (const [rtype, rights] of [
-    // Pages decide their own presence (under their own home) and grant this
-    // server read on it; the editor lists every page's presence through this.
-    [VIEWER_PRESENCE_RTYPE, { read: true }],
-    [AUDIO_ROUTE_RTYPE, { read: true }],
-  ] as const)
-    peer.grants.grant({
-      id: 'tabs:' + rtype,
-      grantee: peer.id,
-      root: { rtype: 'home', id: peer.id },
-      types: [rtype],
-      rights,
-    });
   // Observers also see a page's presence dropped with its link (a remove
   // with `dropped: true`), so the route follows pages closing.
   unsubs.push(_presence.observe('**', () => scheduleRoute()));

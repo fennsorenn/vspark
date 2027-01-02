@@ -2,12 +2,7 @@
  *  mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { BehaviorModel } from '@vspark/shared/models';
-import {
-  type Dto,
-  parentHasRow,
-  stored,
-  TAB_AUTHORED,
-} from '../mesh/stored.js';
+import { type Dto, parentHasRow, stored } from '../mesh/stored.js';
 import { guardClientNodeChild } from '../mesh/docGuards.js';
 import { behaviorGraphLifecycle } from './graphLifecycle.js';
 import { refreshAllBehaviorManagers } from './refresh.js';
@@ -19,7 +14,7 @@ import { refreshAllBehaviorManagers } from './refresh.js';
  *  shape change of an unmodified graph) — which needs the document as it
  *  was, hence withPrev. The graph is a child document (logic parented to the
  *  behavior), so removing the behavior removes it too. */
-@stored({ table: 'behaviors', clients: TAB_AUTHORED, withPrev: true })
+@stored({ table: 'behaviors', withPrev: true })
 export class StoredBehavior extends BehaviorModel {
   static onSaved(d: Dto, prev?: Dto): void {
     behaviorGraphLifecycle.onCommitted(d, prev);

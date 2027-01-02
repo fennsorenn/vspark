@@ -14,7 +14,7 @@ import {
   listObjectGrantees,
   removeShare,
 } from '../src/multiplayer/shares.js';
-import { listAllGrants } from '../src/sync/grants.js';
+import { shareGrants } from '../src/mesh/grants.js';
 
 let app: Express;
 let sceneId: string;
@@ -102,7 +102,7 @@ describe('a share', () => {
   it('is rooted at the scene or the node, and can be ended after a delete', async () => {
     addShare('scene', sceneId, 'peer');
     addShare('object', nodeId, 'peer');
-    const roots = () => listAllGrants().map((g) => [g.root.rtype, g.root.id]);
+    const roots = () => shareGrants().map((g) => [g.root.rtype, g.root.id]);
     expect(roots()).toEqual(
       expect.arrayContaining([
         ['scene', sceneId],

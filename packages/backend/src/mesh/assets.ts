@@ -27,13 +27,12 @@
  * without multiplayer this module stays inert.
  */
 import { getDb } from '../db/index.js';
+import { randomUUID } from 'crypto';
 import { basename } from 'path';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { AssetMeta } from '../multiplayer/blobs.js';
-import {
-  collabPeersForScene,
-  recordCollabAsset,
-} from '../multiplayer/collabScene.js';
+import { putAsset } from '../assets/store.js';
+import { collabLinks } from './collab.js';
 import {
   isSceneShare,
   mountProjectsOfShare,
@@ -124,6 +123,39 @@ export function queueAnimationAssetFollowUp(
   collabFollowUp(_animCol, 'sourceFilePath', clipId, ownerPath, sceneId);
 }
 
+/** Record a fetched collab asset as a managed `asset_files` row in `projectId`
+ *  (idempotent by project + hash). `url` is the local `/uploads/_shared/…` URL —
+ *  kept with its leading slash so it matches normal asset stored_paths and the
+ *  node's rewritten file_path (== the served URL). */
+function recordCollabAsset(
+  projectId: string,
+  url: string,
+  hash: string,
+  mime: string,
+  size: number,
+  originalName: string
+): void {
+  const db = getDb();
+  if (
+    db
+      .prepare(
+        'SELECT 1 FROM asset_files WHERE project_id = ? AND hash = ? LIMIT 1'
+      )
+      .get(projectId, hash)
+  )
+    return;
+  putAsset({
+    id: randomUUID(),
+    projectId,
+    originalName,
+    storedPath: url,
+    mimeType: mime,
+    size,
+    hash,
+    isDeduplicated: true,
+  });
+}
+
 /** Shared collab follow-up: fetch `ownerPath`'s content from the scene's
  *  author (a scene shared with us) or one of its collab peers (a scene we
  *  share), record the asset row, and re-point the doc's path field to the
@@ -144,7 +176,9 @@ function collabFollowUp(
       const share = _peer ? sharedRoot(_peer, sceneId) : undefined;
       const sources = share
         ? [share.home]
-        : collabPeersForScene(sceneId).map((l) => l.peerId);
+        : collabLinks()
+            .filter((l) => l.sceneId === sceneId)
+            .map((l) => l.peerId);
       for (const peerId of sources) {
         try {
           const meta = await _transfer!.metaForPath(peerId, ownerPath);

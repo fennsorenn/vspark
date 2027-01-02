@@ -171,7 +171,7 @@ No migration was added for the remodel: the stored rows are converted at boot
 Document `{ id, kind, name, enabled, settings, templateFingerprint,
 createdAt }`. Hangs off its `project` document, and its graph
 (`logic`) off the action.
-Tabs have full rights (`TAB_AUTHORED`). The backend
+Tabs have full rights. The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every
 writer and normalizes `settings` for every writer. Server writes — hydration

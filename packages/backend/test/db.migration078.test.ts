@@ -1,12 +1,14 @@
 /** Migration 078: what names a scene by mesh type names the type `scene`. */
 import { it, expect, beforeEach, afterEach } from 'vitest';
 import { runMigrations, closeDb, getDb } from '../src/db/index.js';
+import { oldShareTables } from './helpers/oldShareTables.js';
 import m078 from '../src/db/migrations/078_scene_type.js';
 
 beforeEach(async () => {
   process.env.VSPARK_DB_PATH = ':memory:';
   closeDb();
   await runMigrations();
+  oldShareTables();
 });
 afterEach(() => closeDb());
 

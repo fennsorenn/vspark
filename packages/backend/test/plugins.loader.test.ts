@@ -22,13 +22,13 @@ import { writeState } from '../src/plugins/state.js';
 import { PROVIDERS } from '../src/plugins/accounts/store.js';
 import { dataChannelManager } from '../src/data_channels/manager.js';
 import { makeTestApp } from './helpers/testApp.js';
+import { collabSceneGrant } from '../src/mesh/collab.js';
+import { shareGrant, shareGrantId } from '../src/mesh/grants.js';
 import { getMeshPeer } from '../src/mesh/index.js';
 import {
-  holdPluginNameGrant,
   pluginCollection,
   pluginNameCollection,
   publishPlugins,
-  releasePluginNameGrant,
 } from '../src/mesh/plugins.js';
 import { createMeshPeer, parentOf } from '@fennsorenn/mesh';
 import { createLoopbackPair } from '@fennsorenn/mesh/integration';
@@ -276,8 +276,10 @@ describe('plugin mesh documents', () => {
     publishPlugins(host.list());
     const nameGrant = () =>
       peer.grants.list().find((g) => g.id === 'plugin-names:remote-1');
-    holdPluginNameGrant(peer, 'remote-1', 'collab:s1');
-    holdPluginNameGrant(peer, 'remote-1', 'share:o1');
+    expect(nameGrant()).toBeUndefined();
+    const node = { rtype: 'scene_node', id: 'o1' };
+    peer.grants.grant(collabSceneGrant('remote-1', 's1'));
+    peer.grants.grant(shareGrant('share', 'remote-1', node, { read: true }));
     expect(nameGrant()).toMatchObject({
       grantee: 'remote-1',
       root: { rtype: 'home', id: peer.id },
@@ -309,9 +311,9 @@ describe('plugin mesh documents', () => {
     expect(plugins.all()).toEqual([]);
 
     // The grant goes with the last share that holds it.
-    releasePluginNameGrant(peer, 'remote-1', 'collab:s1');
+    peer.grants.revoke(shareGrantId('collab', 'remote-1', 's1'));
     expect(nameGrant()).toBeDefined();
-    releasePluginNameGrant(peer, 'remote-1', 'share:o1');
+    peer.grants.revoke(shareGrantId('share', 'remote-1', 'o1'));
     expect(nameGrant()).toBeUndefined();
   });
 });

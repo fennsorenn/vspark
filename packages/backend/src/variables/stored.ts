@@ -8,7 +8,7 @@ import {
   runtimeVariableId,
   variableRef,
 } from '@vspark/shared/variables';
-import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import { type Dto, rowExists, stored } from '../mesh/stored.js';
 
 /** A variable document as any writer may put it: its id is the one its
  *  (project, scope, name) names, in the collection's id scheme, and it
@@ -29,7 +29,7 @@ export function guardVariable(d: Dto, prefix: 'var' | 'rvar'): Dto {
  *  widget's Start / Pause buttons, a goal set by hand), and the nodes holding
  *  them react. A tab's write is checked to be a well-formed variable of a
  *  project. */
-@stored({ table: 'variables', clients: TAB_AUTHORED })
+@stored({ table: 'variables' })
 export class StoredVariable extends VariableModel {
   static validate(data: unknown): Dto {
     return guardVariable(data as Dto, 'var');

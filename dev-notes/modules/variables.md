@@ -107,12 +107,13 @@ no-op unsubscribe.
   variable document directly; the nodes holding the variable react through
   `onVariableChange`.
 - Tabs open both collections, like every document type (`TAB_TYPES`).
-- `variable` stored class (`StoredVariable`, `variables/stored.ts`): `clients: TAB_AUTHORED`, with
+- `variable` stored class (`StoredVariable`, `variables/stored.ts`), with
   `static validate` = `guardVariable(data, 'var')` — the document's id must be the one its
   (project, scope, name) gives in that collection's scheme, and the project must
   exist; otherwise the write is rejected.
-- `runtime_variable` (`mesh/variables.ts`): the tab grant is read + create + update +
-  delete, with no validation (observed; under the local single-user trust model).
+- `runtime_variable` (`mesh/variables.ts`) has no validation (observed; under the local
+  single-user trust model).
+- Tabs have full rights on both types (`TAB_RIGHTS`, see [mesh.md](mesh.md#grants)).
 - Frontend `packages/frontend/src/mesh/variables.ts`: `useVariable(ref)` (live value;
   the persistent copy wins if both exist) and `writeVariable(ref, value, persistent)`,
   which writes the named collection and removes the copy in the other, like the

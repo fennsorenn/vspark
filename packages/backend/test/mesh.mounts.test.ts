@@ -44,10 +44,13 @@ import {
   initBackendMesh,
   resetBackendMesh,
 } from '../src/mesh/index.js';
-import { collabSceneGrant, syncCollabLinks } from '../src/mesh/collab.js';
+import {
+  collabLinks,
+  collabSceneGrant,
+  shareCollabScene,
+} from '../src/mesh/collab.js';
 import { addShare } from '../src/multiplayer/shares.js';
-import { grantsForRequester } from '../src/sync/grants.js';
-import { registerCollabScene } from '../src/multiplayer/collabScene.js';
+import { grantsForRequester } from '../src/mesh/grants.js';
 import {
   contentRootOf,
   mountProjectsOfShare,
@@ -581,9 +584,9 @@ describe('a scene this server shares', () => {
   });
 
   const links = (sceneId: string) =>
-    getDb()
-      .prepare('SELECT peer_id, role FROM collab_scenes WHERE scene_id = ?')
-      .all(sceneId) as { peer_id: string; role: string }[];
+    collabLinks()
+      .filter((l) => l.sceneId === sceneId)
+      .map(({ peerId, role }) => ({ peerId, role }));
 
   /** A scene this server authors, mounted by MOUNTER (subscribed). */
   async function authoredAndMounted() {
@@ -593,10 +596,9 @@ describe('a scene this server shares', () => {
         .send({ name: 'Ours', populate: false })
     ).body.data.id as string;
     const peerId = 'MOUNTER';
-    registerCollabScene(sceneId, peerId, 'author', localProject);
     const server = getMeshPeer()!;
     const mounter = attach(peerId);
-    syncCollabLinks(server); // grants the mounting peer the scene
+    shareCollabScene(server, peerId, sceneId);
     await mounter.flush();
     const mounted = typedCollection<Dto>(mounter.peer, 'scene_node');
     void mounter.peer.subscribe({
@@ -626,7 +628,7 @@ describe('a scene this server shares', () => {
     await mounter.flush();
 
     expect(sceneOf(mounter.peer, sceneId)).toBeUndefined();
-    expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
+    expect(links(sceneId)).toEqual([{ peerId, role: 'author' }]);
     expect(grantsTo()).toHaveLength(1);
   });
 
@@ -656,8 +658,8 @@ describe('a scene this server shares', () => {
   it("a scene share offers editing the scene but its grant can't delete the scene", async () => {
     const { sceneId, peerId } = await authoredAndMounted();
     addShare('scene', sceneId, peerId, true);
-    const stored = grantsForRequester(peerId).find(
-      (g) => g.root.id === sceneId
+    const stored = grantsForRequester(peerId).find((g) =>
+      g.id.startsWith('share:')
     );
     expect(stored?.rights).toEqual({
       read: true,
@@ -691,7 +693,7 @@ describe('a scene this server shares', () => {
     await flush();
     expect(rowIds(sceneId)).toContain(sceneId);
     expect(sceneOf(mounter.peer, sceneId)).toBeTruthy();
-    expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
+    expect(links(sceneId)).toEqual([{ peerId, role: 'author' }]);
     expect(grantsTo()).toHaveLength(1);
   });
 });

@@ -98,6 +98,7 @@ import m075 from './migrations/075_drop_collab_scene_mounted_at.js';
 import m076 from './migrations/076_mesh_shares.js';
 import m077 from './migrations/077_mesh_keys.js';
 import m078 from './migrations/078_scene_type.js';
+import m079 from './migrations/079_grant_documents.js';
 
 const { Database } = nodeSqliteWasm as unknown as {
   Database: typeof DatabaseType;
@@ -199,6 +200,7 @@ const MIGRATIONS: Migration[] = [
   { name: '076_mesh_shares.ts', run: m076 },
   { name: '077_mesh_keys.sql', sql: m077 },
   { name: '078_scene_type.ts', run: m078 },
+  { name: '079_grant_documents.ts', run: m079 },
 ];
 
 // Thin wrapper so call sites can use .run(a, b, c) spread syntax.

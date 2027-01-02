@@ -29,7 +29,7 @@
 import { parentOf } from '@fennsorenn/mesh';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { nodeStreamId, STREAM, typedCollection } from '@vspark/shared/models';
-import { collabSceneForNode } from '../multiplayer/collabScene.js';
+import { collabSceneForNode } from './collab.js';
 import { sceneShareOfNode } from './mounts.js';
 
 export const NODE_STREAM_RTYPE = 'node_stream';

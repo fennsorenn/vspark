@@ -580,8 +580,15 @@ test('undo brings a removed mount back', async ({ browser }) => {
   await ctxB.close();
 });
 
-test('unsharing drops the content', async () => {
+test('unsharing drops the content, sharing again brings it back', async () => {
   const { sceneId, nodeId } = await sharedScene('Easel');
+  const sharedByA = async () =>
+    (
+      await data<{ sceneId: string }[]>(
+        await A.get('/api/connections/collab-scenes')
+      )
+    ).map((l) => l.sceneId);
+  expect(await sharedByA()).toContain(sceneId);
 
   await data(await A.post(`/api/connections/objects/${sceneId}/unshare-all`));
   // Phase 4 (user): unsharing drops the receiver's cached copy.
@@ -590,4 +597,18 @@ test('unsharing drops the content', async () => {
     .toBeUndefined();
   // The author keeps everything.
   expect((await nodeIn(A, sceneId, nodeId))?.name).toBe('Easel');
+  expect(await sharedByA()).not.toContain(sceneId);
+
+  // The mount stayed, so a new share fills it again.
+  await data(
+    await A.post(`/api/connections/scenes/${sceneId}/share-collab`, {
+      data: { granteePeerId: idB },
+    })
+  );
+  await expect
+    .poll(async () => (await nodeIn(B, sceneId, nodeId))?.name, {
+      timeout: 20_000,
+    })
+    .toBe('Easel');
+  expect(await sharedByA()).toContain(sceneId);
 });

@@ -23,6 +23,8 @@ let cues: Record<string, unknown>[];
 let sent: Record<string, unknown>[];
 /** Who may read that mailbox. */
 let mayHear: () => string[];
+/** Share the scene with one more collaborator. */
+let link: (peerId: string) => void;
 
 async function setup() {
   ({ app } = await makeTestApp({ mesh: true }));
@@ -32,14 +34,14 @@ async function setup() {
   db.prepare(
     "INSERT INTO scene_nodes (id, project_id, root_scene_node_id, name, kind, components) VALUES ('s1', 'p1', 's1', 'Shared', 'scene', '{}')"
   ).run();
-  db.prepare(
-    "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerB', 'author', 'p1')"
-  ).run();
   await mirrorRow('project', 'p1');
   await mirrorRow('scene', 's1');
   const { getMeshPeer } = await import('../src/mesh/index.js');
   const { soundCueBox } = await import('../src/mesh/runtime.js');
+  const { shareCollabScene } = await import('../src/mesh/collab.js');
   const peer = getMeshPeer()!;
+  link = (id) => shareCollabScene(peer, id, 's1');
+  link('peerB');
   soundCueBox({ rtype: 'project', id: 'p1' });
   soundCueBox({ rtype: 'scene', id: 's1' });
   cues = hearCues(peer, 'p1');
@@ -58,24 +60,17 @@ describe('collab sound sharing', () => {
 
   it('is off by default; the toggle round-trips through the shares list', async () => {
     const { listSharedByMe } = await import('../src/multiplayer/shares.js');
-    const { listAllCollabScenes } =
-      await import('../src/multiplayer/collabScene.js');
-    expect(listAllCollabScenes()[0].shareSounds).toBe(false);
+    const { collabLinks } = await import('../src/mesh/collab.js');
+    expect(collabLinks()[0].shareSounds).toBe(false);
     expect(mayHear()).toEqual([]);
 
     const on = await request(app)
       .put('/api/connections/collab/s1/peers/peerB/sounds')
       .send({ on: true });
     expect(on.status).toBe(200);
-    expect(listAllCollabScenes()[0].shareSounds).toBe(true);
+    expect(collabLinks()[0].shareSounds).toBe(true);
     expect(mayHear()).toEqual(['peerB']);
-    const { addGrant } = await import('../src/sync/grants.js');
-    for (const grantee of ['peerB', 'peerC'])
-      addGrant({
-        grantee,
-        root: { rtype: 'scene', id: 's1' },
-        rights: { read: true, update: true, create: true, delete: true },
-      });
+    link('peerC');
     expect(listSharedByMe()).toEqual([
       {
         objectId: 's1',
@@ -119,9 +114,7 @@ describe('collab sound sharing', () => {
   it('with it on, generated audio, asset sounds and stops get a copy only that peer may read', async () => {
     const db = (await import('../src/db/index.js')).getDb();
     // A second collaborator on the same scene with the switch off.
-    db.prepare(
-      "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerC', 'author', 'p1')"
-    ).run();
+    link('peerC');
     await request(app)
       .put('/api/connections/collab/s1/peers/peerB/sounds')
       .send({ on: true });
@@ -195,12 +188,7 @@ describe('collab sound sharing', () => {
   });
 
   it('a peer never gets a cue from while its sounds were off; the others miss none', async () => {
-    const { getDb } = await import('../src/db/index.js');
-    getDb()
-      .prepare(
-        "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerC', 'author', 'p1')"
-      )
-      .run();
+    link('peerC');
     const { getMeshPeer } = await import('../src/mesh/index.js');
     const { mediaControlManager } =
       await import('../src/media_control/manager.js');

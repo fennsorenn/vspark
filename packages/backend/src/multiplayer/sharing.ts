@@ -2,7 +2,7 @@
  * Object-share protocol over the legacy mesh (Phase 5, Strategy A) — now only
  * the parts that have NOT migrated to @fennsorenn/mesh (§9 step D migrated the
  * document plane: snapshot docs + live updates ride a one-way mesh
- * subscription admitted by the mirrored share grant; the frontend projects
+ * subscription admitted by the share's grant document; the frontend projects
  * them from its mesh replica; the offer itself is the mesh grant, listed as a
  * share document on the receiver). What remains here: the legacy unshared
  * message, the legacy SUBSCRIBE (which registers stream routing AND answers with the
@@ -33,7 +33,7 @@ import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
 import { sceneOrNode } from '../mesh/stored.js';
-import { canAccess } from '../sync/grants.js';
+import { canAccess } from '../mesh/grants.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { containmentIndex } from '../sync/containmentIndex.js';
 import {

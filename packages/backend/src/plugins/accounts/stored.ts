@@ -2,7 +2,7 @@
  *  (`@stored`, mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { PluginAccountModel, PluginAppModel } from '@vspark/shared/models';
-import { type Dto, stored, TAB_AUTHORED } from '../../mesh/stored.js';
+import { type Dto, stored } from '../../mesh/stored.js';
 import { guardPluginAccount, guardPluginApp } from './guards.js';
 import { appFieldsOf, pluginAccountLifecycle } from './store.js';
 
@@ -11,7 +11,6 @@ import { appFieldsOf, pluginAccountLifecycle } from './store.js';
  *  or delete it. Tokens are a server-only column (not in the doc). */
 @stored({
   table: 'plugin_accounts',
-  clients: { read: true, update: true, delete: true },
 })
 export class StoredPluginAccount extends PluginAccountModel {
   static validate(
@@ -35,7 +34,7 @@ export class StoredPluginAccount extends PluginAccountModel {
 }
 
 /** A provider's app credentials in a project (e.g. a client id). */
-@stored({ table: 'plugin_apps', clients: TAB_AUTHORED })
+@stored({ table: 'plugin_apps' })
 export class StoredPluginApp extends PluginAppModel {
   static validate(
     data: unknown,

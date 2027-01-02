@@ -175,18 +175,6 @@ export function initMeshRuntime(peer: MeshPeer): void {
   _blobs = peer.blobs;
   _home = peer.id;
   _peer = peer;
-  for (const rtype of [
-    RUNTIME_OVERRIDE_RTYPE,
-    DATA_FIELD_RTYPE,
-    SOUND_CUE_RTYPE,
-  ])
-    peer.grants.grant({
-      id: 'tabs:' + rtype,
-      grantee: peer.id, // our tabs: they display these, only we write them
-      root: { rtype: 'home', id: peer.id },
-      types: [rtype],
-      rights: { read: true },
-    });
   openProjectSoundBoxes(peer);
 }
 

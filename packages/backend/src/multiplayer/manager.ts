@@ -12,7 +12,12 @@
  */
 import { getIdentity, signBytes } from './identity.js';
 import { getMeshPeer, setTabIceServers } from '../mesh/index.js';
-import { syncCollabLinks, teardownCollabScene } from '../mesh/collab.js';
+import {
+  type CollabLink,
+  collabLinks,
+  collabSceneForNode,
+  shareCollabScene,
+} from '../mesh/collab.js';
 import { sceneShareOfNode } from '../mesh/mounts.js';
 import { publishNodeStream } from '../mesh/streams.js';
 import { setAssetTransfer } from '../mesh/assets.js';
@@ -27,19 +32,8 @@ import { BrowserPeerMesh } from './browserMesh.js';
 import { SharingManager, SHARE_RTYPES } from './sharing.js';
 import { type MeshTransport } from './transport.js';
 import { MeshRouter } from '../sync/meshRouter.js';
-import { grantsForRequester } from '../sync/grants.js';
+import { grantsForRequester } from '../mesh/grants.js';
 import { containmentIndex } from '../sync/containmentIndex.js';
-import { getDb } from '../db/index.js';
-import {
-  registerCollabScene,
-  removeCollabScene,
-  indexCollabScene,
-  indexCollabNode,
-  collabSceneForNode,
-  indexAllCollabScenes,
-  listAllCollabScenes,
-  type CollabLink,
-} from './collabScene.js';
 import { BlobManager, BLOB_RTYPES } from './blobTransfer.js';
 import type { AssetMeta } from './blobs.js';
 import {
@@ -114,9 +108,6 @@ class MultiplayerManager {
     const id = getIdentity();
     this.enabled = true;
     this.currentDisplayName = displayName || 'vspark';
-    // Rebuild the collab node→scene index from the persisted (author) links
-    // so pose/preview streams of our shared scenes go out after a restart.
-    indexAllCollabScenes();
     if (broadcast) this.broadcast = broadcast;
 
     this.client = new RendezvousClient(
@@ -196,13 +187,6 @@ class MultiplayerManager {
         console.log(
           `[collab-dbg] onDocument rtype=${env.rtype} op=${env.op} id=${env.key} origin=${env.origin ?? '(local)'} projectId=${pid ?? '-'}`
         );
-      }
-      // Keep the collab stream-routing map (nodeScene) current for nodes
-      // added to a scene we share: forwardStream publishes their frames.
-      if (env.rtype === 'scene_node' && env.op === 'upsert') {
-        const root = (env.data as { rootSceneNodeId?: string } | undefined)
-          ?.rootSceneNodeId;
-        if (root) indexCollabNode(env.key, root);
       }
     });
     // Bridge the client-mesh signaling relay onto the server mesh.
@@ -477,7 +461,7 @@ class MultiplayerManager {
 
   // --- sharing ---------------------------------------------------------------
 
-  /** Grant a peer ('*' = all) access to one of my objects (its mesh mirror
+  /** Grant a peer ('*' = all) access to one of my objects (the grant
    *  is the offer: the peer lists it as a share document). */
   share(
     objectId: string,
@@ -500,13 +484,7 @@ class MultiplayerManager {
    *  share document and drops its cached copy (phase 4 decision: unsharing
    *  leaves no local copy); its mount stays, marked as no longer shared. */
   unshare(objectId: string, granteePeerId: string): void {
-    removeShare(objectId, granteePeerId); // legacy grant + its mesh mirror
-    // Collab link (if this was a shared scene): revoke the collab mesh grant
-    // too. No-op for object shares.
-    const mp = getMeshPeer();
-    if (mp && granteePeerId !== '*')
-      teardownCollabScene(mp, granteePeerId, objectId);
-    removeCollabScene(objectId, granteePeerId);
+    removeShare(objectId, granteePeerId);
     this.sharing?.revokeUnauthorized(objectId);
     // Tell the grantee explicitly over the legacy protocol (its streams);
     // the mesh side follows from the revoked grants.
@@ -534,27 +512,17 @@ class MultiplayerManager {
    *  scene-graph "sharing" badge). What is shared WITH us is listed from the
    *  mesh's share documents. */
   collabScenes(): CollabLink[] {
-    return listAllCollabScenes().filter((l) => l.role === 'author');
+    return collabLinks();
   }
 
-  // --- collaborative scene sharing (peer-to-peer, persisted on both) ---------
+  // --- collaborative scene sharing (the author decides) ----------------------
 
-  /** Owner: offer a scene for collaborative editing. Grants the peer read+write
-   *  (the grant is the offer: the peer's mesh lists it as a share it can
-   *  mount) and records our 'author' link + indexes the scene for fan-out. */
+  /** Owner: offer a scene for collaborative editing (one way: we decide). The
+   *  grant is the offer: the peer's mesh lists it as a share it can mount. */
   shareCollabScene(sceneId: string, granteePeerId: string): void {
-    const row = getDb()
-      .prepare(
-        "SELECT project_id, name FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-      )
-      .get(sceneId) as { project_id: string; name: string } | undefined;
-    if (!row) return;
-    addShare('scene', sceneId, granteePeerId, true);
-    registerCollabScene(sceneId, granteePeerId, 'author', row.project_id);
-    indexCollabScene(sceneId);
-    // Mesh: the standing RUCD grant for the new link (one way: we decide).
     const mp = getMeshPeer();
-    if (mp) syncCollabLinks(mp);
+    if (mp?.collection('scene').get(sceneId))
+      shareCollabScene(mp, granteePeerId, sceneId);
   }
 
   /** Forward a live pose/blendshape/preview frame for a node — to object-share

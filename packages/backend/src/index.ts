@@ -63,8 +63,6 @@ import {
   meshUpgrade,
 } from './mesh/index.js';
 import { ServerMeshTransport } from './mesh/serverMeshTransport.js';
-import { initMeshCollab } from './mesh/collab.js';
-import { initMeshShares } from './mesh/shares.js';
 import { initMeshStreams } from './mesh/streams.js';
 import { initMeshAssets } from './mesh/assets.js';
 import { pruneExpiredGrants } from './multiplayer/peers.js';
@@ -277,15 +275,8 @@ async function start() {
   {
     const serverMesh = multiplayerManager.getServerMesh();
     const meshPeer = getMeshPeer();
-    if (serverMesh && meshPeer) {
+    if (serverMesh && meshPeer)
       meshPeer.addTransport(new ServerMeshTransport(serverMesh));
-      // Collab links: standing grants + mutual subscriptions, re-armed on
-      // every connect (snapshot-on-subscribe replaces the legacy reconcile).
-      initMeshCollab(meshPeer);
-      // Object shares: mirror persisted share grants into the mesh + prune
-      // placed-object subscriptions when their owner drops (§9 step D).
-      initMeshShares(meshPeer);
-    }
   }
   // Unified sync layer: producer hub over the shared WS transport.
   // Inert until resources register + routes emit (phased migration).

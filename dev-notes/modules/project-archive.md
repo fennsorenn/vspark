@@ -53,8 +53,8 @@ credentials / accounts, plugin_accounts, plugin_apps). Each entry has a `where`
 clause bound to the project id (sub-selects for child tables).
 
 Left out on purpose: runtime state (clip / media playback, scheduled animations,
-presence), `collab_scenes` / shares (they name peers of this install), audit logs,
-install-wide tables (players, grants, peers, client credentials).
+presence), shares (`grants`: they name peers of this install), audit logs,
+install-wide tables (players, peers, client credentials).
 
 ## Id remap
 
