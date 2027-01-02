@@ -38,7 +38,7 @@
     "redoRefused": "Couldn’t redo: the server refused it.",
     "redoRefusedWithReason": "Couldn’t redo: {{reason}}",
     "reason": {
-      "crossHome": "These changes touch documents that belong to different servers, so they were not made.",
+      "crossHome": "Content can't be moved from one server to another.",
       "authorityOffline": "The server that decides this is not reachable."
     }
   },
