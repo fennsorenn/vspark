@@ -34,7 +34,7 @@ import {
   removeDoc,
   setField,
 } from './docs';
-import { actionLabel, reportRejected } from './writeFeedback';
+import { allStand } from './writeFeedback';
 import { composeLayersNow } from './compose';
 import { sceneContentRoot, sceneNodesNow, scenesNow } from './nodes';
 import type { ShareDoc } from './shares';
@@ -197,11 +197,7 @@ export async function commitNodeDeleteKeepChildren(
     ...children.map((c) => moveElement(RTYPE, c.id, to)!.ack),
     col.remove(nodeId).ack,
   ]);
-  const outcomes = await Promise.all(acks);
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(RTYPE), refused.reason);
-  return !refused;
+  return allStand(acks);
 }
 
 /** Create a node in scene `sceneId` (a scene's id or a mount's: the node goes
@@ -314,7 +310,7 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
     (sc) => sc.id !== sceneId && sc.contentRootId === root
   );
   const views = shown.length > 0 ? [] : cameraViewsOf(root);
-  const outcomes = await Promise.all(
+  return allStand(
     meshBatch(() => [
       ...views
         .filter((l) => layersCol.get(l.id))
@@ -322,10 +318,6 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
       scenes.remove(sceneId),
     ]).map((h) => h.ack)
   );
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(SCENE), refused.reason);
-  return !refused;
 }
 
 /** The compose camera views that show one of the cameras under content root

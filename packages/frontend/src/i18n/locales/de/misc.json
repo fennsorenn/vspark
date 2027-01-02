@@ -33,6 +33,10 @@
     "rejected": "{{subject}} konnte nicht gespeichert werden – vom Server abgelehnt.",
     "rejectedWithReason": "{{subject}} konnte nicht gespeichert werden: {{reason}}",
     "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut.",
+    "undoRefused": "Rückgängig machen nicht möglich: vom Server abgelehnt.",
+    "undoRefusedWithReason": "Rückgängig machen nicht möglich: {{reason}}",
+    "redoRefused": "Wiederholen nicht möglich: vom Server abgelehnt.",
+    "redoRefusedWithReason": "Wiederholen nicht möglich: {{reason}}",
     "reason": {
       "crossHome": "Diese Änderungen betreffen Dokumente verschiedener Server und wurden deshalb nicht übernommen.",
       "authorityOffline": "Der Server, der darüber entscheidet, ist nicht erreichbar."

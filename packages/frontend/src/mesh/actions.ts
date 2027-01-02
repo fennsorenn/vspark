@@ -34,7 +34,6 @@ import {
   removeDoc,
 } from './docs';
 import { meshBatch } from './peer';
-import { actionLabel, watch } from './writeFeedback';
 import { logicRecordOf } from './logicReads';
 import type { LogicRecord, RawLogic } from '../api/client';
 
@@ -114,14 +113,13 @@ function writeGraph(a: ActionRecord, settings: ActionSettings): void {
     buildActionGraph(a.kind, settings, id, a.name)
   );
   const col = collectionOf<RawLogic>('logic');
-  const h = existing
-    ? col.set(id, 'descriptor', descriptor)
-    : createUnder(
-        col,
-        { id, name: a.name, enabled: true, descriptor } as RawLogic,
-        { rtype: 'action', id: a.id }
-      );
-  watch(h.ack, actionLabel('logic'));
+  if (existing) col.set(id, 'descriptor', descriptor);
+  else
+    createUnder(
+      col,
+      { id, name: a.name, enabled: true, descriptor } as RawLogic,
+      { rtype: 'action', id: a.id }
+    );
 }
 
 /** Create an action of `kind` with default settings and its graph, as one undo
@@ -265,12 +263,9 @@ export function commitActionSetting(
       );
     });
     meshBatch(() => {
-      watch(col.set(a.id, `settings.${path}`, value).ack, actionLabel(RTYPE));
+      col.set(a.id, `settings.${path}`, value);
       for (const p of derivedPaths)
-        watch(
-          col.set(a.id, `settings.${p}`, readSetting(next, p)).ack,
-          actionLabel(RTYPE)
-        );
+        col.set(a.id, `settings.${p}`, readSetting(next, p));
     });
     return;
   }
@@ -280,12 +275,8 @@ export function commitActionSetting(
     // graph already in place and leaves it alone.
     // `settings` is replaced, not merged: a removed step (a key gone from
     // the keyed map) must not survive the write.
-    watch(col.set(a.id, 'settings', next).ack, actionLabel(RTYPE));
-    watch(
-      col.set(a.id, 'templateFingerprint', templateFingerprint(a.kind, next))
-        .ack,
-      actionLabel(RTYPE)
-    );
+    col.set(a.id, 'settings', next);
+    col.set(a.id, 'templateFingerprint', templateFingerprint(a.kind, next));
     writeGraph(a, next);
   });
 }
@@ -298,8 +289,7 @@ export function commitActionReset(a: ActionRecord): void {
   const fp = templateFingerprint(a.kind, a.settings);
   meshBatch(() => {
     writeGraph(a, a.settings);
-    if (a.templateFingerprint !== fp)
-      watch(col.set(a.id, 'templateFingerprint', fp).ack, actionLabel(RTYPE));
+    if (a.templateFingerprint !== fp) col.set(a.id, 'templateFingerprint', fp);
   });
 }
 

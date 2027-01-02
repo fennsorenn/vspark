@@ -16,7 +16,7 @@ import {
 } from '../components/editor/trackClipEvaluator';
 import { playheadAt } from '@vspark/shared/clipPlayback';
 import { getParamPathSpec, paramBaseValue } from '@vspark/shared/paramPaths';
-import { commitStop } from '../mesh/playbackWrites';
+import { commitEnded } from '../mesh/playbackWrites';
 import { collectionOf } from '../mesh/docs';
 import { trackClipRecordOf } from '../mesh/clipReads';
 import { composeLayersNow } from '../mesh/compose';
@@ -177,7 +177,7 @@ export function useTrackClipEvaluator(): void {
       // the same thing. The backend sweep does this too and one of them wins
       // harmlessly — both write `stopped` from the same derivation.
       for (const id of completed) {
-        commitStop(id);
+        commitEnded(id);
       }
     };
 

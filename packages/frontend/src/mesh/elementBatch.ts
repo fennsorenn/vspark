@@ -4,9 +4,10 @@
  * itself as ONE undo action. Both kinds are trees of documents; a composite's part goes only with its composite
  * (mesh/composites.ts), so parts are left out rather than refused one by one.
  */
+import type { WriteOutcome } from '@fennsorenn/mesh';
 import { collectionOf, commitMove, moveElement, sceneRootOf } from './docs';
 import { meshBatch } from './peer';
-import { actionLabel, reportRejected } from './writeFeedback';
+import { allStand } from './writeFeedback';
 import { isCompositeRoot, markerPath, owningCompositeId } from './composites';
 import type { CompositeRootRtype } from '@vspark/shared/composites';
 import type { StageObject } from '../store/editorTypes';
@@ -64,7 +65,7 @@ export async function commitElementsDelete(
   if (dead.size === 0) return false;
   const parentOf = parentIn(rtype);
   const acks = meshBatch(() => {
-    const out: Promise<{ status: string; reason?: unknown }>[] = [];
+    const out: Promise<WriteOutcome>[] = [];
     if (!keepChildren) {
       for (const id of topmostIds([...dead], parentOf))
         out.push(col.remove(id).ack);
@@ -86,11 +87,7 @@ export async function commitElementsDelete(
     for (const id of dead) out.push(col.remove(id).ack);
     return out;
   });
-  const outcomes = await Promise.all(acks);
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused)
-    reportRejected(actionLabel(rtype), refused.reason as string | undefined);
-  return !refused;
+  return allStand(acks);
 }
 
 /** Move several scene nodes under `parentId` (null: the top of their scene; on `bone` of it, or none) as

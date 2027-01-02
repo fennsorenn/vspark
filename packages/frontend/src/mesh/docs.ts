@@ -19,12 +19,7 @@ import {
 import { typedCollection } from '@vspark/shared/models';
 import { getMeshHandles, meshBatch } from './peer';
 import { parentElementId, parentOf } from './tree';
-import {
-  actionLabel,
-  reportRejected,
-  ReportedError,
-  watch,
-} from './writeFeedback';
+import { ReportedError, stands } from './writeFeedback';
 
 type Doc = { id: string };
 
@@ -132,16 +127,14 @@ export function moveElement(
   });
 }
 
-/** {@link moveElement} as an action of its own: a refusal is told to the
- *  user. */
+/** {@link moveElement} as an action of its own. */
 export function commitMove(
   rtype: ElementRtype,
   id: string,
   parentId: string | null,
   patch?: object
 ): void {
-  const h = moveElement(rtype, id, parentId, patch);
-  if (h) watch(h.ack, actionLabel(rtype));
+  moveElement(rtype, id, parentId, patch);
 }
 
 /** One document, or undefined. */
@@ -174,9 +167,7 @@ export function setField(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = opts ? col.set(id, path, value, opts) : col.set(id, path, value);
-  watch(h.ack, actionLabel(rtype));
-  return h;
+  return opts ? col.set(id, path, value, opts) : col.set(id, path, value);
 }
 
 /** Minimum ms between previews of one field (about 30 per second): a slider
@@ -211,24 +202,19 @@ export function patchDoc(
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = col.update(id, patch);
-  watch(h.ack, actionLabel(rtype));
-  return h;
+  return col.update(id, patch);
 }
 
 /** Create a document the caller has built (id included) under `parent`.
- *  Resolves with it once it is decided; throws, after telling the user, when
- *  it is refused. */
+ *  Resolves with it once it is decided; throws when it is refused
+ *  (the user has been told then). */
 export async function createDoc<T extends Doc>(
   rtype: string,
   doc: T,
   parent: NodeRef
 ): Promise<T> {
   const outcome = await createUnder(collectionOf<T>(rtype), doc, parent).ack;
-  if (outcome.status === 'rejected') {
-    reportRejected(actionLabel(rtype), outcome.reason);
-    throw new ReportedError(outcome.reason ?? `${rtype} create refused`);
-  }
+  if (!stands(outcome)) throw new ReportedError(`${rtype} create refused`);
   return withParent(doc, parent);
 }
 
@@ -238,8 +224,5 @@ export async function createDoc<T extends Doc>(
 export async function removeDoc(rtype: string, id: string): Promise<boolean> {
   const col = collectionOf(rtype);
   if (!col.get(id)) return false;
-  const outcome = await col.remove(id).ack;
-  if (outcome.status !== 'rejected') return true;
-  reportRejected(actionLabel(rtype), outcome.reason);
-  return false;
+  return stands(await col.remove(id).ack);
 }

@@ -21,7 +21,6 @@ import type { GraphDescriptorDoc } from '@vspark/shared/signal';
 import { collectionOf, createUnder } from './docs';
 import { meshBatch } from './peer';
 import { logicRecordOf } from './logicReads';
-import { actionLabel, watch } from './writeFeedback';
 import {
   getBehaviorTemplate,
   type BehaviorTemplate,
@@ -137,24 +136,19 @@ export function commitBehaviorGraphReset(
   const id = existing?.id ?? template.graphId;
   const descriptor = { ...template.descriptor, id };
   meshBatch(() => {
-    const h = existing
-      ? logic.set(id, 'descriptor', descriptor)
-      : createUnder(
-          logic,
-          {
-            id,
-            name: template.label,
-            enabled: true,
-            descriptor,
-          } as unknown as RawLogic,
-          { rtype: 'behavior', id: behavior.id }
-        );
-    watch(h.ack, actionLabel('logic'));
-    if (behavior.templateFingerprint !== template.fingerprint)
-      watch(
-        behaviors.set(behavior.id, 'templateFingerprint', template.fingerprint)
-          .ack,
-        actionLabel('behavior')
+    if (existing) logic.set(id, 'descriptor', descriptor);
+    else
+      createUnder(
+        logic,
+        {
+          id,
+          name: template.label,
+          enabled: true,
+          descriptor,
+        } as unknown as RawLogic,
+        { rtype: 'behavior', id: behavior.id }
       );
+    if (behavior.templateFingerprint !== template.fingerprint)
+      behaviors.set(behavior.id, 'templateFingerprint', template.fingerprint);
   });
 }

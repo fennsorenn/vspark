@@ -26,7 +26,6 @@ import {
 } from './docs';
 import { parentOf } from './tree';
 import { useProjectStore } from '../store/projectStore';
-import { actionLabel, watch } from './writeFeedback';
 
 /** A stored look; its parent is its theme. */
 export type LookDoc = Look;
@@ -170,10 +169,7 @@ export function moveLook(id: string, themeId: string): void {
   const look = collectionOf<LookDoc>(LOOK).get(id);
   if (!look || themeIdOf(look) === themeId) return;
   const parent = { rtype: 'theme', id: themeId };
-  watch(
-    collectionOf<LookDoc>(LOOK).move(id, { parent }).ack,
-    actionLabel(LOOK)
-  );
+  collectionOf<LookDoc>(LOOK).move(id, { parent });
 }
 
 export function previewLookField(

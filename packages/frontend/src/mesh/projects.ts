@@ -12,12 +12,7 @@ import { useCollection } from './useCollection';
 import { randomUUID } from '@fennsorenn/mesh';
 import { collectionOf, putDoc } from './docs';
 import { getMeshHandles, onProjectsLoaded, projectsLoaded } from './peer';
-import {
-  actionLabel,
-  reportRejected,
-  ReportedError,
-  watch,
-} from './writeFeedback';
+import { ReportedError, stands } from './writeFeedback';
 
 export interface ProjectDoc {
   id: string;
@@ -72,17 +67,14 @@ export async function createProject(
     home ? { rtype: 'home', id: home } : undefined,
     OPTS
   ).ack;
-  if (outcome.status === 'rejected') {
-    reportRejected(actionLabel('project'), outcome.reason);
-    throw new ReportedError(outcome.reason ?? 'project create refused');
-  }
+  if (!stands(outcome)) throw new ReportedError('project create refused');
   return doc;
 }
 
 /** Switch a project on or off. */
 export function setProjectActive(id: string, active: boolean): void {
   if (!col().get(id)) return;
-  watch(col().set(id, 'active', active, OPTS).ack, actionLabel('project'));
+  col().set(id, 'active', active, OPTS);
 }
 
 /** Rename a project and/or change its description. Empty names are
@@ -93,22 +85,13 @@ export function updateProject(
 ): void {
   if (!col().get(id)) return;
   const name = changes.name?.trim();
-  if (name)
-    watch(col().set(id, 'name', name, OPTS).ack, actionLabel('project'));
+  if (name) col().set(id, 'name', name, OPTS);
   if (changes.description !== undefined)
-    watch(
-      col().set(id, 'description', changes.description.trim(), OPTS).ack,
-      actionLabel('project')
-    );
+    col().set(id, 'description', changes.description.trim(), OPTS);
 }
 
 /** Delete a project and everything in it. Resolves false when refused. */
 export async function deleteProject(id: string): Promise<boolean> {
   if (!col().get(id)) return false;
-  const outcome = await col().remove(id, OPTS).ack;
-  if (outcome.status === 'rejected') {
-    reportRejected(actionLabel('project'), outcome.reason);
-    return false;
-  }
-  return true;
+  return stands(await col().remove(id, OPTS).ack);
 }
