@@ -14,7 +14,7 @@
  * Plan: dev-notes/plans/mesh-store-surface.md, step 1.
  */
 
-import { HOME_RTYPE } from '@fennsorenn/mesh';
+const HOME_RTYPE = 'home';
 import { viewerPresenceHome } from '../../src/audioOutput.js';
 
 /** Version of the declarations below, stated by every peer on link setup

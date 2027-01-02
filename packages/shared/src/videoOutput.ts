@@ -26,7 +26,6 @@ export const MAX_OFF_AIR_FPS = 30;
 export interface VideoSettingsDoc {
   /** `vs:<projectId>` */
   id: string;
-  projectId: string;
   /** Slow down compose scenes that are not on air. */
   offAirThrottle: boolean;
   /** Their frame rate while off air; 0 stops rendering. */
@@ -38,7 +37,6 @@ export const videoSettingsId = (projectId: string): string => `vs:${projectId}`;
 export function defaultVideoSettings(projectId: string): VideoSettingsDoc {
   return {
     id: videoSettingsId(projectId),
-    projectId,
     offAirThrottle: false,
     offAirFps: DEFAULT_OFF_AIR_FPS,
   };
@@ -55,7 +53,6 @@ export function clampOffAirFps(v: unknown): number {
 export interface VideoRouteDoc {
   /** `vr:<projectId>` */
   id: string;
-  projectId: string;
   /** Presence ids of compose-scene pages known to be off air. */
   offAir: string[];
   /** Their frame rate; 0 = not at all. */
@@ -70,6 +67,7 @@ export const videoRouteId = (projectId: string): string => `vr:${projectId}`;
  * slowed while the setting is off.
  */
 export function routeVideo(
+  projectId: string,
   settings: VideoSettingsDoc,
   presences: readonly ViewerPresenceDoc[],
   onAir: OnAirScenes
@@ -81,8 +79,7 @@ export function routeVideo(
         .sort()
     : [];
   return {
-    id: videoRouteId(settings.projectId),
-    projectId: settings.projectId,
+    id: videoRouteId(projectId),
     offAir,
     fps: clampOffAirFps(settings.offAirFps),
   };

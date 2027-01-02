@@ -15,7 +15,7 @@ import type {
   MeshMessage,
   MeshTransport,
   TransportHandlers,
-} from '@fennsorenn/mesh';
+} from '@fennsorenn/mesh/integration';
 import type { ServerMesh } from '../multiplayer/mesh.js';
 
 /** Reserved rtype carrying mesh wire messages over the legacy doc channel. */

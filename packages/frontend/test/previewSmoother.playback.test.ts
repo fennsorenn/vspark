@@ -6,6 +6,8 @@
  * shows must still move forward evenly.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const NODE = 'n1';
 let clock = 0;
@@ -14,19 +16,18 @@ let frame: (() => void) | null = null;
 async function fresh() {
   vi.resetModules();
   const { getMeshHandles } = await import('../src/mesh/peer');
-  getMeshHandles()!
-    .peer.collection<{ id: string }>('scene_node')
-    .put(
-      {
-        id: NODE,
-        projectId: 'p1',
-        name: 'N',
-        kind: 'group',
-        rootSceneNodeId: 's1',
-        components: { transform: { type: 'transform', x: 0 } },
-      } as never,
-      { v: { t: 1, c: 0, n: 'seed' } }
-    );
+  loadDoc(
+    typedCollection<{ id: string }>(getMeshHandles()!.peer, 'scene_node'),
+    {
+      id: NODE,
+      projectId: 'p1',
+      name: 'N',
+      kind: 'group',
+      rootSceneNodeId: 's1',
+      components: { transform: { type: 'transform', x: 0 } },
+    } as never,
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
   const ps = await import('../src/previewSmoother');
   const { useLiveViewStore } = await import('../src/store/liveViewStore');
   return { ps, store: useLiveViewStore };
@@ -95,21 +96,20 @@ describe('node preview playback', () => {
   async function withLayer(doc: Record<string, unknown>) {
     const t = await fresh();
     const { getMeshHandles } = await import('../src/mesh/peer');
-    getMeshHandles()!
-      .peer.collection<{ id: string }>('compose_layer')
-      .put(
-        {
-          id: 'L1',
-          projectId: 'p1',
-          kind: 'image',
-          name: 'L',
-          rootComposeSceneId: 'cs',
-          parentId: null,
-          orderKey: 'a0',
-          ...doc,
-        } as never,
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+    loadDoc(
+      typedCollection<{ id: string }>(getMeshHandles()!.peer, 'compose_layer'),
+      {
+        id: 'L1',
+        projectId: 'p1',
+        kind: 'image',
+        name: 'L',
+        rootComposeSceneId: 'cs',
+        parentId: null,
+        orderKey: 'a0',
+        ...doc,
+      } as never,
+      { v: { t: 1, c: 0, n: 'seed' } }
+    );
     return t;
   }
 

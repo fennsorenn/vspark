@@ -17,6 +17,8 @@ import {
   videoSettingsId,
   defaultVideoSettings,
 } from '@vspark/shared/videoOutput';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Project video output: compose scenes that are not on air render slowly
@@ -41,12 +43,13 @@ describe('routeVideo', () => {
 
   it('slows nothing while the setting is off', () => {
     expect(
-      routeVideo(defaultVideoSettings('p'), [page('a')], new Set()).offAir
+      routeVideo('p', defaultVideoSettings('p'), [page('a')], new Set()).offAir
     ).toEqual([]);
   });
 
   it('obs-websocket decides first: scenes not in the program are off air', () => {
     const r = routeVideo(
+      'p',
       on,
       [page('a'), page('b', { sceneId: 'S2' })],
       new Set(['S1'])
@@ -57,6 +60,7 @@ describe('routeVideo', () => {
 
   it('without a connection, a browser source follows its own OBS event', () => {
     const r = routeVideo(
+      'p',
       on,
       [
         page('hidden', { source: 'obs', obsActive: false }),
@@ -71,6 +75,7 @@ describe('routeVideo', () => {
 
   it('only compose-scene pages are slowed', () => {
     const r = routeVideo(
+      'p',
       on,
       [
         page('cam', { page: 'camera' }),
@@ -82,9 +87,9 @@ describe('routeVideo', () => {
   });
 
   it('clamps the rate; 0 stops', () => {
-    expect(routeVideo({ ...on, offAirFps: 0 }, [], null).fps).toBe(0);
-    expect(routeVideo({ ...on, offAirFps: 500 }, [], null).fps).toBe(30);
-    expect(routeVideo({ ...on, offAirFps: -1 }, [], null).fps).toBe(0);
+    expect(routeVideo('p', { ...on, offAirFps: 0 }, [], null).fps).toBe(0);
+    expect(routeVideo('p', { ...on, offAirFps: 500 }, [], null).fps).toBe(30);
+    expect(routeVideo('p', { ...on, offAirFps: -1 }, [], null).fps).toBe(0);
   });
 });
 
@@ -98,9 +103,8 @@ describe('video output', () => {
   });
 
   const present = (id: string, sceneId: string) =>
-    viewerPresenceCollection()!.set(
-      `vp:${id}`,
-      '',
+    putDoc(
+      viewerPresenceCollection()!,
       {
         id: `vp:${id}`,
         projectId,
@@ -109,7 +113,7 @@ describe('video output', () => {
         source: 'window',
         obsActive: null,
       },
-      { channel: 'runtime' }
+      { channel: RUNTIME }
     );
   const route = () => {
     routeAllVideo();
@@ -124,7 +128,7 @@ describe('video output', () => {
 
     const settings = getMeshCollection('video_settings')!;
     const id = videoSettingsId(projectId);
-    const out = await settings.create({
+    const out = await putDoc(settings, {
       id,
       projectId,
       offAirThrottle: true,
@@ -146,7 +150,7 @@ describe('video output', () => {
   });
 
   it('refuses settings of another id', async () => {
-    const out = await getMeshCollection('video_settings')!.create({
+    const out = await putDoc(getMeshCollection('video_settings')!, {
       id: 'vs:other',
       projectId,
       offAirThrottle: true,

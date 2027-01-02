@@ -8,7 +8,6 @@ import { withThemeDefaults } from '../src/placement';
 
 const theme = (defaults: Theme['defaults']): Theme => ({
   id: 't',
-  projectId: 'p',
   name: 'T',
   sourceId: '',
   version: '',

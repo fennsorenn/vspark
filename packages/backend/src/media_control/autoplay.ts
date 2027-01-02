@@ -19,6 +19,8 @@
  * with its anchor, so a looping video carries on in phase across a restart.
  * Only entities of our own projects: a collaborator's server anchors its own.
  */
+import { projectIdOf, sceneRootOf } from '../mesh/stored.js';
+import { parentOf } from '@fennsorenn/mesh';
 import {
   autoplayFrom,
   emptyMediaPlayback,
@@ -139,10 +141,8 @@ function isShown(kind: MediaTargetKind, id: string, depth = 0): boolean {
         ? doc.visible !== false
         : doc.hidden !== true;
   if (!own) return false;
-  const parent = doc.parentId;
-  return typeof parent === 'string' && parent
-    ? isShown(kind, parent, depth + 1)
-    : true;
+  const parent = parentOf(doc);
+  return parent?.rtype === kind ? isShown(kind, parent.id, depth + 1) : true;
 }
 
 /** One pass over every media entity: write what changed. */
@@ -150,25 +150,25 @@ export function evaluateAutoplay(now = Date.now()): void {
   const seen = new Set<string>();
   // Passes run on every burst of edits (a drag): ask the database once per
   // project per pass.
-  const active = new Map<unknown, boolean>();
-  const isActive = (projectId: unknown) => {
+  const active = new Map<string, boolean>();
+  const isActive = (projectId: string) => {
     let v = active.get(projectId);
     if (v === undefined)
-      active.set(
-        projectId,
-        (v = typeof projectId === 'string' && isProjectActive(projectId))
-      );
+      active.set(projectId, (v = isProjectActive(projectId)));
     return v;
   };
   // With an OBS connection a compose layer is shown only while OBS has its
   // scene on air, so a video starts when OBS switches to it (D3).
   const airs = new Map<string, Set<string> | null>();
-  const onAirOk = (kind: MediaTargetKind, doc: Dto): boolean => {
+  const onAirOk = (
+    kind: MediaTargetKind,
+    id: string,
+    projectId: string
+  ): boolean => {
     if (kind !== 'compose_layer') return true;
-    const projectId = String(doc.projectId);
     if (!airs.has(projectId)) airs.set(projectId, onAirScenes(projectId));
     const set = airs.get(projectId);
-    return !set || set.has(String(doc.rootComposeSceneId));
+    return !set || set.has(sceneRootOf(kind, id));
   };
   for (const { rtype } of KINDS) {
     const col = getMeshCollection(rtype);
@@ -177,15 +177,16 @@ export function evaluateAutoplay(now = Date.now()): void {
       const spec = mediaSpecOf(rtype, doc);
       if (!spec) continue;
       const id = String(doc.id);
-      if (!isHomeProject(doc.projectId)) continue;
+      const projectId = projectIdOf(id);
+      if (!projectId || !isHomeProject(projectId)) continue;
       seen.add(id);
       // An inactive project counts as not shown: its media stops, and starts
       // again when it is switched on (projects/activation.ts).
       const state: AnchorState = {
         shown:
-          isActive(doc.projectId) &&
+          isActive(projectId) &&
           (spec.followsVisibility
-            ? isShown(rtype, id) && onAirOk(rtype, doc)
+            ? isShown(rtype, id) && onAirOk(rtype, id, projectId)
             : true),
         autoplay: spec.autoplay,
         source: spec.source,
@@ -195,10 +196,11 @@ export function evaluateAutoplay(now = Date.now()): void {
       states.set(id, state);
       if (what === 'start')
         putMediaPlayback(
+          id,
           autoplayFrom(cur ?? emptyMediaPlayback(rtype, id), now)
         );
       else if (what === 'stop' && cur)
-        putMediaPlayback({
+        putMediaPlayback(id, {
           ...cur,
           state: 'stopped',
           startEpoch: null,

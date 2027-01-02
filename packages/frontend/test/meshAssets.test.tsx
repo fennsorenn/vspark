@@ -9,6 +9,8 @@ import { act, renderHook } from '@testing-library/react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { useAssetUrl, useAssets, assetNow } from '../src/mesh/assets';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const doc = (id: string, projectId: string, createdAt: string) => ({
   id,
@@ -30,10 +32,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 describe('project files from the mesh', () => {
   it('lists the open project’s files, newest first, and follows changes', () => {
     seedEditor({ projectId: 'p1' });
-    const col = testPeer().collection<{ id: string }>('asset_file');
+    const col = typedCollection<{ id: string }>(testPeer(), 'asset_file');
     let t = 0;
     const put = (d: { id: string }) =>
-      col.put(d, { v: { t: ++t, c: 0, n: 'srv' } });
+      loadDoc(col, d, { v: { t: ++t, c: 0, n: 'srv' } });
     put(doc('old', 'p1', '2026-01-01T00:00:00Z'));
     put(doc('other', 'p2', '2026-01-03T00:00:00Z'));
     const { result } = renderHook(() => useAssets(), { wrapper });
@@ -63,11 +65,13 @@ describe('project files from the mesh', () => {
     const { result } = renderHook(() => useAssetUrl('late'), { wrapper });
     expect(result.current).toBeNull();
     act(() =>
-      testPeer()
-        .collection<{ id: string }>('asset_file')
-        .put(doc('late', 'p1', '2026-01-01T00:00:00Z'), {
+      loadDoc(
+        typedCollection<{ id: string }>(testPeer(), 'asset_file'),
+        doc('late', 'p1', '2026-01-01T00:00:00Z'),
+        {
           v: { t: 99, c: 0, n: 'srv' },
-        })
+        }
+      )
     );
     expect(result.current).toBe('/uploads/p1/audio/late.ogg');
   });

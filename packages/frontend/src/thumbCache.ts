@@ -1,4 +1,5 @@
 import type { AssetFile } from './api/client';
+import { parentIdOf } from './mesh/tree';
 
 // Backend-persisted thumbnail cache. Generation (WebGL) is expensive and was
 // re-run every session; now we first check for a stored thumbnail at
@@ -9,7 +10,7 @@ import type { AssetFile } from './api/client';
 const mem = new Map<string, Promise<string>>();
 
 function remoteUrl(asset: AssetFile): string {
-  return `/uploads/${asset.projectId}/thumbnails/${asset.id}.png`;
+  return `/uploads/${parentIdOf(asset)}/thumbnails/${asset.id}.png`;
 }
 
 async function uploadThumb(id: string, dataUrl: string): Promise<void> {

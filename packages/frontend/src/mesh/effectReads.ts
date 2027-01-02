@@ -1,11 +1,8 @@
 /**
  * Camera effects, read from the replica (writes: ./effectWrites).
  */
-import {
-  useCollection,
-  useMeshAll,
-  useMeshChildren,
-} from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshChildren } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { CameraEffectRecord } from '../api/client';
 
 /** The camera effects on a node, live from the replica. */

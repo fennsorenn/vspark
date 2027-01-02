@@ -16,12 +16,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  makeClientParticipantId,
-} from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createMeshPeer, makeClientParticipantId } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection, RUNTIME } from '@vspark/shared/models';
 import type { SpawnDoc } from '@vspark/shared/spawn';
 import { makeTestApp } from './helpers/testApp.js';
 import {
@@ -39,6 +36,7 @@ import { spawnCollection } from '../src/mesh/spawns.js';
 import { SpawnManager } from '../src/spawn/manager.js';
 import { DataChannelManager } from '../src/data_channels/manager.js';
 import { resetClipLifecycle } from '../src/track_clips/lifecycle.js';
+import { putDoc } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -46,7 +44,6 @@ const SCENE = 'shared-scene';
 const AUTHOR = 'AUTHOR';
 const AUTHOR_PROJECT = 'author-project';
 const CLIP = 'clip-1';
-const RUNTIME = { channel: 'runtime' } as const;
 
 const settle = async (flushes: Array<() => Promise<void>>) => {
   for (let i = 0; i < 10; i++) {
@@ -61,7 +58,6 @@ function attach(peerId: string) {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
-    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     models: MODELS,
     transports: [lb.b],
@@ -76,11 +72,13 @@ function attach(peerId: string) {
 function startAuthor() {
   const a = attach(AUTHOR);
   for (const r of ['track_clip', 'spawn', 'data_field']) a.peer.collection(r);
-  a.peer
-    .collection<Dto>('project')
-    .create({ id: AUTHOR_PROJECT, name: 'Theirs', home: AUTHOR });
-  const nodes = a.peer.collection<Dto>('scene_node');
-  nodes.create({
+  putDoc(typedCollection<Dto>(a.peer, 'project'), {
+    id: AUTHOR_PROJECT,
+    name: 'Theirs',
+    home: AUTHOR,
+  });
+  const nodes = typedCollection<Dto>(a.peer, 'scene_node');
+  putDoc(nodes, {
     id: SCENE,
     projectId: AUTHOR_PROJECT,
     rootSceneNodeId: SCENE,
@@ -90,7 +88,7 @@ function startAuthor() {
     components: {},
     properties: {},
   });
-  nodes.create({
+  putDoc(nodes, {
     id: 'inner',
     projectId: AUTHOR_PROJECT,
     rootSceneNodeId: SCENE,
@@ -101,7 +99,7 @@ function startAuthor() {
     components: {},
     properties: {},
   });
-  a.peer.collection<Dto>('track_clip').create({
+  putDoc(typedCollection<Dto>(a.peer, 'track_clip'), {
     id: CLIP,
     name: 'Fly',
     ownerNodeId: 'inner',
@@ -190,10 +188,9 @@ describe('runtime patches in the writer tree', () => {
       source: 'inner',
       sceneId: SCENE,
       clip: CLIP,
-      home: x.server.id,
     });
-    expect(x.server.parentIdOf(ref.tmpNodeId)).toBe(x.server.id);
-    expect(x.server.isOwnHome('spawn', ref.tmpNodeId)).toBe(true);
+    expect(x.server.tree.parentOf(ref.tmpNodeId)?.id).toBe(x.server.id);
+    expect(x.server.decider.isSelf('spawn', ref.tmpNodeId)).toBe(true);
     expect(x.tab.peer.collection('spawn').get(ref.tmpNodeId)).toBeTruthy();
     expect(
       x.author.peer.collection('spawn').get(ref.tmpNodeId)
@@ -237,11 +234,10 @@ describe('runtime patches in the writer tree', () => {
 
   it("a field scoped to a mounted node is a patch in this server's tree; the author's own field is untouched", async () => {
     const x = await mounted();
-    const authorFields = x.author.peer.collection<Dto>('data_field');
+    const authorFields = typedCollection<Dto>(x.author.peer, 'data_field');
     const own = dataFieldKey('inner', 'score');
-    authorFields.set(
-      own,
-      '',
+    putDoc(
+      authorFields,
       {
         id: own,
         scope: 'inner',
@@ -249,7 +245,7 @@ describe('runtime patches in the writer tree', () => {
         field: 'score',
         value: 1,
       },
-      RUNTIME
+      { channel: RUNTIME }
     );
     await x.flush();
     const col = dataFieldCollection()!;
@@ -270,13 +266,12 @@ describe('runtime patches in the writer tree', () => {
     expect(col.get(patch('score'))).toMatchObject({
       scope: 'inner',
       scopeKind: 'scene_node',
-      home: x.server.id,
       field: 'score',
       value: 3,
     });
     expect(col.get(patch('score'))?.seeded).toBeUndefined();
-    expect(x.server.parentIdOf(patch('score'))).toBe(x.server.id);
-    expect(x.server.isOwnHome('data_field', patch('score'))).toBe(true);
+    expect(x.server.tree.parentOf(patch('score'))?.id).toBe(x.server.id);
+    expect(x.server.decider.isSelf('data_field', patch('score'))).toBe(true);
     expect(
       x.tab.peer.collection('data_field').get(patch('score'))
     ).toBeTruthy();
@@ -290,9 +285,8 @@ describe('runtime patches in the writer tree', () => {
     expect(col.get(patch('score'))?.value).toBe(3);
 
     // Clearing the scope removes only our patches.
-    x.author.peer.collection<Dto>('data_field').set(
-      own,
-      '',
+    putDoc(
+      typedCollection<Dto>(x.author.peer, 'data_field'),
       {
         id: own,
         scope: 'inner',
@@ -300,7 +294,7 @@ describe('runtime patches in the writer tree', () => {
         field: 'score',
         value: 1,
       },
-      RUNTIME
+      { channel: RUNTIME }
     );
     await x.flush();
     fields.clear('inner');
@@ -329,8 +323,7 @@ describe('runtime patches in the writer tree', () => {
     await x.flush();
     const doc = dataFieldCollection()!.get(dataFieldKey(x.mountId, 'score'));
     expect(doc).toMatchObject({ scope: x.mountId, scopeKind: 'scene_node' });
-    expect(doc?.home).toBeUndefined();
-    expect(x.server.parentIdOf(doc!.id)).toBe(x.mountId);
+    expect(x.server.tree.parentOf(doc!.id)?.id).toBe(x.mountId);
   });
 
   it('a scope looked up before its scene is mounted is a patch once mounted', async () => {
@@ -361,9 +354,8 @@ describe('runtime patches in the writer tree', () => {
   it('clearing one field of a mounted scope removes only our patch of it', async () => {
     const x = await mounted();
     const own = dataFieldKey('inner', 'score');
-    x.author.peer.collection<Dto>('data_field').set(
-      own,
-      '',
+    putDoc(
+      typedCollection<Dto>(x.author.peer, 'data_field'),
       {
         id: own,
         scope: 'inner',
@@ -371,7 +363,7 @@ describe('runtime patches in the writer tree', () => {
         field: 'score',
         value: 1,
       },
-      RUNTIME
+      { channel: RUNTIME }
     );
     fields.set('inner', { score: 3, label: 'x' });
     await x.flush();
@@ -388,9 +380,8 @@ describe('runtime patches in the writer tree', () => {
   it("clearAll removes our fields and patches, not the author's cached ones", async () => {
     const x = await mounted();
     const own = dataFieldKey('inner', 'score');
-    x.author.peer.collection<Dto>('data_field').set(
-      own,
-      '',
+    putDoc(
+      typedCollection<Dto>(x.author.peer, 'data_field'),
       {
         id: own,
         scope: 'inner',
@@ -398,7 +389,7 @@ describe('runtime patches in the writer tree', () => {
         field: 'score',
         value: 1,
       },
-      RUNTIME
+      { channel: RUNTIME }
     );
     fields.set('inner', { score: 3 });
     fields.set('', { title: 'g' });
@@ -429,9 +420,8 @@ describe('runtime patches in the writer tree', () => {
         .send({ kind: 'text', name: 'Caption', config: { content: 'x' } })
     ).body.data;
     const id = dataFieldPatchKey(server.id, layer.id, 'score');
-    dataFieldCollection()!.set(
-      id,
-      '',
+    putDoc(
+      dataFieldCollection()!,
       {
         id,
         scope: layer.id,
@@ -440,7 +430,7 @@ describe('runtime patches in the writer tree', () => {
         field: 'score',
         value: 3,
       },
-      RUNTIME
+      { channel: RUNTIME }
     );
     expect(dataFieldCollection()!.get(id)).toBeTruthy();
     await request(app).delete(`/api/compose-layers/${layer.id}`).expect(200);

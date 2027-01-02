@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -54,9 +55,9 @@ describe('asset_file collection', () => {
         data: Buffer.from('ogg').toString('base64'),
       });
     const id = res.body.data.id as string;
+    expect(parentOf(col().get(id)!)?.id).toBe(projectId);
     expect(col().get(id)).toMatchObject({
       id,
-      projectId,
       originalName: 'beep.ogg',
       mimeType: 'audio/ogg',
       size: 3,
@@ -86,7 +87,8 @@ describe('asset_file collection', () => {
     const doc = col()
       .all()
       .find((d) => d.storedPath === `/uploads/${projectId}/images/dropped.png`);
-    expect(doc).toMatchObject({ projectId, originalName: 'dropped.png' });
+    expect(parentOf(doc)?.id).toBe(projectId);
+    expect(doc).toMatchObject({ originalName: 'dropped.png' });
     expect(row(String(doc?.id))).toBeDefined();
   });
 

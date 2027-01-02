@@ -18,7 +18,7 @@ const node = (id: string, name: string, projectId = 'p1') => ({
   id,
   name,
   projectId,
-  rootSceneNodeId: 's1',
+  rootSceneNodeId: `scene-${projectId}`,
   parentId: null,
   kind: 'group',
   components: {},

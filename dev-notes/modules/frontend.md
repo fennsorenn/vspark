@@ -173,7 +173,7 @@ generic over the same two rtypes:
 - `duplicateGroups(rtype, ids, docs, isPart)` — pure. Drops unknown ids, scenes
   (`scene_node` kind `scene`, `compose_layer` kind `compose_scene`; those have their own
   Duplicate) and ids nested in another selected id (`topmostIds`); counts composite parts
-  as skipped; groups the rest by scene / compose scene, `parentId`, and for nodes
+  as skipped; groups the rest by scene / compose scene, parent, and for nodes
   `boneAttachment`.
 - `duplicateElements(rtype, ids)` — per group, one multi-root preset serialize +
   instantiate ([presets.md](presets.md#several-roots-in-one-preset)) with that group's
@@ -213,8 +213,7 @@ hidden (those lists live in the trees); composite settings stay.
   changed leaves (`changedLeaves` / `pathLeaves`, a diff against the representative's
   committed doc, `committedDoc(rtype, id)` in `mesh/docs.ts` = `peer.store().get`, with
   previews left out) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
-  `parentId`, `boneAttachment`, `orderKey`, `rootSceneNodeId`, `rootComposeSceneId`)
-  are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
+  `boneAttachment`, `orderKey`) are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
   (url / content / template / css): copied on blur only if the value changed. Previews
   (a drag in flight) show only on the representative. Why a leaf diff: some panels
   still write whole objects such as `config: {...layer.config, opacity}`; copying the
@@ -494,7 +493,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 Implemented in commit `720da12a` (branch `feature/work-light-and-live-marker`, merged into `dev` at `796328d9`).
 
 - `DefaultLights` — ambient (0.4) + one directional light (0.8, from `[5, 10, 5]`, optional shadows). These are the lights the editor viewport used to add unconditionally.
-- `sceneHasLights(nodes, sceneId)` — true when the scene has a `light` node (same `rootSceneNodeId`) that isn't hidden.
+- `sceneHasLights(nodes, sceneId)` — true when the scene has a `light` node (found with `rootsIn`) that isn't hidden.
 - `SceneDefaultLights({ sceneId, shadows, force })` — renders `DefaultLights` only while the scene has no shown lights of its own, or always with `force`. A separate component so node edits re-render it alone, not the canvas.
 
 Used in the editor `Viewport.tsx`, `pages/ViewerPage.tsx` and `CameraCanvas.tsx` (compose camera views had no default lights before). Before this, the editor always added the default lights on top of the scene's own lights, washing out coloured lights.
@@ -633,7 +632,7 @@ Avatar order: Model, Animation, Transform, Tracking, Face, Materials, Advanced; 
 
 *Extension point:* a new section is a `PropSection` with a stable `fold`; rows in avatar/behavior/light/camera panels use `LabelRow`; a vector field uses `VectorRow`, never a hand-laid `VecInput` row.
 
-**Behavior panel** (B14, `feature/ux-b14-behavior-panel`). A selected behavior (`selectedBehaviorId`) replaces the node panel (`SelectedBehaviorPanel` in `PropertiesPanel.tsx`), checked before the scene-settings branch; several selected nodes keep the multi-selection panel instead. `properties/BehaviorHeader.tsx` is the one header for every kind: "← owner / behavior" (`vs-behavior-back`; the owner is `behavior.nodeId` — a scene node via `selectNode`, a scene via `setSceneSelected` — and the line is left out when the owner is in neither list), icon, name, `?` from `BEHAVIOR_KIND_HELP` (`kindHelp.ts`, anchors in `behaviors.md`, fallback the page intro), an On / Off switch (`vs-behavior-enabled`, `commitBehaviorPatch({ enabled })`, same as the tree row's dot), the description and a status line (`behaviorStatusText`: connection / tracking from `useTrackingStatuses`, no fps). `BehaviorStatus.tsx` (`behaviorLiveStatus` + `BehaviorStatusDots`) is shared by the Stage tree's behavior rows, the header and `avatar/BehaviorsSection.tsx` (the list at the end of an avatar's panel, `Settings ›` = `vs-avatar-behavior-open`, hidden with no behaviors and in embedded mode). The receivers' shared sections fold: `GazeSection` (`EyeRangeSettings.tsx`, fold `behavior.gaze`, closed by default), `FaceMappersSection` (`behavior.faceMappers`) and `CalibrationSection` (`behavior.calibration`), in VMC, iFacialMocap and Learned Tracking. **Decided (user, 2026-12-28, plan section 3, D60–D62):** calibration is only re-laid out (its captured dots stay per-session local state); the On pill is a toggle; the status line shows connection / tracking without fps; the avatar's Behaviors list is a list only (no add).
+**Behavior panel** (B14, `feature/ux-b14-behavior-panel`). A selected behavior (`selectedBehaviorId`) replaces the node panel (`SelectedBehaviorPanel` in `PropertiesPanel.tsx`), checked before the scene-settings branch; several selected nodes keep the multi-selection panel instead. `properties/BehaviorHeader.tsx` is the one header for every kind: "← owner / behavior" (`vs-behavior-back`; the owner is the behavior's parent — a scene node via `selectNode`, a scene via `setSceneSelected` — and the line is left out when the owner is in neither list), icon, name, `?` from `BEHAVIOR_KIND_HELP` (`kindHelp.ts`, anchors in `behaviors.md`, fallback the page intro), an On / Off switch (`vs-behavior-enabled`, `commitBehaviorPatch({ enabled })`, same as the tree row's dot), the description and a status line (`behaviorStatusText`: connection / tracking from `useTrackingStatuses`, no fps). `BehaviorStatus.tsx` (`behaviorLiveStatus` + `BehaviorStatusDots`) is shared by the Stage tree's behavior rows, the header and `avatar/BehaviorsSection.tsx` (the list at the end of an avatar's panel, `Settings ›` = `vs-avatar-behavior-open`, hidden with no behaviors and in embedded mode). The receivers' shared sections fold: `GazeSection` (`EyeRangeSettings.tsx`, fold `behavior.gaze`, closed by default), `FaceMappersSection` (`behavior.faceMappers`) and `CalibrationSection` (`behavior.calibration`), in VMC, iFacialMocap and Learned Tracking. **Decided (user, 2026-12-28, plan section 3, D60–D62):** calibration is only re-laid out (its captured dots stay per-session local state); the On pill is a toggle; the status line shows connection / tracking without fps; the avatar's Behaviors list is a list only (no add).
 
 The right-hand `PropertiesPanel` is likewise tab-scoped: **Scene** targets 3D scene nodes (and their behaviors / camera effects / scene settings) only, **Compose** targets compose layers (or, with no layer selected, a 3D node picked in a camera view — see [compose.md](compose.md#frontend-pieces)), **Logic** shows a placeholder (signal nodes are edited inline on the canvas). A leftover selection from another tab never leaks into the inspector.
 

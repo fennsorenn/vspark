@@ -6,10 +6,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAllParamPaths } from '@vspark/shared/paramPaths';
-import { useProjectStore } from '../../../store/projectStore';
 import { useRigStore } from '../../../store/rigStore';
 import { useCatalogStore } from '../../../store/catalogStore';
-import { useSceneNodes } from '../../../mesh/nodes';
+import { useSceneNodes, useOwnSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useAllBehaviors } from '../../../mesh/behaviorReads';
 import { useTrackClips } from '../../../mesh/clipReads';
@@ -17,6 +16,7 @@ import type { ResponseField, ResponseFieldValue } from './responseFields';
 import { inputStyle } from './styles';
 import { useAssets } from '../../../mesh/assets';
 import { AssetOptions } from '../AssetOptions';
+import { parentIdOf } from '../../../mesh/tree';
 
 export function FieldEditor({
   field,
@@ -211,14 +211,13 @@ export function FieldEditor({
  *  server and writes its behaviors. */
 export function useBehaviorOptions(): { value: string; label: string }[] {
   const behaviors = useAllBehaviors();
-  const nodes = useSceneNodes();
-  const projectId = useProjectStore((s) => s.projectId);
+  const nodes = useOwnSceneNodes();
   const kinds = useCatalogStore((s) => s.behaviorKinds);
   const { t } = useTranslation('kinds');
   const out: { value: string; label: string }[] = [];
   for (const b of behaviors) {
-    const node = nodes.find((n) => n.id === b.nodeId);
-    if (!node || node.projectId !== projectId) continue;
+    const node = nodes.find((n) => n.id === parentIdOf(b));
+    if (!node) continue;
     const kind = t(`behavior.${b.kind}.label`, {
       defaultValue: kinds.find((k) => k.kind === b.kind)?.label ?? b.kind,
     });

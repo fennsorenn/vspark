@@ -22,6 +22,7 @@ import { HelpButton } from '../../../help/HelpButton';
 import { ColorPicker } from '../../ColorPicker';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { TemplateInput, listVocab } from './TemplateInput';
+import { parentIdOf } from '../../../mesh/tree';
 
 /** Read a dotted path from the settings. */
 export function readPath(obj: unknown, path: string): unknown {
@@ -460,7 +461,7 @@ export function SchemaForm({
   action: ActionRecord;
   onSetting: OnSetting;
 }) {
-  const projectId = action.projectId;
+  const projectId = parentIdOf(action);
   const s = action.settings;
   const read = (path: string) => readPath(s, path);
   // Sent with a plugin command: each field's current value by path.

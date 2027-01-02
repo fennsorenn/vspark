@@ -5,9 +5,10 @@
  * either.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { RawLogic } from '../api/client';
-import { trackClipRecordOf } from './clipReads';
+import { parentOf } from './tree';
 
 /** How many track clips and logic graphs an element has. */
 export interface OwnedCounts {
@@ -25,6 +26,12 @@ const countsKey = (ids: Iterable<string | null | undefined>): string => {
     .map(([id, c]) => `${id}:${c}`)
     .join(',');
 };
+/** The owner (parent) of each of `docs` that an `owner` has. */
+const ownersOf = (docs: readonly object[], owner: string) =>
+  docs
+    .map((d) => parentOf(d))
+    .filter((p) => p?.rtype === owner)
+    .map((p) => p!.id);
 const parseCounts = (key: string): Map<string, number> =>
   new Map(
     key
@@ -44,25 +51,13 @@ export function useOwnedCounts(
   const clipsKey = useMeshSelector(
     useCollection<Record<string, unknown>>('track_clip'),
     '**',
-    (c) =>
-      countsKey(
-        c.all().map((d) => {
-          const r = trackClipRecordOf(d)!;
-          return owner === 'scene_node' ? r.ownerNodeId : r.ownerLayerId;
-        })
-      ),
+    (c) => countsKey(ownersOf(c.all(), owner)),
     { deps: [owner] }
   );
   const logicKey = useMeshSelector(
     useCollection<RawLogic>('logic'),
     '**',
-    (c) =>
-      countsKey(
-        c
-          .all()
-          .filter((g) => g.ownerKind === owner)
-          .map((g) => g.ownerId)
-      ),
+    (c) => countsKey(ownersOf(c.all(), owner)),
     { deps: [owner] }
   );
   return useMemo(() => {

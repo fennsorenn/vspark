@@ -1,19 +1,21 @@
 /**
- * Sound cues for collaborators, per collab link: the author addresses a copy
- * (`sceneId`) to each peer that has it on; that peer's server passes it on to
- * its tabs (relayCollaboratorCues), which fetch the audio through their server
- * (pull-through). A peer mounting the same scene with it off gets nothing.
+ * Sound cues for collaborators: the author puts a copy into the shared scene's
+ * mailbox. Only a peer whose link has sounds on may read that (a grant of its
+ * own, mesh/collab.ts); its server passes each cue on to the mailboxes of the
+ * projects that mount the scene (relayCollaboratorCues), whose tabs play it and
+ * fetch the audio through their server (pull-through). A peer that mounts the
+ * same scene with sounds off gets nothing.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  type MeshPeer,
-} from '@fennsorenn/mesh';
-import { MODELS, SCENE_TREE_TYPES } from '@vspark/shared/models';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection } from '@vspark/shared/models';
+import { soundCueId } from '@vspark/shared';
+import { collabSceneGrant } from '../src/mesh/collab.js';
+import { createSceneMount } from '../src/mesh/mounts.js';
 import { relayCollaboratorCues } from '../src/mesh/runtime.js';
+import { putDoc } from './helpers/mesh.js';
 
-const RUCD = { read: true, update: true, create: true, delete: true };
 type Doc = { id: string; [k: string]: unknown };
 
 async function settle<T>(
@@ -29,6 +31,9 @@ async function settle<T>(
   }
   return out;
 }
+
+/** How long a mailbox keeps a cue for a late listener. */
+const CUE_MS = 300;
 
 describe('sound cues for collaborators', () => {
   it('reach the tab of the peer that has it on, and no one else', async () => {
@@ -64,7 +69,6 @@ describe('sound cues for collaborators', () => {
     for (const p of all) {
       p.collection('project');
       p.collection('scene_node');
-      p.collection('sound_cue');
     }
     // The projects the cues hang off, in each server's own tree.
     for (const [s, id] of [
@@ -72,23 +76,31 @@ describe('sound cues for collaborators', () => {
       [b, 'PB'],
       [c, 'PC'],
     ] as const)
-      s.collection<Doc>('project').create({ id, home: s.id });
-    a.collection<Doc>('scene_node').create({
+      putDoc(typedCollection<Doc>(s, 'project'), { id, home: s.id });
+    putDoc(typedCollection<Doc>(a, 'scene_node'), {
       id: 'S',
       kind: 'scene',
       projectId: 'PA',
     });
     // Both B and C mount the scene: the author grants each the subtree.
     for (const g of ['B', 'C'])
-      a.grants.grant({
-        grantee: g,
-        root: { rtype: 'scene_node', id: 'S' },
-        types: SCENE_TREE_TYPES,
-        rights: RUCD,
+      a.grants.grant(collabSceneGrant(g, 'S', 'Shared'));
+    // The sounds only to B.
+    const hear = {
+      grantee: 'B',
+      root: { rtype: 'scene_node', id: 'S' },
+      types: ['sound_cue'],
+      rights: { read: true },
+    };
+    const soundGrant = a.grants.grant(hear);
+    const box = (s: MeshPeer, root: { rtype: string; id: string }) =>
+      s.mailboxes.create('sound_cue', {
+        id: soundCueId(root.id),
+        parent: root,
+        timeoutMs: CUE_MS,
       });
-    // Each server lets its tabs read its projects and sound cues
-    // (mesh/runtime.ts) and relays copies for scenes it mounted from A. A tab
-    // places a cue under its project, so it holds the projects too.
+    const atAuthor = box(a, { rtype: 'scene_node', id: 'S' });
+    await flush();
     for (const s of [b, c]) {
       s.grants.grant({
         grantee: s.id,
@@ -96,60 +108,55 @@ describe('sound cues for collaborators', () => {
         types: ['project', 'sound_cue'],
         rights: { read: true },
       });
-      relayCollaboratorCues(s, (sceneId, author) =>
-        sceneId === 'S' && author === 'A' ? [`P${s.id}`] : []
-      );
-      await settle(
-        s.subscribe({
-          root: { rtype: 'scene_node', id: 'S' },
-          types: SCENE_TREE_TYPES,
-        }),
-        flush
-      );
+      const project = { rtype: 'project', id: `P${s.id}` };
+      const own = box(s, project);
+      relayCollaboratorCues(s, () => own);
+      await settle(createSceneMount(s, 'A', 'S', project.id), flush);
     }
-    for (const t of [bt, ct])
-      await settle(t.subscribe({ types: ['project', 'sound_cue'] }), flush);
+    await flush();
 
     const seenB: Doc[] = [];
-    const seenC: string[] = [];
-    bt.collection<Doc>('sound_cue').observe(
-      '**',
-      (ch) => ch.doc && seenB.push(ch.doc)
-    );
-    ct.collection<Doc>('sound_cue').observe('**', (ch) => seenC.push(ch.id));
-    c.collection<Doc>('sound_cue').observe('**', (ch) =>
-      seenC.push(`server:${ch.id}`)
-    );
+    const seenC: unknown[] = [];
+    bt.mailboxes
+      .open('sound_cue', soundCueId('PB'), { home: 'B' })
+      .subscribe((m) => void seenB.push(m.data as Doc));
+    for (const [p, root, home] of [
+      [ct, 'PC', 'C'],
+      // C asks for the scene's sounds all the same.
+      [c, 'S', 'A'],
+    ] as const)
+      p.mailboxes
+        .open('sound_cue', soundCueId(root), { home })
+        .subscribe((m) => void seenC.push(m.data));
+    await flush();
 
     const bytes = new Uint8Array(50_000).map((_, i) => (i * 11) & 0xff);
     const audio = await a.blobs.put(bytes, 'audio/wav');
-    const aCues = a.collection<Doc>('sound_cue');
-    aCues.set(
-      'sc:PA',
-      '',
-      { id: 'sc:PA', projectId: 'PA', audio, cueId: 'c1' },
-      { channel: 'control' }
-    );
-    // On for B only: a copy addressed to B.
-    const h = aCues.set(
-      'S:sound',
-      '',
-      { id: 'S:sound', projectId: 'PA', sceneId: 'S', audio, cueId: 'c1' },
-      { channel: 'control', to: 'B' }
-    );
-    expect((await h.ack).status).toBe('unguarded');
-
+    atAuthor.send({ projectId: 'PA', audio, cueId: 'c1' });
     for (let i = 0; i < 4; i++) await flush();
 
     // B's tab gets an ordinary cue of the project B mounted the scene into.
-    expect(seenB.map((d) => d.id)).toEqual(['sc:PB']);
-    expect(seenB[0]).toMatchObject({ projectId: 'PB', cueId: 'c1' });
-    expect(seenB[0]).not.toHaveProperty('sceneId');
-    expect(seenB[0].audio).toEqual(audio);
+    expect(seenB).toHaveLength(1);
+    expect(seenB[0]).toMatchObject({ projectId: 'PB', cueId: 'c1', audio });
     expect(seenC).toEqual([]);
     const got = await settle(bt.blobs.fetch(audio), flush);
     expect(got.bytes).toEqual(bytes);
     // C was never sent a reference: its tab can't fetch the audio either.
     await expect(settle(ct.blobs.fetch(audio), flush)).rejects.toBeTruthy();
+
+    // Switched off: the next one reaches nobody. And on again, B hears.
+    a.grants.revoke(soundGrant);
+    await flush();
+    atAuthor.send({ projectId: 'PA', cueId: 'c2' });
+    for (let i = 0; i < 4; i++) await flush();
+    expect(seenB).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, CUE_MS + 50));
+    a.grants.grant(hear);
+    await flush();
+    atAuthor.send({ projectId: 'PA', cueId: 'c3' });
+    for (let i = 0; i < 4; i++) await flush();
+    expect(seenB.map((d) => d.cueId)).toEqual(['c1', 'c3']);
+    expect(seenC).toEqual([]);
+    for (const p of all) p.close();
   });
 });

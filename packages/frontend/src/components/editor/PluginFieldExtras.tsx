@@ -8,7 +8,8 @@
  */
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMesh, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMesh, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type {
   FieldButton,
   FieldButtonIcon,

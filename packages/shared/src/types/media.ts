@@ -30,17 +30,16 @@ export interface MediaCommand {
   assetId?: string;
 }
 
-/** A one-shot sound for a whole project (the `sound_cue` mesh document): every
- *  tab of the project that may play audio plays the sound once. No entity.
+/** A one-shot sound for a whole project (a `sound_cue` message): every tab of
+ *  the project that may play audio plays the sound once. No entity.
  *
  *  The sound is a collection asset (`assetId`) or generated audio held on the
  *  mesh as a blob (`audio`, e.g. a plugin's text-to-speech output via
  *  `ctx.media.play`). `action: 'stop'` stops the earlier cue named by `cueId`
  *  in every tab still playing it. */
 export interface SoundCue {
-  /** `soundCueId(projectId)`: one live slot per project. A collaborator's
-   *  copy is `<sceneId>:sound` (see `sceneId`). */
-  id: string;
+  /** The message's id. */
+  id?: string;
   projectId: string;
   /** Default `play`. */
   action?: 'play' | 'stop';
@@ -51,19 +50,14 @@ export interface SoundCue {
   audio?: BlobRefValue;
   /** 0..1, default 1. */
   volume?: number;
-  /** Fresh per cue, so the same sound twice is still a change. For `stop`:
-   *  the cue to stop. */
+  /** Fresh per cue. For `stop`: the cue to stop. */
   cueId: string;
-  /** Set on the copy an author addresses to one peer that mounts this shared
-   *  scene (id `<sceneId>:sound`); that peer's server turns it into a cue of
-   *  the project it mounted the scene into. Tabs never see it. */
-  sceneId?: string;
 }
 
-/** The id of a project's sound cue slot. Not the project's own id: the cue
- *  hangs off the project, and the mesh's containment index keys documents by
- *  id across every type. */
-export const soundCueId = (projectId: string): string => `sc:${projectId}`;
+/** The id of the mailbox for the sound cues of a project (its tabs play them),
+ *  or of a shared scene (the servers that mount it pass them on to their
+ *  tabs). */
+export const soundCueId = (rootId: string): string => `sc:${rootId}`;
 
 /** Payload of the `media_control` WS message (graph → frontend). */
 export interface MediaControlMessage {

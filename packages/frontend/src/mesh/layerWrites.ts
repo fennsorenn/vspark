@@ -11,12 +11,12 @@
  *     tree. Deleting one is a subtree delete, like deleting a node with
  *     children.
  */
+import { randomUUID, withParent } from '@fennsorenn/mesh';
 import {
   compareByOrder,
   keyBetween,
   keysBetween,
-  randomUUID,
-} from '@fennsorenn/mesh';
+} from '@vspark/shared/orderKeys';
 import { topmostIds } from '../store/listSelection';
 import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
@@ -24,10 +24,15 @@ import { actionLabel, reportRejected, ReportedError } from './writeFeedback';
 import {
   collectionOf,
   createDoc,
+  createUnder,
+  commitMove,
+  elementPlace,
+  moveElement,
   patchDoc,
   previewField,
   removeDoc,
   setField,
+  sceneRootOf,
 } from './docs';
 import { composeAllNow, composeScenesNow } from './compose';
 import {
@@ -41,24 +46,19 @@ import {
 import { useProjectStore } from '../store/projectStore';
 import { type StageObject } from '../store/editorTypes';
 import type { ComposeLayerRecord } from '../api/client';
+import { childrenIn, parentElementId } from './tree';
+import { sceneContentRoot } from './nodes';
 
 const RTYPE = 'compose_layer';
 const all = composeAllNow;
 
-/** Siblings of a layer in paint order (ascending key = back→front). Two peers
- *  inserting into the same gap can generate the same key, so `id` breaks the
- *  tie — identically on every peer. */
-export function orderedSiblingsOf(
-  layer: Pick<ComposeLayerRecord, 'id' | 'rootComposeSceneId' | 'parentId'>
-): ComposeLayerRecord[] {
-  return all()
-    .filter(
-      (l) =>
-        l.rootComposeSceneId === layer.rootComposeSceneId &&
-        (l.parentId ?? null) === (layer.parentId ?? null)
-    )
-    .sort(compareByOrder);
-}
+/** The layers directly under `parentId` (a group, or a compose scene) in paint
+ *  order (ascending key = back→front). Two peers inserting into the same gap
+ *  can generate the same key, so `id` breaks the tie — identically on every
+ *  peer. */
+export const orderedLayersUnder = (
+  parentId: string | null | undefined
+): ComposeLayerRecord[] => childrenIn(all(), parentId).sort(compareByOrder);
 
 /** The key that lands `layerId` at `index` in the back→front sequence of
  *  `siblings` (which may still contain the layer itself). */
@@ -75,7 +75,7 @@ export function orderKeyForIndex(
 /** In-flight gesture value, on the mesh's lossy `preview` channel: one
  *  overlay per path, so other tabs watch the gesture without it becoming model
  *  state, and the overlay clears when the committed write lands. A pathless
- *  ephemeral write would be a root overlay that replaces the whole document. */
+ *  preview would be a root overlay that replaces the whole document. */
 export function previewLayerFields(
   id: string,
   patch: Record<string, unknown>
@@ -104,11 +104,6 @@ export function commitLayerPath(
   path: string,
   value: unknown
 ): void {
-  if (
-    path === 'parentId' &&
-    partMoveBlocked(RTYPE, id, (value as string | null) ?? null)
-  )
-    return;
   setField(RTYPE, id, path, value);
 }
 
@@ -116,9 +111,18 @@ export function commitLayerPatch(
   id: string,
   patch: Partial<ComposeLayerRecord>
 ): void {
-  if ('parentId' in patch && partMoveBlocked(RTYPE, id, patch.parentId ?? null))
-    return;
   patchDoc(RTYPE, id, patch);
+}
+
+/** Move a layer under `parentId` (null: the top of its compose scene), with
+ *  the fields that change along with it, as one undo step. */
+export function commitLayerMove(
+  id: string,
+  parentId: string | null,
+  patch: Partial<ComposeLayerRecord> = {}
+): void {
+  if (partMoveBlocked(RTYPE, id, parentId)) return;
+  commitMove(RTYPE, id, parentId, patch);
 }
 
 /** Delete a layer and everything under it as ONE undo action. A compose scene
@@ -135,13 +139,14 @@ export async function commitLayerDeleteKeepChildren(
   const col = collectionOf(RTYPE);
   if (!col.get(id)) return false;
   if (partDeleteBlocked(RTYPE, id)) return false;
-  const children = all().filter((l) => (l.parentId ?? null) === id);
+  const to = elementPlace(RTYPE, id, newParentId).id;
+  const children = childrenIn(all(), id);
   // Keeping a composite's parts means dissolving it first, in the same undo
   // action — otherwise its parts couldn't leave it.
   const composite = isCompositeRoot(RTYPE, id);
   const acks = meshBatch(() => [
     ...(composite ? [col.set(id, markerPath(RTYPE), null).ack] : []),
-    ...children.map((c) => col.set(c.id, 'parentId', newParentId).ack),
+    ...children.map((c) => moveElement(RTYPE, c.id, to)!.ack),
     col.remove(id).ack,
   ]);
   const outcomes = await Promise.all(acks);
@@ -154,7 +159,7 @@ export async function commitLayerDeleteKeepChildren(
 // ── Several layers at once (multi-select, dev-notes/plans/multi-select.md) ──
 
 const parentOfLayer = (id: string) =>
-  all().find((l) => l.id === id)?.parentId ?? null;
+  parentElementId(all().find((l) => l.id === id));
 
 /** What deleting several layers would do (see {@link elementsDeletePlan}). */
 export const layersDeletePlan = (ids: readonly string[]) =>
@@ -179,36 +184,26 @@ export function commitLayersMove(
 ): string[] {
   const layers = all();
   const byId = new Map(layers.map((l) => [l.id, l]));
+  const up = (id: string) => parentElementId(byId.get(id));
   const insideMoved = (id: string, cand: string | null): boolean => {
-    for (
-      let p = cand, n = 0;
-      p && n < 1000;
-      p = byId.get(p)?.parentId ?? null, n++
-    )
+    for (let p = cand, n = 0; p && n < 1000; p = up(p), n++)
       if (p === id) return true;
     return false;
   };
   const moving = topmostIds(ids, parentOfLayer).filter((id) => {
-    const l = byId.get(id);
-    if (!l || insideMoved(id, parentId)) return false;
-    if ((l.parentId ?? null) !== parentId && owningCompositeId(RTYPE, id))
-      return false;
-    return true;
+    if (!byId.has(id) || insideMoved(id, parentId)) return false;
+    return (
+      up(id) === (parentId ?? sceneRootOf(RTYPE, id)) ||
+      !owningCompositeId(RTYPE, id)
+    );
   });
   if (moving.length === 0) return [];
   const movingSet = new Set(moving);
-  // Siblings at the target, front-first, without the moved ones.
-  // Top-level layers have no parent, like the compose scenes themselves:
-  // stay within the moved layers' scene.
-  const scene = byId.get(moving[0]!)!.rootComposeSceneId;
-  const rest = layers
-    .filter(
-      (l) =>
-        (l.parentId ?? null) === parentId &&
-        l.rootComposeSceneId === scene &&
-        l.id !== scene &&
-        !movingSet.has(l.id)
-    )
+  // Siblings at the target, front-first, without the moved ones. The top
+  // level is that of the moved layers' scene.
+  const to = elementPlace(RTYPE, moving[0]!, parentId).id;
+  const rest = childrenIn(layers, to)
+    .filter((l) => !movingSet.has(l.id))
     .sort((a, b) => compareByOrder(b, a));
   const at = Math.max(0, Math.min(index, rest.length));
   const above = rest[at - 1] ?? null; // nearer the front: the larger key
@@ -220,12 +215,7 @@ export function commitLayersMove(
     moving.length
   ).reverse();
   meshBatch(() =>
-    moving.forEach((id, i) => {
-      const patch: Partial<ComposeLayerRecord> = { orderKey: keys[i] };
-      if ((byId.get(id)!.parentId ?? null) !== parentId)
-        patch.parentId = parentId;
-      patchDoc(RTYPE, id, patch);
-    })
+    moving.forEach((id, i) => commitMove(RTYPE, id, to, { orderKey: keys[i] }))
   );
   return moving;
 }
@@ -250,22 +240,25 @@ async function settle(
   return !refused;
 }
 
-/** Create the group layer `group` and move `children` into it — ONE undo
- *  action (the writes are issued inside the batch, the acks awaited after). */
+/** Create the group layer `group` under `parentId` and move `children` into
+ *  it — ONE undo action (the writes are issued inside the batch, the acks awaited after). */
 export function commitGroupLayers(
   group: ComposeLayerRecord,
+  parentId: string,
   children: readonly RegroupedChild[]
 ): Promise<boolean> {
   const col = collectionOf(RTYPE);
   const acks = meshBatch(() => [
-    col.create(group as unknown as Record<string, unknown>).ack,
+    createUnder(col, group as unknown as Record<string, unknown>, {
+      rtype: RTYPE,
+      id: parentId,
+    }).ack,
     ...children.map(
       (c) =>
-        col.update(c.id, {
+        moveElement(RTYPE, c.id, group.id, {
           ...c.patch,
-          parentId: group.id,
           orderKey: c.orderKey,
-        }).ack
+        })!.ack
     ),
   ]);
   return settle(acks);
@@ -285,11 +278,10 @@ export function commitUngroupLayer(
     plans.flatMap((p) => [
       ...p.children.map(
         (c) =>
-          col.update(c.id, {
+          moveElement(RTYPE, c.id, p.parentId, {
             ...c.patch,
-            parentId: p.parentId,
             orderKey: c.orderKey,
-          }).ack
+          })!.ack
       ),
       col.remove(p.groupId).ack,
     ])
@@ -297,27 +289,21 @@ export function commitUngroupLayer(
   return settle(acks);
 }
 
-/** Create a layer; the backend re-derives `projectId`. A new layer goes to the
- *  FRONT of its sibling group. */
+/** Create a layer in a compose scene, under its layer `parentId` if given. A
+ *  new layer goes to the FRONT of its sibling group. */
 export function commitLayerCreate(
   composeSceneId: string,
-  spec: Omit<
-    Partial<ComposeLayerRecord>,
-    'id' | 'rootComposeSceneId' | 'projectId'
-  > & { name: string; kind: string }
+  spec: Omit<Partial<ComposeLayerRecord>, 'id' | 'kind'> & {
+    name: string;
+    kind: string;
+    parentId?: string | null;
+  }
 ): Promise<ComposeLayerRecord> {
-  const parentId = spec.parentId ?? null;
-  const siblings = orderedSiblingsOf({
-    id: '',
-    rootComposeSceneId: composeSceneId,
-    parentId,
-  });
+  const parentId = spec.parentId ?? composeSceneId;
+  const siblings = orderedLayersUnder(parentId);
   const doc = {
     id: randomUUID(),
-    projectId: useProjectStore.getState().projectId ?? '',
-    rootComposeSceneId: composeSceneId,
     cameraNodeId: spec.cameraNodeId ?? null,
-    parentId,
     name: spec.name,
     kind: spec.kind,
     assetId: spec.assetId ?? null,
@@ -333,11 +319,12 @@ export function commitLayerCreate(
     visible: spec.visible !== false,
   } as ComposeLayerRecord;
 
-  return createDoc(RTYPE, doc);
+  return createDoc(RTYPE, doc, { rtype: RTYPE, id: parentId });
 }
 
 /**
- * Promote a compose layer into a 3D node: create the node and remove the layer
+ * Promote a compose layer into a 3D node: create the node in scene `sceneId`
+ * and remove the layer
  * as ONE undo action.
  *
  * Both writes are ISSUED inside the batch and their acks awaited afterwards —
@@ -348,17 +335,18 @@ export function commitLayerCreate(
  */
 export async function commitPromoteLayerToNode(
   node: StageObject,
+  sceneId: string,
   layerId: string
 ): Promise<StageObject> {
   // Promoting removes the layer; a composite's part stays where it is.
   if (refusePartMove(RTYPE, layerId)) throw new ReportedError('composite part');
   const nodeCol = collectionOf('scene_node');
   const layerCol = collectionOf(RTYPE);
-  const subtree = [
-    ...all().filter((l) => (l.parentId ?? null) === layerId),
-  ].reverse();
+  const subtree = childrenIn(all(), layerId).reverse();
+  const parent = { rtype: 'scene_node', id: sceneContentRoot(sceneId) };
   const acks = meshBatch(() => [
-    nodeCol.create(node as unknown as Record<string, unknown>).ack,
+    createUnder(nodeCol, node as unknown as Record<string, unknown>, parent)
+      .ack,
     ...subtree.map((l) => layerCol.remove(l.id).ack),
     layerCol.remove(layerId).ack,
   ]);
@@ -368,7 +356,7 @@ export async function commitPromoteLayerToNode(
     reportRejected(actionLabel(RTYPE), bad.reason);
     throw new ReportedError(bad.reason ?? 'promote refused');
   }
-  return node;
+  return withParent(node, parent);
 }
 
 /** Create an empty compose scene (a `kind: 'compose_scene'` root layer) in the
@@ -381,12 +369,9 @@ export async function commitComposeSceneCreate(name: string): Promise<string> {
     .sort();
   const last = keys[keys.length - 1];
   const id = randomUUID();
-  await createDoc(RTYPE, {
+  const scene = {
     id,
-    projectId,
-    rootComposeSceneId: null,
     cameraNodeId: null,
-    parentId: null,
     name,
     kind: 'compose_scene',
     assetId: null,
@@ -400,6 +385,7 @@ export async function commitComposeSceneCreate(name: string): Promise<string> {
     anchorV: 'top',
     orderKey: keyBetween(last ?? null, null),
     visible: true,
-  } as unknown as ComposeLayerRecord);
+  } as unknown as ComposeLayerRecord;
+  await createDoc(RTYPE, scene, { rtype: 'project', id: projectId });
   return id;
 }

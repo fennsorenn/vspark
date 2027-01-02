@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -13,6 +14,7 @@ import {
   registerNodeKinds,
   unregisterNodeKinds,
 } from '../src/signal/registry.js';
+import { putDoc } from './helpers/mesh.js';
 
 // One plugin kind, registered with or without an owner list, to change a
 // kind's `owners` under a graph that already holds it.
@@ -68,7 +70,7 @@ describe('logic collection', () => {
   });
 
   it('persists a committed write through its descriptor', async () => {
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'project',
       ownerId: projectId,
@@ -85,7 +87,7 @@ describe('logic collection', () => {
   });
 
   it('parents a node-owned graph under its node', async () => {
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'scene_node',
       ownerId: nodeId,
@@ -102,7 +104,7 @@ describe('logic collection', () => {
   });
 
   it('hangs a project-owned graph off its project', async () => {
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'project',
       ownerId: projectId,
@@ -111,7 +113,7 @@ describe('logic collection', () => {
       descriptor: { nodes: [], edges: [] },
     }).ack;
     expect(getMeshCollection('logic')!.get('g1')).toBeDefined();
-    expect(getMeshPeer()!.parentIdOf('g1')).toBe(projectId);
+    expect(getMeshPeer()!.tree.parentOf('g1')?.id).toBe(projectId);
     expect(
       getMeshCollection('logic')!
         .subtree(nodeId)
@@ -123,7 +125,7 @@ describe('logic collection', () => {
     // The descriptor is the program: persisting it without restarting the
     // instance would leave the old program running.
     const spy = vi.spyOn(logicManager, 'reconcile');
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'project',
       ownerId: projectId,
@@ -136,7 +138,7 @@ describe('logic collection', () => {
   });
 
   it('reconciles on remove, which stops the instance', async () => {
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'project',
       ownerId: projectId,
@@ -172,10 +174,9 @@ describe('logic collection', () => {
     await request(app)
       .post(`/api/projects/${projectId}/logic`)
       .send({ id: 'seeded', name: 'Seeded' });
-    expect(getMeshCollection('logic')!.get('seeded')).toMatchObject({
-      name: 'Seeded',
-      ownerKind: 'project',
-    });
+    const doc = getMeshCollection('logic')!.get('seeded');
+    expect(doc).toMatchObject({ name: 'Seeded' });
+    expect(parentOf(doc)).toEqual({ rtype: 'project', id: projectId });
   });
 
   it('lands REST edits and deletes in the collection too', async () => {
@@ -235,7 +236,7 @@ describe('logic collection', () => {
   // ── which owners a node kind may sit in (its `owners` metadata) ─────────
 
   const graphOwnedBy = (id: string, ownerKind: string, ownerId: string) =>
-    getMeshCollection('logic')!.set(id, '', {
+    putDoc(getMeshCollection('logic')!, {
       id,
       ownerKind,
       ownerId,
@@ -265,7 +266,16 @@ describe('logic collection', () => {
     ['project', 'mediapipe_source', false],
     ['project', 'clock', true],
   ])('%s logic holding %s: allowed = %s', async (owner, kind, allowed) => {
-    const ownerId = owner === 'project' ? projectId : nodeId;
+    let ownerId = owner === 'project' ? projectId : nodeId;
+    if (owner === 'action' || owner === 'compose_layer') {
+      // Merely held: only what owns the graph matters here.
+      ownerId = 'owner-1';
+      const parent = { rtype: 'project', id: projectId };
+      getMeshCollection(owner)!.put(
+        { id: ownerId, projectId, name: 'Owner', kind: 'action', settings: {} },
+        { v: { t: 1, c: 0, n: 'seed' }, place: { parent, order: '' } }
+      );
+    }
     expect((await graphOwnedBy('g', owner, ownerId)).status).not.toBe(
       'rejected'
     );
@@ -377,7 +387,7 @@ describe("a scene node's logic graph acts on its node (audit 2026-12-22)", () =>
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
     expect(poseInterceptorRegistry.start(nodeId, pose)).toBe(false);
 
-    await getMeshCollection('logic')!.set('g1', '', {
+    await putDoc(getMeshCollection('logic')!, {
       id: 'g1',
       ownerKind: 'scene_node',
       ownerId: nodeId,

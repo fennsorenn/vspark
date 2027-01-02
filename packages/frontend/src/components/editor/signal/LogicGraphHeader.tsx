@@ -15,7 +15,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../../mesh/useCollection';
 import { EditableName } from '../../EditableName';
 import { Switch } from '../../Switch';
 import { HelpButton } from '../../../help/HelpButton';
@@ -38,6 +39,7 @@ import {
   useBehaviorGraphControls,
 } from '../BehaviorGraphBar';
 import { headerOwnerOf, ownGraph, type HeaderOwner } from './logicHeaderModel';
+import { parentIdOf } from '../../../mesh/tree';
 
 interface Props {
   graphId: string;
@@ -354,7 +356,7 @@ function BehaviorTitle({
   const behavior = useMeshDoc(useCollection<Behavior>('behavior'), behaviorId);
   const node = useMeshDoc(
     useCollection<Named>('scene_node'),
-    behavior?.nodeId ?? ''
+    parentIdOf(behavior)
   );
   const caption = node?.name
     ? t('header.ownerBehavior', { name: node.name })

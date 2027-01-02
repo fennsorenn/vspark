@@ -38,11 +38,7 @@ import { stored } from './stored.js';
  *  document, @fennsorenn/mesh share.ts). The mesh writes them from grant
  *  delivery; tabs read them ("Shared with you"). Every one is kept. */
 @stored({ rtype: SHARE_RTYPE, table: 'mesh_shares', clients: { read: true } })
-export class StoredShare {
-  static persists(): boolean {
-    return true;
-  }
-}
+export class StoredShare {}
 
 const gids = new Map<string, string>(); // `${grantee}\0${objectId}` → mesh gid
 

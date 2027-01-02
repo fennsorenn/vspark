@@ -6,7 +6,11 @@ import { useComposeViewStore } from '../../store/composeViewStore';
 import { useRigStore } from '../../store/rigStore';
 import { useLiveViewStore } from '../../store/liveViewStore';
 import { type StageObject } from '../../store/editorTypes';
-import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
+import {
+  commitNodePatch,
+  previewNodeTransform,
+  commitNodeMove,
+} from '../../mesh/writes';
 import {
   getNodeGroupForScene,
   getVrmForScene,
@@ -22,6 +26,7 @@ import { pivotForGroup, rotateAroundWorldAxis } from './composeRotate';
 import { sceneNodeNow, sceneNodesNow } from '../../mesh/nodes';
 import { isSpawnId } from '@vspark/shared/spawn';
 import { nodeLockedNow } from './nodeLock';
+import { groupsIn } from '../../mesh/tree';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing transform previews
 
@@ -441,7 +446,6 @@ export function ComposeSceneInteractions({
       const humanoid = vrm && bhit ? humanoidBoneFor(vrm, bhit.bone) : null;
       if (bhit && humanoid) {
         const patch = {
-          parentId: bhit.nodeId,
           boneAttachment: humanoid.name as string,
           components: {
             transform: {
@@ -450,20 +454,19 @@ export function ComposeSceneInteractions({
             },
           },
         };
-        commitNodePatch(d.nodeId, patch);
+        commitNodeMove(d.nodeId, bhit.nodeId, patch);
         useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }
       // Missed a model: detach back to top level if it wasn't already there.
-      if (node.parentId || node.boneAttachment) {
+      if (groupsIn(sceneNodesNow())(node) || node.boneAttachment) {
         const patch = {
-          parentId: null,
           boneAttachment: null,
           components: {
             transform: { type: 'transform', ...worldTransform(d.group) },
           },
         };
-        commitNodePatch(d.nodeId, patch);
+        commitNodeMove(d.nodeId, null, patch);
         useLiveViewStore.getState().setLiveNode(d.nodeId, null);
         return;
       }

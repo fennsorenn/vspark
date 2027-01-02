@@ -16,6 +16,7 @@
  * A spawned copy runs its clip too (@vspark/shared/spawn): the spawn document is
  * its transport, and a marker aimed at the spawn's source fires at the copy.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { playheadAt, type ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import type {
   MediaAction,
@@ -104,12 +105,13 @@ export function tickMediaEvents(now = Date.now()): number {
   let fired = 0;
   const seen = new Set<string>();
   for (const pb of playback.all() as unknown as ClipPlaybackDoc[]) {
-    const clip = clips.get(pb.clipId) as ClipDoc | undefined;
+    const clipId = parentOf(pb)!.id;
+    const clip = clips.get(clipId) as ClipDoc | undefined;
     if (!clip) continue;
-    const n = runLane(pb.clipId, pb, clip, Object.values(clip.events ?? {}));
+    const n = runLane(clipId, pb, clip, Object.values(clip.events ?? {}));
     if (n === null) continue;
     fired += n;
-    seen.add(pb.clipId);
+    seen.add(clipId);
   }
   // Spawned copies: the spawn is the transport, the markers aim at the copy.
   // An ended spawn still runs its last pass here (crossings stop at the clip's

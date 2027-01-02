@@ -37,10 +37,14 @@ import {
   commitActionSetting,
   type ActionRecord,
 } from '../src/mesh/actions';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const P = 'proj-actions';
-const actions = () => testPeer().collection<ActionRecord>('action');
-const logic = () => testPeer().collection<Record<string, unknown>>('logic');
+const actions = () => typedCollection<ActionRecord>(testPeer(), 'action');
+const logic = () =>
+  typedCollection<Record<string, unknown>>(testPeer(), 'logic');
 const graphOf = (id: string) =>
   toGraphDescriptor(logic().get(actionGraphId(id))?.descriptor as never);
 const settingsOf = (id: string) =>
@@ -73,9 +77,10 @@ function seedAction(
     ...over,
     settings,
   };
-  actions().put(a, { v: { t: 1, c: 0, n: 'seed' } });
+  loadDoc(actions(), a, { v: { t: 1, c: 0, n: 'seed' } });
   if (opts.graph !== false)
-    logic().put(
+    loadDoc(
+      logic(),
       {
         id: actionGraphId(id),
         ownerKind: 'action',
@@ -335,14 +340,14 @@ describe('Action drawer', () => {
     const a = actions().all()[0]!;
     expect(a).toMatchObject({
       kind: ACTION_KIND,
-      projectId: P,
       name: 'Chat command reply 1',
     });
+    expect(parentOf(a)).toEqual({ rtype: 'project', id: P });
     expect(settingsOf(a.id).trigger.type).toBe('chat_command');
     expect(settingsOf(a.id).steps['0'].type).toBe('reply');
-    expect(logic().get(actionGraphId(a.id))).toMatchObject({
-      ownerKind: 'action',
-      ownerId: a.id,
+    expect(parentOf(logic().get(actionGraphId(a.id)))).toEqual({
+      rtype: 'action',
+      id: a.id,
     });
     await waitFor(() =>
       expect(container.querySelector('.vs-action-trigger-card')).toBeTruthy()

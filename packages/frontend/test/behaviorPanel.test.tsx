@@ -39,6 +39,8 @@ vi.mock('../src/particleTextures', () => ({
 
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const tp = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'properties', ...opts });
@@ -112,14 +114,11 @@ const behaviorDoc = (id: string) =>
 
 function setStatus(key: string, connected: boolean, tracking: boolean) {
   act(() => {
-    testPeer()
-      .collection('server_status')
-      .set(
-        `tracking:${key}`,
-        '',
-        { id: `tracking:${key}`, kind: 'tracking', key, connected, tracking },
-        { channel: 'runtime' }
-      );
+    putDoc(
+      testPeer().collection('server_status'),
+      { id: `tracking:${key}`, kind: 'tracking', key, connected, tracking },
+      { channel: RUNTIME }
+    );
   });
 }
 

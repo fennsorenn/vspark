@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { _ws } from './shared.js';
+import { putDoc, putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -58,7 +59,7 @@ router.post('/scene-nodes/:nodeId/effects', async (req, res) => {
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
   const effectId = id ?? randomUUID();
-  const outcome = await col.set(effectId, '', {
+  const outcome = await putRow(col, {
     id: effectId,
     nodeId: req.params.nodeId,
     kind,
@@ -105,7 +106,7 @@ router.put('/camera-effects/:id', async (req, res) => {
     return res
       .status(404)
       .json({ ok: false, error: { message: 'camera effect not found' } });
-  const outcome = await col.set(req.params.id, '', {
+  const outcome = await putDoc(col, {
     ...cur,
     ...(enabled != null ? { enabled: !!enabled } : {}),
     ...(config != null ? { config } : {}),

@@ -20,9 +20,8 @@ type, and every writer goes through the mesh — chosen over a backend-published
 runtime projection of the table.
 
 - **Model** (`AssetFileModel` in `packages/shared/src/models/projects.ts`): `asset_file`, parent = its
-  `project` document (removing the project removes its file documents); in
-  `TAB_MODELS`. Document shape = the shared `AssetFile` type: `id`,
-  `projectId`, `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
+  `project` document (removing the project removes its file documents). Document shape = the shared `AssetFile` type: `id`,
+  `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
   `isDeduplicated`, `createdAt`, `metadata` (object or null).
 - **Stored class** (`StoredAssetFile`, `@stored` in `packages/backend/src/assets/stored.ts`): table
   `asset_files`, `clients: { read: true }` (tabs read; only the server writes),

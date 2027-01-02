@@ -3,8 +3,9 @@
  * requester that keeps a tiny OBS model: inputs, scenes with items, canvas.
  */
 import { describe, it, expect } from 'vitest';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
-import { MODELS } from '@vspark/shared/models';
+import { createMeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import type { ObsCommandReply } from '@vspark/shared/types';
 import {
   addComposeSceneToObs,
@@ -18,6 +19,7 @@ import {
   resetMeshObsCommands,
   setObsCommandHandler,
 } from '../src/mesh/obsCommands.js';
+import { command, putDoc, asDoc } from './helpers/mesh.js';
 
 interface FakeInput {
   inputName: string;
@@ -356,7 +358,8 @@ describe('handleObsCommand', () => {
   };
   const deps = (client: ObsRequester | null) => ({
     clientFor: () => client,
-    composeLayer: (id: string) => (id === 'cs1' ? doc : undefined),
+    composeLayer: (id: string) =>
+      id === 'cs1' ? asDoc('compose_layer', doc) : undefined,
     viewerOrigin: ORIGIN,
   });
 
@@ -391,18 +394,6 @@ describe('obs_command over the mesh', () => {
       transports: [],
     });
     initMeshObsCommands(server);
-    // The command hangs off its project, and the project off the server's
-    // home, where the server's grant to its tabs is rooted.
-    // (The backend grants its tabs read on projects with the bindings.)
-    server
-      .collection('project')
-      .create({ id: cmd.projectId, home: 'S', name: 'P' });
-    server.grants.grant({
-      grantee: 'S',
-      root: { rtype: 'home', id: 'S' },
-      types: ['project'],
-      rights: { read: true },
-    });
     const seen: unknown[] = [];
     setObsCommandHandler(async (c) => {
       seen.push(c);
@@ -415,12 +406,6 @@ describe('obs_command over the mesh', () => {
       models: MODELS,
       transports: [lb.b],
     });
-    const col = tab.collection<{ id: string }>('obs_command');
-    // The tab holds the project too, as a real one does, so it places the
-    // command under the server's home before sending it.
-    tab.collection('project');
-    void tab.subscribe({ types: ['project'] });
-    const sub = tab.subscribe({ types: ['obs_command'] });
     const settle = async () => {
       for (let i = 0; i < 6; i++) {
         await lb.flush();
@@ -428,18 +413,13 @@ describe('obs_command over the mesh', () => {
       }
     };
     await settle();
-    await sub;
-    const pending = col.request(
-      'c1',
-      { id: 'c1', ...cmd },
-      { to: 'S', timeoutMs: 1000 }
-    );
+    const pending = command(tab, 'obs_command', 'S', cmd);
     await settle();
     expect(await pending).toEqual({
       status: 'replied',
-      data: { id: 'c1', ok: true, sceneName: 'Main' },
+      data: { ok: true, sceneName: 'Main' },
     });
-    expect(seen).toEqual([{ id: 'c1', ...cmd }]);
+    expect(seen).toMatchObject([cmd]);
     resetMeshObsCommands();
     tab.close();
     server.close();

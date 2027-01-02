@@ -26,20 +26,16 @@ vi.mock('../src/mesh/obsCommands', () => ({
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { AddToObsSection } from '../src/components/editor/AddToObsSection';
 import { useWindowsStore } from '../src/store/windowsStore';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const tc = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'compose', ...opts });
 
 const obsStatus = (projectId: string, status: string) =>
   act(() => {
-    testPeer()
-      .collection('server_status')
-      .set(
-        'obs_connection:c1',
-        '',
-        { id: 'obs_connection:c1', kind: 'obs_connection', key: 'c1', projectId, status },
-        { channel: 'runtime' }
-      );
+    putDoc(testPeer()
+      .collection('server_status'), { id: 'obs_connection:c1', kind: 'obs_connection', key: 'c1', projectId, status }, { channel: RUNTIME });
   });
 
 const scene = (config: Record<string, unknown> = {}) => ({

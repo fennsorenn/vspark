@@ -17,8 +17,10 @@ import type { AssetFile, VrmAssetMetadata } from '@vspark/shared';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { getResource } from '../sync/registry.js';
+import { putRow, rowOf } from '../mesh/stored.js';
 
-/** An asset document: the shared `AssetFile`. */
+/** A file as the routes and the importers use it: its document with the
+ *  project it is in (the shared `AssetFile`). */
 export type AssetDoc = AssetFile;
 
 /** The fields a new file needs; the rest get defaults. */
@@ -41,8 +43,8 @@ const resource = () => getResource('asset_file');
 
 /** The current document of a file, if there is one. */
 export function assetDoc(id: string): AssetDoc | undefined {
-  const fromMesh = col()?.get(id) as AssetDoc | undefined;
-  if (fromMesh) return fromMesh;
+  const fromMesh = col()?.get(id);
+  if (fromMesh) return rowOf<AssetDoc>('asset_file', fromMesh);
   return resource()?.load?.(id) as AssetDoc | undefined;
 }
 
@@ -62,7 +64,7 @@ export function putAsset(a: NewAsset): AssetDoc {
     missing: false,
   };
   const c = col();
-  if (c) c.set(doc.id, '', doc, OPTS);
+  if (c) putRow(c, doc, OPTS);
   else resource()?.save?.(doc as unknown as Record<string, unknown>);
   return doc;
 }

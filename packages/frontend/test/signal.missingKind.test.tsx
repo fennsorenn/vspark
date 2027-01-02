@@ -9,6 +9,8 @@ import { renderWithProviders } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { SignalNodeCard, type SignalNodeData } from '../src/components/editor/signal/SignalNodeCard';
 import { missingKindPorts } from '../src/components/editor/signal/SignalGraphCanvas';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const descriptor: GraphDescriptor = {
   id: 'g',
@@ -60,12 +62,7 @@ describe('missing node kind', () => {
   });
 
   it('names the plugin when a plugin_name document (ours or a peer\'s) knows it', () => {
-    testPeer()
-      .collection<Record<string, unknown>>('plugin_name')
-      .put(
-        { id: 'pn:peer-2:demo', server: 'peer-2', pluginId: 'demo', name: { en: 'Demo Plugin' } },
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+    loadDoc(typedCollection<Record<string, unknown>>(testPeer(), 'plugin_name'), { id: 'pn:peer-2:demo', server: 'peer-2', pluginId: 'demo', name: { en: 'Demo Plugin' } }, { v: { t: 1, c: 0, n: 'seed' } });
     const data = {
       nodeId: 'x', graphId: 'g', kind: 'demo_gone', display: undefined, missing: true,
       inputPorts: [], outputPorts: [], connectedInputPorts: [], readonly: false,

@@ -17,24 +17,23 @@ import { pushToast } from '../store/toastStore';
 import i18n from '../i18n';
 import { collectionOf } from './docs';
 import { owningCompositeId } from './composites';
+import { parentElementId, rootsIn, groupsIn } from './tree';
 
 type ElementDoc = {
   id: string;
   kind?: string;
-  parentId?: string | null;
   boneAttachment?: string | null;
-  rootSceneNodeId?: string | null;
-  rootComposeSceneId?: string | null;
 };
 
 export interface DuplicateGroup {
   /** Roots that share a place, in the order given. */
   ids: string[];
+  /** The element they are in; null at the top of the scene. */
   parentId: string | null;
   /** Scene nodes: the bone the roots hang on. */
   bone: string | null;
   /** The scene (scene nodes) or compose scene (layers) they live in. */
-  sceneId: string | null;
+  sceneId: string;
 }
 
 /** What a duplicate of `ids` covers, grouped by where the copies go. Ids
@@ -47,23 +46,23 @@ export function duplicateGroups(
   isPart: (id: string) => boolean
 ): { groups: DuplicateGroup[]; skippedParts: number } {
   const byId = new Map(docs.map((d) => [d.id, d]));
+  const rootOf = rootsIn(docs);
+  const groupOf = groupsIn(docs);
   const isScene = (d: ElementDoc) =>
     d.kind === (rtype === 'scene_node' ? 'scene' : 'compose_scene');
   const known = ids.filter((id) => {
     const d = byId.get(id);
     return d && !isScene(d);
   });
-  const top = topmostIds(known, (id) => byId.get(id)?.parentId ?? null);
+  const top = topmostIds(known, (id) => parentElementId(byId.get(id)));
   const parts = top.filter(isPart);
   const groups = new Map<string, DuplicateGroup>();
   for (const id of top) {
     if (parts.includes(id)) continue;
     const d = byId.get(id)!;
-    const parentId = d.parentId ?? null;
+    const sceneId = rootOf(d);
+    const parentId = groupOf(d);
     const bone = rtype === 'scene_node' ? (d.boneAttachment ?? null) : null;
-    const sceneId =
-      (rtype === 'scene_node' ? d.rootSceneNodeId : d.rootComposeSceneId) ??
-      null;
     const key = `${sceneId}|${parentId}|${bone}`;
     const g = groups.get(key);
     if (g) g.ids.push(id);
@@ -106,7 +105,7 @@ export async function duplicateElements(
           ? await api.instantiatePreset(
               preset as never,
               projectId,
-              g.sceneId ?? activeSceneId,
+              g.sceneId,
               null,
               g.parentId,
               g.bone

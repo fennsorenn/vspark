@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getMeshCollection } from '../mesh/index.js';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -67,7 +68,7 @@ router.post('/projects', async (req, res) => {
       .json({ ok: false, error: { message: 'store not ready' } });
   // Through the store, like a tab's create (plugins hear of it in the tap).
   const id = randomUUID();
-  const outcome = await col.set(id, '', {
+  const outcome = await putDoc(col, {
     id,
     name,
     description: description ?? '',
@@ -112,7 +113,7 @@ router.put('/projects/:id', async (req, res) => {
   }
   // `active` switches the project on or off (projects/activation.ts runs
   // from the store's tap).
-  const outcome = await col.set(req.params.id, '', {
+  const outcome = await putDoc(col, {
     ...cur,
     ...(name != null ? { name } : {}),
     ...(description !== undefined ? { description: description ?? '' } : {}),

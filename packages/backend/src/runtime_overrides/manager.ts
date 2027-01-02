@@ -14,7 +14,10 @@
  *
  * See dev-notes/modules/runtime-overrides.md.
  */
+import { isSpawnId } from '@vspark/shared/spawn';
+import { parentOf } from '@fennsorenn/mesh';
 import { getDb } from '../db/index.js';
+import { putDoc } from '../mesh/stored.js';
 import {
   overrideCollection,
   overrideKey,
@@ -122,11 +125,19 @@ export class RuntimeOverrideManager {
         );
       }
     }
-    overrideCollection()?.set(
-      id,
-      '',
-      { id, targetKind, targetId, paramPath, value: coerced },
-      { channel: RUNTIME_CHANNEL }
+    const col = overrideCollection();
+    if (!col) return;
+    putDoc(
+      col,
+      { id, targetKind, paramPath, value: coerced },
+      {
+        channel: RUNTIME_CHANNEL,
+        // (A spawned copy's hang off the spawn document.)
+        parent: {
+          rtype: isSpawnId(targetId) ? 'spawn' : targetKind,
+          id: targetId,
+        },
+      }
     );
   }
 
@@ -148,7 +159,9 @@ export class RuntimeOverrideManager {
       ? [overrideKey(targetKind, targetId, paramPath)]
       : col
           .all()
-          .filter((d) => d.targetKind === targetKind && d.targetId === targetId)
+          .filter(
+            (d) => d.targetKind === targetKind && parentOf(d)?.id === targetId
+          )
           .map((d) => d.id);
     for (const id of ids)
       if (col.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });

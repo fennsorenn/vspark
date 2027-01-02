@@ -37,6 +37,7 @@ import {
   type ClipboardContent,
 } from '../clipboard';
 import type { ContextMenuItem } from '../components/editor/ContextMenu';
+import { parentIdOf } from '../mesh/tree';
 
 export type ComponentKind = 'behavior' | 'camera_effect';
 type Item = Behavior | CameraEffectRecord;
@@ -169,7 +170,7 @@ export function useComponentSelection(
       st.selectedEffect &&
       list.some(
         (x) =>
-          x.nodeId === st.selectedEffect!.nodeId &&
+          parentIdOf(x) === st.selectedEffect!.nodeId &&
           x.kind === st.selectedEffect!.kind
       )
     )

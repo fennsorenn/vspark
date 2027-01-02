@@ -10,40 +10,42 @@
  * project's video settings, and the server's route saying which pages render
  * slowly. Settings and routes hang off the project.
  */
-import { field, model, parent } from '@fennsorenn/mesh';
-import { viewerPresenceHome } from '../audioOutput.js';
-import { type Dto, HOME, type ParentRef, RUNTIME } from './parents.js';
+import { field, model } from '@fennsorenn/mesh';
+import { RUNTIME } from './channels.js';
 
-@model('viewer_presence', { channels: [RUNTIME] })
+@model('viewer_presence', {
+  channels: [RUNTIME],
+  parents: ['home'],
+  ordered: false,
+})
 export class ViewerPresenceModel {
   @field('string') id!: string;
-
-  static parent(d: Dto): ParentRef {
-    const home = typeof d.id === 'string' ? viewerPresenceHome(d.id) : null;
-    return home ? { rtype: HOME, id: home } : null;
-  }
 }
 
-@model('audio_settings')
+@model('audio_settings', { parents: ['project'], ordered: false })
 export class AudioSettingsModel {
   @field('string') id!: string;
-  @parent('project') @field('uuid') projectId!: string;
 }
 
-@model('audio_route', { channels: [RUNTIME] })
+@model('audio_route', {
+  channels: [RUNTIME],
+  parents: ['project'],
+  ordered: false,
+})
 export class AudioRouteModel {
   @field('string') id!: string;
-  @parent('project') @field('uuid') projectId!: string;
 }
 
-@model('video_settings')
+@model('video_settings', { parents: ['project'], ordered: false })
 export class VideoSettingsModel {
   @field('string') id!: string;
-  @parent('project') @field('uuid') projectId!: string;
 }
 
-@model('video_route', { channels: [RUNTIME] })
+@model('video_route', {
+  channels: [RUNTIME],
+  parents: ['project'],
+  ordered: false,
+})
 export class VideoRouteModel {
   @field('string') id!: string;
-  @parent('project') @field('uuid') projectId!: string;
 }

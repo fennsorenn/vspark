@@ -18,7 +18,9 @@ import {
   createHash,
   type KeyObject,
 } from 'crypto';
+import type { KeyPair } from '@fennsorenn/mesh';
 import { getDb } from '../db/index.js';
+import { newMeshKeys } from './nodeEd25519.js';
 
 export interface ServerIdentity {
   /** Public-key fingerprint — the stable peer id. */
@@ -82,6 +84,26 @@ export function initIdentity(): ServerIdentity {
 export function getIdentity(): ServerIdentity {
   if (!_identity) return initIdentity();
   return _identity;
+}
+
+/** The key pair this server signs its mesh writes with: stored, because other
+ *  servers name this one in grants by it. Made on first use, apart from the
+ *  identity key above. */
+export function getMeshKeys(): KeyPair {
+  initIdentity(); // the row exists
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT mesh_public_key AS pub, mesh_secret_key AS sec
+       FROM server_identity WHERE id = 1`
+    )
+    .get() as { pub: string | null; sec: string | null } | undefined;
+  if (row?.pub && row.sec) return { public: row.pub, secret: row.sec };
+  const keys = newMeshKeys();
+  db.prepare(
+    'UPDATE server_identity SET mesh_public_key = ?, mesh_secret_key = ? WHERE id = 1'
+  ).run(keys.public, keys.secret);
+  return keys;
 }
 
 /** Sign arbitrary bytes with this server's private key → base64 signature. */

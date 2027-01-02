@@ -12,6 +12,7 @@ import { multiplayerManager } from '../multiplayer/manager.js';
 import { getMeshPeer, isHomeProject } from '../mesh/index.js';
 import { createSceneMount } from '../mesh/mounts.js';
 import { incompatibleReason } from '../mesh/incompatible.js';
+import { grantCollabSounds } from '../mesh/collab.js';
 import { setCollabShareSounds } from '../multiplayer/collabScene.js';
 import {
   listKnownPeers,
@@ -304,6 +305,8 @@ router.put('/connections/collab/:sceneId/peers/:peerId/sounds', (req, res) => {
         code: 'NOT_FOUND',
       },
     });
+  const mesh = getMeshPeer();
+  if (mesh) grantCollabSounds(mesh, req.params.peerId, req.params.sceneId, on);
   res.json({
     ok: true,
     data: { sceneId: req.params.sceneId, peerId: req.params.peerId, on },

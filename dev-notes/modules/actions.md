@@ -168,10 +168,10 @@ No migration was added for the remodel: the stored rows are converted at boot
 
 ### Mesh model `action`
 
-DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
-createdAt }`. Hangs off its `project` document (`inProject()`), and its graph
-(`logic`, `ownerKind: 'action'`) off the action.
-In `TAB_MODELS`; tabs have full rights (`TAB_AUTHORED`). The backend
+Document `{ id, kind, name, enabled, settings, templateFingerprint,
+createdAt }`. Hangs off its `project` document, and its graph
+(`logic`) off the action.
+Tabs have full rights (`TAB_AUTHORED`). The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every
 writer and normalizes `settings` for every writer. Server writes — hydration
@@ -182,11 +182,10 @@ dropped such rows, which is why actions of a removed plugin's kind were
 
 ### The graph
 
-A `logic` document with `ownerKind: 'action'`, `ownerId: <action id>`, created
+A `logic` document whose parent is the action, created
 under the derived id `actionGraphId(actionId)` (`<actionId>-graph`), looked up
-by ownership. The `logic` model's `parent` maps action-owned graphs to the
-action, so `removeTree(actionId)` — a tab's delete, or the backend tap on any
-remove — removes the graph with it, in one undo step.
+by ownership. An action-owned graph sits under its action, so removing the action removes the graph
+with it, in one undo step.
 `logic.persists` requires the owning `actions` row.
 
 The derived id exists so two writers that both create the graph (the editor
@@ -354,7 +353,7 @@ node matches.
   the step has a mode toggle / on / off, default toggle. Implementation
   choices (not user decisions): the write is `undo: false` (an automation
   write); the picker lists only behaviors on the open project's own nodes
-  (`node.projectId === projectId`), not mounted collab scenes, because the
+  (`useOwnSceneNodes`), not mounted collab scenes, because the
   step runs on this server and writes its local behavior docs.
   `responsePreview` emits a `ref` token of `ResponseRefKind` `'behavior'`
   plus `behaviorMode.<mode>`. Editor: field control `'behavior'` (picker from
@@ -471,7 +470,7 @@ previous row back from SQLite before the save and hands it to `onSaved`.
 | shape setting, graph **modified** | Graph kept; the action then reads "template update available". The backend never discards user edits on its own. |
 | shape setting, graph already equals the new template (the writer rebuilt it) | Only the fingerprint is made consistent. |
 | `enabled` toggled | `logicManager.reconcileOwnedBy('action', id)` starts / stops the graph. |
-| remove | The tap's `removeTree` removes the graph; its own tap stops it. |
+| remove | The graph goes with the action; its own tap stops it. |
 
 `reset(id)` rewrites the graph from the template for the current settings
 (creating it if missing) and sets the fingerprint.
@@ -597,7 +596,7 @@ presets and `sinkStep`'s def carry an optional `category?: string`
   merge), writes `templateFingerprint`, then the rebuilt graph, in one batch.
   Undo replays in reverse (graph first), so the server sees the restored graph
   before the restored settings and leaves it alone.
-- `commitActionReset`, `commitActionDelete` (`removeTree`, action + graph),
+- `commitActionReset`, `commitActionDelete` (action + graph),
   `commitActionPatch(id, {name, enabled})`.
 
 ### Panel (`ActionsPanel.tsx`)
@@ -879,7 +878,7 @@ loaders register them (the editor skips converters) — see
   part of it.
 - Presets and project export do not include Actions.
 - Deleting a project (`DELETE /api/projects/:id`) removes its action documents
-  and their graphs through the mesh (the project's `removeTree`, a tombstone
+  and their graphs through the mesh (they go with the project, a tombstone
   each, which also deletes their rows) since mesh phase 1; before that the
   `logic` rows were left behind and the documents stayed in the replica until
   restart.

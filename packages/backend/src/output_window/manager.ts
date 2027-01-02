@@ -6,13 +6,13 @@
 //
 // All windows live in a single Electron child process (packages/output-window),
 // driven over the Node IPC channel with the full desired window set per message.
+import { parentOf } from '@fennsorenn/mesh';
 import { spawn } from 'node:child_process';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import type { RuntimePaths } from './runtime.js';
 
 export interface ComposeSceneDoc {
   id: string;
-  projectId: string;
   kind: string;
   name: string;
   width: number;
@@ -58,6 +58,9 @@ export function composeViewerUrl(
  */
 export const OUTPUT_WINDOW_X11_CLASS = 'vspark-output';
 
+/** A compose scene sits in its project. */
+const projectOf = (d: ComposeSceneDoc): string => parentOf(d)?.id ?? '';
+
 export function desiredWindows(
   docs: readonly ComposeSceneDoc[],
   viewerOrigin: string,
@@ -70,11 +73,11 @@ export function desiredWindows(
       (d) =>
         d.kind === 'compose_scene' &&
         d.config?.obsWindowCapture === true &&
-        isProjectActive(d.projectId)
+        isProjectActive(projectOf(d))
     )
     .map((d) => ({
       id: d.id,
-      url: composeViewerUrl(viewerOrigin, d.projectId, d.id, true),
+      url: composeViewerUrl(viewerOrigin, projectOf(d), d.id, true),
       width: Math.max(1, Math.round(d.width || 1920)),
       height: Math.max(1, Math.round(d.height || 1080)),
       title: obsOutputWindowTitle(d.name),
@@ -233,7 +236,7 @@ export class OutputWindowManager {
       this.opts.viewerOrigin,
       this.opts.isProjectActive
     );
-    this.projectOf = new Map(docs.map((d) => [d.id, d.projectId]));
+    this.projectOf = new Map(docs.map((d) => [d.id, projectOf(d)]));
     this.desired = [...this.sceneWindows, ...this.audio];
     this.apply();
   }

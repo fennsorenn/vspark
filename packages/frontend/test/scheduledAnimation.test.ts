@@ -14,11 +14,11 @@ import type {
   AnimationClipMeta,
   ScheduledAnimation,
 } from '../src/store/editorTypes';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const T0 = 1_700_000_000_000;
 const clip = (id: string, duration: number): AnimationClipMeta => ({
   id,
-  sourceNodeId: 'av',
   sourceFilePath: `/uploads/${id}.fbx`,
   duration,
 });
@@ -52,7 +52,7 @@ function queue(
       loop: mode === 'last',
       ...cycle,
     },
-  ];
+  ].map((e) => asDoc('scheduled_animation', e));
 }
 
 describe('scheduledOccurrence', () => {

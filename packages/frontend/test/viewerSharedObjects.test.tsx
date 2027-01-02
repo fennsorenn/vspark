@@ -17,6 +17,8 @@ import {
 } from './helpers/mesh';
 import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
 import { ViewerPage } from '../src/pages/ViewerPage';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const peerSubscribe = vi.fn(async () => ({ peerId: 'owner', objectId: 'obj' }));
 vi.mock('../src/api/client', async (importOriginal) => ({
@@ -110,8 +112,8 @@ describe('ViewerPage — placed shared objects', () => {
 
     // The owner's object is in the replica, but our server holds no share of
     // it: nothing is projected.
-    const col = testPeer().collection<{ id: string }>('scene_node');
-    col.put(OBJ, { v: { t: 1000, c: 0, n: 'owner' } });
+    const col = typedCollection<{ id: string }>(testPeer(), 'scene_node');
+    loadDoc(col, OBJ, { v: { t: 1000, c: 0, n: 'owner' } });
     await new Promise((r) => setTimeout(r, 20));
     expect(projected()).toBe(false);
 

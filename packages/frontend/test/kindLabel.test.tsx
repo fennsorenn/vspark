@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { renderWithProviders, screen } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { useKindLabel } from '../src/components/looks/LookPicker';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 function Labels({ kinds }: { kinds: string[] }) {
   const label = useKindLabel();
@@ -21,19 +23,18 @@ function Labels({ kinds }: { kinds: string[] }) {
 
 describe('look kind labels', () => {
   it('names built-in kinds and marks a missing plugin’s widget type', async () => {
-    testPeer()
-      .collection<Record<string, unknown>>('plugin_name')
-      .put(
-        {
-          id: 'pn:p:weather',
-          server: 'p',
-          pluginId: 'weather',
-          name: { en: 'Weather' },
-        } as never,
-        {
-          v: { t: 1, c: 0, n: 'seed' },
-        }
-      );
+    loadDoc(
+      typedCollection<Record<string, unknown>>(testPeer(), 'plugin_name'),
+      {
+        id: 'pn:p:weather',
+        server: 'p',
+        pluginId: 'weather',
+        name: { en: 'Weather' },
+      } as never,
+      {
+        v: { t: 1, c: 0, n: 'seed' },
+      }
+    );
     renderWithProviders(
       <Labels
         kinds={['frame', 'goal', 'acme_song_title', 'weather_now_card']}

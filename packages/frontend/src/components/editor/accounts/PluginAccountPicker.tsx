@@ -6,9 +6,11 @@
  */
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import { useMeshAll } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../../mesh/useCollection';
 import type { PluginAccountDoc } from '@vspark/shared/types';
 import { useWindowsStore } from '../../../store/windowsStore';
+import { parentIdOf } from '../../../mesh/tree';
 
 /** The project's accounts of one plugin provider. */
 export function usePluginAccounts(
@@ -16,7 +18,7 @@ export function usePluginAccounts(
   projectId: string
 ): PluginAccountDoc[] {
   return useMeshAll(useCollection<PluginAccountDoc>('plugin_account')).filter(
-    (a) => a.projectId === projectId && a.provider === provider
+    (a) => parentIdOf(a) === projectId && a.provider === provider
   );
 }
 

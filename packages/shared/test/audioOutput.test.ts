@@ -35,6 +35,7 @@ const settings = (s: Partial<AudioSettingsDoc> = {}): AudioSettingsDoc => ({
 describe('routeAudio — auto', () => {
   it('prefers one output window over browser sources and tabs', () => {
     const r = routeAudio(
+      P,
       settings(),
       [page('b', 'browser'), page('o', 'obs'), page('w', 'window')],
       null
@@ -44,6 +45,7 @@ describe('routeAudio — auto', () => {
 
   it('plays on one OBS source only, and says it guessed', () => {
     const r = routeAudio(
+      P,
       settings(),
       [page('o2', 'obs', 'S2'), page('o1', 'obs', 'S1')],
       null
@@ -54,22 +56,23 @@ describe('routeAudio — auto', () => {
 
   it('picks the source OBS shows on air (websocket, else its own event)', () => {
     const pages = [page('o1', 'obs', 'S1'), page('o2', 'obs', 'S2')];
-    expect(routeAudio(settings(), pages, new Set(['S2'])).media).toEqual([
+    expect(routeAudio(P, settings(), pages, new Set(['S2'])).media).toEqual([
       'o2',
     ]);
     const evented = [
       page('o1', 'obs', 'S1', { obsActive: false }),
       page('o2', 'obs', 'S2', { obsActive: true }),
     ];
-    expect(routeAudio(settings(), evented, null)).toMatchObject({
+    expect(routeAudio(P, settings(), evented, null)).toMatchObject({
       media: ['o2'],
       note: null,
     });
   });
 
   it('keeps the page that already plays when nothing better appeared', () => {
-    const prev = routeAudio(settings(), [page('o2', 'obs')], null);
+    const prev = routeAudio(P, settings(), [page('o2', 'obs')], null);
     const r = routeAudio(
+      P,
       settings(),
       [page('o1', 'obs'), page('o2', 'obs')],
       null,
@@ -79,7 +82,7 @@ describe('routeAudio — auto', () => {
   });
 
   it('says so when nothing is open', () => {
-    expect(routeAudio(settings(), [], null)).toMatchObject({
+    expect(routeAudio(P, settings(), [], null)).toMatchObject({
       media: [],
       cues: null,
       note: 'no-output',
@@ -88,7 +91,7 @@ describe('routeAudio — auto', () => {
 
   it('never routes to an audio page', () => {
     expect(
-      routeAudio(settings(), [page('a', 'obs', null)], null).media
+      routeAudio(P, settings(), [page('a', 'obs', null)], null).media
     ).toEqual([]);
   });
 });
@@ -96,6 +99,7 @@ describe('routeAudio — auto', () => {
 describe('routeAudio — manual', () => {
   it('plays each picked scene once, in its output window if it has one; sounds on the first', () => {
     const r = routeAudio(
+      P,
       settings({ mode: 'manual', scenes: ['S2', 'S1'] }),
       [
         page('t1', 'browser', 'S1'),
@@ -111,6 +115,7 @@ describe('routeAudio — manual', () => {
 
   it('says so when no picked scene is open', () => {
     const r = routeAudio(
+      P,
       settings({ mode: 'manual', scenes: ['S9'] }),
       [page('o1', 'obs')],
       null
@@ -126,20 +131,22 @@ describe('routeAudio — dedicated audio page', () => {
     page('ab', 'obs', null),
   ];
   it('web plays on the audio page in OBS, never on a viewer', () => {
-    expect(routeAudio(settings({ mode: 'web' }), pages, null)).toMatchObject({
-      media: ['ab'],
-      cues: 'ab',
-      scenes: ['S1'],
-    });
+    expect(routeAudio(P, settings({ mode: 'web' }), pages, null)).toMatchObject(
+      {
+        media: ['ab'],
+        cues: 'ab',
+        scenes: ['S1'],
+      }
+    );
   });
   it('app plays on the audio window, with the chosen device', () => {
     expect(
-      routeAudio(settings({ mode: 'app', device: 'Cable' }), pages, null)
+      routeAudio(P, settings({ mode: 'app', device: 'Cable' }), pages, null)
     ).toMatchObject({ media: ['aw'], device: 'Cable' });
   });
   it('waits for its page', () => {
     expect(
-      routeAudio(settings({ mode: 'app' }), [page('v', 'obs')], null)
+      routeAudio(P, settings({ mode: 'app' }), [page('v', 'obs')], null)
     ).toMatchObject({ media: [], note: 'no-output' });
   });
 });

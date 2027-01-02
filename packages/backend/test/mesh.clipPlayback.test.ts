@@ -1,9 +1,11 @@
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * clip_playback — a track clip's transport state as a synced document.
@@ -52,7 +54,7 @@ describe('clip_playback collection', () => {
     const { clipId } = await seedClip();
     const col = getMeshCollection('clip_playback')!;
 
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId,
       state: 'playing',
@@ -74,7 +76,7 @@ describe('clip_playback collection', () => {
   it('round-trips through the replica with camelCase field names', async () => {
     const { clipId } = await seedClip();
     const col = getMeshCollection('clip_playback')!;
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId,
       state: 'paused',
@@ -84,9 +86,12 @@ describe('clip_playback collection', () => {
       loop: true,
     }).ack;
 
+    expect(parentOf(col.get('pb1')!)).toEqual({
+      rtype: 'track_clip',
+      id: clipId,
+    });
     expect(col.get('pb1')).toMatchObject({
       id: 'pb1',
-      clipId,
       state: 'paused',
       pausedAtT: 2.5,
       speed: 1.5,
@@ -97,7 +102,7 @@ describe('clip_playback collection', () => {
   it('parents to the CLIP, so a scene-subtree grant reaches it', async () => {
     const { nodeId, clipId } = await seedClip();
     const col = getMeshCollection('clip_playback')!;
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId,
       state: 'stopped',
@@ -125,7 +130,7 @@ describe('clip_playback collection', () => {
     // here would overwrite the clip's own index entry.
     const { nodeId, clipId } = await seedClip();
     const col = getMeshCollection('clip_playback')!;
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId,
       state: 'stopped',
@@ -145,7 +150,7 @@ describe('clip_playback collection', () => {
   it('deleting the clip takes its playback row with it', async () => {
     const { clipId } = await seedClip();
     const col = getMeshCollection('clip_playback')!;
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId,
       state: 'playing',
@@ -163,10 +168,9 @@ describe('clip_playback collection', () => {
     expect(row).toBeUndefined();
   });
 
-  it('refuses to persist playback for a clip that does not exist', async () => {
-    // `persists` gates SQLite only — the doc still fans out to replicas.
+  it('refuses playback for a clip that does not exist', async () => {
     const col = getMeshCollection('clip_playback')!;
-    await col.set('pb1', '', {
+    await putDoc(col, {
       id: 'pb1',
       clipId: 'no-such-clip',
       state: 'playing',
@@ -179,7 +183,7 @@ describe('clip_playback collection', () => {
     expect(
       getDb().prepare('SELECT 1 FROM clip_playback WHERE id = ?').get('pb1')
     ).toBeUndefined();
-    expect(col.get('pb1')).toBeDefined();
+    expect(col.get('pb1')).toBeUndefined();
   });
 });
 
@@ -226,7 +230,7 @@ describe('REST transport endpoints write through the mesh', () => {
     const res = await request(app).post(`/api/track-clips/${clipId}/trigger`);
     expect(res.status).toBe(200);
     expect(res.body.data.id).toBe(clipId);
-    expect(doc(clipId)).toMatchObject({ clipId, state: 'playing' });
+    expect(doc(clipId)).toMatchObject({ state: 'playing' });
     expect(typeof doc(clipId)?.startEpoch).toBe('number');
   });
 

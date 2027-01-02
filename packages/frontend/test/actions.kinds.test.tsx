@@ -22,10 +22,12 @@ import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
 import type { ActionRecord } from '../src/mesh/actions';
 import { useActionsViewStore } from '../src/store/actionsViewStore';
 import { useCatalogStore } from '../src/store/catalogStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const P = 'proj-kinds';
-const actions = () => testPeer().collection<ActionRecord>('action');
-const logic = () => testPeer().collection<Record<string, unknown>>('logic');
+const actions = () => typedCollection<ActionRecord>(testPeer(), 'action');
+const logic = () => typedCollection<Record<string, unknown>>(testPeer(), 'logic');
 const settingsOf = (id: string) => actions().get(id)!.settings as Record<string, any>;
 const fpOf = (id: string) => actions().get(id)!.templateFingerprint;
 
@@ -41,18 +43,15 @@ function seed(id: string, trigger: Record<string, unknown>, steps: Record<string
     templateFingerprint: templateFingerprint(ACTION_KIND, settings),
     createdAt: `2026-01-01T00:00:00-${id}`,
   };
-  actions().put(a, { v: { t: 1, c: 0, n: 'seed' } });
-  logic().put(
-    {
+  loadDoc(actions(), a, { v: { t: 1, c: 0, n: 'seed' } });
+  loadDoc(logic(), {
       id: actionGraphId(id),
       ownerKind: 'action',
       ownerId: id,
       name: id,
       enabled: true,
       descriptor: toDescriptorDoc(buildActionGraph(ACTION_KIND, settings, actionGraphId(id), id)),
-    },
-    { v: { t: 1, c: 0, n: 'seed' } }
-  );
+    }, { v: { t: 1, c: 0, n: 'seed' } });
   return a;
 }
 

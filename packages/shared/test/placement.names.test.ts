@@ -3,6 +3,8 @@
  * named triggers), and the unique names a new Goal or timer gets on
  * placement — @vspark/shared/placement (moved from the editor 2026-12-22).
  */
+import { asDoc } from './helpers/docs.js';
+import { withParent } from '@fennsorenn/mesh';
 import { describe, expect, it } from 'vitest';
 import {
   COOLDOWN_SCOPE,
@@ -29,14 +31,34 @@ const node = (
   defaultConfig,
 });
 
+const project = (id: string) => ({ rtype: 'project', id });
+
 const docs: ProjectDocs = {
   variables: [
-    { id: 'v1', projectId: 'p1', scope: '', name: 'score', value: 1 },
-    { id: 'v2', projectId: 'p2', scope: '', name: 'elsewhere', value: 1 },
-    { id: 'v3', projectId: 'p1', scope: 'g1', name: 'countdown', value: {} },
+    asDoc('variable', {
+      id: 'v1',
+      projectId: 'p1',
+      scope: '',
+      name: 'score',
+      value: 1,
+    }),
+    asDoc('variable', {
+      id: 'v2',
+      projectId: 'p2',
+      scope: '',
+      name: 'elsewhere',
+      value: 1,
+    }),
+    asDoc('variable', {
+      id: 'v3',
+      projectId: 'p1',
+      scope: 'g1',
+      name: 'countdown',
+      value: {},
+    }),
   ],
   logic: [
-    {
+    asDoc('logic', {
       id: 'g1',
       ownerKind: 'compose_layer',
       ownerId: 'layer1',
@@ -69,15 +91,15 @@ const docs: ProjectDocs = {
           },
         },
       },
-    },
-    {
+    }),
+    asDoc('logic', {
       id: 'g2',
       ownerKind: 'project',
       ownerId: 'p2',
       name: 'Other',
       descriptor: { nodes: {}, edges: {} },
-    },
-    {
+    }),
+    asDoc('logic', {
       id: 'g3',
       ownerKind: 'behavior',
       ownerId: 'b1',
@@ -86,10 +108,10 @@ const docs: ProjectDocs = {
         nodes: { t: node('t', 'on_trigger', { name: 'wave' }) },
         edges: {},
       },
-    },
+    }),
   ],
   actions: [
-    {
+    asDoc('action', {
       id: 'a1',
       projectId: 'p1',
       settings: {
@@ -97,13 +119,13 @@ const docs: ProjectDocs = {
         cooldown: { group: 'hype' },
         trigger: 'clip',
       },
-    },
+    }),
   ],
   lookup: (rtype, id) =>
     ({
-      'compose_layer:layer1': { projectId: 'p1' },
-      'behavior:b1': { nodeId: 'n1' },
-      'scene_node:n1': { projectId: 'p1' },
+      'compose_layer:layer1': withParent({}, project('p1')),
+      'behavior:b1': withParent({}, { rtype: 'scene_node', id: 'n1' }),
+      'scene_node:n1': withParent({}, project('p1')),
     })[`${rtype}:${id}`],
 };
 
@@ -218,7 +240,6 @@ describe('placementDefaults: a new widget from the library', () => {
   };
   const theme = {
     id: 't',
-    projectId: 'p1',
     name: 'T',
     sourceId: '',
     version: '',
@@ -270,32 +291,31 @@ describe('placementDefaults: a new widget from the library', () => {
 });
 
 describe('graphProject: a graph belongs to its owner', () => {
+  const on = (rtype: string, id: string) => withParent({}, { rtype, id });
   const lookup: ProjectDocs['lookup'] = (rtype, id) =>
     ({
-      'action:a1': { projectId: 'pa' },
-      'scene_node:n1': { projectId: 'pn' },
-      'behavior:b1': { nodeId: 'n1' },
+      'action:a1': on('project', 'pa'),
+      'scene_node:s1': on('project', 'pn'),
+      'scene_node:n1': on('scene_node', 's1'),
+      'behavior:b1': on('scene_node', 'n1'),
       'behavior:b2': {},
     })[`${rtype}:${id}`];
-  it('by owner kind', () => {
-    const g = (ownerKind: string, ownerId: string, extra = {}) =>
-      graphProject({ ownerKind, ownerId, ...extra }, lookup);
+  it('climbs to the project', () => {
+    const g = (rtype: string, id: string) =>
+      graphProject(on(rtype, id), lookup);
     expect(g('project', 'p1')).toBe('p1');
     expect(g('action', 'a1')).toBe('pa');
     expect(g('scene_node', 'n1')).toBe('pn');
     expect(g('behavior', 'b1')).toBe('pn');
     expect(g('behavior', 'b2')).toBe('');
     expect(g('compose_layer', 'gone')).toBe('');
-    expect(g('other', 'x', { projectId: 'po' })).toBe('po');
-    expect(g('other', 'x')).toBe('');
-    expect(graphProject({ ownerKind: 'project' }, lookup)).toBe('');
+    expect(graphProject({}, lookup)).toBe('');
   });
 });
 
 describe('placementDefaults: text layers and 3D widgets', () => {
   const theme = {
     id: 't',
-    projectId: 'p1',
     name: 'T',
     sourceId: '',
     version: '',

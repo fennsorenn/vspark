@@ -2,7 +2,7 @@
  *  (`@stored`, mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { PluginAccountModel, PluginAppModel } from '@vspark/shared/models';
-import { type Dto, homeHere, stored, TAB_AUTHORED } from '../../mesh/stored.js';
+import { type Dto, stored, TAB_AUTHORED } from '../../mesh/stored.js';
 import { guardPluginAccount, guardPluginApp } from './guards.js';
 import { appFieldsOf, pluginAccountLifecycle } from './store.js';
 
@@ -14,7 +14,7 @@ import { appFieldsOf, pluginAccountLifecycle } from './store.js';
   clients: { read: true, update: true, delete: true },
 })
 export class StoredPluginAccount extends PluginAccountModel {
-  static check(
+  static validate(
     data: unknown,
     { origin, prev, decides }: ValidateContext<Dto>
   ): Dto {
@@ -32,16 +32,12 @@ export class StoredPluginAccount extends PluginAccountModel {
   static onRemoving(id: string): void {
     pluginAccountLifecycle.onRemoving(id);
   }
-
-  static persists(d: Dto): boolean {
-    return homeHere('plugin_account', d.id);
-  }
 }
 
 /** A provider's app credentials in a project (e.g. a client id). */
 @stored({ table: 'plugin_apps', clients: TAB_AUTHORED })
 export class StoredPluginApp extends PluginAppModel {
-  static check(
+  static validate(
     data: unknown,
     { origin, prev, decides }: ValidateContext<Dto>
   ): Dto {
@@ -52,9 +48,5 @@ export class StoredPluginApp extends PluginAppModel {
       prev as Dto | undefined,
       decides && isClientParticipant(origin)
     );
-  }
-
-  static persists(d: Dto): boolean {
-    return homeHere('plugin_app', d.id);
   }
 }

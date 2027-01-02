@@ -7,14 +7,15 @@ import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { projectDataScope, useFeedFields } from '../src/mesh/runtime';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const put = (scope: string, field: string, value: unknown, n: number) =>
-  testPeer()
-    .collection<Record<string, unknown>>('data_field')
-    .put(
-      { id: `${scope}:${field}`, scope, scopeKind: null, field, value },
-      { v: { t: n, c: 0, n: 'seed' } }
-    );
+  loadDoc(
+    typedCollection<Record<string, unknown>>(testPeer(), 'data_field'),
+    { id: `${scope}:${field}`, scope, scopeKind: null, field, value },
+    { v: { t: n, c: 0, n: 'seed' } }
+  );
 
 function Show({ projectId, own }: { projectId: string; own: string }) {
   return <pre>{JSON.stringify(useFeedFields(projectId, own))}</pre>;

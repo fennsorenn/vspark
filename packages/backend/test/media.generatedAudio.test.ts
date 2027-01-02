@@ -19,10 +19,10 @@ import {
   initMeshRuntime,
   meshBlobs,
   resetMeshRuntime,
-  soundCueCollection,
 } from '../src/mesh/runtime.js';
 import { createContext, type Contributions } from '../src/plugins/context.js';
 import { makeTestApp } from './helpers/testApp.js';
+import { hearCues, mailTime, seedProject } from './helpers/mesh.js';
 
 const wav = Buffer.from('RIFF....WAVEfmt fake audio');
 
@@ -38,27 +38,24 @@ describe('MediaControlManager.playAudio / stopCue', () => {
   let cues: Record<string, unknown>[];
   beforeEach(() => {
     resetMeshRuntime();
-    initMeshRuntime(
-      createMeshPeer({
-        identity: { peerId: 'test-peer' },
-        models: MODELS,
-        transports: [],
-      })
-    );
-    cues = [];
-    soundCueCollection()!.observe('**', (c) => {
-      if (c.doc) cues.push(c.doc as Record<string, unknown>);
+    const peer = createMeshPeer({
+      identity: { peerId: 'test-peer' },
+      models: MODELS,
+      transports: [],
     });
+    seedProject(peer, 'p1');
+    initMeshRuntime(peer);
+    cues = hearCues(peer, 'p1');
   });
 
   it('publishes a cue carrying a mesh blob reference to the audio', async () => {
     const m = new MediaControlManager();
     const cueId = m.playAudio('p1', wav, 'audio/wav', 3);
     expect(cueId).toBeTruthy();
+    await mailTime();
     expect(cues).toHaveLength(1);
     const hash = createHash('sha256').update(wav).digest('hex');
-    expect(cues[0]).toEqual({
-      id: 'sc:p1',
+    expect(cues[0]).toMatchObject({
       projectId: 'p1',
       cueId,
       volume: 1,
@@ -69,11 +66,12 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     ).toBe(true);
   });
 
-  it('stops a cue by id', () => {
+  it('stops a cue by id', async () => {
     const m = new MediaControlManager();
     m.stopCue('p1', 'c9');
-    expect(cues).toEqual([
-      { id: 'sc:p1', projectId: 'p1', action: 'stop', cueId: 'c9' },
+    await mailTime();
+    expect(cues).toMatchObject([
+      { projectId: 'p1', action: 'stop', cueId: 'c9' },
     ]);
   });
 
@@ -112,17 +110,14 @@ describe('plugin ctx.media / ctx.dataDir', () => {
     dir = mkdtempSync(join(tmpdir(), 'vspark-media-'));
     process.env.VSPARK_PLUGINS_DIR = dir;
     resetMeshRuntime();
-    initMeshRuntime(
-      createMeshPeer({
-        identity: { peerId: 'test-peer' },
-        models: MODELS,
-        transports: [],
-      })
-    );
-    cues = [];
-    soundCueCollection()!.observe('**', (c) => {
-      if (c.doc) cues.push(c.doc as Record<string, unknown>);
+    const peer = createMeshPeer({
+      identity: { peerId: 'test-peer' },
+      models: MODELS,
+      transports: [],
     });
+    seedProject(peer, 'p1');
+    initMeshRuntime(peer);
+    cues = hearCues(peer, 'p1');
   });
   afterEach(() => {
     if (prev === undefined) delete process.env.VSPARK_PLUGINS_DIR;
@@ -159,6 +154,7 @@ describe('plugin ctx.media / ctx.dataDir', () => {
     expect(a && b).toBeTruthy();
     ctx.media.stop('p1', a!);
     for (const d of contributions.disposers) await d();
+    await mailTime();
     const stops = cues.filter((c) => c.action === 'stop').map((c) => c.cueId);
     // a stopped explicitly, b stopped by dispose — a not stopped twice.
     expect(stops).toEqual([a, b]);

@@ -16,6 +16,7 @@ import {
   composeStageScale,
   composeViewportRect,
 } from '../src/components/editor/composeHitTest';
+import { parentIdOf } from '../src/mesh/tree';
 
 vi.mock('../src/components/DialogProvider', () => ({
   useConfirm: () => vi.fn().mockResolvedValue(false),
@@ -250,19 +251,20 @@ describe('compose layer menu (B10)', () => {
     fireEvent.contextMenu(rowOf(container, 'a'));
     expect(menuLabels()).toContain('Group selection');
     click('.vs-layer-menu-group');
-    const group = docsOf<Layer & { kind: string; parentId: string | null }>(
-      'compose_layer'
-    ).find((l) => l.kind === 'group')!;
+    const group = docsOf<Layer & { kind: string }>('compose_layer').find(
+      (l) => l.kind === 'group'
+    )!;
     expect(group).toBeTruthy();
-    expect(doc('a')).toMatchObject({ parentId: group.id });
-    expect(doc('b')).toMatchObject({ parentId: group.id });
+    expect(parentIdOf(doc('a'))).toBe(group.id);
+    expect(parentIdOf(doc('b'))).toBe(group.id);
 
     fireEvent.contextMenu(rowOf(container, group.id));
     click('.vs-layer-menu-ungroup');
     expect(
       docsOf<{ kind: string }>('compose_layer').some((l) => l.kind === 'group')
     ).toBe(false);
-    expect(doc('a')).toMatchObject({ parentId: null, x: 300, y: 200 });
+    expect(doc('a')).toMatchObject({ x: 300, y: 200 });
+    expect(parentIdOf(doc('a'))).toBe('cs');
   });
 
   it('disables Group with a hint for layers in different parents (B24)', () => {
@@ -418,14 +420,14 @@ describe('compose canvas menu (B10)', () => {
     });
     expect(ev).toBe(false); // no browser "find next"
     const groupId = useSelectionStore.getState().selectedComposeLayerId!;
-    expect(doc('a')).toMatchObject({ parentId: groupId });
+    expect(parentIdOf(doc('a'))).toBe(groupId);
     fireEvent.keyDown(window, {
       key: 'G',
       code: 'KeyG',
       ctrlKey: true,
       shiftKey: true,
     });
-    expect(doc('a')).toMatchObject({ parentId: null });
+    expect(parentIdOf(doc('a'))).toBe('cs');
     expect(docsOf('compose_layer').some((l) => l.id === groupId)).toBe(false);
   });
 

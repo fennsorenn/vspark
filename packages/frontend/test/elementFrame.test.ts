@@ -18,6 +18,7 @@ import {
 import { looksNow } from '../src/mesh/looks';
 import { removeLooksWithUses } from '../src/mesh/lookActions';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
 
 const theme = (id: string, order: string, extra: Partial<Theme> = {}) => ({
   id,
@@ -40,12 +41,10 @@ const layer = (id: string, kind: string, config: object = {}) => ({
   config: config as Record<string, unknown>,
 });
 const cfg = (id: string) =>
-  testPeer()
-    .collection<{
-      id: string;
-      config: Record<string, unknown>;
-    }>('compose_layer')
-    .get(id)!.config;
+  typedCollection<{
+    id: string;
+    config: Record<string, unknown>;
+  }>(testPeer(), 'compose_layer').get(id)!.config;
 const wood = {
   id: 'wood',
   themeId: 'cozy',

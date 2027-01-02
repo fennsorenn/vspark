@@ -51,7 +51,8 @@ import {
   resolvedToPortMeta,
 } from './graphModel';
 import { behaviorIdOfGraph } from './logicHeaderModel';
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../../mesh/useCollection';
 export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
@@ -71,6 +72,7 @@ import { GraphLegend } from './GraphLegend';
 import { StartPrompt } from './StartPrompt';
 
 import { randomUUID } from '@fennsorenn/mesh';
+import { parentOf } from '../../../mesh/tree';
 /** Mint a short, unique-enough node id for pasted nodes. Graph descriptor
  *  node ids are arbitrary strings (not constrained to UUIDs); using a
  *  short random keeps the canvas readable when inspecting via dev tools. */
@@ -375,11 +377,10 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       setActiveLogicWritable(true);
       // A behavior's graph runs attached to its scene node (scene_entity is
       // a SceneNode there), like the manager's own inference.
-      setOwnerKind(
-        storeRecord.ownerKind === 'behavior'
-          ? 'scene_node'
-          : (storeRecord.ownerKind as LogicOwnerKind) || undefined
-      );
+      const ownerType = parentOf(storeRecord)?.rtype as
+        | LogicOwnerKind
+        | undefined;
+      setOwnerKind(ownerType === 'behavior' ? 'scene_node' : ownerType);
       setDescriptor({
         ...storeRecord.descriptor,
         id: storeRecord.id,

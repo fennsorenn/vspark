@@ -10,13 +10,13 @@ import { useComposeViewStore } from '../../store/composeViewStore';
 import { useClipboardStore } from '../../store/clipboardStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { api } from '../../api/client';
-import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
+import { compareByOrder, keyBetween } from '@vspark/shared/orderKeys';
 import {
   commitLayerDelete,
-  commitLayerPatch,
   commitComposeSceneCreate,
   commitLayersMove,
   commitLayersDelete,
+  commitLayerMove,
 } from '../../mesh/layerWrites';
 import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
@@ -69,6 +69,8 @@ import { useSceneNodes } from '../../mesh/nodes';
 import { owningCompositeId, refusePartMove } from '../../mesh/composites';
 import { assetNow } from '../../mesh/assets';
 import { useFold, useFoldSet } from '../../lib/folds';
+import { inScene, parentElementId, rootsIn } from '../../mesh/tree';
+import { sceneRootOf } from '../../mesh/docs';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
@@ -159,7 +161,7 @@ function isSelfOrDescendant(
     if (cur === draggedId) return true;
     if (seen.has(cur)) break; // dangling/cyclic data — bail
     seen.add(cur);
-    cur = byId.get(cur)?.parentId ?? null;
+    cur = parentElementId(byId.get(cur));
   }
   return false;
 }
@@ -182,9 +184,6 @@ function moveComposeLayer(
   newParentId: string | null,
   index: number
 ) {
-  const dragged = composeLayersNow().find((l) => l.id === draggedId);
-  if (!dragged) return;
-
   const rest = orderedSiblings.filter((l) => l.id !== draggedId);
   const clamped = Math.max(0, Math.min(index, rest.length));
   // rest is front-first; the neighbour below the slot in the tree is the one
@@ -193,9 +192,7 @@ function moveComposeLayer(
   const below = rest[clamped] ?? null; // nearer the back
   const orderKey = keyBetween(below?.orderKey ?? null, above?.orderKey ?? null);
 
-  const patch: Partial<ComposeLayerRecord> = { orderKey };
-  if ((dragged.parentId ?? null) !== newParentId) patch.parentId = newParentId;
-  commitLayerPatch(draggedId, patch);
+  commitLayerMove(draggedId, newParentId, { orderKey });
 }
 
 /** Copy (or, with `copy=false`, move) a layer subtree into `targetSceneId`
@@ -323,7 +320,11 @@ function LayerRow({
   const [dropPos, setDropPos] = useState<DropZone | null>(null);
 
   // Siblings in display order (front-first), used for drag-reorder.
-  const siblings = (layersByParent.get(layer.parentId ?? null) ?? [])
+  const sceneId = sceneRootOf('compose_layer', layer.id);
+  const up = parentElementId(layer);
+  /** The group the layer is in; null at the top of its scene. */
+  const groupId = up === sceneId ? null : up;
+  const siblings = (layersByParent.get(groupId) ?? [])
     .slice()
     .sort((a, b) => compareByOrder(b, a));
 
@@ -451,10 +452,15 @@ function LayerRow({
             if (!asset) return;
             void dropAssetIntoCompose(
               asset,
-              layer.rootComposeSceneId ?? layer.id,
+              sceneId,
               zone === 'inside'
-                ? { onto: layer, add: e.shiftKey, noFrame: e.altKey }
-                : { parentId: layer.parentId ?? null, noFrame: e.altKey }
+                ? {
+                    onto: layer,
+                    parentId: groupId,
+                    add: e.shiftKey,
+                    noFrame: e.altKey,
+                  }
+                : { parentId: groupId, noFrame: e.altKey }
             );
             return;
           }
@@ -467,11 +473,10 @@ function LayerRow({
               const { kind } = JSON.parse(createData) as {
                 kind: ComposeLayerKind;
               };
-              const sceneId = layer.rootComposeSceneId ?? layer.id;
               void createLayer(
                 sceneId,
                 kind,
-                zone === 'inside' ? layer.id : (layer.parentId ?? null),
+                zone === 'inside' ? layer.id : groupId,
                 { noFrame: e.altKey }
               );
             } catch {
@@ -483,20 +488,15 @@ function LayerRow({
           // Move (or copy) an existing layer.
           const draggedId = e.dataTransfer.getData('text/compose-layer');
           if (!draggedId || draggedId === layer.id) return;
-          const targetParentId =
-            zone === 'inside' ? layer.id : (layer.parentId ?? null);
+          const targetParentId = zone === 'inside' ? layer.id : groupId;
           // Several layers, moved within this scene: one undo action.
           const several = draggedLayers(e);
-          const sceneOf = layer.rootComposeSceneId ?? layer.id;
-          if (
-            several &&
-            !copy &&
-            several.every(
-              (id) =>
-                composeLayersNow().find((l) => l.id === id)
-                  ?.rootComposeSceneId === sceneOf
-            )
-          ) {
+          const rootOf = rootsIn(composeLayersNow());
+          const inThisScene = (id: string) => {
+            const l = composeLayersNow().find((x) => x.id === id);
+            return !!l && rootOf(l) === sceneId;
+          };
+          if (several && !copy && several.every(inThisScene)) {
             if (several.includes(layer.id)) return;
             if (zone === 'inside') {
               commitLayersMove(several, layer.id, 0);
@@ -517,9 +517,7 @@ function LayerRow({
           )
             return;
 
-          const dragged = composeLayersNow().find((l) => l.id === draggedId);
-          const targetSceneId = layer.rootComposeSceneId ?? layer.id;
-          const sameScene = dragged?.rootComposeSceneId === targetSceneId;
+          const sameScene = inThisScene(draggedId);
 
           // Cross-scene drag, or a Ctrl/⌘ copy → preset-based transfer (of
           // the whole selection when a selected row was dragged).
@@ -527,7 +525,7 @@ function LayerRow({
             if (!projectId || !activeSceneId) return;
             void transferComposeLayer(
               several ?? draggedId,
-              targetSceneId,
+              sceneId,
               targetParentId,
               copy,
               projectId,
@@ -544,14 +542,13 @@ function LayerRow({
               .sort((a, b) => compareByOrder(b, a));
             moveComposeLayer(childOrder, draggedId, layer.id, 0);
           } else {
-            const newParentId = layer.parentId ?? null;
             const order = siblings
               .map((l) => l.id)
               .filter((id) => id !== draggedId);
             let idx = order.indexOf(layer.id);
             if (idx < 0) idx = order.length;
             if (zone === 'after') idx += 1;
-            moveComposeLayer(siblings, draggedId, newParentId, idx);
+            moveComposeLayer(siblings, draggedId, groupId, idx);
           }
         }}
         className="vs-layer-row sg-row"
@@ -856,16 +853,15 @@ function ComposeSceneRoot({
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
 
   const isActive = scene.id === activeComposeSceneId;
-  const sceneLayers = composeLayers.filter(
-    (l) => l.rootComposeSceneId === scene.id
-  );
+  const sceneLayers = inScene(composeLayers, scene.id);
   const sceneLayerIds = new Set(sceneLayers.map((l) => l.id));
   const layersByParent = new Map<string | null, ComposeLayerRecord[]>();
   for (const l of sceneLayers) {
     // Treat a layer as a root if it has no parent OR its parent isn't part of
     // this scene (dangling/cross-scene parent), so it can never be orphaned out
     // of the tree and rendered invisibly.
-    const key = l.parentId && sceneLayerIds.has(l.parentId) ? l.parentId : null;
+    const up = parentElementId(l);
+    const key = up && sceneLayerIds.has(up) ? up : null;
     if (!layersByParent.has(key)) layersByParent.set(key, []);
     layersByParent.get(key)!.push(l);
   }
@@ -895,7 +891,7 @@ function ComposeSceneRoot({
     await commitLayerDelete(scene.id);
   };
 
-  // Drop a layer at this compose scene's top level (parentId = null). A
+  // Drop a layer at this compose scene's top level (null). A
   // same-scene plain move reorders to the front of the root list; a cross-scene
   // drag or a Ctrl/⌘ copy re-homes the subtree via the preset transfer path.
   const dropAtRoot = (
@@ -931,7 +927,7 @@ function ComposeSceneRoot({
         projectId,
         activeSceneId, // required by the route but unused for layer roots
         scene.id,
-        null // parentId null → top-level layer of this compose scene
+        null // → top-level layer of this compose scene
       );
     } catch (e) {
       notifyError(t('tree.errors.pasteFailed'), e);

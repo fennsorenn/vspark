@@ -30,8 +30,13 @@ import {
   commitLayerDeleteKeepChildren,
   commitLayerPatch,
   commitLayerPath,
+  commitLayerMove,
 } from '../src/mesh/layerWrites';
-import { commitNodeDelete, commitNodePatch } from '../src/mesh/writes';
+import {
+  commitNodeDelete,
+  commitNodePatch,
+  commitNodeMove,
+} from '../src/mesh/writes';
 import { useToastStore } from '../src/store/toastStore';
 import { useFeedDemo } from '../src/mesh/composites';
 import {
@@ -49,12 +54,16 @@ import {
 } from '@vspark/shared/variables';
 import i18n from '../src/i18n';
 import { DialogProvider } from '../src/components/DialogProvider';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
-  testPeer().collection<Doc & { id: string }>('compose_layer');
-const nodes = () => testPeer().collection<Doc & { id: string }>('scene_node');
-const graphs = () => testPeer().collection<Doc & { id: string }>('logic');
+  typedCollection<Doc & { id: string }>(testPeer(), 'compose_layer');
+const nodes = () =>
+  typedCollection<Doc & { id: string }>(testPeer(), 'scene_node');
+const graphs = () => typedCollection<Doc & { id: string }>(testPeer(), 'logic');
 
 const layer = (id: string, parentId: string | null, extra: Doc = {}) => ({
   id,
@@ -122,44 +131,43 @@ function seedAlert() {
     ],
     events: [],
   });
-  testPeer()
-    .collection<{ id: string }>('logic')
-    .put(
-      {
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), 'logic'),
+    {
+      id: 'g',
+      ownerKind: 'compose_layer',
+      ownerId: 'root',
+      name: 'Alert Queue',
+      enabled: true,
+      descriptor: {
         id: 'g',
-        ownerKind: 'compose_layer',
-        ownerId: 'root',
-        name: 'Alert Queue',
-        enabled: true,
-        descriptor: {
-          id: 'g',
-          label: 'q',
-          readonly: false,
-          nodes: {
-            ev: {
-              id: 'ev',
-              kind: 'overlive_raid',
-              position: { x: 0, y: 0 },
-              defaultConfig: { account: '' },
-            },
-            fmt: {
-              id: 'fmt',
-              kind: 'text_format',
-              position: { x: 0, y: 0 },
-              defaultConfig: { template: 'Hi', fields: ['payload'] },
-            },
-            clock: {
-              id: 'clock',
-              kind: 'clock',
-              position: { x: 0, y: 0 },
-              defaultConfig: { hz: 0.2 },
-            },
+        label: 'q',
+        readonly: false,
+        nodes: {
+          ev: {
+            id: 'ev',
+            kind: 'overlive_raid',
+            position: { x: 0, y: 0 },
+            defaultConfig: { account: '' },
           },
-          edges: {},
+          fmt: {
+            id: 'fmt',
+            kind: 'text_format',
+            position: { x: 0, y: 0 },
+            defaultConfig: { template: 'Hi', fields: ['payload'] },
+          },
+          clock: {
+            id: 'clock',
+            kind: 'clock',
+            position: { x: 0, y: 0 },
+            defaultConfig: { hz: 0.2 },
+          },
         },
-      } as { id: string },
-      { v: { t: 1e6, c: 0, n: 'seed' } }
-    );
+        edges: {},
+      },
+    } as { id: string },
+    { v: { t: 1e6, c: 0, n: 'seed' } }
+  );
 }
 
 const lastToast = () => useToastStore.getState().toasts.at(-1)?.message;
@@ -180,9 +188,9 @@ describe('composite part protection in the write helpers', () => {
   });
 
   it('refuses moving a part to another container but allows reordering', () => {
-    commitLayerPatch('cap', { parentId: null });
-    commitLayerPath('cap', 'parentId', 'cs');
-    expect(layers().get('cap')?.parentId).toBe('root');
+    commitLayerMove('cap', null);
+    commitLayerMove('cap', 'cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('root');
     commitLayerPatch('cap', { orderKey: 'b0' });
     expect(layers().get('cap')?.orderKey).toBe('b0');
   });
@@ -190,11 +198,11 @@ describe('composite part protection in the write helpers', () => {
   it('delete-keeping-children dissolves the composite in the same undo step', async () => {
     await commitLayerDeleteKeepChildren('root', 'cs');
     expect(layers().get('root')).toBeUndefined();
-    expect(layers().get('cap')?.parentId).toBe('cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('cs');
     act(() => {
       testPeer().undo();
     });
-    expect(layers().get('cap')?.parentId).toBe('root');
+    expect(parentIdOf(layers().get('cap'))).toBe('root');
     expect(compositeMarkerOf('compose_layer', layers().get('root'))?.type).toBe(
       'alert'
     );
@@ -226,8 +234,8 @@ describe('composite part protection in the write helpers', () => {
       ],
     });
     expect(await commitNodeDelete('n2')).toBe(false);
-    commitNodePatch('n2', { parentId: null });
-    expect(nodes().get('n2')?.parentId).toBe('n1');
+    commitNodeMove('n2', null);
+    expect(parentIdOf(nodes().get('n2'))).toBe('n1');
   });
 });
 
@@ -303,8 +311,8 @@ describe('composite settings section', () => {
     expect(compositeMarkerOf('compose_layer', layers().get('root'))).toBeNull();
     expect(document.querySelector('.vs-composite-settings')).toBeNull();
     // …and the parts are ordinary now.
-    commitLayerPatch('cap', { parentId: 'cs' });
-    expect(layers().get('cap')?.parentId).toBe('cs');
+    commitLayerMove('cap', 'cs');
+    expect(parentIdOf(layers().get('cap'))).toBe('cs');
   });
 
   it('renders nothing for a plain layer', () => {
@@ -624,63 +632,63 @@ describe('widget controls', () => {
         }),
       ],
     });
-    testPeer()
-      .collection<{ id: string }>('logic')
-      .put(
-        {
+    loadDoc(
+      typedCollection<{ id: string }>(testPeer(), 'logic'),
+      {
+        id: 'tg',
+        ownerKind: 'compose_layer',
+        ownerId: 'cd',
+        name: 'Countdown',
+        enabled: true,
+        descriptor: {
           id: 'tg',
-          ownerKind: 'compose_layer',
-          ownerId: 'cd',
-          name: 'Countdown',
-          enabled: true,
-          descriptor: {
-            id: 'tg',
-            label: 'c',
-            readonly: false,
-            nodes: {
-              lid: { id: 'lid', kind: 'logic_id', position: { x: 0, y: 0 } },
-              dl: {
-                id: 'dl',
-                kind: 'deadline',
-                position: { x: 0, y: 0 },
-                defaultConfig: {
-                  name: 'countdown',
-                  persistent: true,
-                  duration: 300,
-                },
-              },
-              dt: {
-                id: 'dt',
-                kind: 'date_time',
-                position: { x: 0, y: 0 },
-                defaultConfig: { text: '20:00' },
+          label: 'c',
+          readonly: false,
+          nodes: {
+            lid: { id: 'lid', kind: 'logic_id', position: { x: 0, y: 0 } },
+            dl: {
+              id: 'dl',
+              kind: 'deadline',
+              position: { x: 0, y: 0 },
+              defaultConfig: {
+                name: 'countdown',
+                persistent: true,
+                duration: 300,
               },
             },
-            edges: {
-              'lid:id:dl:scope': {
-                fromNodeId: 'lid',
-                fromPort: 'id',
-                toNodeId: 'dl',
-                toPort: 'scope',
-                kind: 'value',
-              },
+            dt: {
+              id: 'dt',
+              kind: 'date_time',
+              position: { x: 0, y: 0 },
+              defaultConfig: { text: '20:00' },
             },
           },
-        } as { id: string },
-        { v: { t: 1e6, c: 0, n: 'seed' } }
-      );
+          edges: {
+            'lid:id:dl:scope': {
+              fromNodeId: 'lid',
+              fromPort: 'id',
+              toNodeId: 'dl',
+              toPort: 'scope',
+              kind: 'value',
+            },
+          },
+        },
+      } as { id: string },
+      { v: { t: 1e6, c: 0, n: 'seed' } }
+    );
   });
 
   const timerDoc = () =>
-    testPeer()
-      .collection<{ id: string; value: DeadlineState }>('variable')
-      .get(
-        persistentVariableId({
-          projectId: 'p1',
-          scope: 'tg',
-          name: 'countdown',
-        })
-      );
+    typedCollection<{ id: string; value: DeadlineState }>(
+      testPeer(),
+      'variable'
+    ).get(
+      persistentVariableId({
+        projectId: 'p1',
+        scope: 'tg',
+        name: 'countdown',
+      })
+    );
 
   it('Start / Pause / Resume / Reset write the timer state into its variable', async () => {
     render(

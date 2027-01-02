@@ -9,6 +9,8 @@ import type { PluginCommandReply, PluginStatusDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { useToastStore } from '../src/store/toastStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const sent: unknown[] = [];
 let reply: PluginCommandReply = { ok: true };
@@ -31,12 +33,11 @@ const { PluginFieldExtras } =
 
 const v = (n: number) => ({ v: { t: n, c: 0, n: 'seed' } });
 const status = (doc: Omit<PluginStatusDoc, 'id' | 'pluginId'>, n = 1) =>
-  testPeer()
-    .collection<Record<string, unknown>>('plugin_status')
-    .put(
-      { id: `demo:${doc.statusId}`, pluginId: 'demo', ...doc } as never,
-      v(n)
-    );
+  loadDoc(
+    typedCollection<Record<string, unknown>>(testPeer(), 'plugin_status'),
+    { id: `demo:${doc.statusId}`, pluginId: 'demo', ...doc } as never,
+    v(n)
+  );
 
 const values = { voice: 'anna', speed: 1 };
 const render = (over: Partial<Parameters<typeof PluginFieldExtras>[0]> = {}) =>

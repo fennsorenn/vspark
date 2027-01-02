@@ -34,9 +34,10 @@ import {
 } from '../src/mesh/duplicateElements';
 import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const NODES = [
-  { id: 'scene', kind: 'scene', parentId: null },
+  { id: 's1', kind: 'scene', parentId: null },
   { id: 'a', kind: 'group', parentId: null, rootSceneNodeId: 's1' },
   { id: 'b', kind: 'group', parentId: null, rootSceneNodeId: 's1' },
   { id: 'a1', kind: 'group', parentId: 'a', rootSceneNodeId: 's1' },
@@ -48,7 +49,7 @@ const NODES = [
     rootSceneNodeId: 's1',
   },
   { id: 'part', kind: 'group', parentId: 'a', rootSceneNodeId: 's1' },
-];
+].map((n) => asDoc('scene_node', n));
 
 describe('duplicateGroups', () => {
   const isPart = (id: string) => id === 'part';
@@ -56,7 +57,7 @@ describe('duplicateGroups', () => {
   test('groups roots by parent and bone, drops nested ids and scenes', () => {
     const { groups, skippedParts } = duplicateGroups(
       'scene_node',
-      ['b', 'a', 'a1', 'h', 'scene', 'gone'],
+      ['b', 'a', 'a1', 'h', 's1', 'gone'],
       NODES,
       isPart
     );
@@ -85,7 +86,7 @@ describe('duplicateGroups', () => {
       { id: 'cs', kind: 'compose_scene', parentId: null },
       { id: 'x', kind: 'text', parentId: null, rootComposeSceneId: 'cs' },
       { id: 'y', kind: 'text', parentId: null, rootComposeSceneId: 'cs2' },
-    ];
+    ].map((l) => asDoc('compose_layer', l));
     const { groups } = duplicateGroups(
       'compose_layer',
       ['cs', 'x', 'y'],

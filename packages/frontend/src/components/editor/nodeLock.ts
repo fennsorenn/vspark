@@ -7,7 +7,8 @@
  * node's own: children are not locked with it (no inheritance).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type { StageObject } from '../../store/editorTypes';
 import { useProjectedNodesStore } from '../../store/projectedNodesStore';
 import { collectionOf } from '../../mesh/docs';
@@ -16,6 +17,7 @@ import { meshBatch } from '../../mesh/peer';
 import { sceneContentRoot, sceneNodesNow } from '../../mesh/nodes';
 import type { TFunction } from 'i18next';
 import type { ContextMenuItem } from './ContextMenu';
+import { inScene, parentIdOf } from '../../mesh/tree';
 
 /** Whether the node is locked. */
 export function isNodeLocked(
@@ -57,10 +59,10 @@ export function subtreeIds(
 ): string[] {
   const byParent = new Map<string, string[]>();
   for (const n of nodes) {
-    if (!n.parentId) continue;
-    const list = byParent.get(n.parentId) ?? [];
+    const up = parentIdOf(n);
+    const list = byParent.get(up) ?? [];
     list.push(n.id);
-    byParent.set(n.parentId, list);
+    byParent.set(up, list);
   }
   const out: string[] = [];
   const seen = new Set<string>();
@@ -80,10 +82,8 @@ export function sceneNodeIds(
   rootId: string,
   nodes: readonly StageObject[] = sceneNodesNow()
 ): string[] {
-  return nodes
-    .filter(
-      (n) => n.rootSceneNodeId === rootId && n.kind !== 'scene' && !n.remote
-    )
+  return inScene(nodes, rootId)
+    .filter((n) => n.kind !== 'scene' && !n.remote)
     .map((n) => n.id);
 }
 

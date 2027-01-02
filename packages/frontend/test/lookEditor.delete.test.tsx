@@ -7,8 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Look, Theme } from '@vspark/shared/looks';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { useLookEditStore } from '../src/store/lookEditStore';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const THEME: Theme = {
+const THEME: Theme = asDoc('theme', {
   id: 't1',
   projectId: 'p',
   name: 'Cozy',
@@ -17,16 +18,18 @@ const THEME: Theme = {
   order: 'a',
   own: true,
   vars: {},
-};
-const LOOKS: Look[] = ['Wood', 'Glow'].map((name) => ({
-  id: name.toLowerCase(),
-  themeId: 't1',
-  kind: 'frame',
-  name,
-  template: '',
-  css: '',
-  vars: {},
-}));
+});
+const LOOKS: Look[] = ['Wood', 'Glow'].map((name) =>
+  asDoc('look', {
+    id: name.toLowerCase(),
+    themeId: 't1',
+    kind: 'frame',
+    name,
+    template: '',
+    css: '',
+    vars: {},
+  })
+);
 
 const confirmMock = vi.hoisted(() => vi.fn());
 const removeMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));

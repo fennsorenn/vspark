@@ -23,6 +23,8 @@ import {
   routeAll,
   viewerPresenceCollection,
 } from '../src/audio_output/manager.js';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * What OBS has on air (obs/onAir.ts): read from the program scene over
@@ -177,9 +179,8 @@ describe('on-air state', () => {
 
   it('the audio output follows what OBS has on air', async () => {
     const page = (id: string, sceneId: string) =>
-      viewerPresenceCollection()!.set(
-        `vp:${id}`,
-        '',
+      putDoc(
+        viewerPresenceCollection()!,
         {
           id: `vp:${id}`,
           projectId,
@@ -188,7 +189,7 @@ describe('on-air state', () => {
           source: 'obs',
           obsActive: null,
         },
-        { channel: 'runtime' }
+        { channel: RUNTIME }
       );
     page('a', 'S1');
     page('b', 'S2');

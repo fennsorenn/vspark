@@ -58,15 +58,20 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import { useLogicViewStore } from '../src/store/logicViewStore';
 import { renameKey, useRenameStore } from '../src/store/renameStore';
 import type { LogicRecord } from '../src/api/client';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 let clock = 0;
 const put = (rtype: string, doc: Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>(rtype)
-    .put(doc as { id: string }, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), rtype),
+    doc as { id: string },
+    { v: { t: ++clock, c: 0, n: 'seed' } }
+  );
 
 function record(over: Partial<LogicRecord>): LogicRecord {
-  return {
+  return asDoc('logic', {
     id: 'g1',
     ownerKind: 'project',
     ownerId: 'p1',
@@ -80,8 +85,12 @@ function record(over: Partial<LogicRecord>): LogicRecord {
       edges: [],
     },
     ...over,
-  };
+  });
 }
+
+/** A graph that belongs to one element. */
+const owned = (ownerKind: string, ownerId: string) =>
+  record({ ownerKind, ownerId } as never);
 
 function seedLogic(r: LogicRecord) {
   put('logic', {
@@ -115,16 +124,18 @@ afterEach(() => cleanup());
 
 describe('header model: which entity owns the open graph', () => {
   it('maps stored graphs by their owner', () => {
-    expect(headerOwnerOf('g', { ownerKind: 'project', ownerId: 'p' })).toEqual({
+    expect(headerOwnerOf('g', owned('project', 'p'))).toEqual({
       kind: 'project',
     });
-    expect(
-      headerOwnerOf('g', { ownerKind: 'scene_node', ownerId: 'n1' })
-    ).toEqual({ kind: 'scene_node', id: 'n1' });
-    expect(
-      headerOwnerOf('g', { ownerKind: 'compose_layer', ownerId: 'l1' })
-    ).toEqual({ kind: 'compose_layer', id: 'l1' });
-    expect(headerOwnerOf('g', { ownerKind: 'action', ownerId: 'a1' })).toEqual({
+    expect(headerOwnerOf('g', owned('scene_node', 'n1'))).toEqual({
+      kind: 'scene_node',
+      id: 'n1',
+    });
+    expect(headerOwnerOf('g', owned('compose_layer', 'l1'))).toEqual({
+      kind: 'compose_layer',
+      id: 'l1',
+    });
+    expect(headerOwnerOf('g', owned('action', 'a1'))).toEqual({
       kind: 'action',
       actionId: 'a1',
     });
@@ -132,10 +143,7 @@ describe('header model: which entity owns the open graph', () => {
 
   it('a stored behavior graph maps to its owner, not to its id', () => {
     expect(
-      behaviorIdOfGraph('breathing:b1', {
-        ownerKind: 'behavior',
-        ownerId: 'b-owner',
-      })
+      behaviorIdOfGraph('breathing:b1', owned('behavior', 'b-owner'))
     ).toBe('b-owner');
   });
 
@@ -183,16 +191,18 @@ describe('LogicGraphHeader', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() =>
       expect(
-        testPeer().collection<{ id: string; name: string }>('logic').get('g1')
-          ?.name
+        typedCollection<{ id: string; name: string }>(testPeer(), 'logic').get(
+          'g1'
+        )?.name
       ).toBe('Hug')
     );
     fireEvent.click(container.querySelector('.vs-logic-header-enable')!);
     await waitFor(() =>
       expect(
-        testPeer()
-          .collection<{ id: string; enabled: boolean }>('logic')
-          .get('g1')?.enabled
+        typedCollection<{ id: string; enabled: boolean }>(
+          testPeer(),
+          'logic'
+        ).get('g1')?.enabled
       ).toBe(false)
     );
     expect(
@@ -233,9 +243,10 @@ describe('LogicGraphHeader', () => {
     fireEvent.click(sw);
     await waitFor(() =>
       expect(
-        testPeer()
-          .collection<{ id: string; enabled: boolean }>('action')
-          .get('a1')?.enabled
+        typedCollection<{ id: string; enabled: boolean }>(
+          testPeer(),
+          'action'
+        ).get('a1')?.enabled
       ).toBe(true)
     );
   });

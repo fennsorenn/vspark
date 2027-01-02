@@ -22,6 +22,7 @@ import { useClipPlaybacks } from '../../mesh/playbackReads';
 import { useTrackClips } from '../../mesh/clipReads';
 
 import { randomUUID } from '@fennsorenn/mesh';
+import { isUnder } from '../../mesh/tree';
 /** Inline, expandable list of track clips owned by a single scene node or
  *  compose layer — mirrors the components/effects sub-sections in the scene
  *  tree. Selecting a clip opens it in the bottom-dock timeline editor.
@@ -52,11 +53,8 @@ export function ClipsSection({
     clip: TrackClipRecord;
   } | null>(null);
 
-  const clips = trackClips.filter((c) =>
-    owner.kind === 'node'
-      ? c.ownerNodeId === owner.id
-      : c.ownerLayerId === owner.id
-  );
+  const ownerType = owner.kind === 'node' ? 'scene_node' : 'compose_layer';
+  const clips = trackClips.filter((c) => isUnder(c, ownerType, owner.id));
   // Several clips at once (multi-select step 8): Ctrl/⌘- and Shift-click.
   const clipOrder = useMemo(() => clips.map((c) => c.id), [clips]);
   const sel = useListSelection('track_clip', clipOrder);
@@ -95,9 +93,9 @@ export function ClipsSection({
     // We snapshot top-level clip fields + lanes + keyframes (excluding any
     // ids — they get re-minted on paste). Source owner id is carried so
     // paste can decide which lane targets to retarget; sourceOwnerKind
-    // resolves which owner field on the source row applied.
-    const sourceOwnerId = clip.ownerNodeId ?? clip.ownerLayerId ?? '';
-    const sourceOwnerKind = clip.ownerNodeId ? 'scene_node' : 'compose_layer';
+    // says what kind of element that is.
+    const sourceOwnerId = owner.id;
+    const sourceOwnerKind = ownerType;
     await copyToClipboard(
       {
         kind: 'track-clip',

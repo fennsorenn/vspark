@@ -11,12 +11,13 @@ import {
   layersAtClientPoint,
   selectionMovableAt,
 } from '../src/components/editor/composeHitTest';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
   extra: Partial<ComposeLayerRecord> = {}
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     id,
     projectId: 'p1',
     rootComposeSceneId: 'cs',
@@ -36,7 +37,7 @@ const L = (
     orderKey: 'a',
     visible: true,
     ...extra,
-  }) as ComposeLayerRecord;
+  });
 
 const rect = { left: 0, top: 0, width: 400, height: 400 } as DOMRect;
 

@@ -1,5 +1,5 @@
 /**
- * `library_command` requests (control channel) that our tabs send for the
+ * `library_command` requests (./commands.ts) that our tabs send for the
  * file and preset library (plan: dev-notes/plans/theme-assets.md):
  *
  *   copy_asset     a separate copy of a project file — a Live2D model's whole
@@ -14,9 +14,10 @@
  * presets live in the `presets` table. Mesh principle: no new REST routes.
  */
 import { randomUUID } from 'node:crypto';
-import type { Collection, MeshPeer } from '@fennsorenn/mesh';
+import type { MeshPeer } from '@fennsorenn/mesh';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { getDb } from '../db/index.js';
+import { serveCommands } from './commands.js';
 import { isHomeProject } from './index.js';
 import {
   FileAssetError,
@@ -24,31 +25,13 @@ import {
   deleteAssetFiles,
 } from '../assets/fileAssets.js';
 
-export const LIBRARY_RTYPE = 'library_command';
-
-let _commands: Collection<{ id: string } & Record<string, unknown>> | null =
-  null;
-
 export function initMeshLibrary(peer: MeshPeer): void {
-  if (_commands) return;
-  _commands = peer.collection(LIBRARY_RTYPE);
-  peer.grants.grant({
-    id: 'tabs:' + LIBRARY_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [LIBRARY_RTYPE],
-    rights: { read: true, create: true, update: true },
-  });
-  const commands = _commands;
-  commands.observe('**', (change) => {
-    if (!change.request) return;
-    const cmd = change.doc as unknown as LibraryCommand | undefined;
-    commands.reply(change, { id: change.id, ...runLibraryCommand(cmd) });
-  });
-}
-
-export function resetMeshLibrary(): void {
-  _commands = null;
+  serveCommands<LibraryCommand, LibraryReply>(
+    peer,
+    'library_command',
+    (cmd) => runLibraryCommand(cmd),
+    failure
+  );
 }
 
 export function runLibraryCommand(

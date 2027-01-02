@@ -206,12 +206,13 @@ import { resolveParticleTextureUrl } from '../../particleTextures';
 import { useAnimationClips, useNodeSchedule } from '../../mesh/animationReads';
 import { useCameraEffects } from '../../mesh/effectReads';
 import { useNodeBehaviors } from '../../mesh/behaviorReads';
-import { collectionOf } from '../../mesh/docs';
+import { collectionOf, projectIdOf } from '../../mesh/docs';
 import {
   sceneNodesNow,
   useLiveTransform,
   useSceneContentRoot,
   useSceneNodes,
+  sceneContentRoot,
 } from '../../mesh/nodes';
 import {
   useFeedFields,
@@ -222,6 +223,7 @@ import { useFeedDemo } from '../../mesh/composites';
 import { useWithSpawns } from '../../mesh/spawns';
 import { useAssetUrl, useAssets } from '../../mesh/assets';
 import { reportLoadError } from '../../store/loadErrorStore';
+import { childrenIn, inScene } from '../../mesh/tree';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -5314,7 +5316,7 @@ function FeedCanvasNode({
   const fields = useFeedDemo(
     'scene_node',
     node,
-    useFeedFields(node.projectId, node.id),
+    useFeedFields(node.remote ? undefined : projectIdOf(node), node.id),
     !viewerMode
   );
   const channels = useMemo(
@@ -5783,10 +5785,10 @@ function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
   // The source may be a mount (mesh/nodes.ts): its nodes hang off the shared
   // scene's root.
   const sourceRoot = useSceneContentRoot(sourceSceneId);
-  const sourceNodes = nodes.filter(
-    (n) => n.rootSceneNodeId === sourceRoot && n.kind !== 'scene'
+  const sourceNodes = inScene(nodes, sourceRoot).filter(
+    (n) => n.kind !== 'scene'
   );
-  const rootNodes = sourceNodes.filter((n) => !n.parentId);
+  const rootNodes = childrenIn(sourceNodes, sourceRoot);
   const visibleOverride = (id: string): boolean | undefined =>
     visibleOverrides[id];
   return (
@@ -5821,10 +5823,10 @@ function renderNodeElement(
   visibleOverride?: (id: string) => boolean | undefined
 ): React.ReactNode {
   const freeChildren = allNodes
-    ? allNodes.filter((n) => n.parentId === node.id && !n.boneAttachment)
+    ? childrenIn(allNodes, node.id).filter((n) => !n.boneAttachment)
     : [];
   const boneChildren = allNodes
-    ? allNodes.filter((n) => n.parentId === node.id && !!n.boneAttachment)
+    ? childrenIn(allNodes, node.id).filter((n) => !!n.boneAttachment)
     : [];
   const childElements = freeChildren.map((c) =>
     renderNodeElement(c, allNodes, viewerMode, visibleOverride)
@@ -5971,7 +5973,7 @@ export function SceneNodes({
   // The view camera nests in its parents' groups when the tree mounts it
   // there; otherwise it's mounted at the top level by its world pose.
   const viewCam = viewCameraMount(viewCameraId, nodes, sceneNodes);
-  const rootNodes = sceneNodes.filter((n) => !n.parentId);
+  const rootNodes = childrenIn(sceneNodes, sceneContentRoot(effectiveSceneId));
   // Flat-mounted kinds (FLAT_MOUNT_KINDS) are always rendered at the top level
   // so their React component instance never moves in the tree (reparenting in
   // the scene graph would otherwise unmount+remount them, destroying the
@@ -5984,7 +5986,7 @@ export function SceneNodes({
   // `visible: false` from a hidden ancestor via R3F's <group> nesting, but
   // flat mounts (particles/billboards/text) are pulled out to the top level
   // so they break the chain. Recompute effective visibility by walking the
-  // parentId chain in `nodes` (cycles guarded by a visited set).
+  // parents in `nodes` (cycles guarded by a visited set).
   // A graph-driven `visible` runtime override wins over a node's persisted
   // `hidden` flag when present. Flat mounts break R3F's <group> nesting, so the
   // override (like the hidden flag) has to be re-walked up the parent chain.
@@ -6508,17 +6510,17 @@ export function CameraEffects({
   };
   const has = (kind: string) => activeEffects.some((e) => e.kind === kind);
 
+  const godrayCaster = useMemo(
+    () => inScene(nodes, effectiveRoot).find((n) => n.kind === 'godray_caster'),
+    [nodes, effectiveRoot]
+  );
   const [sunMesh, setSunMesh] = useState<THREE.Mesh | null>(null);
   useFrame(({ scene }) => {
-    const caster = nodes.find(
-      (n) => n.rootSceneNodeId === effectiveRoot && n.kind === 'godray_caster'
-    );
-    const mesh = caster ? godrayCasterForScene(caster.id, scene) : null;
+    const mesh = godrayCaster
+      ? godrayCasterForScene(godrayCaster.id, scene)
+      : null;
     if (mesh !== sunMesh) setSunMesh(mesh);
   });
-  const godrayCaster = nodes.find(
-    (n) => n.rootSceneNodeId === effectiveRoot && n.kind === 'godray_caster'
-  );
   const gr = (godrayCaster?.components.godray as Record<string, number>) ?? {};
 
   const { camera } = useThree();
@@ -6830,8 +6832,8 @@ function useEditorShadowQuality(): ShadowQuality | null {
   return useMemo(() => {
     let best: ShadowQuality | null = null;
     const rank = { low: 1, medium: 2, high: 3 } as const;
-    for (const n of nodes) {
-      if (n.kind !== 'camera' || n.rootSceneNodeId !== activeRoot) continue;
+    for (const n of inScene(nodes, activeRoot)) {
+      if (n.kind !== 'camera') continue;
       const cam = n.components?.camera as
         | { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality }
         | undefined;

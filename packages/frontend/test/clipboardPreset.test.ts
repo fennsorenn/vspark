@@ -18,14 +18,6 @@ vi.mock('../src/api/client', async (orig) => ({
   ...(await orig<object>()),
   instantiatePreset: api.instantiatePreset,
 }));
-vi.mock('../src/mesh/compose', async (orig) => ({
-  ...(await orig<object>()),
-  composeLayersNow: () => [
-    { id: 'L1', rootComposeSceneId: 'CS1' },
-    { id: 'L2', rootComposeSceneId: 'CS2' },
-  ],
-}));
-
 import {
   clipboardOf,
   clipboardPreset,
@@ -41,6 +33,7 @@ import { instantiatePresetAtSelection } from '../src/pastePreset';
 import { useProjectStore } from '../src/store/projectStore';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { useComposeViewStore } from '../src/store/composeViewStore';
+import { seedEditor } from './helpers/mesh';
 
 const scenePreset = {
   format: 'vspark.preset.v2',
@@ -94,6 +87,12 @@ describe('preset clipboard items', () => {
 describe('instantiatePresetAtSelection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    seedEditor({
+      composeLayers: [
+        { id: 'L1', rootComposeSceneId: 'CS1' },
+        { id: 'L2', rootComposeSceneId: 'CS2' },
+      ],
+    });
     useProjectStore.setState({ projectId: 'P', activeSceneId: 'S' });
     useSelectionStore.setState({
       selectedNodeId: 'N',

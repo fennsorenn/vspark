@@ -18,6 +18,8 @@ import type { StageObject } from '../src/store/editorTypes';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
 import { useProjectStore } from '../src/store/projectStore';
 import { useOverridesStore } from '../src/store/overridesStore';
+import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const NOW = 1_700_000_000_000;
 const SEED = { v: { t: 1, c: 0, n: 'seed' } };
@@ -67,27 +69,26 @@ function seedScene(): void {
 }
 
 function putSpawn(over: Record<string, unknown> = {}): void {
-  testPeer()
-    .collection('spawn')
-    .put(
-      {
-        id: '__spawn:a',
-        kind: 'scene_node',
-        source: 'card',
-        clip: 'c1',
-        sceneId: 'scene-1',
-        overrides: {
-          hidden: false,
-          parentId: null,
-          components: { transform: { x: 5 } },
-        },
-        // Date.now() is NOW in the evaluator's tests.
-        startedAt: Date.now() - 1000,
-        endsAt: Date.now() + 1000,
-        ...over,
+  loadDoc(
+    testPeer().collection('spawn'),
+    {
+      id: '__spawn:a',
+      kind: 'scene_node',
+      source: 'card',
+      clip: 'c1',
+      sceneId: 'scene-1',
+      overrides: {
+        hidden: false,
+        parentId: null,
+        components: { transform: { x: 5 } },
       },
-      SEED
-    );
+      // Date.now() is NOW in the evaluator's tests.
+      startedAt: Date.now() - 1000,
+      endsAt: Date.now() + 1000,
+      ...over,
+    },
+    SEED
+  );
 }
 
 describe('useWithSpawns', () => {
@@ -102,11 +103,10 @@ describe('useWithSpawns', () => {
     expect(copy).toMatchObject({
       kind: 'group',
       name: 'Card',
-      parentId: null,
       hidden: false,
-      rootSceneNodeId: 'scene-1',
-      projectId: useProjectStore.getState().projectId,
     });
+    // At the top of the scene, as `parentId: null` in the overrides says.
+    expect(parentOf(copy)).toEqual({ rtype: 'scene_node', id: 'scene-1' });
     expect((copy?.components?.transform as Record<string, unknown>).x).toBe(5);
     // The plain list is untouched.
     const plain = renderHook(() => useSceneNodes(), { wrapper }).result.current;
@@ -151,11 +151,9 @@ describe('useWithSpawns', () => {
       () => useWithSpawns('compose_layer', useComposeLayers()),
       { wrapper }
     );
-    expect(result.current.find((l) => l.id === '__spawn:a')).toMatchObject({
-      name: 'Caption',
-      visible: true,
-      rootComposeSceneId: 'cs1',
-    });
+    const copy = result.current.find((l) => l.id === '__spawn:a');
+    expect(copy).toMatchObject({ name: 'Caption', visible: true });
+    expect(parentOf(copy)).toEqual({ rtype: 'compose_layer', id: 'cs1' });
   });
 });
 
@@ -187,6 +185,25 @@ describe('SceneNodes draws spawned copies', () => {
     for (let o: THREE_Object | null = copy; o; o = o.parent)
       visible &&= o.visible;
     expect(visible).toBe(true);
+  });
+});
+
+describe('SceneNodes without a scene given (the Stage)', () => {
+  let mounted: R3FTestRoot | null = null;
+  afterEach(async () => {
+    await mounted?.unmount();
+    mounted = null;
+  });
+
+  it('draws the active scene’s nodes', async () => {
+    seedScene();
+    mounted = await mountR3F(
+      <MeshProvider peer={testPeer()}>
+        <SceneNodes />
+      </MeshProvider>
+    );
+    expect(getNodeGroup('g')).not.toBeNull();
+    expect(getNodeGroup('card')).not.toBeNull();
   });
 });
 
@@ -300,19 +317,18 @@ describe('the clip evaluator drives a spawn’s copy', () => {
 
   it('lanes aimed at the source drive the copy; the source stays put', () => {
     seedScene();
-    testPeer()
-      .collection('track_clip')
-      .put(
-        {
-          id: 'c1',
-          name: 'Fly',
-          ownerNodeId: 'card',
-          duration: 2,
-          mode: 'override',
-          lanes: { a: lane('a', 'card', 7), b: lane('b', 'g', 9) },
-        },
-        SEED
-      );
+    loadDoc(
+      testPeer().collection('track_clip'),
+      {
+        id: 'c1',
+        name: 'Fly',
+        ownerNodeId: 'card',
+        duration: 2,
+        mode: 'override',
+        lanes: { a: lane('a', 'card', 7), b: lane('b', 'g', 9) },
+      },
+      SEED
+    );
     putSpawn();
     const { unmount } = renderHook(() => useTrackClipEvaluator());
     for (const f of frames.splice(0)) f(0);
@@ -328,19 +344,18 @@ describe('the clip evaluator drives a spawn’s copy', () => {
 
   it('a spawn past its end drives nothing', () => {
     seedScene();
-    testPeer()
-      .collection('track_clip')
-      .put(
-        {
-          id: 'c1',
-          name: 'Fly',
-          ownerNodeId: 'card',
-          duration: 0.5,
-          mode: 'override',
-          lanes: { a: lane('a', 'card', 7) },
-        },
-        SEED
-      );
+    loadDoc(
+      testPeer().collection('track_clip'),
+      {
+        id: 'c1',
+        name: 'Fly',
+        ownerNodeId: 'card',
+        duration: 0.5,
+        mode: 'override',
+        lanes: { a: lane('a', 'card', 7) },
+      },
+      SEED
+    );
     putSpawn();
     const { unmount } = renderHook(() => useTrackClipEvaluator());
     for (const f of frames.splice(0)) f(0);

@@ -2,7 +2,12 @@
  *  mesh/stored.ts). */
 import { isClientParticipant, type ValidateContext } from '@fennsorenn/mesh';
 import { BehaviorModel } from '@vspark/shared/models';
-import { type Dto, rowExists, stored, TAB_AUTHORED } from '../mesh/stored.js';
+import {
+  type Dto,
+  parentHasRow,
+  stored,
+  TAB_AUTHORED,
+} from '../mesh/stored.js';
 import { guardClientNodeChild } from '../mesh/docGuards.js';
 import { behaviorGraphLifecycle } from './graphLifecycle.js';
 import { refreshAllBehaviorManagers } from './refresh.js';
@@ -13,7 +18,7 @@ import { refreshAllBehaviorManagers } from './refresh.js';
  *  its STORED graph is kept in step (created when missing, rebuilt on a
  *  shape change of an unmodified graph) — which needs the document as it
  *  was, hence withPrev. The graph is a child document (logic parented to the
- *  behavior), so removing the behavior removes it through removeTree. */
+ *  behavior), so removing the behavior removes it too. */
 @stored({ table: 'behaviors', clients: TAB_AUTHORED, withPrev: true })
 export class StoredBehavior extends BehaviorModel {
   static onSaved(d: Dto, prev?: Dto): void {
@@ -28,7 +33,7 @@ export class StoredBehavior extends BehaviorModel {
   /** Tabs author behaviors directly now, so the route's owner check runs
    *  here — and it matters more than for effects, because a committed
    *  behavior doc makes the persistence tap instantiate its signal graph. */
-  static check(
+  static validate(
     data: unknown,
     { origin, decides, store }: ValidateContext<Dto>
   ): Dto {
@@ -38,6 +43,6 @@ export class StoredBehavior extends BehaviorModel {
   }
 
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.nodeId);
+    return parentHasRow(d);
   }
 }

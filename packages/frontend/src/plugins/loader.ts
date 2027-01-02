@@ -43,6 +43,7 @@ import {
   COMPOSITE_DEFS,
   registerCompositeDef,
 } from '../components/editor/composites/compositeModel';
+import { parentOf } from '../mesh/tree';
 
 /** What a plugin's shared factory returns (plugin API 2). Legacy converters
  *  only matter to the backend (boot conversion); the editor ignores them. */
@@ -142,7 +143,7 @@ async function loadNew(
   importModule: ImportModule
 ): Promise<void> {
   for (const d of src.all()) {
-    if (d.server !== src.serverPeerId || d.status !== 'active') continue;
+    if (parentOf(d)?.id !== src.serverPeerId || d.status !== 'active') continue;
     if (editorPluginStatus.get(d.pluginId)?.version === d.version) continue;
     try {
       await loadOne(d, importModule);

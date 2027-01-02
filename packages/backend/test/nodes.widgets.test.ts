@@ -1,3 +1,4 @@
+import { asDoc } from './helpers/mesh.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { mkEvent } from '@vspark/shared/signal';
@@ -322,7 +323,11 @@ describe('deadline and tally in a project variable', () => {
 
   it('a variable write must name its own id and project', () => {
     const ref = { projectId, scope: '', name: 'x' };
-    const ok = { id: persistentVariableId(ref), ...ref, value: 1 };
+    const ok = asDoc('variable', {
+      id: persistentVariableId(ref),
+      ...ref,
+      value: 1,
+    });
     expect(guardVariable(ok, 'var')).toBe(ok);
     expect(() => guardVariable({ ...ok, id: 'var:other' }, 'var')).toThrow();
     expect(() => guardVariable({ ...ok, name: '' }, 'var')).toThrow();

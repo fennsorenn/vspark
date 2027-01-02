@@ -10,13 +10,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
   type MeshPeer,
   type WriteOutcome,
 } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, SceneNodeModel, typedCollection } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
@@ -31,7 +31,9 @@ import {
 } from '../src/mesh/assets.js';
 import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
+import { serverModels } from '../src/mesh/stored.js';
 import { getDb } from '../src/db/index.js';
+import { putDoc } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -59,7 +61,6 @@ function attachTab(): { peer: MeshPeer; flush: () => Promise<void> } {
   const lb = createLoopbackPair(server.id, id);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
-    modelsVersion: MODELS_VERSION,
     identity: { peerId: id },
     models: MODELS,
     transports: [lb.b],
@@ -99,13 +100,14 @@ describe('a set this server decides is committed whole', () => {
       void t.peer.subscribe({ types: [r] });
     }
     await t.flush();
-    const nodes = t.peer.collection<Dto>('scene_node');
+    const nodes = typedCollection<Dto>(t.peer, 'scene_node');
 
     const handles = t.peer.batch(() => [
-      nodes.create(node({ id: 'n-ok', projectId, rootSceneNodeId: sceneId })),
+      putDoc(nodes, node({ id: 'n-ok', projectId, rootSceneNodeId: sceneId })),
       // Passes every check, but its row can't be saved (scene_nodes.name is
       // NOT NULL), so the persistence tap throws.
-      nodes.create(
+      putDoc(
+        nodes,
         node({
           id: 'n-bad',
           projectId,
@@ -138,10 +140,11 @@ describe('a set this server decides is committed whole', () => {
       void t.peer.subscribe({ types: [r] });
     }
     await t.flush();
-    const nodes = t.peer.collection<Dto>('scene_node');
+    const nodes = typedCollection<Dto>(t.peer, 'scene_node');
     const handles = t.peer.batch(() => [
-      nodes.create(node({ id: 'n-1', projectId, rootSceneNodeId: sceneId })),
-      nodes.create(
+      putDoc(nodes, node({ id: 'n-1', projectId, rootSceneNodeId: sceneId })),
+      putDoc(
+        nodes,
         node({
           id: 'n-2',
           projectId,
@@ -213,24 +216,27 @@ describe('a tab write to a scene mounted from its author', () => {
     const server = getMeshPeer()!;
     const lbA = createLoopbackPair(server.id, AUTHOR);
     server.addTransport(lbA.a);
+    /** The author's own check. */
+    class AuthorNode extends SceneNodeModel {
+      static validate(d: Dto, ctx: { decides: boolean }): Dto {
+        if (ctx.decides && d.name === 'refused')
+          throw new Error('refused by the author');
+        return d;
+      }
+    }
     const author = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       identity: { peerId: AUTHOR },
-      models: MODELS,
+      models: serverModels(MODELS, [AuthorNode]),
       transports: [lbA.b],
       ackTimeoutMs: 500,
     });
-    author
-      .collection<Dto>('project')
-      .create({ id: AUTHOR_PROJECT, name: 'Theirs', home: AUTHOR });
-    const authorNodes = author.collection<Dto>('scene_node', {
-      validate: (d: unknown, ctx: { decides: boolean }) => {
-        if (ctx.decides && (d as Dto).name === 'refused')
-          throw new Error('refused by the author');
-        return d as Dto;
-      },
-    } as never);
-    authorNodes.create(sceneRoot());
+    putDoc(typedCollection<Dto>(author, 'project'), {
+      id: AUTHOR_PROJECT,
+      name: 'Theirs',
+      home: AUTHOR,
+    });
+    const authorNodes = typedCollection<Dto>(author, 'scene_node');
+    putDoc(authorNodes, sceneRoot());
     author.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     const t = attachTab();
     const flush = async () => {
@@ -251,21 +257,18 @@ describe('a tab write to a scene mounted from its author', () => {
       void t.peer.subscribe({ types: [r] });
     }
     await flush();
-    const tabNodes = t.peer.collection<Dto>('scene_node');
+    const tabNodes = typedCollection<Dto>(t.peer, 'scene_node');
     expect(tabNodes.get(SCENE)).toBeTruthy();
     return { server, author, authorNodes, t, tabNodes, flush, mountId };
   }
 
   it('is decided by the author; this server applies it in its replica only and queues the follow-up', async () => {
     const x = await mounted();
-    expect(x.server.deciderFor(getMeshCollection('scene_node')!, SCENE)).toBe(
-      AUTHOR
-    );
+    expect(x.server.decider.of('scene_node', SCENE)).toBe(AUTHOR);
     // The mount is ours.
-    expect(
-      x.server.deciderFor(getMeshCollection('scene_node')!, x.mountId)
-    ).toBe('self');
-    const h = x.tabNodes.create(
+    expect(x.server.decider.isSelf('scene_node', x.mountId)).toBe(true);
+    const h = putDoc(
+      x.tabNodes,
       node({
         id: 'avatar',
         kind: 'vrm_avatar',
@@ -288,7 +291,8 @@ describe('a tab write to a scene mounted from its author', () => {
 
   it("a node keeps the path it holds when the author's next path arrives", async () => {
     const x = await mounted();
-    x.authorNodes.create(
+    putDoc(
+      x.authorNodes,
       node({
         id: 'avatar',
         kind: 'vrm_avatar',
@@ -315,7 +319,8 @@ describe('a tab write to a scene mounted from its author', () => {
 
   it("a clip of the mounted avatar keeps its path and queues the follow-up for the author's", async () => {
     const x = await mounted();
-    x.authorNodes.create(
+    putDoc(
+      x.authorNodes,
       node({
         id: 'avatar',
         kind: 'vrm_avatar',
@@ -323,7 +328,7 @@ describe('a tab write to a scene mounted from its author', () => {
         rootSceneNodeId: SCENE,
       })
     );
-    const authorClips = x.author.collection<Dto>('animation_clip');
+    const authorClips = typedCollection<Dto>(x.author, 'animation_clip');
     const clip = (sourceFilePath: string): Dto => ({
       id: 'clip',
       name: 'wave',
@@ -336,7 +341,7 @@ describe('a tab write to a scene mounted from its author', () => {
       duration: 1,
       fps: 30,
     });
-    authorClips.create(clip('/uploads/author/wave.fbx'));
+    putDoc(authorClips, clip('/uploads/author/wave.fbx'));
     await x.flush();
     await settle();
     const clips = getMeshCollection('animation_clip')!;
@@ -359,7 +364,8 @@ describe('a tab write to a scene mounted from its author', () => {
 
   it("a write the author refuses: it goes again with the author's restatement", async () => {
     const x = await mounted();
-    const h = x.tabNodes.create(
+    const h = putDoc(
+      x.tabNodes,
       node({
         id: 'nope',
         name: 'refused',

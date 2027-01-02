@@ -66,6 +66,8 @@ import {
 import { useFromLookLabel, useLookName } from '../looks/LookPicker';
 import { renameKey, startRename } from '../../store/renameStore';
 import { setFoldOpen, updateFoldSet } from '../../lib/folds';
+import { parentElementId } from '../../mesh/tree';
+import { sceneRootOf } from '../../mesh/docs';
 
 // ---- Tree folds (shared with ComposeTree) -----------------------------------
 
@@ -114,14 +116,14 @@ function flagOn(
 export function startLayerRename(layerId: string): void {
   const layer = layerById(layerId);
   if (!layer) return;
-  const sceneId = layer.rootComposeSceneId;
-  if (sceneId) setFoldOpen(composeSceneFoldKey(sceneId), true, true);
+  const sceneId = sceneRootOf('compose_layer', layerId);
+  setFoldOpen(composeSceneFoldKey(sceneId), true, true);
   const ancestors = new Set<string>();
   const byId = new Map(composeLayersNow().map((l) => [l.id, l]));
-  let cur = layer.parentId ?? null;
-  while (cur && !ancestors.has(cur)) {
-    ancestors.add(cur);
-    cur = byId.get(cur)?.parentId ?? null;
+  let cur = byId.get(parentElementId(layer) ?? '');
+  while (cur && !ancestors.has(cur.id)) {
+    ancestors.add(cur.id);
+    cur = byId.get(parentElementId(cur) ?? '');
   }
   if (ancestors.size)
     updateFoldSet(
@@ -169,7 +171,7 @@ export async function pasteLayerAsChild(
       payload.preset,
       projectId,
       activeSceneId, // required by the route but unused for layer roots
-      layer.rootComposeSceneId ?? layer.id,
+      sceneRootOf('compose_layer', layer.id),
       layer.id // parent the new layers under this one
     );
     // The pasted layers arrive through the mesh (deserialize writes through it).

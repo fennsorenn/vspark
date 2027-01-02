@@ -1,12 +1,14 @@
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { asDoc } from './helpers/mesh.js';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
+  parentOf,
 } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer, resetBackendMesh } from '../src/mesh/index.js';
 import { runtimeOverrideManager } from '../src/runtime_overrides/manager.js';
@@ -107,31 +109,16 @@ describe('scene-node guards', () => {
   });
 
   describe('guardClientSceneNode', () => {
-    it('re-derives projectId from the scene rather than trusting the writer', async () => {
+    it('takes a well-formed node', async () => {
       const { projectId, sceneIds } = await seed();
-      const guarded = guardClientSceneNode(
-        {
-          id: 'new-node',
-          rootSceneNodeId: sceneIds[0],
-          kind: 'group',
-          name: 'N',
-          projectId: 'someone-elses-project',
-        },
-        store()
-      );
-      expect(guarded.projectId).toBe(projectId);
-    });
-
-    it('passes a well-formed node through unchanged', async () => {
-      const { projectId, sceneIds } = await seed();
-      const doc = {
+      const doc = asDoc('scene_node', {
         id: 'new-node',
         rootSceneNodeId: sceneIds[0],
         kind: 'group',
         name: 'N',
         projectId,
-      };
-      expect(guardClientSceneNode(doc, store())).toBe(doc);
+      });
+      expect(() => guardClientSceneNode(doc, store())).not.toThrow();
     });
 
     it('refuses a client-authored scene_instance that closes a cycle', async () => {
@@ -143,14 +130,14 @@ describe('scene-node guards', () => {
 
       expect(() =>
         guardClientSceneNode(
-          {
+          asDoc('scene_node', {
             id: 'new-inst',
             rootSceneNodeId: sceneIds[1],
             kind: 'scene_instance',
             name: 'Inst',
             projectId,
             properties: { sourceSceneId: sceneIds[0] },
-          },
+          }),
           store()
         )
       ).toThrow(SceneNodeInvalid);
@@ -159,36 +146,36 @@ describe('scene-node guards', () => {
     it('refuses a doc whose scene this server does not hold', () => {
       // The guard runs where this server decides the write; a scene it
       // doesn't hold is in no tree of its own nor one cached from a peer.
-      const doc = {
+      const doc = asDoc('scene_node', {
         id: 'foreign',
         rootSceneNodeId: 'a-scene-on-another-server',
         kind: 'group',
         name: 'N',
         projectId: 'their-project',
-      };
+      });
       expect(() => guardClientSceneNode(doc, store())).toThrow(/not found/);
     });
 
     it('accepts a client-created scene root in a project of ours', async () => {
       const { projectId } = await seed();
-      const doc = {
+      const doc = asDoc('scene_node', {
         id: 'scene-new',
         rootSceneNodeId: 'scene-new',
         kind: 'scene',
         projectId,
-      };
-      expect(guardClientSceneNode(doc, store())).toBe(doc);
+      });
+      expect(() => guardClientSceneNode(doc, store())).not.toThrow();
     });
 
     it('refuses a scene root planted in a project that is not ours', () => {
       expect(() =>
         guardClientSceneNode(
-          {
+          asDoc('scene_node', {
             id: 'scene-x',
             rootSceneNodeId: 'scene-x',
             kind: 'scene',
             projectId: 'not-a-project-here',
-          },
+          }),
           store()
         )
       ).toThrow(/project on this server/);
@@ -198,12 +185,12 @@ describe('scene-node guards', () => {
       const { projectId } = await seed();
       expect(() =>
         guardClientSceneNode(
-          {
+          asDoc('scene_node', {
             id: 'n',
             rootSceneNodeId: 'n',
             kind: 'group',
             projectId,
-          },
+          }),
           store()
         )
       ).toThrow(/only a scene/);
@@ -225,13 +212,13 @@ describe('scene-node guards', () => {
 
       runtimeOverrideManager.registerTarget(nodeId, sceneIds[0]);
       runtimeOverrideManager.set('scene_node', nodeId, 'position.x', 3);
-      expect(snapshot().some((e) => e.targetId === nodeId)).toBe(true);
+      expect(snapshot().some((e) => parentOf(e)?.id === nodeId)).toBe(true);
 
       // The route no longer clears these itself — the mesh tap does, so a
       // remove authored by a tab or collab peer is cleaned up the same way.
       await request(app).delete(`/api/scene-nodes/${nodeId}`);
 
-      expect(snapshot().some((e) => e.targetId === nodeId)).toBe(false);
+      expect(snapshot().some((e) => parentOf(e)?.id === nodeId)).toBe(false);
     });
   });
 
@@ -284,7 +271,6 @@ describe('scene-node guards on single-field edits from a tab', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       models: MODELS,
       identity: { peerId: tabId },
       transports: [lb.b],
@@ -292,7 +278,8 @@ describe('scene-node guards on single-field edits from a tab', () => {
     });
     // The node's tree (its project) is the server's: the tab doesn't hold
     // the project, so its write goes up to the server, which decides it.
-    const nodes = tab.collection<Record<string, unknown> & { id: string }>(
+    const nodes = typedCollection<Record<string, unknown> & { id: string }>(
+      tab,
       'scene_node'
     );
     await lb.flush();

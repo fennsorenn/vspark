@@ -47,6 +47,7 @@ import { useFeedFields } from '../../mesh/runtime';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { useProjectStore } from '../../store/projectStore';
 import { knownPictureColors, loadPictureColors } from '../../lib/imageColors';
+import { parentIdOf } from '../../mesh/tree';
 
 /** A colour-set choice (`config.colours` of an element, group or scene):
  *  a set (`id`, '' / null: none) and single colours of it (`vars`). */
@@ -77,18 +78,14 @@ export function inheritedColourSetId(
   const el = byId.get(id);
   if (!el) return null;
   const seen = new Set<string>([el.id]);
-  let cur = el.parentId ? byId.get(el.parentId) : undefined;
+  let cur = byId.get(parentIdOf(el));
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
     const set = colourChoiceOf(cur.config)?.id;
     if (set) return set;
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    cur = byId.get(parentIdOf(cur));
   }
-  const scene = el.rootComposeSceneId
-    ? byId.get(el.rootComposeSceneId)
-    : undefined;
-  if (!scene || seen.has(scene.id)) return null;
-  return colourChoiceOf(scene.config)?.id ?? null;
+  return null;
 }
 
 interface ColourChain {
@@ -372,7 +369,7 @@ export function useSetThumbnailColours(set: Look): {
 /** The colours `look` uses here (its set through the chain, a picture,
  *  fallbacks), blended. */
 export function useLookColours(
-  look: Pick<Look, 'themeId' | 'colours'> | undefined,
+  look: Pick<Look, 'colours'> | undefined,
   looks: readonly Look[],
   themes: readonly Theme[]
 ): Record<string, string> {
@@ -381,7 +378,7 @@ export function useLookColours(
   const sources = useContext(SourcePicturesContext);
   const target = useMemo(() => {
     const id = lookColourSetId(
-      look ?? { themeId: null },
+      look ?? {},
       { element: chain.element?.id, inherited: chain.inherited?.id },
       themes
     );
@@ -403,7 +400,7 @@ export function useLookColours(
 
 /** `themes` with the colours `look` uses here as their colour values. */
 export function useColourThemes(
-  look: Pick<Look, 'themeId' | 'colours'> | undefined,
+  look: Pick<Look, 'colours'> | undefined,
   looks: readonly Look[],
   themes: readonly Theme[]
 ): Theme[] {

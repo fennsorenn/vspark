@@ -14,6 +14,8 @@
  * when OBS switches to a scene showing it (media_control/autoplay.ts).
  * Without a connection a project's on-air set is unknown (null).
  */
+import { sceneRootOf } from '../mesh/stored.js';
+import { parentOf } from '@fennsorenn/mesh';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import { getMeshCollection } from '../mesh/index.js';
 
@@ -116,7 +118,7 @@ export async function programComposeScenes(
 export function windowTitles(projectId: string): Map<string, string> {
   const map = new Map<string, string>();
   for (const d of getMeshCollection('compose_layer')?.all() ?? [])
-    if (d.kind === 'compose_scene' && d.projectId === projectId)
+    if (d.kind === 'compose_scene' && parentOf(d)?.id === projectId)
       map.set(obsOutputWindowTitle(String(d.name ?? '')), String(d.id));
   return map;
 }
@@ -134,7 +136,7 @@ export function withIncludes(scenes: ReadonlySet<string>): Set<string> {
       if (
         l.kind === 'scene_include' &&
         typeof inc === 'string' &&
-        out.has(String(l.rootComposeSceneId)) &&
+        out.has(sceneRootOf('compose_layer', String(l.id))) &&
         !out.has(inc)
       ) {
         out.add(inc);

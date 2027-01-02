@@ -4,8 +4,10 @@
  * `video_settings` document; which pages are slowed right now is the server's
  * `video_route`, shown against the open pages' presence.
  */
+import { putDoc } from '../../mesh/docs';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type { ViewerPresenceDoc } from '@vspark/shared/audioOutput';
 import {
   defaultVideoSettings,
@@ -38,7 +40,12 @@ export function VideoPanel() {
   // audio settings.
   const write = (patch: Partial<VideoSettingsDoc>) => {
     const next = { ...settings, ...patch };
-    settingsCol.set(next.id, '', next, { undo: false });
+    putDoc(
+      settingsCol,
+      next,
+      { rtype: 'project', id: projectId },
+      { undo: false }
+    );
   };
 
   const slowed = route?.offAir.length ?? 0;

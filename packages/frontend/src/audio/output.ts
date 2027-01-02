@@ -10,12 +10,11 @@
  * it; its server holds a cache of that home, which goes when the link to the
  * page drops — so the presence is gone with the page.
  */
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from '../mesh/docs';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import {
-  useCollection,
-  useMesh,
-  useMeshSelector,
-} from '@fennsorenn/mesh-react';
+import { useMesh, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from '../mesh/useCollection';
 import {
   audioRouteId,
   viewerPresenceId,
@@ -135,11 +134,12 @@ export function useAudioOutput(
       obsActive,
       ...(source === 'window' ? { devices } : {}),
     };
-    presence.set(myId, '', doc, { channel: 'runtime' });
+    // It sits at this tab's own home.
+    putDoc(presence, doc, undefined, { channel: RUNTIME });
   }, [presence, myId, projectId, page, sceneId, source, obsActive, devices]);
   useEffect(
     () => () => {
-      if (presence.get(myId)) presence.remove(myId, { channel: 'runtime' });
+      if (presence.get(myId)) presence.remove(myId, { channel: RUNTIME });
     },
     [presence, myId]
   );

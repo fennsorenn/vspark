@@ -1,13 +1,12 @@
 /**
  * Live node streams over the mesh (§9 streams step).
  *
- * Collab-scene pose/blendshape/IK/drag-preview frames ride a pure-stream
- * mesh collection (`node_stream`, preview channel only: lossy, unstamped,
- * unretained — never snapshotted or persisted). Frames are keyed by the
- * subject scene-node id, so the collab subscriptions (rooted at the scene,
- * over SCENE_TREE_TYPES, which lists node_stream) route them by node id with
- * zero extra wiring — and multi-hop topologies relay them exactly like
- * document ops.
+ * Pose, blendshape and IK frames on the nodes of collab scenes travel as
+ * `node_stream` documents: one per node and kind of frame, under the node, on the
+ * lossy `stream` channel (only the latest frame counts, none is saved or
+ * signed). The collab grants and subscriptions of a scene list the type
+ * (SCENE_TREE_TYPES), so the frames go where the scene's documents go, over any
+ * number of servers.
  *
  * Receiver side: remote frames for nodes of collab scenes (ours, or shared
  * with us: found through their share document, mesh/mounts.ts) re-broadcast
@@ -18,29 +17,37 @@
  * direct browser edges), so bridging them too would double-apply.
  *
  * What rides here is what cannot be derived — mocap pose, blendshapes, IK
- * targets. A drag preview is not in that set: it reaches every peer as
- * overlays on the `scene_node` collection's preview channel.
+ * targets. A drag preview is not in that set: it reaches every peer on the
+ * `scene_node` collection's preview channel.
  *
- * The frontend tab subscriptions don't cover this rtype, so tabs never
- * receive these frames over /mesh (no double with the /ws broadcast).
+ * A stream that stops ends its document after a moment, so a peer that comes
+ * later isn't sent a pose from long ago.
+ *
+ * Tabs don't subscribe to this type, so they never receive these frames over
+ * /mesh (no double with the /ws broadcast).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
-import { CONTROL_CHANNEL } from './runtime.js';
+import { nodeStreamId, STREAM, typedCollection } from '@vspark/shared/models';
 import { collabSceneForNode } from '../multiplayer/collabScene.js';
 import { sceneShareOfNode } from './mounts.js';
 
-export { CONTROL_CHANNEL };
-
 export const NODE_STREAM_RTYPE = 'node_stream';
 
+/** How long after its last frame a stream's document goes. */
+export const STREAM_IDLE_MS = 2000;
+
 interface StreamFrame {
-  id: string; // subject scene-node id (replica key + containment hook)
+  /** `nodeStreamId(nodeId, kind)` */
+  id: string;
   kind: string;
   payload: Record<string, unknown>;
-  [k: string]: unknown;
 }
 
 let _col: Collection<StreamFrame> | null = null;
+/** When we last published each of our streams. */
+const _sentAt = new Map<string, number>();
+let _sweep: NodeJS.Timeout | null = null;
 
 /** Register the stream collection + its receiver bridge. */
 export function initMeshStreams(
@@ -48,13 +55,16 @@ export function initMeshStreams(
   broadcast: (kind: string, payload: Record<string, unknown>) => void
 ): void {
   if (_col) return;
-  // Server-to-server only: no `clients` grant, so tabs can't subscribe.
-  _col = peer.collection<StreamFrame>(NODE_STREAM_RTYPE);
+  // Server-to-server only: our tabs get no grant for it.
+  _col = typedCollection<StreamFrame>(peer, NODE_STREAM_RTYPE);
   _col.observe('**', (c) => {
     if (c.origin === peer.id || !c.doc) return; // our own publish — tabs got /ws
+    // The node the frame sits under: what its writer may write to.
+    const nodeId = parentOf(c.doc)?.id;
+    if (nodeId === undefined) return;
     // A node of a scene we share, or of a collab scene shared with us;
     // anything else (a placed object's node) is dropped here.
-    if (!collabSceneForNode(c.id) && !sceneShareOfNode(peer, c.id)) return;
+    if (!collabSceneForNode(nodeId) && !sceneShareOfNode(peer, nodeId)) return;
     broadcast(c.doc.kind, c.doc.payload);
   });
 }
@@ -65,5 +75,36 @@ export function publishNodeStream(
   kind: string,
   payload: Record<string, unknown>
 ): void {
-  _col?.set(nodeId, '', { id: nodeId, kind, payload }, { channel: 'preview' });
+  if (!_col) return;
+  const id = nodeStreamId(nodeId, kind);
+  const frame: StreamFrame = { id, kind, payload };
+  if (_col.get(id)) _col.set(id, '', frame, { channel: STREAM });
+  else
+    _col.create(frame, {
+      parent: { rtype: 'scene_node', id: nodeId },
+      channel: STREAM,
+      quiet: true,
+    });
+  _sentAt.set(id, Date.now());
+  _sweep ??= setInterval(endIdleStreams, STREAM_IDLE_MS).unref();
+}
+
+function endIdleStreams(): void {
+  const before = Date.now() - STREAM_IDLE_MS;
+  for (const [id, at] of _sentAt) {
+    if (at > before) continue;
+    _sentAt.delete(id);
+    _col?.cancelPreview(id);
+  }
+  if (_sentAt.size || !_sweep) return;
+  clearInterval(_sweep);
+  _sweep = null;
+}
+
+/** Test seam — the next init rebuilds against a fresh peer. */
+export function resetMeshStreams(): void {
+  _col = null;
+  _sentAt.clear();
+  if (_sweep) clearInterval(_sweep);
+  _sweep = null;
 }

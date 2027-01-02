@@ -1,6 +1,6 @@
 # Multiplayer / Mesh
 
-> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
+> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
 
 Peer-to-peer connectivity between vspark instances: server↔server WebRTC, a
 signaling relay for browser clients, object sharing over the mesh, a
@@ -20,8 +20,9 @@ Design context: [plans/multiplayer-phase5.md](../plans/multiplayer-phase5.md),
 
 | File | Role |
 |------|------|
-| `identity.ts` | Per-install Ed25519 identity; `peerId` (also the HLC `origin`), `signBytes`. |
+| `identity.ts` | Per-install Ed25519 identity; `peerId` (also the HLC `origin`), `signBytes`. Also holds the mesh's own key pair (`getMeshKeys`, migration 077; see [mesh.md](mesh.md#signing-key)). |
 | `peers.ts` | Known-peers DAO + prompt-once session grants (`grantSession`/`hasActiveGrant`/`revokeSessionGrant`). |
+| `nodeEd25519.ts` | The mesh's Ed25519 signatures through `node:crypto`. |
 | `rendezvous_client.ts` | Pairing + presence + TURN creds against the rendezvous server. |
 | `mesh.ts` | `ServerMesh` — server↔server WebRTC. Opens `doc`+`stream` channels, waits for `doc`. Events: `incomingOffer`, `peerConnected`, `peerDisconnected`, `streamFrame`, `envelope`. |
 | `browserMesh.ts` | **`BrowserPeerMesh`** — backend↔remote-browser WebRTC edge (see below). |
@@ -178,10 +179,9 @@ a placed object), and the author's scene is still co-edited under it. See
 does, because the scene sits in the author's tree (see mesh.md
 [Authority](mesh.md#authority)).
 
-- **How the mounting side finds the author.** On the mounting server and its
-  tabs the scene root names the author's project, which they don't hold; the
-  mounting server places it under its share document (`share:<author>:<scene>`)
-  in its own index, and who decides is that share's `home` (phase 5; see
+- **How the mounting side finds the author.** The mounting server and its tabs
+  don't hold the author's project; there the scene root's parent is the share
+  document (`share:<author>:<scene>`), and who decides is that share's `home` (phase 5; see
   mesh.md [Shares and mounts](mesh.md#shares-and-mounts)). In phases 3–4 it
   was the issuer of the grant the scene arrived under (interim).
 - **The path of a write.** A collaborator tab's write goes from the tab to
@@ -518,7 +518,7 @@ mount-document tests and `e2e/tests-mp/collab.spec.ts`):
   delete-only `mounted:` tab grant (`letTabsRemoveMountedScene`) is gone: a
   tab removes its server's mount document under its ordinary grant.
 - **A scene we mounted, deleted here.** The tab deletes the mount
-  (`commitSceneDelete` → one `meshBatch` of `removeTree(mountId)` plus the
+  (`commitSceneDelete` → one `meshBatch`: remove the mount, plus the
   camera views in our compose layers that use cameras of the mounted scene,
   when no other mount in the project points at the same share —
   *inferred*). Our server decides it like any own document. The mesh sees
@@ -587,7 +587,7 @@ two-box test reproduces the *topology* but not the bug:
 - Two frontends (`VITE_BACKEND_PORT=3001/3002`), edits driven through the real UI.
 - Result: receiver→author propagated correctly for **all** of move / update /
   create / delete, end-to-end (sharer's backend **and** its rendered UI).
-- The backend mesh channel and the `validate()` projectId re-scope
+- The backend mesh channel and the `validate()` of scene nodes
   ([mesh/index.ts](../../packages/backend/src/mesh/index.ts) scene_node binding) are
   fine. Note the transform lives in `components.transform` (`x,y,z,…`), **not**
   `properties.transform` — check the right field when verifying a "move".
@@ -595,7 +595,7 @@ two-box test reproduces the *topology* but not the bug:
 So this is almost certainly a **state/timing** fault, not a deterministic code
 path. Receiver→author for a collab scene rides the **mesh subscription** (the
 author subscribes to the receiver's scene subtree), *not* the `_share_write`
-path (mounted nodes are local on the receiver — receiver's `projectId`, not
+path (mounted nodes are local on the receiver, not
 `remote`-tagged — so `routeRemoteWrite` falls through to local REST → the
 receiver's mesh collection → fan-out).
 

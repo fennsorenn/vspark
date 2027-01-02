@@ -7,6 +7,7 @@
  * whose ancestry reaches the project and the home) instead of leaving them alive in the
  * replica after the database's cascade.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -14,7 +15,6 @@ import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getIdentity } from '../src/multiplayer/identity.js';
 import { getDb } from '../src/db/index.js';
-import { getResource } from '../src/sync/registry.js';
 import {
   ACTION_KIND,
   actionGraphId,
@@ -22,6 +22,7 @@ import {
 } from '@vspark/shared/actions';
 import { audioSettingsId } from '@vspark/shared/audioOutput';
 import { persistentVariableId } from '@vspark/shared/variables';
+import { putDoc } from './helpers/mesh.js';
 
 type Doc = Record<string, unknown> & { id: string };
 
@@ -38,15 +39,18 @@ describe('project in the mesh tree', () => {
     return r.body.data.id as string;
   };
 
-  it("names this server's home, whatever a writer sends", async () => {
+  it("sits at this server's home, whatever a writer sends", async () => {
     const projectId = await newProject();
     const projects = getMeshCollection('project')!;
     const own = getIdentity().peerId;
     expect(getMeshPeer()!.id).toBe(own);
-    expect((projects.get(projectId) as Doc).home).toBe(own);
-    expect(getMeshPeer()!.parentIdOf(projectId)).toBe(own);
+    expect(parentOf(projects.get(projectId))).toEqual({
+      rtype: 'home',
+      id: own,
+    });
+    expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
 
-    // A tab-shaped write with a wrong home: guardProject puts ours back.
+    // A tab-shaped write that names a home: no field of a project.
     await projects.set(projectId, '', {
       id: projectId,
       name: 'Renamed',
@@ -54,9 +58,22 @@ describe('project in the mesh tree', () => {
       active: true,
       home: 'someone-else',
     }).ack;
-    expect((projects.get(projectId) as Doc).home).toBe(own);
+    expect(parentOf(projects.get(projectId))).toEqual({
+      rtype: 'home',
+      id: own,
+    });
     expect((projects.get(projectId) as Doc).name).toBe('Renamed');
-    expect(getMeshPeer()!.parentIdOf(projectId)).toBe(own);
+    expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
+
+    // Nor can it be put under another home.
+    const out = await projects.create(projects.get(projectId)!, {
+      parent: { rtype: 'home', id: 'someone-else' },
+    }).ack;
+    expect(out).toMatchObject({
+      status: 'rejected',
+      reason: 'cross-home',
+    });
+    expect(getMeshPeer()!.tree.parentOf(projectId)?.id).toBe(own);
   });
 
   it('stamps createdAt on a create and keeps it on later writes', async () => {
@@ -82,7 +99,7 @@ describe('project in the mesh tree', () => {
     const viaMesh = 'mesh-made-project';
     expect(
       (
-        await projects.set(viaMesh, '', {
+        await putDoc(projects, {
           id: viaMesh,
           name: 'M',
           description: '',
@@ -98,7 +115,7 @@ describe('project in the mesh tree', () => {
 
     // A later whole-document write that leaves it out, or tries another
     // value, keeps the stamp.
-    await projects.set(viaMesh, '', {
+    await putDoc(projects, {
       id: viaMesh,
       name: 'M2',
       description: '',
@@ -114,14 +131,6 @@ describe('project in the mesh tree', () => {
     expect(rowCreatedAt(viaRest)).toBe(restStamp);
   });
 
-  it('derives home on load from the database', async () => {
-    const projectId = await newProject();
-    expect(getResource('project')!.load(projectId)).toMatchObject({
-      id: projectId,
-      home: getIdentity().peerId,
-    });
-  });
-
   it('removes the whole project subtree through the mesh, tombstoned', async () => {
     const projectId = await newProject();
 
@@ -133,7 +142,7 @@ describe('project in the mesh tree', () => {
     const sceneId = scene.body.data.id as string;
     const nodes = getMeshCollection('scene_node')!;
     const childId = 'child-node';
-    const put = await nodes.set(childId, '', {
+    const put = await putDoc(nodes, {
       id: childId,
       projectId,
       rootSceneNodeId: sceneId,
@@ -167,7 +176,7 @@ describe('project in the mesh tree', () => {
     });
     expect(
       (
-        await getMeshCollection('variable')!.set(variableId, '', {
+        await putDoc(getMeshCollection('variable')!, {
           id: variableId,
           projectId,
           scope: '',
@@ -179,7 +188,7 @@ describe('project in the mesh tree', () => {
     const settingsId = audioSettingsId(projectId);
     expect(
       (
-        await getMeshCollection('audio_settings')!.set(settingsId, '', {
+        await putDoc(getMeshCollection('audio_settings')!, {
           id: settingsId,
           projectId,
           mode: 'auto',

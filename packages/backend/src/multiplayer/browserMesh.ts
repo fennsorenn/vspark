@@ -22,7 +22,7 @@
  */
 import { RTCPeerConnection } from 'werift';
 import { EventEmitter } from 'events';
-import { makeOffsetTracker } from '@fennsorenn/mesh';
+import { makeOffsetTracker } from '@vspark/shared/legacyMesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import type { MeshSignaling } from './mesh.js';
 

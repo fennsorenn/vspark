@@ -10,18 +10,20 @@ import {
 } from '../src/hooks/useComponentSelection';
 import { clipboardOf } from '../src/clipboard';
 import { testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const kindsOn = (rtype: string, nodeId: string) =>
-  testPeer()
-    .collection<{ id: string; nodeId: string; kind: string }>(rtype)
+  typedCollection<{ id: string; kind: string }>(testPeer(), rtype)
     .all()
-    .filter((x) => x.nodeId === nodeId)
+    .filter((x) => parentIdOf(x) === nodeId)
     .map((x) => x.kind)
     .sort();
 
 describe('pasting several behaviors or effects', () => {
   it('behaviors: all pasted, one undo removes them', async () => {
-    testPeer().collection('scene_node').create({ id: 'n1', name: 'Avatar' });
+    putDoc(testPeer().collection('scene_node'), { id: 'n1', name: 'Avatar' });
     const body = (kind: string) => ({ kind, enabled: true, config: {} });
     await pasteBehaviors(
       'n1',
@@ -36,7 +38,7 @@ describe('pasting several behaviors or effects', () => {
   });
 
   it('effects: kinds the camera has (or repeated copies) are skipped', async () => {
-    testPeer().collection('scene_node').create({ id: 'cam', name: 'Cam' });
+    putDoc(testPeer().collection('scene_node'), { id: 'cam', name: 'Cam' });
     const fx = (kind: string) => ({
       kind: 'camera-effect' as const,
       effect: { kind, enabled: true, config: {} },

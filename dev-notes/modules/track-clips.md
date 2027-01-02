@@ -72,7 +72,8 @@ One document per clip that has ever been played (`ClipPlaybackDoc` in
 `packages/shared/src/clipPlayback.ts`):
 
 ```
-{ id: 'pb:<clipId>', clipId, state: 'playing' | 'paused' | 'stopped',
+{ id: 'pb:<clipId>',         // its parent is the clip
+  state: 'playing' | 'paused' | 'stopped',
   startEpoch: number | null,   // ms anchor; playhead = (now - startEpoch) / 1000 * speed
   pausedAtT:  number | null,   // frozen seconds-from-clip-start
   speed, loop }

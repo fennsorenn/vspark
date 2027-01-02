@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { testPeer, seedEditor } from './helpers/mesh';
+import { testPeer, seedEditor, hold } from './helpers/mesh';
 import {
   commitNodeCreate,
   commitNodeDelete,
@@ -17,12 +17,16 @@ import {
   commitNodePath,
   previewNodePath,
   previewNodeTransform,
+  commitNodeMove,
 } from '../src/mesh/writes';
 import { useMeshField } from '../src/hooks/useMeshField';
 import { useSceneNode } from '../src/mesh/nodes';
 import { useProjectStore } from '../src/store/projectStore';
 import { useProjectedNodesStore } from '../src/store/projectedNodesStore';
 import { type StageObject } from '../src/store/editorTypes';
+import { typedCollection } from '@vspark/shared/models';
+import { parentIdOf } from '../src/mesh/tree';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
@@ -33,19 +37,20 @@ vi.mock('../src/api/client', async (importOriginal) => ({
 }));
 
 type Node = StageObject & Record<string, unknown>;
-const nodes = () => testPeer().collection<Node>('scene_node');
-const node = (id: string, extra: Partial<StageObject> = {}): StageObject => ({
-  id,
-  rootSceneNodeId: 's1',
-  projectId: 'p1',
-  parentId: null,
-  name: id,
-  kind: 'group',
-  components: {
-    transform: { type: 'transform', x: 0, y: 0, z: 0, opacity: 1 },
-  },
-  ...extra,
-});
+const nodes = () => typedCollection<Node>(testPeer(), 'scene_node');
+const node = (id: string, extra: Partial<StageObject> = {}): StageObject =>
+  asDoc('scene_node', {
+    id,
+    rootSceneNodeId: 's1',
+    projectId: 'p1',
+    parentId: null,
+    name: id,
+    kind: 'group',
+    components: {
+      transform: { type: 'transform', x: 0, y: 0, z: 0, opacity: 1 },
+    },
+    ...extra,
+  });
 const seed = (...ns: StageObject[]) =>
   seedEditor({ projectId: 'p1', nodes: ns });
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -64,12 +69,14 @@ describe('commitNodePath / commitNodePatch', () => {
     ).toBe(0);
   });
 
-  it('sends a multi-field edit as one op, so one undo step reverts it', () => {
+  it('moves and edits in one action, so one undo step reverts it', () => {
     seed(node('n1'), node('p'));
-    commitNodePatch('n1', { name: 'Renamed', parentId: 'p' });
-    expect(nodes().get('n1')).toMatchObject({ name: 'Renamed', parentId: 'p' });
+    commitNodeMove('n1', 'p', { name: 'Renamed' });
+    expect(nodes().get('n1')?.name).toBe('Renamed');
+    expect(parentIdOf(nodes().get('n1'))).toBe('p');
     testPeer().undo();
-    expect(nodes().get('n1')).toMatchObject({ name: 'n1', parentId: null });
+    expect(nodes().get('n1')?.name).toBe('n1');
+    expect(parentIdOf(nodes().get('n1'))).toBe('s1');
   });
 
   it('routes a node projected from a placed object to REST (Phase 6)', async () => {
@@ -110,6 +117,7 @@ describe('commitNodePath / commitNodePatch', () => {
 describe('creating and deleting', () => {
   it('a created node is in the store at once; one undo removes it', async () => {
     useProjectStore.setState({ projectId: 'p1' });
+    hold('scene_node', 's1');
     const made = await commitNodeCreate('s1', { name: 'New', kind: 'group' });
     expect(nodes().get(made.id)?.name).toBe('New');
     testPeer().undo();
@@ -131,16 +139,16 @@ describe('creating and deleting', () => {
     ]);
     expect(nodes().get('x')).toBeDefined();
     testPeer().undo();
-    expect(nodes().get('c')?.parentId).toBe('b');
+    expect(parentIdOf(nodes().get('c'))).toBe('b');
   });
 
   it('delete-keep-children detaches the children and removes the node in one action', async () => {
     seed(node('a'), node('b', { parentId: 'a' }));
     expect(await commitNodeDeleteKeepChildren('a', null)).toBe(true);
     expect(nodes().get('a')).toBeUndefined();
-    expect(nodes().get('b')?.parentId).toBeNull();
+    expect(parentIdOf(nodes().get('b'))).toBe('s1');
     testPeer().undo();
-    expect(nodes().get('b')?.parentId).toBe('a');
+    expect(parentIdOf(nodes().get('b'))).toBe('a');
     expect(nodes().get('a')).toBeDefined();
   });
 });

@@ -1,7 +1,9 @@
 /**
  * Signal graphs (logic), read from the replica (writes: ./logicWrites).
  */
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
+import { parentOf } from './tree';
 import { mapLogic, type LogicRecord, type RawLogic } from '../api/client';
 
 /** Document form → runtime form, once per document version: the replica hands
@@ -34,6 +36,6 @@ export function useLogicRecord(id: string): LogicRecord | undefined {
  *  string, so a reader isn't re-rendered by every edit to the graph. */
 export function useLogicOwnerKind(id: string | null): string | undefined {
   return useMeshSelector(useCollection<RawLogic>('logic'), id ?? '', (c) =>
-    id ? c.get(id)?.ownerKind : undefined
+    id ? parentOf(c.get(id))?.rtype : undefined
   );
 }

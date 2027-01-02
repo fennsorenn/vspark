@@ -26,6 +26,7 @@ import { renameKey, startRename } from '../store/renameStore';
 import { clipboardOf, copyToClipboard, type OwnerKind } from '../clipboard';
 import type { LogicRecord } from '../api/client';
 import type { ContextMenuItem } from '../components/editor/ContextMenu';
+import { parentOf } from '../mesh/tree';
 
 /** Owners whose graphs can be selected (and deleted) on their own. */
 const OWN: ReadonlySet<string> = new Set([
@@ -34,8 +35,8 @@ const OWN: ReadonlySet<string> = new Set([
   'project',
 ]);
 
-export const selectableGraph = (g: Pick<LogicRecord, 'ownerKind'>) =>
-  OWN.has(g.ownerKind);
+export const selectableGraph = (g: LogicRecord) =>
+  OWN.has(parentOf(g)?.rtype ?? '');
 
 export interface LogicSelectionApi {
   sel: ListSelectionApi;
@@ -74,7 +75,7 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
           kind: 'graph' as const,
           name: g.name,
           descriptor: g.descriptor,
-          sourceOwnerKind: g.ownerKind as OwnerKind,
+          sourceOwnerKind: parentOf(g)!.rtype as OwnerKind,
         }))
       ),
       setClipboard

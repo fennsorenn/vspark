@@ -10,6 +10,7 @@ import {
   snapResizeBox,
 } from '../src/components/editor/composeLayerInteractions';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 // Parent box (e.g. the 1920×1080 viewport for a top-level layer).
 const FW = 1920;
@@ -161,7 +162,7 @@ function rec(
   id: string,
   over: Partial<ComposeLayerRecord> = {}
 ): ComposeLayerRecord {
-  return {
+  return asDoc('compose_layer', {
     id,
     kind: 'image',
     parentId: null,
@@ -176,7 +177,7 @@ function rec(
     visible: true,
     config: {},
     ...over,
-  } as ComposeLayerRecord;
+  });
 }
 
 describe('siblingSnapTargets (same-level layers)', () => {

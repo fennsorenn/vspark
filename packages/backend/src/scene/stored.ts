@@ -3,7 +3,7 @@
  * effects, the animation clips imported from them and the avatar's timeline
  * (`@stored`, mesh/stored.ts). Behaviors are in behaviors/stored.ts.
  */
-import { isClientParticipant } from '@fennsorenn/mesh';
+import { isClientParticipant, parentOf } from '@fennsorenn/mesh';
 import {
   AnimationClipModel,
   CameraEffectModel,
@@ -14,8 +14,7 @@ import { getDb } from '../db/index.js';
 import {
   type Dto,
   getMeshCollection,
-  homeHere,
-  rowExists,
+  parentHasRow,
   stored,
   storedPeer,
   TAB_AUTHORED,
@@ -24,6 +23,7 @@ import {
 import {
   guardClientNodeChild,
   guardClientSceneNode,
+  rootIn,
 } from '../mesh/docGuards.js';
 import { sharedRoot } from '../mesh/mounts.js';
 import {
@@ -36,7 +36,7 @@ import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import type { ValidateContext } from '@fennsorenn/mesh';
 
 /** camera_view layers show a camera by id — a reference, not containment, so
- *  removeTree can't see them. They go with their camera, through their
+ *  a subtree removal can't see them. They go with their camera, through their
  *  collection while the rows still exist (each gets its tombstone; the
  *  database would otherwise cascade-delete the row and leave the document). */
 function removeCameraViewsOf(nodeId: string): void {
@@ -70,9 +70,9 @@ export class StoredSceneNode extends SceneNodeModel {
   }
 
   /**
-   * Incoming collab docs carry the AUTHOR's project id, and they KEEP it: a
-   * document has exactly one truth, so re-scoping it here would give one id
-   * different content on two peers (mesh.md principle 2). They are cached
+   * Incoming collab docs stay under the AUTHOR's scene and are not re-scoped
+   * here: a document has exactly one truth, and one id must not have different
+   * content on two peers (mesh.md principle 2). They are cached
    * in the replica and mesh_cache, not in this table, so no foreign key
    * asks for the author's project.
    *
@@ -86,11 +86,11 @@ export class StoredSceneNode extends SceneNodeModel {
    * until the follow-up corrects it. This is the one remaining rewrite in
    * validate; it goes when documents reference blobs by hash (audit P#13).
    */
-  static check(
+  static validate(
     data: unknown,
     { origin, prev, decides, store, afterCommit }: ValidateContext<Dto>
   ): Dto {
-    let d = { ...(data as Dto) };
+    const d = { ...(data as Dto) };
     // Composite parts stay in their container, whoever writes (see
     // composites/guard.ts).
     guardPartMove('scene_node', d, prev, (id) => store.get('scene_node', id));
@@ -100,12 +100,10 @@ export class StoredSceneNode extends SceneNodeModel {
     // rolls its optimistic copy back. Only where this server decides the
     // write: a tab's write to a scene mounted from a peer is decided (and
     // checked) by its author.
-    if (decides && isClientParticipant(origin))
-      d = guardClientSceneNode(d, store);
-    const rootId =
-      typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
+    if (decides && isClientParticipant(origin)) guardClientSceneNode(d, store);
     const peer = storedPeer();
-    if (!rootId || !peer) return d;
+    if (!peer) return d;
+    const rootId = rootIn(store, 'scene_node', d);
     // A doc of a scene shared with us (a collab scene: its share's root is
     // the scene root). The document stays as the author wrote it.
     if (!sharedRoot(peer, rootId)) return d;
@@ -121,13 +119,6 @@ export class StoredSceneNode extends SceneNodeModel {
     }
     return d;
   }
-
-  /** What we persist here is what this server is the home of (mounts
-   *  included). A cached scene or object of another home goes to
-   *  mesh_cache instead (see cacheShareOf in mesh/index.ts). */
-  static persists(d: Dto): boolean {
-    return homeHere('scene_node', d.id);
-  }
 }
 
 @stored({ table: 'camera_effects', clients: TAB_AUTHORED })
@@ -135,7 +126,7 @@ export class StoredCameraEffect extends CameraEffectModel {
   /** Tabs author effects directly now, so the route's owner check has to run
    *  here too — see guardClientNodeChild. Collab peers are servers, not
    *  clients, and their docs are gated by `persists` instead. */
-  static check(
+  static validate(
     data: unknown,
     { origin, decides, store }: ValidateContext<Dto>
   ): Dto {
@@ -145,16 +136,16 @@ export class StoredCameraEffect extends CameraEffectModel {
   }
 
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.nodeId);
+    return parentHasRow(d);
   }
 }
 
 /** Tabs don't author clips, but deleting a node removes the clips imported
- *  from it (removeTree), and that delete is the tab's own action. */
+ *  from it (the subtree), and that delete is the tab's own action. */
 @stored({ table: 'animation_clips', clients: TAB_READ_DELETE })
 export class StoredAnimationClip extends AnimationClipModel {
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.sourceNodeId);
+    return parentHasRow(d);
   }
 
   /**
@@ -169,7 +160,7 @@ export class StoredAnimationClip extends AnimationClipModel {
    *    URL) or content we lack — in which case the asset follow-up fetches
    *    it and re-points the row once the blob lands.
    */
-  static check(
+  static validate(
     data: unknown,
     { prev, store, afterCommit }: ValidateContext<Dto>
   ): Dto {
@@ -194,9 +185,9 @@ export class StoredAnimationClip extends AnimationClipModel {
     // path verbatim until the follow-up re-points it). The follow-up dedupes
     // per (id, path) and skips content we already hold, so repeated
     // arrivals of the same path are no-ops.
-    const node = store.get('scene_node', String(d.sourceNodeId));
-    const rootId = node?.rootSceneNodeId;
-    if (typeof rootId === 'string') {
+    const node = parentOf(d);
+    if (node) {
+      const rootId = rootIn(store, 'scene_node', node);
       const id = d.id as string;
       afterCommit(() => queueAnimationAssetFollowUp(id, incoming, rootId));
     }
@@ -215,6 +206,6 @@ export class StoredAnimationClip extends AnimationClipModel {
 @stored({ table: 'scheduled_animations', clients: TAB_READ_DELETE })
 export class StoredScheduledAnimation extends ScheduledAnimationModel {
   static persists(d: Dto): boolean {
-    return rowExists('scene_nodes', d.avatarNodeId);
+    return parentHasRow(d);
   }
 }

@@ -10,8 +10,9 @@ import type { Look, Theme } from '@vspark/shared/looks';
 import { renderWithProviders, userEvent, within } from './helpers/render';
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useLookEditStore } from '../src/store/lookEditStore';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const THEME: Theme = {
+const THEME: Theme = asDoc('theme', {
   id: 't1',
   projectId: 'p',
   name: 'Cozy',
@@ -24,18 +25,19 @@ const THEME: Theme = {
     radius: { type: 'length', default: '8px', order: 1 },
   },
   defaults: { colours: 'fern', colours_fallback: 'night' },
-};
-const set = (id: string, name: string): Look => ({
-  id,
-  themeId: 't1',
-  kind: 'colours',
-  name,
-  template: '',
-  css: '',
-  vars: {},
 });
+const set = (id: string, name: string): Look =>
+  asDoc('look', {
+    id,
+    themeId: 't1',
+    kind: 'colours',
+    name,
+    template: '',
+    css: '',
+    vars: {},
+  });
 const LOOKS: Look[] = [
-  {
+  asDoc('look', {
     id: 'outline',
     themeId: 't1',
     kind: 'text',
@@ -43,8 +45,8 @@ const LOOKS: Look[] = [
     template: '',
     css: '',
     vars: {},
-  },
-  {
+  }),
+  asDoc('look', {
     id: 'badge',
     themeId: 't1',
     kind: 'text',
@@ -53,7 +55,7 @@ const LOOKS: Look[] = [
     css: '',
     vars: {},
     colours: 'fern',
-  },
+  }),
   set('fern', 'Fern'),
   set('night', 'Night'),
 ];
@@ -82,7 +84,7 @@ const LAYERS = [
     rootComposeSceneId: 'scene1',
     config: { colours: { id: 'fern' } },
   },
-];
+].map((d) => asDoc('compose_layer', d));
 
 const newSet = vi.fn();
 const confirm = vi.fn().mockResolvedValue(false);
@@ -190,7 +192,7 @@ describe('Inherited shows what it resolves to (LOOKS-8)', () => {
   it('on a frame-only element: the set its frame look names', () => {
     // A video outside any scene: Inherited would be the theme's Fern, but
     // its frame look picks Night and the frame is drawn in Night.
-    const frame: Look = {
+    const frame: Look = asDoc('look', {
       id: 'nightframe',
       themeId: 't1',
       kind: 'frame',
@@ -199,17 +201,17 @@ describe('Inherited shows what it resolves to (LOOKS-8)', () => {
       css: '',
       vars: {},
       colours: 'night',
-    };
+    });
     LOOKS.push(frame);
     try {
-      const video = {
+      const video = asDoc('compose_layer', {
         id: 'vid1',
         kind: 'video',
         name: 'Clip',
         parentId: null,
         rootComposeSceneId: null,
         config: { frame: { id: 'nightframe', vars: {} } },
-      };
+      });
       const { container } = renderWithProviders(
         <ColourSetSection layer={video as never} commit={vi.fn()} />
       );

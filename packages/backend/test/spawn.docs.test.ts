@@ -30,6 +30,7 @@ import {
 import { triggerClip } from '../src/track_clips/playbackDoc.js';
 import { playbackDocId } from '@vspark/shared/clipPlayback';
 import type { SpawnDoc } from '@vspark/shared/spawn';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 describe('spawn documents', () => {
   let app: Express;
@@ -97,7 +98,6 @@ describe('spawn documents', () => {
       sceneId: scene.id,
       overrides: {
         hidden: false,
-        parentId: null,
         boneAttachment: null,
         // The source's world pose, not its local one.
         components: { transform: { x: 1, y: 3, z: 3, sx: 1 } },
@@ -111,7 +111,7 @@ describe('spawn documents', () => {
     expect(doc.startedAt).toBeGreaterThanOrEqual(before);
     expect(doc.endsAt).toBe(doc.startedAt + 2000);
     // Contained in the scene, so a collab scene grant carries it.
-    expect(getMeshPeer()!.parentIdOf(doc.id)).toBe(scene.id);
+    expect(getMeshPeer()!.tree.parentOf(doc.id)?.id).toBe(scene.id);
     // Nothing written as a node or a clip, nothing sent over /ws.
     expect(getMeshCollection('scene_node')!.get(doc.id)).toBeUndefined();
     expect(getMeshCollection('track_clip')!.get(doc.id)).toBeUndefined();
@@ -140,7 +140,7 @@ describe('spawn documents', () => {
       sceneId: cs.id,
       overrides: { visible: true },
     });
-    expect(getMeshPeer()!.parentIdOf(ref.tmpNodeId)).toBe(cs.id);
+    expect(getMeshPeer()!.tree.parentOf(ref.tmpNodeId)?.id).toBe(cs.id);
     expect(wsSpy).not.toHaveBeenCalled();
   });
 
@@ -150,8 +150,8 @@ describe('spawn documents', () => {
     runtimeOverrideManager.set('scene_node', ref.tmpNodeId, 'opacity', 0.25);
     const key = overrideKey('scene_node', ref.tmpNodeId, 'opacity');
     expect(overrideCollection()!.get(key)?.value).toBe(0.25);
-    expect(getMeshPeer()!.parentIdOf(key)).toBe(ref.tmpNodeId);
-    expect(getMeshPeer()!.isDescendant(key, scene.id)).toBe(true);
+    expect(getMeshPeer()!.tree.parentOf(key)?.id).toBe(ref.tmpNodeId);
+    expect(getMeshPeer()!.tree.isDescendant(key, scene.id)).toBe(true);
   });
 
   it('ends at endsAt, through the clip lifecycle sweep', async () => {
@@ -235,9 +235,8 @@ describe('spawn documents', () => {
     triggerClip(clip.id, true);
     const ref = m.spawn(clip.id)!;
     // What the timeline's stop button writes (frontend mesh/playbackWrites.ts).
-    getMeshCollection('clip_playback')!.set(
-      playbackDocId(clip.id),
-      '',
+    putDoc(
+      getMeshCollection('clip_playback')!,
       {
         id: playbackDocId(clip.id),
         clipId: clip.id,
@@ -278,9 +277,8 @@ describe('spawn documents', () => {
     const ref2 = m.spawn(clip.id)!;
     triggerClip(clip.id);
     pbs.set(id, 'startEpoch', Date.now() - 2100, { undo: false });
-    pbs.set(
-      id,
-      '',
+    putDoc(
+      pbs,
       { ...pbs.get(id), state: 'stopped', startEpoch: null, pausedAtT: null },
       { undo: false }
     );
@@ -291,9 +289,8 @@ describe('spawn documents', () => {
   const tabStop = (clipId: string) => {
     const pbs = getMeshCollection('clip_playback')!;
     const id = playbackDocId(clipId);
-    pbs.set(
-      id,
-      '',
+    putDoc(
+      pbs,
       { ...pbs.get(id), state: 'stopped', startEpoch: null, pausedAtT: null },
       { undo: false }
     );
@@ -414,7 +411,7 @@ describe('spawn documents', () => {
   it('deleting the source’s scene ends its spawns', async () => {
     const { scene, clip } = await seedScene({ loop: true });
     const ref = m.spawn(clip.id)!;
-    getMeshPeer()!.removeTree(scene.id);
+    removeTree(getMeshPeer()!, scene.id);
     expect(docOf(ref.tmpNodeId)).toBeUndefined();
   });
 

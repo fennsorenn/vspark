@@ -13,11 +13,8 @@
  * participant id initiates; the larger only ever answers. See
  * dev-notes/plans/live-mesh.md.
  */
-import {
-  isClientParticipant,
-  makeOffsetTracker,
-  participantServer,
-} from '@fennsorenn/mesh';
+import { isClientParticipant, participantServer } from '@fennsorenn/mesh';
+import { makeOffsetTracker } from '@vspark/shared/legacyMesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 
 type Signal =

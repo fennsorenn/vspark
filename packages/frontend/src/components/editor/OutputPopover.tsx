@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowsStore } from '../../store/windowsStore';
 import { useServerStatuses } from '../../mesh/runtime';
 import { useComposeScenes } from '../../mesh/compose';
-import { useSceneNodes } from '../../mesh/nodes';
+import { useOwnSceneNodes } from '../../mesh/nodes';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
 import { CopyButton } from '../CopyButton';
@@ -210,12 +210,12 @@ function OutputPopover({
   const { t } = useTranslation('topbar');
   const openAccounts = useWindowsStore((s) => s.openAccounts);
   const composeScenes = useComposeScenes();
-  const nodes = useSceneNodes();
   // This project's own cameras: a placed object from a peer belongs to
   // the peer's project.
+  const nodes = useOwnSceneNodes();
   const cameras = useMemo(
-    () => nodes.filter((n) => n.kind === 'camera' && n.projectId === projectId),
-    [nodes, projectId]
+    () => nodes.filter((n) => n.kind === 'camera'),
+    [nodes]
   );
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);

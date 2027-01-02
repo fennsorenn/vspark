@@ -23,16 +23,12 @@
  * property the `_snapshot` message used to provide by hand.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { MODELS } from '@vspark/shared/models';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  type MeshPeer,
-} from '@fennsorenn/mesh';
+import { MODELS, RUNTIME, typedCollection } from '@vspark/shared/models';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
 import {
   dataFieldCollection,
   dataFieldKey,
-  dataFieldParent,
   initMeshRuntime,
   overrideCollection,
   parseDataFieldKey,
@@ -45,12 +41,7 @@ import {
 } from '../src/mesh/runtime.js';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import { DataChannelManager } from '../src/data_channels/manager.js';
-
-const CHANNEL_PROPS = {
-  transport: 'reliable',
-  stamped: true,
-  retained: true,
-} as const;
+import { seedNodes } from './helpers/mesh.js';
 
 describe('runtime_override collection', () => {
   let server: MeshPeer;
@@ -64,6 +55,7 @@ describe('runtime_override collection', () => {
       transports: [],
     });
     initMeshRuntime(server);
+    seedNodes(server, 'node-1');
     manager = new RuntimeOverrideManager();
     manager.init();
     manager.registerTarget('node-1', 'scene-1');
@@ -73,13 +65,12 @@ describe('runtime_override collection', () => {
     resetMeshRuntime();
   });
 
-  it('is registered on a retained channel with no ack', () => {
+  it('is on the runtime channel: late joiners get it, no undo stack does', () => {
     // Retained: a late joiner gets the current value. No ack: the write never
     // reaches an undo stack. Both are load-bearing, so both are asserted here
     // rather than left to the registration site.
-    const props = server.channels.get(RUNTIME_CHANNEL);
-    expect(props).toEqual(CHANNEL_PROPS);
-    expect(props?.ack).toBeUndefined();
+    expect(RUNTIME_CHANNEL).toBe(RUNTIME);
+    expect(RUNTIME.props).toMatchObject({ persisted: false, local: false });
   });
 
   it('keys one document per (target, paramPath)', () => {
@@ -111,7 +102,7 @@ describe('runtime_override collection', () => {
     // Containment, not a bespoke route, is what carries an override to a peer
     // that holds a subtree grant on the scene.
     expect(
-      server.parentIdOf(overrideKey('scene_node', 'node-1', 'opacity'))
+      server.tree.parentOf(overrideKey('scene_node', 'node-1', 'opacity'))?.id
     ).toBe('node-1');
   });
 
@@ -126,6 +117,7 @@ describe('runtime_override collection', () => {
     });
     resetMeshRuntime();
     initMeshRuntime(wired);
+    seedNodes(wired, 'node-1');
     const m = new RuntimeOverrideManager();
     m.init();
     m.registerTarget('node-1', 'scene-1');
@@ -135,13 +127,12 @@ describe('runtime_override collection', () => {
       models: MODELS,
       transports: [lb.b],
     });
-    client.channel(RUNTIME_CHANNEL, CHANNEL_PROPS);
-    const col = client.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE, {
-      channels: [RUNTIME_CHANNEL],
-    });
+    const col = typedCollection<RuntimeOverrideDoc>(
+      client,
+      RUNTIME_OVERRIDE_RTYPE
+    );
 
-    // Rooted at the node the overrides hang off (the server does not hold
-    // the node itself here; the override's parent id is enough).
+    // Rooted at the node the overrides hang off.
     wired.grants.grant({
       grantee: 'client',
       root: { rtype: 'scene_node', id: 'node-1' },
@@ -180,11 +171,10 @@ describe('runtime_override collection', () => {
 
     const global = dataFieldCollection()!.get(':headline');
     expect(global?.value).toBe('hello');
-    expect(global?.home).toBe(server.id);
-    expect(dataFieldParent(global!)).toEqual({ rtype: 'home', id: server.id });
-    // A global field without `home` (a writer that sets none) has no parent.
-    const { home: _home, ...bare } = global!;
-    expect(dataFieldParent(bare)).toBeNull();
+    expect(server.tree.parentOf(':headline')).toEqual({
+      rtype: 'home',
+      id: server.id,
+    });
   });
 
   it('splits a data-field key on the FIRST colon only', () => {

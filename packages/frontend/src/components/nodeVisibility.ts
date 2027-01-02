@@ -1,4 +1,5 @@
 import type { StageObject } from '../store/editorTypes';
+import { parentIdOf } from '../mesh/tree';
 
 /**
  * Whether a scene node is shown: a graph's `visible` override wins over the
@@ -15,11 +16,11 @@ export function makeEffectiveVisible(
   const own = (n: StageObject): boolean => visibleOverrides[n.id] ?? !n.hidden;
   const ancestorHidden = (n: StageObject): boolean => {
     const seen = new Set<string>();
-    let cur = n.parentId ? byId.get(n.parentId) : undefined;
+    let cur = byId.get(parentIdOf(n));
     while (cur && !seen.has(cur.id)) {
       if (!own(cur)) return true;
       seen.add(cur.id);
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+      cur = byId.get(parentIdOf(cur));
     }
     return false;
   };

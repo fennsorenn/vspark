@@ -36,6 +36,9 @@ import {
 import { FrameBudget } from '../src/components/frameBudget';
 import { ComposeLayerStack } from '../src/components/editor/ComposeLayerStack';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 // The R3F canvas can't render in jsdom: stand it in with a plain div, and
 // record what the camera view asks the scene tree for (the props of the
@@ -67,7 +70,7 @@ vi.mock('@react-three/fiber', async (importOriginal) => ({
 }));
 
 const node = (over: Partial<StageObject>): StageObject =>
-  ({
+  asDoc('scene_node', {
     rootSceneNodeId: 's1',
     parentId: null,
     boneAttachment: null,
@@ -78,7 +81,7 @@ const node = (over: Partial<StageObject>): StageObject =>
     properties: {},
     hidden: false,
     ...over,
-  }) as StageObject;
+  });
 
 const setRuntime = (
   id: string,
@@ -87,9 +90,8 @@ const setRuntime = (
   kind: 'scene_node' | 'compose_layer' = 'scene_node'
 ) => {
   const docId = `${kind}:${id}:${path}`;
-  testPeer().collection('runtime_override').set(
-    docId,
-    '',
+  putDoc(
+    testPeer().collection('runtime_override'),
     {
       id: docId,
       targetKind: kind,
@@ -97,7 +99,7 @@ const setRuntime = (
       paramPath: path,
       value,
     },
-    { channel: 'runtime' }
+    { channel: RUNTIME }
   );
 };
 
@@ -205,8 +207,8 @@ describe('scene tree mount of the view camera', () => {
       parentId: 'a',
       boneAttachment: 'head',
     });
-    expect(isMountedInTree('c', [g, a, c])).toBe(true);
-    expect(isMountedInTree('b', [g, a, b])).toBe(true);
+    expect(isMountedInTree('c', [g, a, c], 's1')).toBe(true);
+    expect(isMountedInTree('b', [g, a, b], 's1')).toBe(true);
     expect(viewCameraMount('c', [g, a, c], [g, a, c])?.mount).toBe('tree');
   });
 
@@ -218,9 +220,9 @@ describe('scene tree mount of the view camera', () => {
       parentId: 'm',
       boneAttachment: 'raw:Tail_03',
     });
-    expect(isMountedInTree('b', [m, b])).toBe(true);
+    expect(isMountedInTree('b', [m, b], 's1')).toBe(true);
     const gb = node({ ...b, parentId: 'g' });
-    expect(isMountedInTree('b', [g, gb])).toBe(false);
+    expect(isMountedInTree('b', [g, gb], 's1')).toBe(false);
   });
 
   it('nests a hidden camera under its hidden group (follows its transform)', () => {
@@ -239,7 +241,7 @@ describe('scene tree mount of the view camera', () => {
     for (const kind of ['light', 'camera', 'billboard', 'video', 'audio']) {
       const p = node({ id: 'p', kind });
       const c = node({ id: 'c', kind: 'camera', parentId: 'p' });
-      expect(isMountedInTree('c', [p, c])).toBe(false);
+      expect(isMountedInTree('c', [p, c], 's1')).toBe(false);
       expect(viewCameraMount('c', [p, c], [p, c])?.mount).toBe('world');
     }
     // Parent omitted from the canvas (another camera, omitKinds), or the
@@ -272,21 +274,22 @@ describe('send to 3D uses the camera world pose', () => {
       },
     });
     const g = node({ id: 'g', components: { transform: { z: 10 } } });
-    const layer = (over: Record<string, unknown>) => ({
-      id: 'l',
-      kind: 'image',
-      parentId: null,
-      rootComposeSceneId: 'scene',
-      x: 480,
-      y: 270,
-      width: 960,
-      height: 540,
-      anchorH: 'left',
-      anchorV: 'top',
-      rotation: 0,
-      config: {},
-      ...over,
-    });
+    const layer = (over: Record<string, unknown>) =>
+      asDoc('compose_layer', {
+        id: 'l',
+        kind: 'image',
+        parentId: null,
+        rootComposeSceneId: 'scene',
+        x: 480,
+        y: 270,
+        width: 960,
+        height: 540,
+        anchorH: 'left',
+        anchorV: 'top',
+        rotation: 0,
+        config: {},
+        ...over,
+      });
     const view = layer({
       id: 'cv',
       kind: 'camera_view',
@@ -390,29 +393,28 @@ describe('CameraCanvas', () => {
 });
 
 describe('compose camera_view layer', () => {
-  const layer = (
-    over: Partial<ComposeLayerRecord> = {}
-  ): ComposeLayerRecord => ({
-    id: 'cv',
-    projectId: 'proj-test',
-    rootComposeSceneId: 'cs1',
-    cameraNodeId: 'cam',
-    parentId: null,
-    name: 'cv',
-    kind: 'camera_view',
-    assetId: null,
-    config: {},
-    x: 0,
-    y: 0,
-    width: 100,
-    height: 100,
-    rotation: 0,
-    anchorH: 'left',
-    anchorV: 'top',
-    orderKey: 'a',
-    visible: true,
-    ...over,
-  });
+  const layer = (over: Partial<ComposeLayerRecord> = {}): ComposeLayerRecord =>
+    asDoc('compose_layer', {
+      id: 'cv',
+      projectId: 'proj-test',
+      rootComposeSceneId: 'cs1',
+      cameraNodeId: 'cam',
+      parentId: null,
+      name: 'cv',
+      kind: 'camera_view',
+      assetId: null,
+      config: {},
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      anchorH: 'left',
+      anchorV: 'top',
+      orderKey: 'a',
+      visible: true,
+      ...over,
+    });
   const renderLayer = (l: ComposeLayerRecord, mode: 'editor' | 'viewer') =>
     renderWithProviders(
       <ComposeLayerStack

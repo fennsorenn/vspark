@@ -7,6 +7,7 @@
  * has no record; its id has the shape `kind:behaviorId`.
  */
 import type { LogicRecord } from '../../../api/client';
+import { parentIdOf, parentOf } from '../../../mesh/tree';
 
 export type HeaderOwner =
   | { kind: 'project' }
@@ -18,20 +19,21 @@ export type HeaderOwner =
 
 export function headerOwnerOf(
   graphId: string,
-  record: Pick<LogicRecord, 'ownerKind' | 'ownerId'> | undefined
+  record: LogicRecord | undefined
 ): HeaderOwner {
   if (record) {
-    switch (record.ownerKind) {
+    const id = parentIdOf(record);
+    switch (parentOf(record)?.rtype) {
       case 'project':
         return { kind: 'project' };
       case 'scene_node':
-        return { kind: 'scene_node', id: record.ownerId };
+        return { kind: 'scene_node', id };
       case 'compose_layer':
-        return { kind: 'compose_layer', id: record.ownerId };
+        return { kind: 'compose_layer', id };
       case 'behavior':
-        return { kind: 'behavior', behaviorId: record.ownerId };
+        return { kind: 'behavior', behaviorId: id };
       case 'action':
-        return { kind: 'action', actionId: record.ownerId };
+        return { kind: 'action', actionId: id };
       default:
         return { kind: 'unknown' };
     }
@@ -45,7 +47,7 @@ export function headerOwnerOf(
 /** The behavior whose graph this is, or null. */
 export function behaviorIdOfGraph(
   graphId: string,
-  record: Pick<LogicRecord, 'ownerKind' | 'ownerId'> | undefined
+  record: LogicRecord | undefined
 ): string | null {
   const owner = headerOwnerOf(graphId, record);
   return owner.kind === 'behavior' ? owner.behaviorId : null;

@@ -3,23 +3,18 @@
 import { LookModel, ThemeModel } from '@vspark/shared/models';
 import {
   type Dto,
-  homeHere,
-  rowExists,
+  parentHasRow,
   stored,
   TAB_AUTHORED,
 } from '../mesh/stored.js';
 
 @stored({ table: 'themes', clients: TAB_AUTHORED })
-export class StoredTheme extends ThemeModel {
-  static persists(d: Dto): boolean {
-    return homeHere('theme', d.id);
-  }
-}
+export class StoredTheme extends ThemeModel {}
 
 /** A look needs its theme. */
 @stored({ table: 'looks', clients: TAB_AUTHORED })
 export class StoredLook extends LookModel {
   static persists(d: Dto): boolean {
-    return homeHere('look', d.id) && rowExists('themes', d.themeId);
+    return parentHasRow(d);
   }
 }

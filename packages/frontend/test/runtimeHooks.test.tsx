@@ -16,11 +16,13 @@ import {
   useServerStatus,
   withLiveStatus,
 } from '../src/mesh/runtime';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
 );
-const runtime = { channel: 'runtime' } as const;
+const runtime = { channel: RUNTIME } as const;
 
 describe('runtime hooks', () => {
   it('overrides: by param path for one target, cleared by removal', () => {
@@ -31,9 +33,8 @@ describe('runtime hooks', () => {
     );
     expect(result.current).toBeUndefined();
     act(() => {
-      col.set(
-        'compose_layer:l1:text.content',
-        '',
+      putDoc(
+        col,
         {
           id: 'compose_layer:l1:text.content',
           targetKind: 'compose_layer',
@@ -57,9 +58,8 @@ describe('runtime hooks', () => {
       wrapper,
     });
     act(() => {
-      col.set(
-        'compose_layer:cut:visible',
-        '',
+      putDoc(
+        col,
         {
           id: 'compose_layer:cut:visible',
           targetKind: 'compose_layer',
@@ -69,9 +69,8 @@ describe('runtime hooks', () => {
         },
         runtime
       );
-      col.set(
-        'scene_node:n9:visible',
-        '',
+      putDoc(
+        col,
         {
           id: 'scene_node:n9:visible',
           targetKind: 'scene_node',
@@ -93,9 +92,8 @@ describe('runtime hooks', () => {
     });
     expect(result.current).toEqual({});
     act(() => {
-      col.set(
-        'scene_node:n1:visible',
-        '',
+      putDoc(
+        col,
         {
           id: 'scene_node:n1:visible',
           targetKind: 'scene_node',
@@ -105,9 +103,8 @@ describe('runtime hooks', () => {
         },
         runtime
       );
-      col.set(
-        'scene_node:n1:position.x',
-        '',
+      putDoc(
+        col,
         {
           id: 'scene_node:n1:position.x',
           targetKind: 'scene_node',
@@ -117,9 +114,8 @@ describe('runtime hooks', () => {
         },
         runtime
       );
-      col.set(
-        'compose_layer:l1:visible',
-        '',
+      putDoc(
+        col,
         {
           id: 'compose_layer:l1:visible',
           targetKind: 'compose_layer',
@@ -140,15 +136,13 @@ describe('runtime hooks', () => {
   it('data fields: one scope at a time, global apart', () => {
     const col = testPeer().collection('data_field');
     act(() => {
-      col.set(
-        ':viewers',
-        '',
+      putDoc(
+        col,
         { id: ':viewers', scope: '', field: 'viewers', value: 7 },
         runtime
       );
-      col.set(
-        'l1:title',
-        '',
+      putDoc(
+        col,
         { id: 'l1:title', scope: 'l1', field: 'title', value: 'Hi' },
         runtime
       );
@@ -161,9 +155,8 @@ describe('runtime hooks', () => {
 
   it('server status: one document, laid over a REST record', () => {
     act(() => {
-      testPeer().collection('server_status').set(
-        'obs_connection:c1',
-        '',
+      putDoc(
+        testPeer().collection('server_status'),
         {
           id: 'obs_connection:c1',
           kind: 'obs_connection',

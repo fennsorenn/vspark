@@ -490,6 +490,8 @@ describe('useWsSync', () => {
 
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
 import { seedClip, seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 /**
  * useTrackClipEvaluator drives a requestAnimationFrame loop. We replace rAF
@@ -498,9 +500,9 @@ import { seedClip, seedEditor, testPeer } from './helpers/mesh';
 /** Transport state lives in the tab's peer, as in the app. */
 let seedT = 0;
 const seedPlayback = (doc: { id: string }) =>
-  testPeer()
-    .collection<{ id: string }>('clip_playback')
-    .put(doc, { v: { t: ++seedT, c: 0, n: 'seed' } });
+  loadDoc(typedCollection<{ id: string }>(testPeer(), 'clip_playback'), doc, {
+    v: { t: ++seedT, c: 0, n: 'seed' },
+  });
 
 describe('useTrackClipEvaluator', () => {
   let rafCallbacks: FrameRequestCallback[] = [];
@@ -703,9 +705,10 @@ describe('useTrackClipEvaluator', () => {
 
     // The evaluator stops a finished clip in the document (on the mesh, as
     // in the app: the tab's peer is the store).
-    const doc = testPeer()
-      .collection<{ id: string; state: string }>('clip_playback')
-      .get('pb:clip-done');
+    const doc = typedCollection<{ id: string; state: string }>(
+      testPeer(),
+      'clip_playback'
+    ).get('pb:clip-done');
     expect(doc?.state).not.toBe('playing');
     unmount();
   });

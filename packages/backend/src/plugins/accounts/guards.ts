@@ -1,3 +1,4 @@
+import { parentOf } from '@fennsorenn/mesh';
 /**
  * Validation of `plugin_account` / `plugin_app` documents for every writer
  * (mesh `validate`). Tabs may rename an account, make it the default or
@@ -12,7 +13,6 @@ const isObj = (v: unknown): v is Dto => typeof v === 'object' && v !== null && !
 
 export function guardPluginAccount(d: Dto, prev: Dto | undefined, fromTab: boolean): Dto {
   if (typeof d.id !== 'string' || !d.id) throw new Error('An account needs an id.');
-  if (typeof d.projectId !== 'string' || !d.projectId) throw new Error('An account needs a project.');
   if (typeof d.provider !== 'string' || !PROVIDER_RE.test(d.provider))
     throw new Error('An account needs a provider "<plugin>:<provider>".');
   const out: Dto = {
@@ -23,7 +23,7 @@ export function guardPluginAccount(d: Dto, prev: Dto | undefined, fromTab: boole
   };
   // What the server established at connect time is not a tab's to change.
   if (fromTab && prev)
-    for (const k of ['projectId', 'provider', 'identity', 'createdAt'] as const)
+    for (const k of ['provider', 'identity', 'createdAt'] as const)
       if (k in prev) out[k] = prev[k];
   return out;
 }
@@ -32,10 +32,9 @@ export function guardPluginAccount(d: Dto, prev: Dto | undefined, fromTab: boole
  *  server's to set (set_app_secret): a tab's value is replaced by the stored
  *  one (`prev`). */
 export function guardPluginApp(d: Dto, allowedFields?: readonly string[], prev?: Dto, fromTab = false): Dto {
-  if (typeof d.projectId !== 'string' || !d.projectId) throw new Error('App credentials need a project.');
   if (typeof d.provider !== 'string' || !PROVIDER_RE.test(d.provider))
     throw new Error('App credentials need a provider "<plugin>:<provider>".');
-  if (d.id !== `${d.projectId}:${d.provider}`) throw new Error('App credentials id must be "<projectId>:<provider>".');
+  if (d.id !== `${parentOf(d)?.id}:${d.provider}`) throw new Error('App credentials id must be "<projectId>:<provider>".');
   const fields: Record<string, string> = {};
   for (const [k, v] of Object.entries(isObj(d.fields) ? d.fields : {})) {
     if (allowedFields && !allowedFields.includes(k)) continue;

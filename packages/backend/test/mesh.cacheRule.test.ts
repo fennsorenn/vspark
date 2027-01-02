@@ -13,18 +13,24 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
   type MeshPeer,
 } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
+import {
+  getMeshCollection,
+  getMeshPeer,
+  initBackendMesh,
+  resetBackendMesh,
+} from '../src/mesh/index.js';
 import { collabSceneGrant } from '../src/mesh/collab.js';
 import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
 import m074 from '../src/db/migrations/074_cache_tombstones.js';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -37,7 +43,6 @@ function attach(peerId: string) {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
-    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     models: MODELS,
     transports: [lb.b],
@@ -80,10 +85,10 @@ const rowIds = (sceneId: string) =>
 
 /** The scene's documents in this server's replica. */
 const cachedIds = (sceneId: string) =>
-  getMeshCollection('scene_node')!
-    .all()
-    .filter((d) => d.rootSceneNodeId === sceneId)
-    .map((d) => d.id as string)
+  getMeshPeer()!
+    .tree.subtree(sceneId)
+    .filter((r) => r.rtype === 'scene_node')
+    .map((r) => r.id)
     .sort();
 
 const tombstoneRows = () =>
@@ -115,16 +120,18 @@ describe('a mounted scene is a cache in the replica', () => {
     const server = getMeshPeer()!;
     const author = attach(AUTHOR);
     // The author's project hangs off the author's home, as on a server.
-    author.peer
-      .collection<Dto>('project')
-      .create({ id: AUTHOR_PROJECT, name: 'Theirs', home: AUTHOR });
-    const authorNodes = author.peer.collection<Dto>('scene_node');
-    for (const d of sceneDocs()) authorNodes.create(d);
+    putDoc(typedCollection<Dto>(author.peer, 'project'), {
+      id: AUTHOR_PROJECT,
+      name: 'Theirs',
+      home: AUTHOR,
+    });
+    const authorNodes = typedCollection<Dto>(author.peer, 'scene_node');
+    for (const d of sceneDocs()) putDoc(authorNodes, d);
     author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
     const mountId = await createSceneMount(server, AUTHOR, SCENE, localProject);
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
-    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    const tabNodes = typedCollection<Dto>(tab.peer, 'scene_node');
     subscribeAll(tab.peer);
     const flush = async () => {
       for (let i = 0; i < 3; i++) {
@@ -141,7 +148,7 @@ describe('a mounted scene is a cache in the replica', () => {
 
   it("the author's delete inside the scene leaves no delete record", async () => {
     const x = await mounted();
-    x.author.peer.removeTree('inner');
+    removeTree(x.author.peer, 'inner');
     await x.flush();
     expect(cachedIds(SCENE)).toEqual([SCENE]);
     expect(getMeshCollection('scene_node')!.get('leaf')).toBeUndefined();
@@ -152,7 +159,7 @@ describe('a mounted scene is a cache in the replica', () => {
   it("the author's delete while we are offline is gone after the reconnect", async () => {
     const x = await mounted();
     x.author.lb.disconnect();
-    x.author.peer.removeTree('inner');
+    removeTree(x.author.peer, 'inner');
     x.authorNodes.update(SCENE, { name: 'Renamed offline' });
     await x.flush();
     // Still held while the author is away: the cache stays across a link drop.
@@ -171,6 +178,36 @@ describe('a mounted scene is a cache in the replica', () => {
     expect(x.tabNodes.get('leaf')).toBeUndefined();
     expect(x.tabNodes.get(SCENE)?.name).toBe('Renamed offline');
     expect(tombstoneRows()).toEqual([]);
+  });
+
+  it('a restart puts cached documents back where they sat, also from rows of before mesh 0.4', async () => {
+    const x = await mounted();
+    const meta = () =>
+      getDb()
+        .prepare(
+          "SELECT id, meta FROM mesh_cache WHERE id IN ('inner', 'leaf')"
+        )
+        .all() as { id: string; meta: string }[];
+    for (const r of meta()) expect(JSON.parse(r.meta).place).toBeTruthy();
+    // Mesh 0.3 saved no place: then the fields say it.
+    const leaf = JSON.parse(meta().find((r) => r.id === 'leaf')!.meta);
+    delete leaf.place;
+    getDb()
+      .prepare(
+        "UPDATE mesh_cache SET meta = ?, doc = json_set(doc, '$.parentId', 'inner') WHERE id = 'leaf'"
+      )
+      .run(JSON.stringify(leaf));
+    x.author.peer.close();
+    x.tab.peer.close();
+    resetBackendMesh();
+    initBackendMesh();
+    const again = getMeshPeer()!;
+    expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
+    expect(again.tree.parentOf('inner')?.id).toBe(SCENE);
+    expect(again.tree.parentOf('leaf')?.id).toBe('inner');
+    expect(getMeshCollection('scene_node')!.get('leaf')).not.toHaveProperty(
+      'parentId'
+    );
   });
 
   it('deleting the mount drops the cache, here and at our tabs', async () => {

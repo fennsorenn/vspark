@@ -33,6 +33,7 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
+  commitNodeMove,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
 import { LogicRowName, NodeRowName, SceneRowName } from './RowNames';
@@ -172,13 +173,12 @@ function MergedSections({
       )
     : [];
   const effects = include.effects && isCamera ? nodeEffects : [];
-  const clips = trackClips.filter((c) => c.ownerNodeId === nodeId);
+  const clips = childrenIn(trackClips, nodeId);
   const total = behaviors.length + effects.length + clips.length + logicCount;
 
   const addBehaviorKind = async (ct: (typeof behaviorKinds)[number]) => {
     const comp = {
       id: newBehaviorId(),
-      nodeId,
       kind: ct.kind,
       enabled: true,
       config: { ...ct.defaultConfig },
@@ -189,7 +189,6 @@ function MergedSections({
     if (effects.some((e) => e.kind === ek.kind)) return;
     const effect = {
       id: newBehaviorId(),
-      nodeId,
       kind: ek.kind,
       enabled: true,
       config: { ...ek.defaultConfig },
@@ -628,7 +627,7 @@ function SceneNodeContextMenu({
       });
   }
   if (canShare) items.push(shareItem);
-  if (node.parentId)
+  if (groupsIn(nodes)(node))
     items.push({
       kind: 'item',
       label: t('context.unparent'),
@@ -753,7 +752,6 @@ function BehaviorsSection({
     setShowAddMenu(false);
     const comp: Behavior = {
       id: newBehaviorId(),
-      nodeId,
       kind: ct.kind,
       enabled: true,
       config: { ...ct.defaultConfig },
@@ -1058,7 +1056,6 @@ function CameraEffectsSection({
     if (effects.some((e) => e.kind === ek.kind)) return;
     const effect = {
       id: newBehaviorId(),
-      nodeId,
       kind: ek.kind,
       enabled: true,
       config: { ...ek.defaultConfig },
@@ -1368,6 +1365,16 @@ import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
 import { actionTitleKey } from './actions/modelKeys';
 import { useFold, useFoldSet } from '../../lib/folds';
+import {
+  childrenIn,
+  groupsIn,
+  inScene,
+  isUnder,
+  parentElementId,
+  parentIdOf,
+  parentOf,
+  rootsIn,
+} from '../../mesh/tree';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
@@ -1398,7 +1405,7 @@ function LogicListPanel() {
   const projectLogic = useMemo(
     () =>
       Object.values(storeLogic)
-        .filter((g) => g.ownerKind === 'project' && g.ownerId === projectId)
+        .filter((g) => isUnder(g, 'project', projectId ?? ''))
         .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
     [storeLogic, projectId]
   );
@@ -1415,10 +1422,7 @@ function LogicListPanel() {
   >({});
   const triedOwnerNames = useRef(new Set<string>());
   const ownedLogic = useMemo(
-    () =>
-      Object.values(storeLogic).filter(
-        (g) => g.ownerKind === 'scene_node' || g.ownerKind === 'compose_layer'
-      ),
+    () => Object.values(storeLogic).filter((g) => parentElementId(g) !== null),
     [storeLogic]
   );
   // Action graphs get their own section, so one opened from the Actions panel
@@ -1460,8 +1464,8 @@ function LogicListPanel() {
   const actionLogic = useMemo(() => {
     const graphs = new Map(
       Object.values(storeLogic)
-        .filter((g) => g.ownerKind === 'action')
-        .map((g) => [g.ownerId, g])
+        .filter((g) => parentOf(g)?.rtype === 'action')
+        .map((g) => [parentIdOf(g), g])
     );
     // Trigger → steps actions first, in creation order; other kinds after.
     return projectActions
@@ -1813,7 +1817,7 @@ function LogicListPanel() {
                     }}
                   >
                     {g.ownerName} ·{' '}
-                    {g.ownerKind === 'compose_layer'
+                    {parentOf(g)?.rtype === 'compose_layer'
                       ? t('logic.layer')
                       : t('logic.node')}
                     {g.enabled ? '' : ' ' + t('logic.disabled')}
@@ -2045,8 +2049,8 @@ export function SceneGraph() {
   const { previewEffectsCamera, setPreviewEffectsCamera } = useViewportStore();
   const scenes = useScenes();
   // The scene root the active scene's nodes hang off: for a mounted scene,
-  // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
-  // with it, not with the scene id.
+  // the shared scene's root (mesh/nodes.ts). Compare a node's scene
+  // root with it, not with the scene id.
   const activeRoot = useSceneContentRoot(activeSceneId);
   /** The scene (of the list) showing content root `rootId`: the active one
    *  if it does, else the first. */
@@ -2123,7 +2127,9 @@ export function SceneGraph() {
   // the viewport loads it).
   const bonesOf = useBoneLookup();
 
-  const sceneNodes = nodes.filter((n) => n.rootSceneNodeId === activeRoot);
+  const rootOf = useMemo(() => rootsIn(nodes), [nodes]);
+  const groupOf = useMemo(() => groupsIn(nodes), [nodes]);
+  const sceneNodes = inScene(nodes, activeRoot);
 
   const toggleCollapse = (id: string) =>
     setCollapsedNodes((s) => {
@@ -2144,8 +2150,7 @@ export function SceneGraph() {
   /** Select the node and open the section under its row (its behaviors,
    *  effects, clips and logic): the clip / logic icons and links. */
   const openComponents = (node: StageObject) => {
-    if (node.rootSceneNodeId !== activeRoot)
-      setActiveScene(sceneIdOf(node.rootSceneNodeId));
+    if (rootOf(node) !== activeRoot) setActiveScene(sceneIdOf(rootOf(node)));
     useSelectionStore.getState().select('scene_node', node.id, 'replace');
     setSceneSelected(false);
     setExpandedBehaviors((s) => new Set(s).add(node.id));
@@ -2239,7 +2244,7 @@ export function SceneGraph() {
     if (!node) return;
     // A composite's part goes only with the composite.
     if (partDeleteBlocked('scene_node', nodeId)) return;
-    const directChildren = sceneNodes.filter((n) => n.parentId === nodeId);
+    const directChildren = childrenIn(sceneNodes, nodeId);
 
     try {
       if (directChildren.length === 0) {
@@ -2275,7 +2280,7 @@ export function SceneGraph() {
       } else {
         // Keep children: detach them onto this node's parent, then delete —
         // also one action, so the reparents don't unwind separately.
-        await commitNodeDeleteKeepChildren(nodeId, node.parentId ?? null);
+        await commitNodeDeleteKeepChildren(nodeId, groupOf(node));
       }
     } catch (e: unknown) {
       notifyError(t('nodes.failDelete'), e);
@@ -2355,14 +2360,14 @@ export function SceneGraph() {
     newBoneAttachment?: string | null
   ) => {
     try {
-      const patch: Partial<StageObject> = { parentId: newParentId };
-      if (newBoneAttachment !== undefined)
-        patch.boneAttachment = newBoneAttachment;
-      // One op, so a drag is a single undo step even when it also moves the
-      // bone attachment. Containment is a plain field here — no server-side
-      // effects — which is why reparent can go through the mesh while create
-      // and delete still can't (see mesh/writes.ts).
-      commitNodePatch(nodeId, patch);
+      // One undo step, even when the drag also moves the bone attachment.
+      commitNodeMove(
+        nodeId,
+        newParentId,
+        newBoneAttachment === undefined
+          ? {}
+          : { boneAttachment: newBoneAttachment }
+      );
       if (newParentId)
         setCollapsedNodes((s) => {
           const n = new Set(s);
@@ -2405,7 +2410,7 @@ export function SceneGraph() {
       if (cur === draggedId) return true;
       if (seen.has(cur)) break;
       seen.add(cur);
-      cur = nodes.find((n) => n.id === cur)?.parentId ?? null;
+      cur = parentElementId(nodes.find((n) => n.id === cur));
     }
     return false;
   };
@@ -2425,19 +2430,17 @@ export function SceneGraph() {
   ) => {
     const dragged = nodes.find((n) => n.id === draggedId);
     if (!dragged) return;
-    // Callers pass a scene id or a node's rootSceneNodeId: either resolves to
+    // Callers pass a scene id or the root of a node's scene: either resolves to
     // the scene root the nodes hang off.
     const targetRoot = sceneContentRoot(targetSceneId);
+    const sceneOf = (id: string) => {
+      const n = nodes.find((x) => x.id === id);
+      return n && rootOf(n);
+    };
     // Several selected nodes, moved within their scene: one undo action.
     const many = dragMany.current;
     dragMany.current = null;
-    if (
-      many &&
-      !copy &&
-      many.every(
-        (id) => nodes.find((n) => n.id === id)?.rootSceneNodeId === targetRoot
-      )
-    ) {
+    if (many && !copy && many.every((id) => sceneOf(id) === targetRoot)) {
       if (many.includes(parentId ?? '')) return;
       if (commitNodesMove(many, parentId, bone).length && parentId)
         setCollapsedNodes((s) => {
@@ -2449,7 +2452,7 @@ export function SceneGraph() {
     }
     // Never drop a node into itself or its own subtree.
     if (isSelfOrDescendant(draggedId, parentId)) return;
-    const sameScene = dragged.rootSceneNodeId === targetRoot;
+    const sameScene = rootOf(dragged) === targetRoot;
 
     if (!copy && sameScene) {
       await handleReparent(draggedId, parentId, bone);
@@ -2511,7 +2514,7 @@ export function SceneGraph() {
     const parent = nodes.find((n) => n.id === parentNodeId);
     await dropNode(
       dragNodeId,
-      parent?.rootSceneNodeId ?? activeSceneId!,
+      parent ? rootOf(parent) : activeSceneId!,
       parentNodeId,
       boneName,
       e.ctrlKey || e.metaKey
@@ -2527,13 +2530,13 @@ export function SceneGraph() {
     setDragOverNodeId(null);
     setDragOverZone(null);
     const target = nodes.find((n) => n.id === targetNodeId);
-    const targetSceneId = target?.rootSceneNodeId ?? activeSceneId;
+    const targetSceneId = target ? rootOf(target) : activeSceneId;
     // `inside` nests under the target; `before`/`after` make a sibling at the
     // target's level (the stage tree has no persisted sibling order, so both
     // edges resolve to "join the target's parent group"). Bone-attached
     // siblings keep the attachment so the node lands in the same group.
     const dropParentId =
-      zone === 'inside' ? targetNodeId : (target?.parentId ?? null);
+      zone === 'inside' ? targetNodeId : target ? groupOf(target) : null;
     const dropBone =
       zone === 'inside' ? null : (target?.boneAttachment ?? null);
 
@@ -2625,8 +2628,8 @@ export function SceneGraph() {
     // remote_object container they live under is shown + editable. Exception
     // (Phase 6): a projected subtree the local user has *edit* rights on is shown
     // + selectable, so its nodes can be edited (commits route to the owner).
-    const allChildren = nodes.filter(
-      (n) => n.parentId === node.id && (!n.remote || isWritableRemote(n))
+    const allChildren = childrenIn(nodes, node.id).filter(
+      (n) => !n.remote || isWritableRemote(n)
     );
     const bones = bonesOf(node);
     // Bone-attached children first, in the avatar's bone order, then the
@@ -2649,9 +2652,9 @@ export function SceneGraph() {
     const sectionCount =
       behaviors.filter(
         (c) =>
-          c.nodeId === node.id &&
+          parentIdOf(c) === node.id &&
           !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
-      ).length + allEffects.filter((fx) => fx.nodeId === node.id).length;
+      ).length + childrenIn(allEffects, node.id).length;
     const showBadges = !isOnlySelected;
     const showPill = sectionCount > 0 || showBehaviors;
     const showPreview =
@@ -2736,8 +2739,8 @@ export function SceneGraph() {
           }}
           aria-selected={isSelected}
           onClick={(e) => {
-            if (node.rootSceneNodeId !== activeRoot)
-              setActiveScene(sceneIdOf(node.rootSceneNodeId));
+            if (rootOf(node) !== activeRoot)
+              setActiveScene(sceneIdOf(rootOf(node)));
             // A plain click selects only this row (user decision
             // 2026-12-17: no more "click again to deselect").
             useSelectionStore
@@ -3009,7 +3012,7 @@ export function SceneGraph() {
                 void handlePasteNodeAsChild(
                   node.id,
                   bone,
-                  sceneIdOf(node.rootSceneNodeId)
+                  sceneIdOf(rootOf(node))
                 );
               }}
               onClose={() => setBodyMap(null)}
@@ -3039,12 +3042,8 @@ export function SceneGraph() {
     const isActive = scene.id === activeSceneId;
     const isSelected = isActive && sceneSelected;
     const isCollapsed = collapsedScenes.has(scene.id);
-    const rootNodes = nodes.filter(
-      (n) =>
-        n.rootSceneNodeId === scene.contentRootId &&
-        !n.parentId &&
-        n.kind !== 'scene' &&
-        !n.remote
+    const rootNodes = childrenIn(nodes, scene.contentRootId).filter(
+      (n) => n.kind !== 'scene' && !n.remote
     );
 
     return (
@@ -3414,14 +3413,10 @@ export function SceneGraph() {
               ) {
                 // All shown objects of the active scene.
                 e.preventDefault();
-                const inScene = new Set(
-                  nodes
-                    .filter((n) => n.rootSceneNodeId === activeRoot)
-                    .map((n) => n.id)
-                );
+                const shown = new Set(sceneNodes.map((n) => n.id));
                 useSelectionStore.getState().setSelection(
                   'scene_node',
-                  rowOrder().filter((id) => inScene.has(id))
+                  rowOrder().filter((id) => shown.has(id))
                 );
                 setSceneSelected(false);
               }

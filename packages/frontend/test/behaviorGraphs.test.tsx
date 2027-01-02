@@ -26,6 +26,9 @@ import {
 import { useLogicViewStore } from '../src/store/logicViewStore';
 import { type Behavior } from '../src/store/editorTypes';
 import type { BehaviorTemplate } from '../src/api/client';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
 const TEMPLATE_GRAPH: GraphDescriptor = {
   id: 'breathing:b1',
@@ -56,8 +59,9 @@ vi.mock('../src/api/client', async (importOriginal) => ({
   getBehaviorTemplate: (id: string) => getBehaviorTemplate(id),
 }));
 
-const behaviors = () => testPeer().collection<Behavior>('behavior');
-const logic = () => testPeer().collection<Record<string, unknown>>('logic');
+const behaviors = () => typedCollection<Behavior>(testPeer(), 'behavior');
+const logic = () =>
+  typedCollection<Record<string, unknown>>(testPeer(), 'logic');
 const graphOf = () =>
   toGraphDescriptor(logic().get('breathing:b1')?.descriptor as never);
 
@@ -77,9 +81,10 @@ function seedBehavior(
     templateFingerprint: TEMPLATE.fingerprint,
     ...over,
   };
-  behaviors().put(b, { v: { t: ++seedClock, c: 0, n: 'seed' } });
+  loadDoc(behaviors(), b, { v: { t: ++seedClock, c: 0, n: 'seed' } });
   if (graph)
-    logic().put(
+    loadDoc(
+      logic(),
       {
         id: 'breathing:b1',
         ownerKind: 'behavior',
@@ -230,9 +235,9 @@ describe('commitBehaviorGraphReset', () => {
   it('creates a missing graph owned by the behavior', () => {
     seedBehavior({}, null);
     commitBehaviorGraphReset(behaviors().get('b1')!, TEMPLATE);
-    expect(logic().get('breathing:b1')).toMatchObject({
-      ownerKind: 'behavior',
-      ownerId: 'b1',
+    expect(parentOf(logic().get('breathing:b1'))).toEqual({
+      rtype: 'behavior',
+      id: 'b1',
     });
   });
 

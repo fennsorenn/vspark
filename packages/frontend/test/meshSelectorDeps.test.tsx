@@ -10,6 +10,8 @@ import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useBehaviorGraph } from '../src/mesh/behaviorGraphs';
 import { useServerStatuses } from '../src/mesh/runtime';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -19,9 +21,10 @@ const seed = { v: { t: 0, c: 0, n: 'seed' } };
 
 describe('selector hooks follow their argument', () => {
   it('useBehaviorGraph switches graphs with the behavior', () => {
-    const logic = testPeer().collection<Record<string, unknown>>('logic');
+    const logic = typedCollection<Record<string, unknown>>(testPeer(), 'logic');
     for (const b of ['b1', 'b2'])
-      logic.put(
+      loadDoc(
+        logic,
         {
           id: `g-${b}`,
           ownerKind: 'behavior',
@@ -42,9 +45,20 @@ describe('selector hooks follow their argument', () => {
   });
 
   it('useServerStatuses switches with the kind', () => {
-    const st = testPeer().collection<Record<string, unknown>>('server_status');
-    st.put({ id: 'a:1', kind: 'a', key: '1' }, { v: { ...seed.v, t: ++t } });
-    st.put({ id: 'b:2', kind: 'b', key: '2' }, { v: { ...seed.v, t: ++t } });
+    const st = typedCollection<Record<string, unknown>>(
+      testPeer(),
+      'server_status'
+    );
+    loadDoc(
+      st,
+      { id: 'a:1', kind: 'a', key: '1' },
+      { v: { ...seed.v, t: ++t } }
+    );
+    loadDoc(
+      st,
+      { id: 'b:2', kind: 'b', key: '2' },
+      { v: { ...seed.v, t: ++t } }
+    );
     const { result, rerender } = renderHook(
       ({ kind }: { kind: string }) => Object.keys(useServerStatuses(kind)),
       { wrapper, initialProps: { kind: 'a' } }

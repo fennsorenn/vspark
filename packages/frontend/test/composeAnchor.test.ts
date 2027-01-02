@@ -24,11 +24,12 @@ import {
 import { startResize } from '../src/components/editor/composeLayerInteractions';
 import { useComposeViewStore } from '../src/store/composeViewStore';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   o: Partial<ComposeLayerRecord> & { id: string }
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     parentId: null,
     orderKey: 'a',
     rootComposeSceneId: 'cs',
@@ -44,7 +45,7 @@ const L = (
     anchorV: 'top',
     visible: true,
     ...o,
-  }) as unknown as ComposeLayerRecord;
+  });
 
 describe('edgeFromAnchor / anchorFromEdge', () => {
   it('start, end and centre', () => {

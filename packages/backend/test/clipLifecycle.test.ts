@@ -1,3 +1,4 @@
+import { asDoc } from './helpers/mesh.js';
 import { describe, it, expect } from 'vitest';
 import { finishedClips } from '../src/track_clips/lifecycle.js';
 import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
@@ -13,16 +14,20 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
  */
 const NOW = 1_700_000_000_000;
 
-const doc = (over: Partial<ClipPlaybackDoc>): ClipPlaybackDoc => ({
-  id: 'pb:c1',
-  clipId: 'c1',
-  state: 'stopped',
-  startEpoch: null,
-  pausedAtT: null,
-  speed: 1,
-  loop: false,
-  ...over,
-});
+const doc = ({
+  clipId = 'c1',
+  ...over
+}: Partial<ClipPlaybackDoc> & { clipId?: string }): ClipPlaybackDoc =>
+  asDoc('clip_playback', {
+    id: `pb:${clipId}`,
+    clipId,
+    state: 'stopped',
+    startEpoch: null,
+    pausedAtT: null,
+    speed: 1,
+    loop: false,
+    ...over,
+  });
 
 const tenSeconds = () => 10;
 

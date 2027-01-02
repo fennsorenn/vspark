@@ -13,7 +13,7 @@ import {
   startRotate,
   type ResizeEdge,
 } from './composeLayerInteractions';
-import { layerFrame, layerParentFrame } from './composeHitTest';
+import { layerFrame, layerParentFrame, groupLayerOf } from './composeHitTest';
 import { getSnapGuides, subscribeSnapGuides } from './composeSnap';
 import { useComposeLayers } from '../../mesh/compose';
 import { useEffectiveLayers } from './composeGeometry';
@@ -161,10 +161,8 @@ export function ComposeSelectionOverlay({
   const ancestorOutlines: { x: number; y: number }[][] = [];
   {
     const guard = new Set<string>([effectiveLayer.id]);
-    let cur = effectiveLayer.parentId
-      ? byId.get(effectiveLayer.parentId)
-      : undefined;
-    while (cur && !guard.has(cur.id) && cur.kind !== 'compose_scene') {
+    let cur = groupLayerOf(effectiveLayer, byId);
+    while (cur && !guard.has(cur.id)) {
       guard.add(cur.id);
       const af = layerFrame(canonViewport, cur, byId);
       ancestorOutlines.push([
@@ -173,7 +171,7 @@ export function ComposeSelectionOverlay({
         pointAt(af, 1, 1),
         pointAt(af, -1, 1),
       ]);
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+      cur = groupLayerOf(cur, byId);
     }
   }
 

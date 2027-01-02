@@ -1,4 +1,4 @@
-import { MODELS_VERSION } from '@vspark/shared/models';
+import { typedCollection } from '@vspark/shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import {
   parseRegistry,
   pickVersion,
 } from '../src/plugins/registry.js';
+import { command } from './helpers/mesh.js';
 
 /**
  * Plugin-system phase 4: registries, install / update / enable / disable /
@@ -335,9 +336,9 @@ describe('enable / disable / uninstall', () => {
 
 describe('over the mesh', () => {
   it('a tab sends a command and gets the reply; the catalog reaches it as documents', async () => {
-    const { createLoopbackPair, createMeshPeer } =
+    const { createLoopbackPair } = await import('@fennsorenn/mesh/integration');
+    const { createMeshPeer, makeClientParticipantId } =
       await import('@fennsorenn/mesh');
-    const { makeClientParticipantId } = await import('@fennsorenn/mesh');
     const { MODELS } = await import('@vspark/shared/models');
     const { getMeshPeer } = await import('../src/mesh/index.js');
     const { publishCatalog, setPluginCommandHandler } =
@@ -357,23 +358,21 @@ describe('over the mesh', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       identity: { peerId: tabId },
       transports: [lb.b],
       models: MODELS,
     });
-    const catalog = tab.collection<PluginCatalogDoc>('plugin_catalog');
-    const commands = tab.collection<{ id: string }>('plugin_command');
+    const catalog = typedCollection<PluginCatalogDoc>(tab, 'plugin_catalog');
     await lb.flush();
     await tab.subscribe({ types: ['plugin_catalog'] });
     await lb.flush();
 
-    const pending = commands.request(
-      'c1',
-      // `home`: the server the command is for, as the editor sets it; the
-      // command hangs off that home, where the server's tab grants are rooted.
-      { id: 'c1', home: server.id, action: 'refresh' },
-      { to: server.id, timeoutMs: 5000 }
+    const pending = command(
+      tab,
+      'plugin_command',
+      server.id,
+      { action: 'refresh' },
+      5000
     );
     for (let i = 0; i < 20; i++) {
       await lb.flush();
@@ -381,7 +380,7 @@ describe('over the mesh', () => {
     }
     expect(await pending).toEqual({
       status: 'replied',
-      data: { id: 'c1', ok: true },
+      data: { ok: true },
     });
     await lb.flush();
     expect(catalog.get('hello')).toMatchObject({ latest: '1.0.0' });

@@ -1,6 +1,6 @@
 /**
- * Theme files from the tab (themes plan phase 6): `theme_file` requests on
- * the control channel, addressed to this tab's server (backend
+ * Theme files from the tab (themes plan phase 6): `theme_file` requests
+ * to this tab's server (backend
  * mesh/themeFileCommands.ts) — it packs and unpacks the zip and its files;
  * which theme goes in, and what an imported one changes, is decided here.
  *
@@ -20,11 +20,12 @@ import {
   type VarDecl,
   type VarDecls,
   upgradeThemeFile,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
 import { randomUUID } from '@fennsorenn/mesh';
 import { useProjectStore } from '../store/projectStore';
-import { collectionOf } from './docs';
+import { failedOr, requestCommand } from './commands';
 import { getMeshHandles, meshBatch } from './peer';
 import { offerFile, saveBlob } from './projectArchive';
 import {
@@ -42,26 +43,14 @@ import {
 } from './lookActions';
 
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
-let seq = 0;
-
 async function send(cmd: ThemeFileCommand): Promise<ThemeFileReply> {
-  const handles = getMeshHandles();
-  if (!handles) return { ok: false, error: 'offline' };
-  const id = `theme-${Date.now().toString(36)}-${(seq++).toString(36)}`;
-  const out = await collectionOf<{ id: string }>('theme_file').request(
-    id,
-    { id, ...cmd },
-    { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
+  const out = await requestCommand<ThemeFileReply>(
+    'theme_file',
+    cmd,
+    REQUEST_TIMEOUT_MS
   );
-  if (out.status !== 'replied')
-    return {
-      ok: false,
-      error: out.status === 'error' ? (out.reason ?? 'failed') : 'failed',
-    };
-  const { id: _id, ...reply } = (out.data ?? {}) as ThemeFileReply & {
-    id?: string;
-  };
-  return { ...reply, ok: reply.ok === true };
+  if ('error' in out) return { ok: false, error: failedOr(out.error) };
+  return { ...out.reply, ok: out.reply.ok === true };
 }
 
 /** Declarations without removed (null) entries. */
@@ -142,7 +131,7 @@ export function themeFileOf(
   looks: readonly Look[]
 ): { body: ThemeFileBody; assetIds: string[] } {
   const own = looks
-    .filter((l) => l.themeId === theme.id)
+    .filter((l) => themeIdOf(l) === theme.id)
     .sort((a, b) => (a.order ?? '').localeCompare(b.order ?? ''));
   const src = (l: Look) => l.sourceId || l.id;
   const srcOf = new Map(own.map((l) => [l.id, src(l)]));
@@ -270,7 +259,9 @@ export function planThemeImport(
     themes.find((t) => !t.sourceId && t.id === file.sourceId) ??
     null;
   const themeId = existing?.id ?? newId();
-  const mine = existing ? looks.filter((l) => l.themeId === existing.id) : [];
+  const mine = existing
+    ? looks.filter((l) => themeIdOf(l) === existing.id)
+    : [];
   const bySource = new Map(mine.map((l) => [l.sourceId || l.id, l]));
   const fileLooks = [...(file.looks ?? [])].sort((a, b) =>
     (a.order ?? '').localeCompare(b.order ?? '')
@@ -420,8 +411,7 @@ async function applyThemeImport(
         setThemeField(plan.themeId, k, v);
     });
   for (const l of plan.looks)
-    if (l.create)
-      await createLook({ id: l.id, themeId: plan.themeId, ...l.look });
+    if (l.create) await createLook(plan.themeId, { id: l.id, ...l.look });
     else patchLook(l.id, l.look);
   // Dropped looks still in use: the user picks, as for any removal (a
   // cancel keeps the look).

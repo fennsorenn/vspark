@@ -513,17 +513,15 @@ describe('emotionOverrides', () => {
 describe('normalizeEmotionProfileDoc', () => {
   const f = (v: number) => new Array<number>(D).fill(v);
 
-  it('refuses a document without an id or a project', () => {
+  it('refuses a document without an id', () => {
     expect(() => normalizeEmotionProfileDoc(null)).toThrow();
-    expect(() => normalizeEmotionProfileDoc({ id: 'p' })).toThrow();
-    expect(() => normalizeEmotionProfileDoc({ projectId: 'x' })).toThrow();
+    expect(() => normalizeEmotionProfileDoc({ name: 'x' })).toThrow();
   });
 
   it('keeps well-formed captures, one per state, thinned and rounded', () => {
     const many = Array.from({ length: 100 }, (_, i) => f(i / 1000 + 0.00049));
     const doc = normalizeEmotionProfileDoc({
       id: 'p',
-      projectId: 'x',
       name: 7,
       source: 'vmc_receiver',
       createdAt: '2026-12-08',
@@ -560,15 +558,12 @@ describe('normalizeEmotionProfileDoc', () => {
     );
     const doc = normalizeEmotionProfileDoc({
       id: 'p',
-      projectId: 'x',
       captures,
     });
     expect(doc.captures).toHaveLength(EMOTION_PROFILE_MAX_CAPTURES);
     expect(doc.source).toBe('');
     expect(doc.createdAt).toBeUndefined();
-    expect(
-      normalizeEmotionProfileDoc({ id: 'p', projectId: 'x' }).captures
-    ).toEqual([]);
+    expect(normalizeEmotionProfileDoc({ id: 'p' }).captures).toEqual([]);
   });
 });
 

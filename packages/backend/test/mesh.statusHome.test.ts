@@ -5,8 +5,8 @@
  * status about a document hangs off that document and carries no `home`.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
+import { MODELS, typedCollection } from '@vspark/shared/models';
+import { createMeshPeer, type MeshPeer, parentOf } from '@fennsorenn/mesh';
 import type { PluginCatalogDoc, PluginHostStatus } from '@vspark/shared/types';
 import {
   initServerStatus,
@@ -16,10 +16,10 @@ import {
 } from '../src/mesh/status.js';
 import {
   initMeshPluginCatalog,
-  pluginCatalogCollection,
   publishCatalog,
   resetMeshPluginCatalog,
 } from '../src/mesh/pluginCatalog.js';
+import { seedBehavior } from './helpers/mesh.js';
 
 let peer: MeshPeer;
 
@@ -39,15 +39,14 @@ describe('server_status in the tree', () => {
   it('a status about no document hangs off the server home', () => {
     publishStatus('hotkeys', 'main', { state: 'ok' });
     const doc = statusCollection()!.get('hotkeys:main')!;
-    expect(doc.home).toBe('srv');
-    expect(doc.of).toBeNull();
-    expect(peer.parentIdOf('hotkeys:main')).toBe('srv');
+    expect(parentOf(doc)).toEqual({ rtype: 'home', id: 'srv' });
+    expect(peer.tree.parentOf('hotkeys:main')?.id).toBe('srv');
   });
 
-  it('a status that later names a document drops its home and moves under it', () => {
-    peer.collection<{ id: string; kind: string }>('behavior');
+  it('a status that later names a document moves under it', () => {
+    seedBehavior(peer, 'b1', 'n1');
     publishStatus('tracking', 'b1', { connected: false });
-    expect(statusCollection()!.get('tracking:b1')!.home).toBe('srv');
+    expect(parentOf(statusCollection()!.get('tracking:b1')!)?.id).toBe('srv');
 
     publishStatus(
       'tracking',
@@ -56,14 +55,12 @@ describe('server_status in the tree', () => {
       { rtype: 'behavior', id: 'b1' }
     );
     const doc = statusCollection()!.get('tracking:b1')!;
-    expect(doc.home).toBeUndefined();
-    expect(doc.of).toEqual({ rtype: 'behavior', id: 'b1' });
+    expect(parentOf(doc)).toEqual({ rtype: 'behavior', id: 'b1' });
     expect(doc.connected).toBe(true);
 
-    // A later update without `of` keeps the earlier `of`, and no home.
+    // A later update without `of` leaves it there.
     publishStatus('tracking', 'b1', { connected: false });
-    expect(statusCollection()!.get('tracking:b1')!.home).toBeUndefined();
-    expect(statusCollection()!.get('tracking:b1')!.of).toEqual({
+    expect(parentOf(statusCollection()!.get('tracking:b1')!)).toEqual({
       rtype: 'behavior',
       id: 'b1',
     });
@@ -71,7 +68,7 @@ describe('server_status in the tree', () => {
 });
 
 describe('plugin_catalog in the tree', () => {
-  it('stamps home on every catalog document and hangs it off the server home', () => {
+  it('hangs every catalog document off the server home', () => {
     const doc = {
       id: 'demo',
       pluginId: 'demo',
@@ -83,11 +80,10 @@ describe('plugin_catalog in the tree', () => {
       network: [],
       registry: null,
       versions: [],
-    } as unknown as Omit<PluginCatalogDoc, 'home'>;
+    } as unknown as PluginCatalogDoc;
     publishCatalog([doc], {} as PluginHostStatus);
-    expect(pluginCatalogCollection()!.get('demo')!.home).toBe('srv');
-    expect(peer.parentIdOf('demo')).toBe('srv');
+    expect(peer.tree.parentOf('demo')?.id).toBe('srv');
     // The host status rides along as a home-level server status.
-    expect(statusCollection()!.get('plugins:main')!.home).toBe('srv');
+    expect(parentOf(statusCollection()!.get('plugins:main')!)?.id).toBe('srv');
   });
 });

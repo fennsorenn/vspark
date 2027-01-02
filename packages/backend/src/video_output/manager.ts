@@ -9,6 +9,7 @@
  * document. A compose-scene page listed there caps its frame rate.
  */
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
+import { RUNTIME, typedCollection } from '@vspark/shared/models';
 import type {
   OnAirScenes,
   ViewerPresenceDoc,
@@ -22,12 +23,11 @@ import {
   type VideoSettingsDoc,
 } from '@vspark/shared/videoOutput';
 import { getDb } from '../db/index.js';
-import { getMeshCollection } from '../mesh/index.js';
+import { getMeshCollection, putDoc } from '../mesh/stored.js';
 import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 import { VIEWER_PRESENCE_RTYPE } from '../audio_output/manager.js';
 
 export const VIDEO_ROUTE_RTYPE = 'video_route';
-const RUNTIME = 'runtime';
 
 type RouteDoc = VideoRouteDoc & Record<string, unknown>;
 
@@ -43,8 +43,8 @@ let onAirOf: (projectId: string) => OnAirScenes = onAirScenes;
  *  Runs after the audio output opened the presence collection. */
 export function initVideoOutput(peer: MeshPeer): void {
   if (_routes) return;
-  _presence = peer.collection(VIEWER_PRESENCE_RTYPE);
-  _routes = peer.collection<RouteDoc>(VIDEO_ROUTE_RTYPE);
+  _presence = typedCollection(peer, VIEWER_PRESENCE_RTYPE);
+  _routes = typedCollection<RouteDoc>(peer, VIDEO_ROUTE_RTYPE);
   peer.grants.grant({
     id: 'tabs:' + VIDEO_ROUTE_RTYPE,
     grantee: peer.id,
@@ -102,6 +102,7 @@ export function routeAllVideo(): VideoRouteDoc[] {
   const out: VideoRouteDoc[] = [];
   for (const projectId of projects) {
     const next = routeVideo(
+      projectId,
       videoSettingsOf(projectId),
       byProject.get(projectId) ?? [],
       onAirOf(projectId)
@@ -109,7 +110,10 @@ export function routeAllVideo(): VideoRouteDoc[] {
     out.push(next);
     const prev = _routes.get(videoRouteId(projectId));
     if (!prev || JSON.stringify(prev) !== JSON.stringify(next))
-      _routes.set(next.id, '', next as RouteDoc, { channel: RUNTIME });
+      putDoc(_routes, next as RouteDoc, {
+        channel: RUNTIME,
+        parent: { rtype: 'project', id: projectId },
+      });
   }
   return out;
 }

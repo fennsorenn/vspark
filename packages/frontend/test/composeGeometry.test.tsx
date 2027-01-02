@@ -14,48 +14,49 @@ import { effectiveGeometry } from '../src/components/editor/composeGeometry';
 import { layersAtClientPoint } from '../src/components/editor/composeHitTest';
 import { findOverlappingCameraView } from '../src/components/editor/composeSendTo3D';
 import { ComposeSelectionOverlay } from '../src/components/editor/ComposeSelectionOverlay';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
   extra: Partial<ComposeLayerRecord> = {}
-): ComposeLayerRecord => ({
-  id,
-  projectId: 'p1',
-  rootComposeSceneId: 'cs',
-  cameraNodeId: null,
-  parentId: null,
-  name: id,
-  kind: 'image',
-  assetId: null,
-  config: {},
-  x: 0,
-  y: 0,
-  width: 100,
-  height: 100,
-  rotation: 0,
-  anchorH: 'left',
-  anchorV: 'top',
-  orderKey: 'a',
-  visible: true,
-  ...extra,
-});
+): ComposeLayerRecord =>
+  asDoc('compose_layer', {
+    id,
+    projectId: 'p1',
+    rootComposeSceneId: 'cs',
+    cameraNodeId: null,
+    parentId: null,
+    name: id,
+    kind: 'image',
+    assetId: null,
+    config: {},
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    rotation: 0,
+    anchorH: 'left',
+    anchorV: 'top',
+    orderKey: 'a',
+    visible: true,
+    ...extra,
+  });
 
 /** A graph's runtime override of one param path of a layer. */
 function graphSets(id: string, paramPath: string, value: number) {
-  testPeer()
-    .collection('runtime_override')
-    .set(
-      `compose_layer:${id}:${paramPath}`,
-      '',
-      {
-        id: `compose_layer:${id}:${paramPath}`,
-        targetKind: 'compose_layer',
-        targetId: id,
-        paramPath,
-        value,
-      },
-      { channel: 'runtime' }
-    );
+  putDoc(
+    testPeer().collection('runtime_override'),
+    {
+      id: `compose_layer:${id}:${paramPath}`,
+      targetKind: 'compose_layer',
+      targetId: id,
+      paramPath,
+      value,
+    },
+    { channel: RUNTIME }
+  );
 }
 
 const rect = { left: 0, top: 0, width: 400, height: 400 } as DOMRect;

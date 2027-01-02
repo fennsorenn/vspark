@@ -23,6 +23,7 @@
  * test harness.
  */
 
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ── Hoist the mock factories (same pattern as managers.test.ts) ───────────────
@@ -91,7 +92,9 @@ import {
   initBackendMesh,
   resetBackendMesh,
   getMeshCollection,
+  getMeshPeer,
 } from '../src/mesh/index.js';
+import { seedNodes } from './helpers/mesh.js';
 
 // ── Silence console during tests ─────────────────────────────────────────────
 beforeEach(() => {
@@ -438,6 +441,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('writes schedule entries into the mesh collection when clips are provided', () => {
+    seedNodes(getMeshPeer()!, 'avatar-node-1');
     const col = getMeshCollection('scheduled_animation');
     expect(col).toBeDefined();
 
@@ -454,12 +458,13 @@ describe('ApiControllerManager._writeSchedule', () => {
 
     // The collection should now contain at least one entry for this avatar.
     const all = col!.all() as Array<Record<string, unknown>>;
-    const entry = all.find((d) => d['avatarNodeId'] === 'avatar-node-1');
+    const entry = all.find((d) => parentOf(d)?.id === 'avatar-node-1');
     expect(entry).toBeDefined();
     expect(entry!['clipId']).toBe('clip-1');
   });
 
   it('clears existing entries for the same avatar before writing the new schedule', () => {
+    seedNodes(getMeshPeer()!, 'avatar-node-2');
     const col = getMeshCollection('scheduled_animation')!;
 
     const addSchedule = (clipId: string) => {
@@ -483,13 +488,14 @@ describe('ApiControllerManager._writeSchedule', () => {
 
     // After the second call only clip-B should remain for this avatar.
     const entries = (col.all() as Array<Record<string, unknown>>).filter(
-      (d) => d['avatarNodeId'] === 'avatar-node-2'
+      (d) => parentOf(d)?.id === 'avatar-node-2'
     );
     expect(entries).toHaveLength(1);
     expect(entries[0]['clipId']).toBe('clip-B');
   });
 
   it('respects loopMode=last by setting loop=true on the final clip', () => {
+    seedNodes(getMeshPeer()!, 'avatar-node-3');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'c1', sourceUrl: '/uploads/a.fbx', duration: 2 },
@@ -503,7 +509,7 @@ describe('ApiControllerManager._writeSchedule', () => {
     )._writeSchedule('avatar-node-3', clips, 'last', Date.now());
 
     const entries = (col.all() as Array<Record<string, unknown>>)
-      .filter((d) => d['avatarNodeId'] === 'avatar-node-3')
+      .filter((d) => parentOf(d)?.id === 'avatar-node-3')
       .sort(
         (a, b) => (a['startEpoch'] as number) - (b['startEpoch'] as number)
       );
@@ -516,6 +522,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('loopMode=queue stamps every entry with one cycle over the whole list', () => {
+    seedNodes(getMeshPeer()!, 'avatar-node-q');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'q1', sourceUrl: '/uploads/a.fbx', duration: 2 },
@@ -531,7 +538,7 @@ describe('ApiControllerManager._writeSchedule', () => {
     )._writeSchedule('avatar-node-q', clips, 'queue', t0);
 
     const entries = (col.all() as Array<Record<string, unknown>>)
-      .filter((d) => d['avatarNodeId'] === 'avatar-node-q')
+      .filter((d) => parentOf(d)?.id === 'avatar-node-q')
       .sort(
         (a, b) => (a['startEpoch'] as number) - (b['startEpoch'] as number)
       );
@@ -549,6 +556,7 @@ describe('ApiControllerManager._writeSchedule', () => {
   });
 
   it('loopMode=none writes no cycle and no looping entry', () => {
+    seedNodes(getMeshPeer()!, 'avatar-node-n');
     const col = getMeshCollection('scheduled_animation')!;
     const clips = [
       { animationId: 'n1', sourceUrl: '/uploads/a.fbx', duration: 2 },
@@ -560,7 +568,7 @@ describe('ApiControllerManager._writeSchedule', () => {
       }
     )._writeSchedule('avatar-node-n', clips, 'none', Date.now());
     const entries = (col.all() as Array<Record<string, unknown>>).filter(
-      (d) => d['avatarNodeId'] === 'avatar-node-n'
+      (d) => parentOf(d)?.id === 'avatar-node-n'
     );
     expect(entries).toHaveLength(2);
     for (const e of entries) {
@@ -678,6 +686,7 @@ describe('ApiControllerManager.setAnimationQueue', () => {
   it('sets loopMode on the state and writes schedule with the mode', () => {
     seedBehaviorRow('ac5', 'sn5', 'api_controller', 'p5');
     seedAnimationClip('clip-loop', 'Loop', 'sn5', 3);
+    seedNodes(getMeshPeer()!, 'sn5');
 
     manager.syncBehaviors([
       {
@@ -698,7 +707,7 @@ describe('ApiControllerManager.setAnimationQueue', () => {
     // Verify the schedule was written to the mesh collection.
     const col = getMeshCollection('scheduled_animation');
     const entries = (col!.all() as Array<Record<string, unknown>>).filter(
-      (d) => d['avatarNodeId'] === 'sn5'
+      (d) => parentOf(d)?.id === 'sn5'
     );
     expect(entries).toHaveLength(1);
     // loopMode 'queue' repeats the list through a cycle, not a looping entry.

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { moveIntoTargets } from '../src/components/editor/moveIntoTargets';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const n = (
   id: string,
   parentId: string | null,
   rootSceneNodeId = 's1',
   name = id
-) => ({ id, name, parentId, rootSceneNodeId });
+) => asDoc('scene_node', { id, name, parentId, rootSceneNodeId });
 
 // s1: a ─ b ─ c, d ─ e (a Group), x; s2: Group
 const nodes = [

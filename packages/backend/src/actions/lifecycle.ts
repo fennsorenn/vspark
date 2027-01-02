@@ -24,6 +24,7 @@
  * regenerated; modified ones are left alone and read as "template update
  * available".
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { StoreView, WriteHandle } from '@fennsorenn/mesh';
 import {
   ACTION_KIND,
@@ -44,12 +45,12 @@ import {
 import { backupDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { logicManager } from '../logic/manager.js';
+import { putDoc } from '../mesh/stored.js';
 
 type Dto = Record<string, unknown>;
 
 export interface ActionDoc {
   id: string;
-  projectId: string;
   kind: string;
   name: string;
   enabled: boolean;
@@ -71,8 +72,7 @@ const settingsOf = (d: Dto): Record<string, unknown> =>
 export function graphDocOf(actionId: string): Dto | undefined {
   const col = logicCol();
   if (!col) return undefined;
-  const isOwned = (g: Dto | undefined) =>
-    !!g && g.ownerKind === 'action' && g.ownerId === actionId;
+  const isOwned = (g: Dto | undefined) => !!g && parentOf(g)?.id === actionId;
   const direct = col.get(actionGraphId(actionId));
   if (isOwned(direct)) return direct;
   return col.all().find(isOwned);
@@ -89,14 +89,16 @@ function writeGraph(a: ActionDoc): WriteHandle | undefined {
     buildActionGraph(a.kind, a.settings, id, a.name)
   );
   if (existing) return col.set(id, 'descriptor', descriptor);
-  return col.set(id, '', {
-    id,
-    ownerKind: 'action',
-    ownerId: a.id,
-    name: a.name,
-    enabled: true,
-    descriptor,
-  });
+  return putDoc(
+    col,
+    {
+      id,
+      name: a.name,
+      enabled: true,
+      descriptor,
+    },
+    { parent: { rtype: 'action', id: a.id } }
+  );
 }
 
 function setFingerprint(id: string, fp: string): WriteHandle | undefined {
@@ -139,7 +141,7 @@ export function guardAction(
   const kind = String(d.kind ?? '');
   if (fromClient && !actionKind(kind))
     throw new Error(`unknown action kind "${kind}"`);
-  if (fromClient && !store.get('project', String(d.projectId ?? '')))
+  if (fromClient && !store.get('project', parentOf(d)?.id ?? ''))
     throw new Error('action project not found');
   if (typeof d.name !== 'string' || d.name.trim() === '')
     throw new Error('action name is required');
@@ -181,7 +183,7 @@ export const actionLifecycle = {
 
   /** Create an action and its graph (the REST path; the editor writes both
    *  itself). Resolves the refusal reason, or null on success. */
-  async create(a: ActionDoc): Promise<string | null> {
+  async create(projectId: string, a: ActionDoc): Promise<string | null> {
     const col = actionsCol();
     if (!col) return 'store not ready';
     const settings = normalizeSettings(a.kind, a.settings);
@@ -190,7 +192,9 @@ export const actionLifecycle = {
       settings,
       templateFingerprint: templateFingerprint(a.kind, settings),
     };
-    const out = await col.set(a.id, '', doc as unknown as Dto).ack;
+    const out = await putDoc(col, doc, {
+      parent: { rtype: 'project', id: projectId },
+    }).ack;
     if (out.status === 'rejected') return out.reason ?? 'rejected';
     const g = writeGraph(doc);
     const gOut = g ? await g.ack : undefined;
@@ -284,7 +288,7 @@ export const actionLifecycle = {
           dropped++;
           continue;
         }
-        col.set(a.id, '', { ...(raw as Dto), kind: ACTION_KIND, settings });
+        putDoc(col, { ...(raw as Dto), kind: ACTION_KIND, settings });
         converted++;
       } catch (e) {
         console.error(`[Actions] converting ${a.id} (${a.kind}) failed:`, e);

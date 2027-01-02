@@ -9,8 +9,11 @@
  *     overlay over the committed document) and only the release commits.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { testPeer } from './helpers/mesh';
+import { testPeer, hold } from './helpers/mesh';
 import * as w from '../src/mesh/playbackWrites';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const NOW = 1_700_000_000_000;
 type Pb = {
@@ -22,12 +25,14 @@ type Pb = {
   speed: number;
   loop: boolean;
 };
-const col = () => testPeer().collection<Pb>('clip_playback');
+const col = () => typedCollection<Pb>(testPeer(), 'clip_playback');
 
 function setup(state?: Partial<Pb>): void {
+  hold('track_clip', 'c1');
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   if (state)
-    col().put(
+    loadDoc(
+      col(),
       {
         id: 'pb:c1',
         clipId: 'c1',
@@ -51,11 +56,11 @@ describe('transport writes', () => {
     setup();
     w.commitPlay('c1');
     expect(doc()).toMatchObject({
-      clipId: 'c1',
       state: 'playing',
       startEpoch: NOW,
       pausedAtT: null,
     });
+    expect(parentIdOf(doc())).toBe('c1');
   });
 
   it('pause freezes at the current playhead', () => {
@@ -111,7 +116,7 @@ describe('transport writes', () => {
     w.previewSeek('c1', 3);
     expect(doc()).toMatchObject({ state: 'paused', pausedAtT: 3 }); // what shows
     expect(committed()).toMatchObject({ state: 'playing', startEpoch: NOW });
-    expect(doc()?.clipId).toBe('c1'); // per-field overlays, never a root one
+    expect(doc()?.speed).toBe(1); // per-field overlays, never a root one
 
     w.commitSeek('c1', 3);
     expect(committed()).toMatchObject({ state: 'paused', pausedAtT: 3 });

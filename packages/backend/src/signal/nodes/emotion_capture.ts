@@ -9,6 +9,7 @@ import {
 } from '@vspark/shared/emotionDetection';
 import { getMeshCollection } from '../../mesh/index.js';
 import { behaviorKindOf } from '../../behaviors/emotion_detection/source.js';
+import { putDoc } from '../../mesh/stored.js';
 
 /** What the editor asks for: written into the behavior's `captureRequest`. */
 export interface EmotionCaptureRequest {
@@ -180,9 +181,8 @@ export class EmotionCaptureNode extends Node {
       frames: rec.frames,
     };
     // The new capture first: the stored form keeps the first one per state.
-    col.set(
-      doc.id,
-      '',
+    putDoc(
+      col,
       {
         ...doc,
         source: doc.source || kind,

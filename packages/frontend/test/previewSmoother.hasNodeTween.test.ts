@@ -17,6 +17,8 @@
  * wrong reason (it did, before this was fixed).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const NODE = 'n1';
 
@@ -37,11 +39,13 @@ async function fresh(): Promise<Smoother> {
   vi.resetModules();
   // The node, in the peer the smoother reads (the app's, as the module sees it).
   const { getMeshHandles } = await import('../src/mesh/peer');
-  getMeshHandles()!
-    .peer.collection<{ id: string }>('scene_node')
-    .put(nodeWith({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }), {
+  loadDoc(
+    typedCollection<{ id: string }>(getMeshHandles()!.peer, 'scene_node'),
+    nodeWith({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }),
+    {
       v: { t: 1, c: 0, n: 'seed' },
-    });
+    }
+  );
   return import('../src/previewSmoother');
 }
 

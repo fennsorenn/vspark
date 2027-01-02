@@ -51,11 +51,8 @@ const OWN_FIELDS = new Set([
   'id',
   'name',
   'kind',
-  'parentId',
   'boneAttachment',
   'orderKey',
-  'rootSceneNodeId',
-  'rootComposeSceneId',
 ]);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>

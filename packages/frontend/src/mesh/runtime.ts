@@ -5,21 +5,24 @@ import { useMemo } from 'react';
  * (backend mesh/runtime.ts and mesh/status.ts). Only the server writes these.
  */
 import {
-  useCollection,
   useMeshAll,
   useMeshDoc,
   useMeshSelector,
 } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { AppliedChange } from '@fennsorenn/mesh';
+import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
+import { parentOf } from './tree';
 import type { RuntimeOverrideMap } from '../store/editorTypes';
 
 /** A runtime override document (`runtime_override`): one per overridden
  *  param path of a scene node or compose layer. */
 export interface OverrideDoc {
   id: string;
+  /** What kind of element it is on: its parent, or the source of the spawned
+   *  copy that is its parent. */
   targetKind: 'scene_node' | 'compose_layer';
-  targetId: string;
   paramPath: string;
   value: number | string | boolean;
 }
@@ -29,21 +32,17 @@ export interface DataFieldDoc {
   scope: string;
   field: string;
   value: unknown;
-  /** The writing server's home. On a global (unscoped) field it is that
-   *  field's parent; on a scoped field it marks a writer-tree patch: a
-   *  server's field about another home's entity, kept in its own tree and
-   *  laid over the author's field of the same name. */
-  home?: string;
   /** A patch written as a declared field's placeholder before its first
    *  publish: it ranks below the author's field of the same name. */
   seeded?: true;
 }
 
-/** A writer-tree patch: a scoped field a server wrote into its own home about
- *  another home's entity (global fields carry `home` too, but are not
- *  patches). */
+/** A writer-tree patch: a scoped field that sits at a home instead of under
+ *  its entity. A server wrote it about another home's entity, into its own
+ *  tree, and it is laid over the author's field of the same name. (Global
+ *  fields sit at a home too, but are not patches.) */
 const isPatch = (d: DataFieldDoc): boolean =>
-  d.home !== undefined && d.scope !== '';
+  parentOf(d)?.rtype === 'home' && d.scope !== '';
 
 /** The fields published to `scope`, by field name; undefined when none. A
  *  writer-tree patch wins over the author's document for the same field,
@@ -82,9 +81,7 @@ export function useRuntimeOverrides(
     useCollection<OverrideDoc>('runtime_override'),
     { subtree: targetId },
     (c) => {
-      const mine = c
-        .children(targetId)
-        .filter((d) => d.targetKind === kind && d.targetId === targetId);
+      const mine = c.children(targetId).filter((d) => d.targetKind === kind);
       return mine.length
         ? Object.fromEntries(mine.map((d) => [d.paramPath, d.value]))
         : undefined;
@@ -92,16 +89,19 @@ export function useRuntimeOverrides(
   );
 }
 
+/** The overrides, or undefined before the tab's mesh peer is up. */
+const overridesNow = () =>
+  getMeshHandles() ? collectionOf<OverrideDoc>('runtime_override') : undefined;
+
 /** {@link useRuntimeOverrides} right now, outside React; undefined when none
  *  (or before the tab's mesh peer is up). */
 export function runtimeOverridesNow(
   kind: OverrideDoc['targetKind'],
   targetId: string
 ): RuntimeOverrideMap | undefined {
-  const mine = getMeshHandles()
-    ?.peer.collection<OverrideDoc>('runtime_override')
-    .children(targetId)
-    .filter((d) => d.targetKind === kind && d.targetId === targetId);
+  const mine = overridesNow()
+    ?.children(targetId)
+    .filter((d) => d.targetKind === kind);
   return mine?.length
     ? Object.fromEntries(mine.map((d) => [d.paramPath, d.value]))
     : undefined;
@@ -135,12 +135,14 @@ export function useVisibleOverrides(
     (c) => {
       const out: Record<string, boolean> = {};
       for (const d of c.all()) {
+        const on = parentOf(d)?.id;
         if (
+          on &&
           d.targetKind === kind &&
           d.paramPath === 'visible' &&
           typeof d.value === 'boolean'
         )
-          out[d.targetId] = d.value;
+          out[on] = d.value;
       }
       return out;
     },
@@ -158,9 +160,7 @@ export function visibleOverrideNow(
   kind: OverrideDoc['targetKind'],
   id: string
 ): boolean | undefined {
-  const v = getMeshHandles()
-    ?.peer.collection<OverrideDoc>('runtime_override')
-    .get(`${kind}:${id}:visible`)?.value;
+  const v = overridesNow()?.get(`${kind}:${id}:visible`)?.value;
   return typeof v === 'boolean' ? v : undefined;
 }
 
@@ -177,13 +177,15 @@ export function useNumericOverrides(
     (c) => {
       const out: Record<string, Record<string, number>> = {};
       for (const d of c.all()) {
+        const on = parentOf(d)?.id;
         if (
+          !on ||
           d.targetKind !== kind ||
           !paths.includes(d.paramPath) ||
           typeof d.value !== 'number'
         )
           continue;
-        (out[d.targetId] ??= {})[d.paramPath] = d.value;
+        (out[on] ??= {})[d.paramPath] = d.value;
       }
       return out;
     },
@@ -206,8 +208,7 @@ export function numericOverridesNow(
   id: string,
   paths: readonly string[]
 ): Record<string, number> | undefined {
-  const col =
-    getMeshHandles()?.peer.collection<OverrideDoc>('runtime_override');
+  const col = overridesNow();
   if (!col) return undefined;
   let out: Record<string, number> | undefined;
   for (const p of paths) {

@@ -10,11 +10,13 @@ import {
   layersDeletePlan,
 } from '../src/mesh/layerWrites';
 import { topmostIds } from '../src/store/listSelection';
-import { compareByOrder } from '@fennsorenn/mesh';
+import { compareByOrder } from '@vspark/shared/orderKeys';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { parentIdOf } from '../src/mesh/tree';
 
 type Doc = Record<string, unknown> & { id: string };
-const layers = () => testPeer().collection<Doc>('compose_layer');
+const layers = () => typedCollection<Doc>(testPeer(), 'compose_layer');
 
 const layer = (
   id: string,
@@ -70,7 +72,7 @@ function seed() {
 const childrenOf = (pid: string) =>
   layers()
     .all()
-    .filter((l) => l.parentId === pid)
+    .filter((l) => parentIdOf(l) === pid)
     .sort((a, b) => compareByOrder(b as never, a as never))
     .map((l) => l.id);
 
@@ -113,10 +115,10 @@ describe('several layers', () => {
     seed();
     await commitLayersDelete(['A', 'B'], true);
     expect(layers().get('A')).toBeUndefined();
-    expect(layers().get('a1')?.parentId).toBe('cs');
-    expect(layers().get('a2')?.parentId).toBe('cs');
+    expect(parentIdOf(layers().get('a1'))).toBe('cs');
+    expect(parentIdOf(layers().get('a2'))).toBe('cs');
     expect(testPeer().undo()).toBe(true);
-    expect(layers().get('a1')?.parentId).toBe('A');
+    expect(parentIdOf(layers().get('a1'))).toBe('A');
     expect(layers().get('B')).toBeDefined();
   });
 
@@ -147,13 +149,7 @@ describe('several layers', () => {
     });
     // X behind Z: slot 2 of [Y, Z].
     commitLayersMove(['X'], null, 2);
-    const top = layers()
-      .all()
-      .filter((l) => l.parentId === null && l.rootComposeSceneId === 'cs')
-      .filter((l) => l.id !== 'cs')
-      .sort((a, b) => compareByOrder(b as never, a as never))
-      .map((l) => l.id);
-    expect(top).toEqual(['Y', 'Z', 'X']);
+    expect(childrenOf('cs')).toEqual(['Y', 'Z', 'X']);
   });
 
   it('moves between siblings; leaves out parts and a move into itself', () => {

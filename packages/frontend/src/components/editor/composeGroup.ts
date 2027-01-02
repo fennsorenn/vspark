@@ -22,8 +22,8 @@
  *     saved values are what is written (as Arrange does).
  */
 import i18n from 'i18next';
-import { compareByOrder, keysBetween, randomUUID } from '@fennsorenn/mesh';
-import { useProjectStore } from '../../store/projectStore';
+import { randomUUID } from '@fennsorenn/mesh';
+import { compareByOrder, keysBetween } from '@vspark/shared/orderKeys';
 import { useSelectionStore } from '../../store/selectionStore';
 import { type ComposeLayerRecord } from '../../api/client';
 import { composeAllNow } from '../../mesh/compose';
@@ -33,6 +33,13 @@ import { topmostIds } from '../../store/listSelection';
 import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
 import { parentPxSize } from './composeHitTest';
 import { uniqueName } from './createKinds';
+import {
+  childrenIn,
+  inScene,
+  parentElementId,
+  parentIdOf,
+  rootsIn,
+} from '../../mesh/tree';
 
 type Geometry = Pick<
   ComposeLayerRecord,
@@ -115,7 +122,8 @@ export type GroupBlock = 'none' | 'parent' | 'locked' | 'composite';
 
 export interface GroupPlan {
   sceneId: string;
-  parentId: string | null;
+  /** The group the layers are in, or their scene. */
+  parentId: string;
   /** The new group's box in the parent's px, top-left anchored. */
   group: { x: number; y: number; width: number; height: number };
   /** The group's place in its parent's stack. */
@@ -135,7 +143,7 @@ function groupMembers(
   layers: readonly ComposeLayerRecord[]
 ): ComposeLayerRecord[] {
   const byId = new Map(layers.map((l) => [l.id, l]));
-  return topmostIds(ids, (id) => byId.get(id)?.parentId ?? null)
+  return topmostIds(ids, (id) => parentElementId(byId.get(id)))
     .map((id) => byId.get(id))
     .filter((l): l is ComposeLayerRecord => !!l && l.kind !== 'compose_scene')
     .sort(compareByOrder);
@@ -155,14 +163,9 @@ export function planGroup(
   const members = groupMembers(ids, layers);
   if (members.length === 0) return { blocked: 'empty' };
   const first = members[0]!;
-  const parentId = first.parentId ?? null;
-  const sceneId = first.rootComposeSceneId ?? '';
-  if (
-    members.some(
-      (l) =>
-        (l.parentId ?? null) !== parentId || l.rootComposeSceneId !== sceneId
-    )
-  )
+  const parentId = parentIdOf(first);
+  const sceneId = rootsIn(layers)(first);
+  if (members.some((l) => parentIdOf(l) !== parentId))
     return { blocked: 'parent' };
   if (members.some((l) => l.config.locked === true))
     return { blocked: 'locked' };
@@ -208,7 +211,7 @@ export function planGroup(
 
 export interface UngroupPlan {
   groupId: string;
-  parentId: string | null;
+  parentId: string;
   children: {
     id: string;
     orderKey: string;
@@ -231,21 +234,12 @@ export function planUngroup(
   const group = layers.find((l) => l.id === groupId);
   if (!group || group.kind !== 'group') return null;
   if (group.config.locked === true || compositeBlocked(group.id)) return null;
-  const parentId = group.parentId ?? null;
+  const parentId = parentIdOf(group);
   const { w: pw, h: ph } = parentPxSize(group, layers, frameW, frameH);
   const g = boxOf(group, pw, ph);
-  const kids = layers
-    .filter((l) => l.parentId === group.id)
-    .sort(compareByOrder);
+  const kids = childrenIn(layers, group.id).sort(compareByOrder);
   // The group's place among its siblings: the children go in its gap.
-  const sibs = layers
-    .filter(
-      (l) =>
-        (l.parentId ?? null) === parentId &&
-        l.rootComposeSceneId === group.rootComposeSceneId &&
-        l.kind !== 'compose_scene'
-    )
-    .sort(compareByOrder);
+  const sibs = childrenIn(layers, parentId).sort(compareByOrder);
   const at = sibs.findIndex((l) => l.id === group.id);
   const keys = keysBetween(
     sibs[at - 1]?.orderKey ?? null,
@@ -282,10 +276,12 @@ export function planUngroup(
 
 const RTYPE = 'compose_layer';
 
+/** The size of the compose scene a layer is in. */
 function sceneFrame(
   all: readonly ComposeLayerRecord[],
-  sceneId: string | null | undefined
+  layer: ComposeLayerRecord | undefined
 ): { w: number; h: number } {
+  const sceneId = layer && rootsIn(all)(layer);
   const scene = all.find((l) => l.id === sceneId);
   return { w: scene?.width ?? 1920, h: scene?.height ?? 1080 };
 }
@@ -303,7 +299,7 @@ export function selectedLayerIds(): string[] {
 export function groupBlockedNow(ids: readonly string[]): GroupBlock | 'empty' {
   const all = composeAllNow();
   const first = all.find((l) => ids.includes(l.id));
-  const { w, h } = sceneFrame(all, first?.rootComposeSceneId);
+  const { w, h } = sceneFrame(all, first);
   const plan = planGroup(
     ids,
     all,
@@ -319,7 +315,7 @@ export function groupBlockedNow(ids: readonly string[]): GroupBlock | 'empty' {
 export function groupLayers(ids: readonly string[]): boolean {
   const all = composeAllNow();
   const first = all.find((l) => ids.includes(l.id));
-  const { w, h } = sceneFrame(all, first?.rootComposeSceneId);
+  const { w, h } = sceneFrame(all, first);
   const plan = planGroup(
     ids,
     all,
@@ -328,17 +324,11 @@ export function groupLayers(ids: readonly string[]): boolean {
     (id) => !!owningCompositeId(RTYPE, id)
   );
   if ('blocked' in plan) return false;
-  const st = useProjectStore.getState();
   const stSel = useSelectionStore.getState();
-  const taken = new Set(
-    all.filter((l) => l.rootComposeSceneId === plan.sceneId).map((l) => l.name)
-  );
+  const taken = new Set(inScene(all, plan.sceneId).map((l) => l.name));
   const group = {
     id: randomUUID(),
-    projectId: st.projectId ?? '',
-    rootComposeSceneId: plan.sceneId,
     cameraNodeId: null,
-    parentId: plan.parentId,
     name: uniqueName(
       i18n.t('kinds:layerName.group', { defaultValue: 'Group Layer' }),
       taken
@@ -353,7 +343,7 @@ export function groupLayers(ids: readonly string[]): boolean {
     orderKey: plan.orderKey,
     visible: true,
   } as ComposeLayerRecord;
-  void commitGroupLayers(group, plan.children);
+  void commitGroupLayers(group, plan.parentId, plan.children);
   stSel.setSelection(RTYPE, [group.id]);
   return true;
 }
@@ -363,7 +353,7 @@ export function canUngroupNow(id: string): boolean {
   const all = composeAllNow();
   const layer = all.find((l) => l.id === id);
   if (!layer) return false;
-  const { w, h } = sceneFrame(all, layer.rootComposeSceneId);
+  const { w, h } = sceneFrame(all, layer);
   return !!planUngroup(id, all, w, h, compositeBlocked);
 }
 
@@ -379,13 +369,13 @@ export function ungroupLayers(ids: readonly string[]): boolean {
   // A group inside another one being ungrouped goes along as it is.
   const outer = topmostIds(
     ids.filter((id) => byId.get(id)?.kind === 'group'),
-    (id) => byId.get(id)?.parentId ?? null
+    (id) => parentElementId(byId.get(id))
   );
   const plans = outer
     .map((id) => {
       const layer = byId.get(id);
       if (!layer) return null;
-      const { w, h } = sceneFrame(all, layer.rootComposeSceneId);
+      const { w, h } = sceneFrame(all, layer);
       return planUngroup(id, all, w, h, compositeBlocked);
     })
     .filter((p): p is UngroupPlan => !!p);

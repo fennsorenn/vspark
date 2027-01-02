@@ -30,8 +30,9 @@ import {
   publishPlugins,
   releasePluginNameGrant,
 } from '../src/mesh/plugins.js';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createMeshPeer, parentOf } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS } from '@vspark/shared/models';
 import { pluginNameId } from '@vspark/shared';
 import { buildFixturePlugin } from './helpers/plugins.js';
 import { pullValue } from './helpers/nodeHarness.js';
@@ -242,9 +243,9 @@ describe('plugin mesh documents', () => {
     await host.load(await buildFixturePlugin('hello'), 'dev');
     publishPlugins(host.list());
     const doc = pluginCollection()!.get(`${peerId}:hello`)!;
+    expect(parentOf(doc)).toEqual({ rtype: 'home', id: peerId });
     expect(doc).toMatchObject({
       pluginId: 'hello',
-      server: peerId,
       status: 'active',
       baseUrl: '/plugin-files/hello',
       entries: { shared: 'shared.mjs', ui: null },
@@ -258,7 +259,6 @@ describe('plugin mesh documents', () => {
     // The names, split into their own document for the peers we share with.
     expect(pluginNameCollection()!.get(pluginNameId(peerId, 'hello'))).toEqual({
       id: pluginNameId(peerId, 'hello'),
-      server: peerId,
       pluginId: 'hello',
       name: { en: 'Hello', de: 'Hallo' },
     });
@@ -292,7 +292,6 @@ describe('plugin mesh documents', () => {
     const remote = createMeshPeer({
       identity: { peerId: 'remote-1' },
       models: MODELS,
-      modelsVersion: MODELS_VERSION,
       transports: [lb.b],
     });
     const names = remote.collection('plugin_name');

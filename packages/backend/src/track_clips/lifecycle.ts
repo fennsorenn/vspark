@@ -25,6 +25,7 @@
  * `stopped` writes (the sweep, every tab's evaluator); the repeats are told
  * from a stop by time (`FINISH_ECHO_S`).
  */
+import { parentOf } from '@fennsorenn/mesh';
 import {
   playbackDocId,
   playheadAt,
@@ -129,29 +130,30 @@ function watchStops(): void {
   lastPlaying.clear();
   lastFinish.clear();
   for (const d of col.all() as unknown as ClipPlaybackDoc[])
-    if (d.state === 'playing') lastPlaying.set(d.clipId, d);
+    if (d.state === 'playing') lastPlaying.set(parentOf(d)!.id, d);
   const untap = col.onCommitted((c) => {
     const doc = c.doc as unknown as ClipPlaybackDoc | undefined;
-    if (c.op === 'remove' || !doc || typeof doc.clipId !== 'string') return;
+    const clipId = parentOf(doc)?.id;
+    if (c.op === 'remove' || !doc || !clipId) return;
     if (doc.state !== 'stopped') {
-      lastFinish.delete(doc.clipId);
-      if (doc.state === 'playing') lastPlaying.set(doc.clipId, doc);
-      else lastPlaying.delete(doc.clipId);
+      lastFinish.delete(clipId);
+      if (doc.state === 'playing') lastPlaying.set(clipId, doc);
+      else lastPlaying.delete(clipId);
       return;
     }
-    const prev = lastPlaying.get(doc.clipId);
-    lastPlaying.delete(doc.clipId);
+    const prev = lastPlaying.get(clipId);
+    lastPlaying.delete(clipId);
     const now = Date.now();
     if (
-      finishing.has(doc.clipId) ||
-      isFinishStop(prev, clipDuration(doc.clipId), now)
+      finishing.has(clipId) ||
+      isFinishStop(prev, clipDuration(clipId), now)
     ) {
-      lastFinish.set(doc.clipId, now);
+      lastFinish.set(clipId, now);
       return;
     }
-    if (!prev && isFinishEcho(doc.clipId, now)) return;
-    lastFinish.delete(doc.clipId);
-    notifyStopped(doc.clipId);
+    if (!prev && isFinishEcho(clipId, now)) return;
+    lastFinish.delete(clipId);
+    notifyStopped(clipId);
   });
   watched = { col, untap };
 }
@@ -183,10 +185,11 @@ export function finishedClips(
   const out: string[] = [];
   for (const d of docs) {
     if (d.state !== 'playing' || d.loop) continue;
-    const dur = duration(d.clipId);
-    if (dur === undefined || dur <= 0) continue;
+    const clipId = parentOf(d)?.id;
+    const dur = clipId && duration(clipId);
+    if (!dur || dur <= 0) continue;
     const t = playheadAt(d, now);
-    if (t !== null && t >= dur) out.push(d.clipId);
+    if (t !== null && t >= dur) out.push(clipId);
   }
   return out;
 }

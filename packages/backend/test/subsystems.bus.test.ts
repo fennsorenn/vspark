@@ -23,20 +23,19 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { MODELS, modelDecl } from '@vspark/shared/models';
-import { createMeshPeer } from '@fennsorenn/mesh';
+import { MODELS, parentOfRow } from '@vspark/shared/models';
+import { createMeshPeer, parentOf } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,
   initMeshRuntime,
   overrideCollection,
-  soundCueCollection,
-  overrideParent,
   resetMeshRuntime,
 } from '../src/mesh/runtime.js';
 import { DataChannelManager } from '../src/data_channels/manager.js';
 import { MediaControlManager } from '../src/media_control/manager.js';
 import { SpawnManager } from '../src/spawn/manager.js';
+import { hearCues, mailTime, seedNodes, seedProject } from './helpers/mesh.js';
 
 // ---------------------------------------------------------------------------
 // Silence noisy console output produced by the managers.
@@ -86,20 +85,20 @@ describe('RuntimeOverrideManager', () => {
   const rows = () =>
     (overrideCollection()?.all() ?? []).map((d) => ({
       targetKind: d.targetKind,
-      targetId: d.targetId,
+      targetId: parentOf(d)?.id,
       paramPath: d.paramPath,
       value: d.value,
     }));
 
   beforeEach(() => {
     resetMeshRuntime();
-    initMeshRuntime(
-      createMeshPeer({
-        identity: { peerId: 'test-peer' },
-        models: MODELS,
-        transports: [],
-      })
-    );
+    const peer = createMeshPeer({
+      identity: { peerId: 'test-peer' },
+      models: MODELS,
+      transports: [],
+    });
+    initMeshRuntime(peer);
+    seedNodes(peer, ...['2b', ...Array(20).keys()].map((n) => `node-${n}`));
     manager = new RuntimeOverrideManager();
     manager.init();
   });
@@ -141,7 +140,7 @@ describe('RuntimeOverrideManager', () => {
       // Containment is what lets an override ride an existing scene-subtree
       // grant without the grant naming this rtype.
       expect(
-        overrideParent(overrideCollection()!.get('scene_node:node-2b:opacity')!)
+        parentOf(overrideCollection()!.get('scene_node:node-2b:opacity')!)
       ).toEqual({ rtype: 'scene_node', id: 'node-2b' });
     });
 
@@ -387,26 +386,23 @@ describe('MediaControlManager.playSound', () => {
   let cues: Record<string, unknown>[];
   beforeEach(() => {
     resetMeshRuntime();
-    initMeshRuntime(
-      createMeshPeer({
-        identity: { peerId: 'test-peer' },
-        models: MODELS,
-        transports: [],
-      })
-    );
-    cues = [];
-    soundCueCollection()!.observe('**', (c) => {
-      if (c.doc) cues.push(c.doc as Record<string, unknown>);
+    const peer = createMeshPeer({
+      identity: { peerId: 'test-peer' },
+      models: MODELS,
+      transports: [],
     });
+    seedProject(peer, 'p1');
+    initMeshRuntime(peer);
+    cues = hearCues(peer, 'p1');
   });
 
-  it('publishes one cue per play, addressed to the project, unretained', () => {
+  it('publishes one cue per play, addressed to the project, kept nowhere', async () => {
     const manager = new MediaControlManager();
     manager.playSound('p1', 'a1', 2);
     manager.playSound('p1', 'a1');
+    await mailTime();
     expect(cues).toHaveLength(2);
     expect(cues[0]).toMatchObject({
-      id: 'sc:p1',
       projectId: 'p1',
       assetId: 'a1',
       volume: 1,
@@ -414,13 +410,13 @@ describe('MediaControlManager.playSound', () => {
     expect(cues[1]).not.toHaveProperty('volume');
     // Same sound twice is still two changes.
     expect(cues[0].cueId).not.toBe(cues[1].cueId);
-    expect(soundCueCollection()!.retainedChannel).toBeUndefined();
   });
 
-  it('is a no-op without a project or asset', () => {
+  it('is a no-op without a project or asset', async () => {
     const manager = new MediaControlManager();
     manager.playSound('', 'a1');
     manager.playSound('p1', '');
+    await mailTime();
     expect(cues).toHaveLength(0);
   });
 });
@@ -450,7 +446,7 @@ describe('MediaControlManager', () => {
   it('the playback document hangs off its target, like overrides do', () => {
     // So a subtree grant on the scene routes it to every peer holding it.
     expect(
-      modelDecl('media_playback').parent!({
+      parentOfRow('media_playback', {
         targetKind: 'scene_node',
         targetId: 'node-9',
       })

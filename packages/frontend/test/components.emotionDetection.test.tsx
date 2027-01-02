@@ -25,18 +25,21 @@ import {
   defaultEmotions,
   EMOTION_CHANNELS,
 } from '@vspark/shared/emotionDetection';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
+import { parentIdOf } from '../src/mesh/tree';
 
 const tp = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(`emotionDetection.${key}`, { ns: 'properties', ...opts });
 
 let clock = 1000;
 const put = (rtype: string, doc: { id: string } & Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>(rtype)
-    .put(doc, { v: { t: ++clock, c: 0, n: 'seed' } });
+  loadDoc(typedCollection<{ id: string }>(testPeer(), rtype), doc, {
+    v: { t: ++clock, c: 0, n: 'seed' },
+  });
 
 const behavior = () =>
-  testPeer().collection<Behavior>('behavior').get('b1') as Behavior;
+  typedCollection<Behavior>(testPeer(), 'behavior').get('b1') as Behavior;
 const config = () => behavior().config as Record<string, any>;
 
 function Host() {
@@ -105,11 +108,13 @@ describe('EmotionDetectionProps', () => {
     await act(async () => {
       fireEvent.click(container.querySelector('.vs-emotion-profile-new')!);
     });
-    const profiles = testPeer()
-      .collection<Record<string, any>>('emotion_profile')
-      .all();
+    const profiles = typedCollection<Record<string, any>>(
+      testPeer(),
+      'emotion_profile'
+    ).all();
     expect(profiles).toHaveLength(1);
-    expect(profiles[0]).toMatchObject({ projectId: 'proj-1', captures: [] });
+    expect(profiles[0]).toMatchObject({ captures: [] });
+    expect(parentIdOf(profiles[0])).toBe('proj-1');
     expect(config().profileId).toBe(profiles[0].id);
   });
 
@@ -260,9 +265,10 @@ describe('EmotionDetectionProps', () => {
     expect(screen.getByText(tp('holding'))).toBeTruthy();
     expect(container.querySelector('.vs-emotion-rec-clear')).toBeTruthy();
     fireEvent.click(container.querySelector('.vs-emotion-rec-neutral-clear')!);
-    const profile = testPeer()
-      .collection<Record<string, any>>('emotion_profile')
-      .get('p1')!;
+    const profile = typedCollection<Record<string, any>>(
+      testPeer(),
+      'emotion_profile'
+    ).get('p1')!;
     expect(
       profile.captures.map((c: { emotion: string | null }) => c.emotion)
     ).toEqual(['happy']);

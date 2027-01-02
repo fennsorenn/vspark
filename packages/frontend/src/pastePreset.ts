@@ -11,6 +11,7 @@ import { useSelectionStore } from './store/selectionStore';
 import { useComposeViewStore } from './store/composeViewStore';
 import { composeLayersNow } from './mesh/compose';
 import { PRESET_FORMATS } from './clipboard';
+import { sceneRootOf } from './mesh/docs';
 
 /** Returns null when the payload is not a preset or there is no scene to put
  *  it in. The instantiated entities arrive through the mesh. */
@@ -33,7 +34,8 @@ export async function instantiatePresetAtSelection(
       ? composeLayersNow().find((l) => l.id === selectedComposeLayerId)
       : null;
     const parentId =
-      selected && selected.rootComposeSceneId === activeComposeSceneId
+      selected &&
+      sceneRootOf('compose_layer', selected.id) === activeComposeSceneId
         ? selectedComposeLayerId
         : null;
     return instantiatePreset(

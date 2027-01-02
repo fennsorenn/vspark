@@ -14,6 +14,7 @@ import {
   resetBackendMesh,
 } from '../src/mesh/index.js';
 import { guardEmotionProfile } from '../src/behaviors/emotion_detection/stored.js';
+import { putDoc } from './helpers/mesh.js';
 
 let logSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -38,7 +39,7 @@ describe('emotion_profile documents', () => {
 
   it('persists a profile and loads it again after a restart', () => {
     const col = getMeshCollection('emotion_profile')!;
-    col.set('p1', '', {
+    putDoc(col, {
       id: 'p1',
       projectId,
       name: 'Webcam',
@@ -61,7 +62,7 @@ describe('emotion_profile documents', () => {
 
   it('stores captures in their normal form, whoever wrote them', () => {
     const col = getMeshCollection('emotion_profile')!;
-    col.set('p2', '', {
+    putDoc(col, {
       id: 'p2',
       projectId,
       name: 'x',
@@ -82,7 +83,7 @@ describe('emotion_profile documents', () => {
 
   it('removes the row with the document, and reads a corrupt row as empty', () => {
     const col = getMeshCollection('emotion_profile')!;
-    col.set('p3', '', {
+    putDoc(col, {
       id: 'p3',
       projectId,
       name: '',
@@ -103,10 +104,9 @@ describe('emotion_profile documents', () => {
     expect(row('p3')).toBeUndefined();
   });
 
-  it('guard: returns a normal document as it is and refuses one without a project', () => {
-    const ok = { id: 'p', projectId, name: 'n', source: 's', captures: [] };
+  it('guard: returns a normal document as it is and refuses one without an id', () => {
+    const ok = { id: 'p', name: 'n', source: 's', captures: [] };
     expect(guardEmotionProfile(ok)).toBe(ok);
-    expect(() => guardEmotionProfile({ id: 'p', captures: [] })).toThrow();
-    expect(() => guardEmotionProfile({ projectId, captures: [] })).toThrow();
+    expect(() => guardEmotionProfile({ captures: [] })).toThrow();
   });
 });

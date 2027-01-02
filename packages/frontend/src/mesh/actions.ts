@@ -11,7 +11,8 @@
  * the settings AND the edited graph.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import {
   actionGraphId,
   actionGraphStatus,
@@ -27,6 +28,7 @@ import { toDescriptorDoc, type GraphDescriptor } from '@vspark/shared/signal';
 import {
   collectionOf,
   createDoc,
+  createUnder,
   patchDoc,
   previewField,
   removeDoc,
@@ -36,10 +38,10 @@ import { actionLabel, watch } from './writeFeedback';
 import { logicRecordOf } from './logicReads';
 import type { LogicRecord, RawLogic } from '../api/client';
 
-import { randomUUID } from '@fennsorenn/mesh';
+import { randomUUID, withParent } from '@fennsorenn/mesh';
+import { isUnder, parentOf } from './tree';
 export interface ActionRecord {
   id: string;
-  projectId: string;
   kind: string;
   name: string;
   enabled: boolean;
@@ -61,7 +63,7 @@ export function useProjectActions(
   return useMemo(
     () =>
       all
-        .filter((a) => a.projectId === projectId)
+        .filter((a) => parentOf(a)?.id === projectId)
         .sort(
           (a, b) =>
             (a.createdAt ?? '').localeCompare(b.createdAt ?? '') ||
@@ -76,8 +78,10 @@ export function useActionGraphs(): Record<string, LogicRecord> {
   const col = useCollection<RawLogic>('logic');
   return useMeshSelector(col, '**', (c) => {
     const out: Record<string, LogicRecord> = {};
-    for (const g of c.all())
-      if (g.ownerKind === 'action') out[g.ownerId] = logicRecordOf(g)!;
+    for (const g of c.all()) {
+      const owner = parentOf(g);
+      if (owner?.rtype === 'action') out[owner.id] = logicRecordOf(g)!;
+    }
     return out;
   });
 }
@@ -96,7 +100,7 @@ export function statusOf(
 function graphDocOf(actionId: string): RawLogic | undefined {
   const col = collectionOf<RawLogic>('logic');
   const owned = (g: RawLogic | undefined) =>
-    !!g && g.ownerKind === 'action' && g.ownerId === actionId;
+    !!g && isUnder(g, 'action', actionId);
   const direct = col.get(actionGraphId(actionId));
   if (owned(direct)) return direct;
   return col.all().find(owned);
@@ -112,14 +116,11 @@ function writeGraph(a: ActionRecord, settings: ActionSettings): void {
   const col = collectionOf<RawLogic>('logic');
   const h = existing
     ? col.set(id, 'descriptor', descriptor)
-    : col.create({
-        id,
-        ownerKind: 'action',
-        ownerId: a.id,
-        name: a.name,
-        enabled: true,
-        descriptor,
-      } as RawLogic);
+    : createUnder(
+        col,
+        { id, name: a.name, enabled: true, descriptor } as RawLogic,
+        { rtype: 'action', id: a.id }
+      );
   watch(h.ack, actionLabel('logic'));
 }
 
@@ -135,9 +136,9 @@ export async function commitActionCreate(
   if (!def) return undefined;
   const id = randomUUID();
   const settings = def.normalize(initial ?? def.defaults());
+  const parent = { rtype: 'project', id: projectId };
   const action: ActionRecord = {
     id,
-    projectId,
     kind,
     name,
     enabled: true,
@@ -150,19 +151,16 @@ export async function commitActionCreate(
   );
   let created: Promise<unknown> = Promise.resolve();
   meshBatch(() => {
-    created = createDoc(RTYPE, action);
-    void createDoc('logic', {
-      id: actionGraphId(id),
-      ownerKind: 'action',
-      ownerId: id,
-      name,
-      enabled: true,
-      descriptor,
-    }).catch(() => {});
+    created = createDoc(RTYPE, action, parent);
+    void createDoc(
+      'logic',
+      { id: actionGraphId(id), name, enabled: true, descriptor },
+      { rtype: 'action', id }
+    ).catch(() => {});
   });
   try {
     await created;
-    return action;
+    return withParent(action, parent);
   } catch {
     return undefined;
   }

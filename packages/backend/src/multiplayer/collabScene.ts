@@ -151,19 +151,17 @@ export function setCollabShareSounds(
   return true;
 }
 
-/** Author: the links (scene, peer) of this project whose peer hears its
- *  sounds. */
-export function soundSharedLinks(
-  projectId: string
-): { sceneId: string; peerId: string }[] {
+/** Author: this project's shared scenes that some peer hears its sounds
+ *  through. */
+export function soundSharedScenes(projectId: string): string[] {
   return (
     getDb()
       .prepare(
-        `SELECT scene_id, peer_id FROM collab_scenes
+        `SELECT DISTINCT scene_id FROM collab_scenes
          WHERE role = 'author' AND share_sounds = 1 AND project_id = ?`
       )
-      .all(projectId) as { scene_id: string; peer_id: string }[]
-  ).map((r) => ({ sceneId: r.scene_id, peerId: r.peer_id }));
+      .all(projectId) as { scene_id: string }[]
+  ).map((r) => r.scene_id);
 }
 
 /** Record a fetched collab asset as a managed `asset_files` row in `projectId`

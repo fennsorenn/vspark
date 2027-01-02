@@ -8,6 +8,7 @@ import {
   computeSendTo3DPlacement,
   findOverlappingCameraView,
 } from '../src/components/editor/composeSendTo3D';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const CW = 1920;
 const CH = 1080;
@@ -28,22 +29,23 @@ type L = {
   cameraNodeId?: string | null;
 };
 
-const layer = (over: Partial<L>): L => ({
-  id: 'l',
-  kind: 'image',
-  parentId: null,
-  rootComposeSceneId: 'scene',
-  x: 0,
-  y: 0,
-  width: 100,
-  height: 100,
-  anchorH: 'left',
-  anchorV: 'top',
-  rotation: 0,
-  config: {},
-  cameraNodeId: null,
-  ...over,
-});
+const layer = (over: Partial<L>): L =>
+  asDoc('compose_layer', {
+    id: 'l',
+    kind: 'image',
+    parentId: null,
+    rootComposeSceneId: 'scene',
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    anchorH: 'left',
+    anchorV: 'top',
+    rotation: 0,
+    config: {},
+    cameraNodeId: null,
+    ...over,
+  });
 
 // A camera-view covering the whole 1920×1080 stage.
 const camView = layer({

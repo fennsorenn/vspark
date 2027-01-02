@@ -4,6 +4,7 @@ import { useWithSpawns } from '../mesh/spawns';
 import type { StageObject } from '../store/editorTypes';
 import { useSceneNodeVisibleOverrides } from '../mesh/runtime';
 import { makeEffectiveVisible } from './nodeVisibility';
+import { rootsIn } from '../mesh/tree';
 
 /** Whether scene `sceneId` has a light of its own that is shown: by the same
  *  rule as the renderer (graph overrides, hidden ancestors), and counting the
@@ -19,12 +20,13 @@ export function sceneHasLights(
   const seen = new Set<string>();
   // A scene id or a scene instance's source may name a mount: its nodes hang
   // off the shared scene's root (mesh/nodes.ts).
+  const rootOf = rootsIn(nodes);
   const lit = (sceneOrRoot: string): boolean => {
     const id = sceneContentRoot(sceneOrRoot);
     if (seen.has(id)) return false;
     seen.add(id);
     return nodes.some((n) => {
-      if (n.rootSceneNodeId !== id || !shown(n)) return false;
+      if (rootOf(n) !== id || !shown(n)) return false;
       if (n.kind === 'light') return true;
       if (n.kind !== 'scene_instance') return false;
       const src = (n.properties as Record<string, unknown> | undefined)

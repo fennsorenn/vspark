@@ -1,21 +1,28 @@
 /**
  * Sound cues for collaborators (per collab link, off by default): the toggle
- * route, the "Shared by you" list, and the scene-scoped copies the media
- * manager addresses to each switched-on peer (asset sounds travel as blobs).
+ * route (a grant of its own on the scene's mailbox), the "Shared by you" list,
+ * and the copies the media manager puts there (asset sounds travel as blobs).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import type { Express } from 'express';
+import { createMeshPeer, type GrantDoc } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { soundCueId } from '@vspark/shared';
+import { MODELS } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
+import { hearCues, mailTime, mirrorRow } from './helpers/mesh.js';
 
 let app: Express;
 let cues: Record<string, unknown>[];
-/** Copies addressed to collaborators: not applied here, so seen at `set`. */
-let sent: { doc: Record<string, unknown>; to: string }[];
+/** The copies in the shared scene's mailbox. */
+let sent: Record<string, unknown>[];
+/** Who may read that mailbox. */
+let mayHear: () => string[];
 
 async function setup() {
   ({ app } = await makeTestApp({ mesh: true }));
@@ -28,19 +35,19 @@ async function setup() {
   db.prepare(
     "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerB', 'author', 'p1')"
   ).run();
-  const { soundCueCollection } = await import('../src/mesh/runtime.js');
-  cues = [];
-  sent = [];
-  const col = soundCueCollection()!;
-  col.observe('**', (c) => {
-    if (c.doc) cues.push(c.doc as Record<string, unknown>);
-  });
-  const set = col.set.bind(col);
-  vi.spyOn(col, 'set').mockImplementation((id, path, value, opts) => {
-    if (opts?.to)
-      sent.push({ doc: value as Record<string, unknown>, to: opts.to });
-    return set(id, path, value, opts);
-  });
+  await mirrorRow('project', 'p1');
+  await mirrorRow('scene_node', 's1');
+  const { getMeshPeer } = await import('../src/mesh/index.js');
+  const { soundCueBox } = await import('../src/mesh/runtime.js');
+  const peer = getMeshPeer()!;
+  soundCueBox({ rtype: 'project', id: 'p1' });
+  soundCueBox({ rtype: 'scene_node', id: 's1' });
+  cues = hearCues(peer, 'p1');
+  sent = hearCues(peer, 's1');
+  mayHear = () =>
+    (peer.collection('grant').all() as unknown as GrantDoc[])
+      .filter((g) => g.types?.includes('sound_cue') && g.root.id === 's1')
+      .map((g) => g.grantee);
   return db;
 }
 
@@ -54,12 +61,14 @@ describe('collab sound sharing', () => {
     const { listAllCollabScenes } =
       await import('../src/multiplayer/collabScene.js');
     expect(listAllCollabScenes()[0].shareSounds).toBe(false);
+    expect(mayHear()).toEqual([]);
 
     const on = await request(app)
       .put('/api/connections/collab/s1/peers/peerB/sounds')
       .send({ on: true });
     expect(on.status).toBe(200);
     expect(listAllCollabScenes()[0].shareSounds).toBe(true);
+    expect(mayHear()).toEqual(['peerB']);
     const { addGrant } = await import('../src/sync/grants.js');
     for (const grantee of ['peerB', 'peerC'])
       addGrant({
@@ -76,6 +85,11 @@ describe('collab sound sharing', () => {
         soundsFor: ['peerB'],
       },
     ]);
+
+    await request(app)
+      .put('/api/connections/collab/s1/peers/peerB/sounds')
+      .send({ on: false });
+    expect(mayHear()).toEqual([]);
 
     expect(
       (
@@ -97,11 +111,12 @@ describe('collab sound sharing', () => {
     const { mediaControlManager } =
       await import('../src/media_control/manager.js');
     mediaControlManager.playAudio('p1', Buffer.from('RIFF fake'), 'audio/wav');
-    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
+    await mailTime();
+    expect(cues).toHaveLength(1);
     expect(sent).toEqual([]);
   });
 
-  it('with it on, generated audio, asset sounds and stops get a copy addressed to that peer only', async () => {
+  it('with it on, generated audio, asset sounds and stops get a copy only that peer may read', async () => {
     const db = (await import('../src/db/index.js')).getDb();
     // A second collaborator on the same scene with the switch off.
     db.prepare(
@@ -120,17 +135,16 @@ describe('collab sound sharing', () => {
       'audio/wav',
       0.5
     )!;
-    // Addressed copies are not applied locally.
-    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
-    expect(sent.map((x) => x.to)).toEqual(['peerB']);
-    expect(sent[0].doc).toMatchObject({
-      id: 's1:sound',
+    await mailTime();
+    expect(cues).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(mayHear()).toEqual(['peerB']);
+    expect(sent[0]).toMatchObject({
       projectId: 'p1',
-      sceneId: 's1',
       cueId,
       volume: 0.5,
     });
-    expect(sent[0].doc.audio).toEqual(cues[0].audio);
+    expect(sent[0].audio).toEqual(cues[0].audio);
 
     // An asset sound: the copy carries the file as a blob instead of the asset id.
     const dir = mkdtempSync(join(tmpdir(), 'vspark-snd-'));
@@ -140,40 +154,28 @@ describe('collab sound sharing', () => {
     db.prepare(
       "INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash) VALUES ('a1', 'p1', 'ding.wav', ?, 'audio/wav', ?, 'x')"
     ).run(relative(process.cwd(), file), bytes.length);
-    cues.length = 0;
-    sent.length = 0;
+    cues.splice(0);
+    sent.splice(0);
     mediaControlManager.playSound('p1', 'a1');
-    expect(cues[0]).toMatchObject({ id: 'sc:p1', assetId: 'a1' });
+    await mailTime();
+    expect(cues[0]).toMatchObject({ projectId: 'p1', assetId: 'a1' });
     const hash = createHash('sha256').update(bytes).digest('hex');
-    expect(sent.map((x) => x.to)).toEqual(['peerB']);
-    expect(sent[0].doc).toMatchObject({
-      id: 's1:sound',
-      sceneId: 's1',
+    expect(sent).toHaveLength(1);
+    expect(mayHear()).toEqual(['peerB']);
+    expect(sent[0]).toMatchObject({
       audio: { $blob: hash, mime: 'audio/wav', size: bytes.length },
     });
-    expect(sent[0].doc).not.toHaveProperty('assetId');
+    expect(sent[0]).not.toHaveProperty('assetId');
     expect(
       Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(bytes)
     ).toBe(true);
 
-    cues.length = 0;
-    sent.length = 0;
+    cues.splice(0);
+    sent.splice(0);
     mediaControlManager.stopCue('p1', cueId);
-    expect(cues).toEqual([
-      { id: 'sc:p1', projectId: 'p1', action: 'stop', cueId },
-    ]);
-    expect(sent).toEqual([
-      {
-        to: 'peerB',
-        doc: {
-          id: 's1:sound',
-          projectId: 'p1',
-          action: 'stop',
-          cueId,
-          sceneId: 's1',
-        },
-      },
-    ]);
+    await mailTime();
+    expect(cues).toMatchObject([{ projectId: 'p1', action: 'stop', cueId }]);
+    expect(sent).toMatchObject([{ projectId: 'p1', action: 'stop', cueId }]);
   });
 
   it('skips the copy when the asset file is gone', async () => {
@@ -187,7 +189,73 @@ describe('collab sound sharing', () => {
     const { mediaControlManager } =
       await import('../src/media_control/manager.js');
     mediaControlManager.playSound('p1', 'a2');
-    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
+    await mailTime();
+    expect(cues).toHaveLength(1);
     expect(sent).toEqual([]);
+  });
+
+  it('a peer never gets a cue from while its sounds were off; the others miss none', async () => {
+    const { getDb } = await import('../src/db/index.js');
+    getDb()
+      .prepare(
+        "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerC', 'author', 'p1')"
+      )
+      .run();
+    const { getMeshPeer } = await import('../src/mesh/index.js');
+    const { mediaControlManager } =
+      await import('../src/media_control/manager.js');
+    const server = getMeshPeer()!;
+    const links = ['peerB', 'peerC'].map((id) => {
+      const lb = createLoopbackPair(server.id, id);
+      server.addTransport(lb.a);
+      const peer = createMeshPeer({
+        identity: { peerId: id },
+        models: MODELS,
+        transports: [lb.b],
+      });
+      const heard: unknown[] = [];
+      peer.mailboxes
+        .open('sound_cue', soundCueId('s1'), { home: server.id })
+        .subscribe((m) => void heard.push(m.data.cueId));
+      return { lb, peer, heard };
+    });
+    const [b, c] = links;
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) {
+        for (const l of links) await l.lb.flush();
+        await mailTime();
+      }
+    };
+    const sounds = (id: string, on: boolean) =>
+      request(app)
+        .put(`/api/connections/collab/s1/peers/${id}/sounds`)
+        .send({ on });
+    const play = async () => {
+      const id = mediaControlManager.playAudio(
+        'p1',
+        Buffer.from('RIFF fake'),
+        'audio/wav'
+      )!;
+      await flush();
+      return id;
+    };
+    await flush();
+    await sounds('peerC', true);
+    await flush();
+    const first = await play();
+    // At once, well within what the mailbox keeps.
+    await sounds('peerB', true);
+    await flush();
+    expect(b.heard).toEqual([]);
+    const second = await play();
+    await sounds('peerB', false);
+    await flush();
+    const third = await play();
+    await sounds('peerB', true);
+    await flush();
+    const fourth = await play();
+    expect(b.heard).toEqual([second, fourth]);
+    expect(c.heard).toEqual([first, second, third, fourth]);
+    for (const l of links) l.peer.close();
   });
 });

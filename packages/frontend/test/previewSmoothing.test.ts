@@ -5,11 +5,13 @@
  * toward them. A second peer stands in for the other tab.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
-import { MODELS } from '@vspark/shared/models';
+import { createMeshPeer } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection } from '@vspark/shared/models';
 import { testPeer } from './helpers/mesh';
 
 import { useLiveViewStore } from '../src/store/liveViewStore';
+import { loadDoc } from './helpers/mesh';
 
 const node = {
   id: 'n1',
@@ -32,7 +34,7 @@ async function twoTabs() {
     models: MODELS,
     transports: [lb.b],
   });
-  const theirs = other.collection<Record<string, unknown>>('scene_node');
+  const theirs = typedCollection<Record<string, unknown>>(other, 'scene_node');
   // The node hangs off its scene s1 (rootSceneNodeId); the grant is rooted
   // there. The other peer holds s1 too: its share of s1 places the scene
   // there, which is how it knows this peer decides the node.
@@ -42,7 +44,8 @@ async function twoTabs() {
     types: ['scene_node'],
     rights: { read: true, update: true },
   });
-  here.collection('scene_node').put(
+  loadDoc(
+    here.collection('scene_node'),
     {
       id: 's1',
       rootSceneNodeId: 's1',
@@ -54,7 +57,9 @@ async function twoTabs() {
     },
     { v: { t: 1, c: 0, n: 'seed' } }
   );
-  here.collection('scene_node').put(node, { v: { t: 1, c: 0, n: 'seed' } });
+  loadDoc(here.collection('scene_node'), node, {
+    v: { t: 1, c: 0, n: 'seed' },
+  });
   await lb.flush();
   await other.subscribe({ types: ['scene_node'] });
   await lb.flush();
@@ -106,9 +111,11 @@ describe('preview smoothing', () => {
   it('tweens a node that has no transform committed yet', async () => {
     const t = await twoTabs();
     const { components: _c, ...bare } = node;
-    testPeer()
-      .collection('scene_node')
-      .put({ ...bare, id: 'n2' }, { v: { t: 2, c: 0, n: 'seed' } });
+    loadDoc(
+      testPeer().collection('scene_node'),
+      { ...bare, id: 'n2' },
+      { v: { t: 2, c: 0, n: 'seed' } }
+    );
     await t.flush();
     t.theirs.set('n2', 'components.transform.x', 3, { channel: 'preview' });
     await t.flush();

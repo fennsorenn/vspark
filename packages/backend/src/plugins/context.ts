@@ -4,6 +4,7 @@
  * `Contributions` so the loader can roll it back when activation fails.
  * See dev-notes/modules/plugins.md.
  */
+import { projectIdOf } from '../mesh/stored.js';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { findLook, type Look } from '@vspark/shared/looks';
 import { join } from 'node:path';
@@ -240,10 +241,10 @@ export function createContext(opts: {
         return layers.some((l) => {
           const doc = l as {
             kind?: string;
-            projectId?: string;
             config?: { template?: unknown; look?: { id?: string | null } };
           };
-          if (doc.kind !== 'feed' || doc.projectId !== projectId) return false;
+          if (doc.kind !== 'feed' || projectIdOf(l.id as string) !== projectId)
+            return false;
           // A widget on a look renders the look's template.
           const look = doc.config?.look?.id
             ? findLook(

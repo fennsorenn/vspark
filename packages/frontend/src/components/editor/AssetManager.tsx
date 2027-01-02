@@ -79,6 +79,7 @@ import { useNodeBehaviors } from '../../mesh/behaviorReads';
 import { useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useAssets } from '../../mesh/assets';
+import { themeIdOf } from '@vspark/shared/looks';
 
 /** Everything the Upload button's picker offers: every file kind the backend
  *  stores (by extension), plus zips, which are checked for a Live2D model. */
@@ -128,7 +129,7 @@ export function AssetManager() {
     lookEditing?.kind === 'theme'
       ? lookEditing.id
       : lookEditing?.kind === 'look'
-        ? (looks.find((l) => l.id === lookEditing.id)?.themeId ?? null)
+        ? themeIdOf(looks.find((l) => l.id === lookEditing.id))
         : null;
   const owners = useMemo(() => assetOwners(themes), [themes]);
   const nodes = useSceneNodes();
@@ -942,7 +943,6 @@ export function AssetManager() {
     if (!ct) return;
     const comp: Behavior = {
       id: newBehaviorId(),
-      nodeId: selectedNode.id,
       kind,
       enabled: true,
       config: { ...ct.defaultConfig },
@@ -956,7 +956,6 @@ export function AssetManager() {
     if (!ek) return;
     const effect = {
       id: newBehaviorId(),
-      nodeId: selectedNode.id,
       kind,
       enabled: true,
       config: { ...ek.defaultConfig },

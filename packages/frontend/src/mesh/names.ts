@@ -11,7 +11,8 @@
  * A node's scope is its `scope` setting, or the graph's own id when a
  * `logic_id` node is wired in (see @vspark/shared/variables).
  */
-import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import { useMeshAll } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import { useProjectStore } from '../store/projectStore';
 import { collectionOf } from './docs';
 

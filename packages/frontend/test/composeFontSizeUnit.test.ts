@@ -10,6 +10,7 @@ import {
   layerPxSize,
 } from '../src/components/editor/composeHitTest';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
@@ -18,7 +19,7 @@ const L = (
   height: number,
   config: Record<string, unknown> = {}
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     id,
     parentId,
     orderKey: 'a',
@@ -34,7 +35,7 @@ const L = (
     anchorH: 'left',
     anchorV: 'top',
     visible: true,
-  }) as unknown as ComposeLayerRecord;
+  });
 
 const PCT = { widthUnit: '%', heightUnit: '%' };
 

@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { loadClip } from './track-clips.js';
-import { keyAfter } from '@fennsorenn/mesh';
+import { keyAfter } from '@vspark/shared/orderKeys';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
+import { putRow } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -236,16 +237,15 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
   });
 
   const writes = [
-    nodes.set(id, '', node({ id, rootSceneNodeId: id, name, kind: 'scene' })),
+    putRow(nodes, node({ id, rootSceneNodeId: id, name, kind: 'scene' })),
   ];
   if (populate) {
     const camId = randomUUID();
     const composeSceneId = randomUUID();
     const cameraViewId = randomUUID();
     writes.push(
-      nodes.set(
-        camId,
-        '',
+      putRow(
+        nodes,
         node({
           id: camId,
           name: seedName('camera', 'Camera'),
@@ -272,9 +272,8 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     ] as const) {
       const lightId = randomUUID();
       writes.push(
-        nodes.set(
-          lightId,
-          '',
+        putRow(
+          nodes,
           node({
             id: lightId,
             name: lightName,
@@ -296,18 +295,16 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     }
     // Default compose scene with the camera's view in it.
     writes.push(
-      layers.set(
-        composeSceneId,
-        '',
+      putRow(
+        layers,
         layer({
           id: composeSceneId,
           name: seedName('output', name + ' Output'),
           kind: 'compose_scene',
         })
       ),
-      layers.set(
-        cameraViewId,
-        '',
+      putRow(
+        layers,
         layer({
           id: cameraViewId,
           rootComposeSceneId: composeSceneId,
@@ -444,8 +441,8 @@ router.delete('/scenes/:sceneId', (req, res) => {
   db.exec('PRAGMA foreign_keys = OFF');
   try {
     // Everything hangs off the scene root in the containment tree — nodes,
-    // behaviors, effects, clips, graphs — and goes as one removal, children
-    // first, each document with its own tombstone; camera_view layers that
+    // behaviors, effects, clips, graphs — and goes as one removal, the
+    // rows children first, each document with its own tombstone; camera_view layers that
     // show one of the scene's cameras go with it (scene_node binding,
     // onRemoving). FK enforcement is off, so a parent row's delete can't
     // cascade a dependent out from under its own remove. A mount (a scene
@@ -453,7 +450,8 @@ router.delete('/scenes/:sceneId', (req, res) => {
     // like any scene, and the mesh drops its share's cached content once no
     // mount points at it. A scene we share keeps its collab links, so an
     // undo reaches its peers again.
-    getMeshPeer()?.removeTree(sceneId);
+    const nodes = getMeshCollection('scene_node');
+    if (nodes?.get(sceneId)) nodes.remove(sceneId);
 
     // Safety net for a bare context with no mesh store: drop the rows the
     // removal above would have.

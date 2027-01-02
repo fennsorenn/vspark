@@ -10,20 +10,18 @@
  *
  * Design: dev-notes/plans/unified-sync-layer.md
  */
+import type { Grant, HLC, Subscription } from '@fennsorenn/mesh';
 import {
+  type IsDescendant,
   parseKey,
   subscriptionMatches,
-  type Grant,
-  type HLC,
-  type IsDescendant,
-  type Subscription,
-} from '@fennsorenn/mesh';
+} from './legacyMesh.js';
 
 /** How a resource is delivered/persisted. See the design doc's "Delivery classes".
  *
  *  `event` is retained for back-compat but **deprecated**: the live-mesh design
  *  folds events into temporal `field` state — a retained, keyed
- *  "started at timestamp X" anchor (`TemporalAnchor`, @fennsorenn/mesh) that late
+ *  "started at timestamp X" anchor that late
  *  joiners render in sync rather than a fire-and-forget command. New temporal
  *  state should use `field`. See dev-notes/plans/live-mesh.md. */
 export type ResourceClass = 'document' | 'field' | 'stream' | 'event';

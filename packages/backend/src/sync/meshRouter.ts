@@ -15,7 +15,8 @@
  * Additive: this is the routing core the WebRTC edge + the object-share
  * migration plug into. See dev-notes/plans/permissioned-sync-mesh.md.
  */
-import type { Grant, IsDescendant, Subscription } from '@fennsorenn/mesh';
+import type { Grant, Subscription } from '@fennsorenn/mesh';
+import type { IsDescendant } from '@vspark/shared/legacyMesh';
 import { SubscriptionHub, type SyncEnvelope } from '@vspark/shared/sync';
 
 /** A participant's reliable transport link — sends one envelope. */

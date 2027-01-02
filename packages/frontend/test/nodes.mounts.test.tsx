@@ -21,6 +21,8 @@ import {
   useScenes,
 } from '../src/mesh/nodes';
 import { useProjectStore } from '../src/store/projectStore';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -28,17 +30,16 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const AUTHOR = 'author-peer';
 let t = 0;
 const put = (d: Record<string, unknown>) =>
-  testPeer()
-    .collection<{ id: string }>('scene_node')
-    .put(
-      {
-        parentId: null,
-        components: {},
-        properties: {},
-        ...d,
-      } as { id: string },
-      { v: { t: ++t, c: 0, n: 'seed' } }
-    );
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), 'scene_node'),
+    {
+      parentId: null,
+      components: {},
+      properties: {},
+      ...d,
+    } as { id: string },
+    { v: { t: ++t, c: 0, n: 'seed' } }
+  );
 
 const mount = (id: string, projectId: string, name = 'Mounted') =>
   put({

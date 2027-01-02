@@ -1,3 +1,5 @@
+import { projectIdOf, sceneRootOf } from '../src/mesh/stored.js';
+import { parentOf } from '@fennsorenn/mesh';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -38,7 +40,7 @@ describe('scenes API → mesh store write-through', () => {
     expect(sceneRoot?.kind).toBe('scene');
     const nodeKinds = nodes
       .all()
-      .filter((n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId)
+      .filter((n) => sceneRootOf('scene_node', n.id as string) === sceneId)
       .map((n) => (n as { kind?: string }).kind)
       .sort();
     expect(nodeKinds).toEqual(['camera', 'light', 'light', 'scene']);
@@ -46,7 +48,7 @@ describe('scenes API → mesh store write-through', () => {
     // Default compose scene + camera_view layer are in the replica too.
     const layerKinds = layers
       .all()
-      .filter((l) => (l as { projectId?: string }).projectId === projectId)
+      .filter((l) => projectIdOf(l.id as string) === projectId)
       .map((l) => (l as { kind?: string }).kind)
       .sort();
     expect(layerKinds).toEqual(['camera_view', 'compose_scene']);
@@ -71,14 +73,14 @@ describe('scenes API → mesh store write-through', () => {
     const nodeNames = getMeshCollection('scene_node')!
       .all()
       .filter(
-        (n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId
+        (n) => sceneRootOf('scene_node', n.id as string) === sceneId
       )
       .map((n) => (n as { name?: string }).name)
       .sort();
     expect(nodeNames).toEqual(['Fülllicht', 'Hauptlicht', 'Hauptszene', 'Kamera']);
     const layerNames = getMeshCollection('compose_layer')!
       .all()
-      .filter((l) => (l as { projectId?: string }).projectId === projectId)
+      .filter((l) => projectIdOf(l.id as string) === projectId)
       .map((l) => (l as { name?: string }).name)
       .sort();
     expect(layerNames).toEqual(['Hauptszene – Ausgabe', 'Kameraansicht']);
@@ -113,7 +115,7 @@ describe('scenes API → mesh store write-through', () => {
     const nodes = getMeshCollection('scene_node')!;
     const before = nodes
       .all()
-      .filter((n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId);
+      .filter((n) => sceneRootOf('scene_node', n.id as string) === sceneId);
     expect(before.length).toBeGreaterThan(0);
 
     const del = await request(app).delete(`/api/scenes/${sceneId}`);
@@ -123,7 +125,7 @@ describe('scenes API → mesh store write-through', () => {
     expect(nodes.get(sceneId)).toBeUndefined();
     const after = nodes
       .all()
-      .filter((n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId);
+      .filter((n) => sceneRootOf('scene_node', n.id as string) === sceneId);
     expect(after).toEqual([]);
     const list = await request(app).get(`/api/projects/${projectId}/scenes`);
     expect(list.body.data.scenes).toEqual([]);
@@ -144,7 +146,7 @@ describe('scenes API → mesh store write-through', () => {
     const cameraId = nodes
       .all()
       .filter(
-        (n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId
+        (n) => sceneRootOf('scene_node', n.id as string) === sceneId
       )
       .find((n) => (n as { kind?: string }).kind === 'camera')!.id as string;
 
@@ -215,10 +217,9 @@ describe('scene bundle — mounted scenes', () => {
     const ids = (res.body.data.scenes as { id: string }[]).map((s) => s.id);
     expect(ids).toEqual([mountId]);
     const row = getMeshCollection('scene_node')!.get(mountId) as {
-      projectId: string;
       components: { remoteRef: unknown };
     };
-    expect(row.projectId).toBe(projectId);
+    expect(parentOf(row)?.id).toBe(projectId);
     expect(row.components.remoteRef).toMatchObject({
       ownerPeerId: 'PEER',
       remoteObjectId: 'mounted-scene',

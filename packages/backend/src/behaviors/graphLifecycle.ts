@@ -36,6 +36,7 @@
  * created, unmodified graphs whose template output changed are regenerated,
  * modified ones are left alone.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { WriteHandle } from '@fennsorenn/mesh';
 import { graphFingerprint } from '@vspark/shared/actions';
 import {
@@ -50,12 +51,12 @@ import {
   behaviorTemplateFingerprint,
   behaviorTemplateGraph,
 } from './templates.js';
+import { putDoc } from '../mesh/stored.js';
 
 type Dto = Record<string, unknown>;
 
 export interface BehaviorDoc {
   id: string;
-  nodeId: string;
   kind: string;
   enabled: boolean;
   config: Record<string, unknown>;
@@ -83,8 +84,7 @@ const logicCol = () => getMeshCollection('logic');
 export function graphDocOf(b: { id: string; kind: string }): Dto | undefined {
   const col = logicCol();
   if (!col) return undefined;
-  const isOwned = (g: Dto | undefined) =>
-    !!g && g.ownerKind === 'behavior' && g.ownerId === b.id;
+  const isOwned = (g: Dto | undefined) => !!g && parentOf(g)?.id === b.id;
   const direct = col.get(behaviorGraphId(b.kind, b.id));
   if (isOwned(direct)) return direct;
   return col.all().find(isOwned);
@@ -100,14 +100,16 @@ function writeGraph(b: BehaviorDoc): WriteHandle | undefined {
   const id = (existing?.id as string | undefined) ?? tpl.id;
   const descriptor = toDescriptorDoc({ ...tpl, id });
   if (existing) return col.set(id, 'descriptor', descriptor);
-  return col.set(id, '', {
-    id,
-    ownerKind: 'behavior',
-    ownerId: b.id,
-    name: tpl.label,
-    enabled: true,
-    descriptor,
-  });
+  return putDoc(
+    col,
+    {
+      id,
+      name: tpl.label,
+      enabled: true,
+      descriptor,
+    },
+    { parent: { rtype: 'behavior', id: b.id } }
+  );
 }
 
 function setFingerprint(id: string, fp: string): WriteHandle | undefined {

@@ -57,11 +57,14 @@ export function commitBehaviorCreate(
     config?: Record<string, unknown>;
   }
 ): Promise<Behavior> {
-  return createDoc<Behavior>(RTYPE, {
-    id: spec.id ?? randomUUID(),
-    nodeId,
-    kind: spec.kind,
-    enabled: spec.enabled !== false,
-    config: spec.config ?? {},
-  });
+  return createDoc<Behavior>(
+    RTYPE,
+    {
+      id: spec.id ?? randomUUID(),
+      kind: spec.kind,
+      enabled: spec.enabled !== false,
+      config: spec.config ?? {},
+    },
+    { rtype: 'scene_node', id: nodeId }
+  );
 }

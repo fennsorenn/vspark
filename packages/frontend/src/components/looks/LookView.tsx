@@ -87,8 +87,7 @@ export function effectiveLook(
   const code = { template: own.template ?? '', css: own.css ?? '' };
   const resolved = resolveLookVars(
     {
-      themeId: null,
-      vars: lookDecls({ themeId: null, vars: ref?.decls ?? {}, ...code }),
+      vars: lookDecls({ vars: ref?.decls ?? {}, ...code }),
     },
     ref?.vars,
     themes,

@@ -78,7 +78,6 @@ export const viewerPresenceHome = (id: string): string | null =>
 export interface AudioSettingsDoc {
   /** `as:<projectId>` */
   id: string;
-  projectId: string;
   mode: AudioMode;
   /** Compose scenes: in `manual` the scenes whose viewers play; in `web` and
    *  `app` the scenes whose media the audio page plays when OBS doesn't say
@@ -94,7 +93,6 @@ export const audioSettingsId = (projectId: string): string => `as:${projectId}`;
 export function defaultAudioSettings(projectId: string): AudioSettingsDoc {
   return {
     id: audioSettingsId(projectId),
-    projectId,
     mode: 'auto',
     scenes: [],
     device: null,
@@ -115,7 +113,6 @@ export type AudioRouteNote =
 export interface AudioRouteDoc {
   /** `ar:<projectId>` */
   id: string;
-  projectId: string;
   /** Presence ids that play media audio (video/audio entities). */
   media: string[];
   /** The presence id that plays project sounds, or null. */
@@ -172,11 +169,12 @@ function pickOne(
 }
 
 /**
- * The route for a project: who plays its media audio and its sounds.
+ * The route for project `projectId`: who plays its media audio and its sounds.
  * `presences` are the project's open pages; `prev` the route before (a page
  * that already plays keeps playing when nothing better appeared).
  */
 export function routeAudio(
+  projectId: string,
   settings: AudioSettingsDoc,
   presences: readonly ViewerPresenceDoc[],
   onAir: OnAirScenes,
@@ -188,8 +186,7 @@ export function routeAudio(
     note: AudioRouteNote,
     scenes: string[] = []
   ): AudioRouteDoc => ({
-    id: audioRouteId(settings.projectId),
-    projectId: settings.projectId,
+    id: audioRouteId(projectId),
     media: media.map((p) => p.id),
     cues: media[0]?.id ?? null,
     scenes,

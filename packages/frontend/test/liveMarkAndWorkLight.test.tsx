@@ -11,8 +11,11 @@ import { LiveMark } from '../src/components/editor/liveMark';
 import { sceneHasLights } from '../src/components/defaultLights';
 import { useViewportStore } from '../src/store/viewportStore';
 import { type StageObject } from '../src/store/editorTypes';
+import { RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const runtime = { channel: 'runtime' } as const;
+const runtime = { channel: RUNTIME } as const;
 const wrap = (ui: ReactNode) => (
   <MeshProvider peer={testPeer()}>{ui}</MeshProvider>
 );
@@ -23,14 +26,11 @@ const setOverride = (
   value: unknown
 ) => {
   const docId = `${kind}:${id}:${path}`;
-  testPeer()
-    .collection('runtime_override')
-    .set(
-      docId,
-      '',
-      { id: docId, targetKind: kind, targetId: id, paramPath: path, value },
-      runtime
-    );
+  putDoc(
+    testPeer().collection('runtime_override'),
+    { id: docId, targetKind: kind, targetId: id, paramPath: path, value },
+    runtime
+  );
 };
 const clearOverride = (kind: string, id: string, path: string) =>
   testPeer()
@@ -105,12 +105,12 @@ describe('LiveMark', () => {
 
 describe('default lights', () => {
   const node = (over: Partial<StageObject>): StageObject =>
-    ({
+    asDoc('scene_node', {
       id: 'x',
       kind: 'avatar',
       rootSceneNodeId: 's1',
       ...over,
-    }) as StageObject;
+    });
 
   it('a scene has lights when one of its shown nodes is a light', () => {
     expect(sceneHasLights([node({ kind: 'light' })], 's1')).toBe(true);

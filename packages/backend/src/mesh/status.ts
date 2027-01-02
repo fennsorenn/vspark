@@ -1,23 +1,25 @@
 /**
- * Server status as retained mesh documents (W2 of plans/mesh-sole-channel.md).
+ * Server status as mesh documents (W2 of plans/mesh-sole-channel.md).
  *
  * The state of an outside link or a server process — an OBS connection, a
  * streaming account, a mocap receiver, the OBS output window — used to be a
  * WS broadcast plus a hand-written "send the current state to each new
- * client" handler per producer. A document on the `runtime` channel is both:
- * retained, so a tab that connects later gets the current value from its
- * subscription snapshot; volatile, so it lives exactly as long as this server
+ * client" handler per producer. A document on the runtime channel is both:
+ * a tab that connects later gets the current value with its subscription; and
+ * it is never saved, so it lives exactly as long as this server
  * process, which is how long the status is true.
  *
  * One collection, `server_status`, documents keyed `${kind}:${key}`. A status
  * that is ABOUT a document (a receiver's tracking state is about its
- * behavior) declares it in `of`, which places it in the containment tree:
- * it is then visible wherever that document is, e.g. to a collab peer
- * through its scene grant. A status about no document carries `home` (this
- * server's peer id) and hangs off this server's home instead. Tabs read; only
+ * behavior) hangs off it: it is then visible wherever that document is, e.g.
+ * to a collab peer through its scene grant. A status about no document hangs off
+ * this server's home instead. Tabs read; only
  * this server writes.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { Collection, MeshPeer } from '@fennsorenn/mesh';
+import { RUNTIME, typedCollection } from '@vspark/shared/models';
+import { putDoc } from './stored.js';
 
 export const SERVER_STATUS_RTYPE = 'server_status';
 
@@ -50,10 +52,6 @@ export interface StatusDoc {
   id: string;
   kind: StatusKind;
   key: string;
-  of?: { rtype: string; id: string } | null;
-  /** This server's peer id, when `of` is absent: the status hangs off this
-   *  server's home. */
-  home?: string;
   [field: string]: unknown;
 }
 
@@ -61,12 +59,10 @@ export const statusId = (kind: StatusKind, key: string): string =>
   `${kind}:${key}`;
 
 let _col: Collection<StatusDoc> | null = null;
-let _home: string | null = null;
 
 export function initServerStatus(peer: MeshPeer): void {
   if (_col) return;
-  _col = peer.collection<StatusDoc>(SERVER_STATUS_RTYPE);
-  _home = peer.id;
+  _col = typedCollection<StatusDoc>(peer, SERVER_STATUS_RTYPE);
   peer.grants.grant({
     id: 'tabs:' + SERVER_STATUS_RTYPE,
     grantee: peer.id, // our tabs read our status; only we write it
@@ -78,7 +74,6 @@ export function initServerStatus(peer: MeshPeer): void {
 
 export function resetServerStatus(): void {
   _col = null;
-  _home = null;
 }
 
 /** Set fields of a status, keeping the ones not mentioned. No-op before the
@@ -91,28 +86,17 @@ export function publishStatus(
 ): void {
   if (!_col) return;
   const id = statusId(kind, key);
-  const cur = _col.get(id);
-  const about = of ?? cur?.of ?? null;
-  const { home: _prevHome, ...rest } = { ...cur, ...fields };
-  _col.set(
-    id,
-    '',
-    {
-      ...rest,
-      id,
-      kind,
-      key,
-      of: about,
-      ...(!about && _home ? { home: _home } : {}),
-    },
-    { channel: 'runtime' }
+  putDoc(
+    _col,
+    { ..._col.get(id), ...fields, id, kind, key },
+    { channel: RUNTIME, ...(of ? { parent: of } : {}) }
   );
 }
 
 /** Drop a status that no longer describes anything. */
 export function clearStatus(kind: StatusKind, key: string): void {
   const id = statusId(kind, key);
-  if (_col?.get(id)) _col.remove(id, { channel: 'runtime' });
+  if (_col?.get(id)) _col.remove(id);
 }
 
 /** The status collection, or null before the mesh is up. */
@@ -134,6 +118,5 @@ export function publishTracking(
 /** Drop every status about document `id` (it was removed). */
 export function clearStatusOf(id: string): void {
   if (!_col) return;
-  for (const d of _col.all())
-    if (d.of?.id === id) _col.remove(d.id, { channel: 'runtime' });
+  for (const d of _col.all()) if (parentOf(d)?.id === id) _col.remove(d.id);
 }

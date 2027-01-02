@@ -73,7 +73,6 @@ export interface EmotionProfile {
 /** A profile as a project document (`emotion_profile`, one per profile). */
 export interface EmotionProfileDoc {
   id: string;
-  projectId: string;
   name: string;
   source: string;
   captures: EmotionCapture[];
@@ -94,8 +93,6 @@ export function normalizeEmotionProfileDoc(d: unknown): EmotionProfileDoc {
   const o = (d ?? {}) as Record<string, unknown>;
   if (typeof o.id !== 'string' || o.id === '')
     throw new Error('An emotion profile needs an id.');
-  if (typeof o.projectId !== 'string' || o.projectId === '')
-    throw new Error('An emotion profile needs a project.');
   const seen = new Set<string>();
   const captures: EmotionCapture[] = [];
   for (const c of Array.isArray(o.captures) ? o.captures : []) {
@@ -120,7 +117,6 @@ export function normalizeEmotionProfileDoc(d: unknown): EmotionProfileDoc {
   }
   return {
     id: o.id,
-    projectId: o.projectId,
     name: typeof o.name === 'string' ? o.name.slice(0, 120) : '',
     source: typeof o.source === 'string' ? o.source.slice(0, 120) : '',
     captures,

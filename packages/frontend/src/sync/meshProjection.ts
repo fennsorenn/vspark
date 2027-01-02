@@ -142,13 +142,13 @@ export function startMeshProjection(): void {
     refresh();
     // A share delivered or withdrawn activates or ends its projections.
     h.peer.collection(SHARE_RTYPE).observe('**', (change) => {
-      if (change.op !== 'ephemeral') refresh();
+      if (change.op !== 'layer') refresh();
     });
     h.collections.scene_node.observe('**', (change) => {
       // In-flight gestures on the owner's nodes need nothing here: projected
       // nodes keep the owner's ids, so the overlay and its tween
       // (previewSmoother) apply to them like to any other node.
-      if (change.op === 'ephemeral') return;
+      if (change.op === 'layer') return;
       // A container placed or removed changes the active set.
       if (
         change.op === 'remove' ||
@@ -172,7 +172,7 @@ export function startMeshProjection(): void {
       for (const a of active.values()) {
         const inSubtree =
           change.id === a.objectId ||
-          h.peer.isDescendant(change.id, a.objectId);
+          h.peer.tree.isDescendant(change.id, a.objectId);
         if (!inSubtree) continue;
         if (!isProjected(a.owner, a.objectId)) {
           project(a.owner, a.objectId); // first docs after subscribe

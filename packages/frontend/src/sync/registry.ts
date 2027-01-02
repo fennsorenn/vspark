@@ -12,7 +12,8 @@
  * Historical design (the envelope layer this was written for, superseded by
  * the mesh): dev-notes/plans/unified-sync-layer.md.
  */
-import { compareHLC, type HLC } from '@fennsorenn/mesh';
+import { type HLC } from '@fennsorenn/mesh';
+import { compareHLC } from '@fennsorenn/mesh/integration';
 import type { SyncEnvelope, SyncOp } from '@vspark/shared/sync';
 
 export interface ClientResourceBinding {

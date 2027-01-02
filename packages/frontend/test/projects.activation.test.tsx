@@ -18,11 +18,14 @@ import {
   updateProject,
   type ProjectDoc,
 } from '../src/mesh/projects';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
+import { parentOf } from '../src/mesh/tree';
 
-const projects = () => testPeer().collection<ProjectDoc>('project');
+const projects = () => typedCollection<ProjectDoc>(testPeer(), 'project');
 
 function seed(doc: Partial<ProjectDoc> & { id: string }) {
-  projects().create({
+  putDoc(projects(), {
     name: doc.id,
     description: '',
     active: true,
@@ -37,8 +40,11 @@ describe('project writes', () => {
       name: 'Main',
       description: 'desc',
       active: true,
-      // The project names its server's home (testHandles' serverPeerId).
-      home: 'test-server',
+    });
+    // The project belongs to its server's home (testHandles' serverPeerId).
+    expect(parentOf(projects().get(p.id))).toEqual({
+      rtype: 'home',
+      id: 'test-server',
     });
     setProjectActive(p.id, false);
     expect(projects().get(p.id)?.active).toBe(false);

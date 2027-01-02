@@ -13,6 +13,7 @@ import { testPeer } from './helpers/mesh';
 import { useSceneNode, useSceneNodes } from '../src/mesh/nodes';
 import { useProjectStore } from '../src/store/projectStore';
 import { useLiveViewStore } from '../src/store/liveViewStore';
+import { putDoc } from './helpers/mesh';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -21,8 +22,8 @@ const col = () => testPeer().collection('scene_node');
 const seed = () => {
   useProjectStore.setState({ projectId: 'p1' });
   useLiveViewStore.setState({ liveNodes: {} });
-  col().create({ id: 's1', kind: 'scene', projectId: 'p1', name: 'S' });
-  col().create({
+  putDoc(col(), { id: 's1', kind: 'scene', projectId: 'p1', name: 'S' });
+  putDoc(col(), {
     id: 'n1',
     kind: 'group',
     projectId: 'p1',

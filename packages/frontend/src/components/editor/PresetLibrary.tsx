@@ -49,6 +49,7 @@ import {
   presetClipboardItem,
 } from '../../clipboard';
 import { instantiatePresetAtSelection } from '../../pastePreset';
+import { themeIdOf } from '@vspark/shared/looks';
 
 /** A card in the list: a theme's preset or a project preset. */
 type PresetItem =
@@ -135,7 +136,7 @@ export function PresetLibrary() {
     lookEditing?.kind === 'theme'
       ? lookEditing.id
       : lookEditing?.kind === 'look'
-        ? (looks.find((l) => l.id === lookEditing.id)?.themeId ?? null)
+        ? themeIdOf(looks.find((l) => l.id === lookEditing.id))
         : null;
   const choose = useChoose();
   const confirm = useConfirm();

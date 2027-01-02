@@ -1,5 +1,5 @@
 /**
- * `theme_file` requests (control channel) that our tabs send: pack a theme
+ * `theme_file` requests (./commands.ts) that our tabs send: pack a theme
  * file, or read one into a project (themes plan phase 6). A theme file is a
  * zip: `theme.json` (@vspark/shared/looks `ThemeFile`) and, under `files/`,
  * the files its image values use, the files it owns (theme assets, plan
@@ -32,7 +32,7 @@ import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { Unzip, UnzipInflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
-import { BlobError, type Collection, type MeshPeer } from '@fennsorenn/mesh';
+import { BlobError, type MeshPeer } from '@fennsorenn/mesh';
 import type {
   BlobRefValue,
   ThemeFileCommand,
@@ -40,6 +40,7 @@ import type {
 } from '@vspark/shared/types';
 import { THEME_FILE_EXT, THEME_FILE_FORMAT } from '@vspark/shared/looks';
 import { getDb } from '../db/index.js';
+import { serveCommands } from './commands.js';
 import { resolveAbsPath } from '../presets/assets.js';
 import { UPLOADS_DIR, isSafeRelPath } from '../routes/shared.js';
 import {
@@ -49,35 +50,16 @@ import {
   live2dFolderOf,
 } from '../assets/fileAssets.js';
 
-export const THEME_FILE_RTYPE = 'theme_file';
 export const THEME_MIME = 'application/vnd.vspark.theme+zip';
 const TTL_MS = 30 * 60 * 1000;
 
-let _commands: Collection<{ id: string } & Record<string, unknown>> | null =
-  null;
-
 export function initMeshThemeFiles(peer: MeshPeer): void {
-  if (_commands) return;
-  _commands = peer.collection(THEME_FILE_RTYPE);
-  peer.grants.grant({
-    id: 'tabs:' + THEME_FILE_RTYPE,
-    grantee: peer.id,
-    root: { rtype: 'home', id: peer.id },
-    types: [THEME_FILE_RTYPE],
-    rights: { read: true, create: true, update: true },
-  });
-  const commands = _commands;
-  commands.observe('**', (change) => {
-    if (!change.request) return;
-    const cmd = change.doc as unknown as ThemeFileCommand | undefined;
-    void runThemeFileCommand(peer, cmd)
-      .catch((e: unknown) => failure(e))
-      .then((reply) => commands.reply(change, { id: change.id, ...reply }));
-  });
-}
-
-export function resetMeshThemeFiles(): void {
-  _commands = null;
+  serveCommands<ThemeFileCommand, ThemeFileReply>(
+    peer,
+    'theme_file',
+    (cmd) => runThemeFileCommand(peer, cmd),
+    failure
+  );
 }
 
 /** A file name without path separators or odd characters. */

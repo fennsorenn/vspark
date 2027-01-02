@@ -18,6 +18,7 @@ import {
   unregisterModelContributions,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc, toGraphDescriptor, type GraphDescriptorDoc } from '@vspark/shared/signal';
+import { placeOf } from './helpers/mesh.js';
 
 /**
  * The trigger → steps model on the server: actions stored with a former kind
@@ -56,11 +57,11 @@ function seedLegacy(id: string, kind: string, settings: Json, edited = false) {
   if (edited) graph.nodes.push({ id: 'extra', kind: 'log', position: { x: 0, y: 0 } });
   actionsCol().put(
     { id, projectId, kind, name: id, enabled: true, settings, templateFingerprint: fp, createdAt: '2026-01-01' },
-    { v: { t: 1, c: 0, n: 'seed' } }
+    { v: { t: 1, c: 0, n: 'seed' }, place: placeOf('action', { projectId }) }
   );
   logicCol().put(
     { id: actionGraphId(id), ownerKind: 'action', ownerId: id, name: id, enabled: true, descriptor: toDescriptorDoc(graph) },
-    { v: { t: 1, c: 0, n: 'seed' } }
+    { v: { t: 1, c: 0, n: 'seed' }, place: placeOf('logic', { ownerKind: 'action', ownerId: id }) }
   );
 }
 

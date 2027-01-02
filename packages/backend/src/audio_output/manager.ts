@@ -24,7 +24,12 @@ import {
   type ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
 import { getDb } from '../db/index.js';
-import { getMeshCollection } from '../mesh/index.js';
+import {
+  RUNTIME,
+  typedCollection,
+  ViewerPresenceModel,
+} from '@vspark/shared/models';
+import { getMeshCollection, putDoc } from '../mesh/stored.js';
 import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 import {
   isProjectActive,
@@ -33,7 +38,6 @@ import {
 
 export const VIEWER_PRESENCE_RTYPE = 'viewer_presence';
 export const AUDIO_ROUTE_RTYPE = 'audio_route';
-const RUNTIME = 'runtime';
 
 type PresenceDoc = ViewerPresenceDoc & Record<string, unknown>;
 type RouteDoc = AudioRouteDoc & Record<string, unknown>;
@@ -64,14 +68,19 @@ export function guardPresence(
 }
 let _ownId = '';
 
+/** The presence type as this server checks it. */
+export class ServerViewerPresence extends ViewerPresenceModel {
+  static validate(doc: any, ctx: { origin: string }): any {
+    return guardPresence(doc, ctx);
+  }
+}
+
 /** Open the collections, grant our tabs, and route on every change. */
 export function initAudioOutput(peer: MeshPeer): void {
   if (_presence) return;
   _ownId = peer.id;
-  _presence = peer.collection<PresenceDoc>(VIEWER_PRESENCE_RTYPE, {
-    validate: guardPresence as never,
-  });
-  _routes = peer.collection<RouteDoc>(AUDIO_ROUTE_RTYPE);
+  _presence = typedCollection<PresenceDoc>(peer, VIEWER_PRESENCE_RTYPE);
+  _routes = typedCollection<RouteDoc>(peer, AUDIO_ROUTE_RTYPE);
   for (const [rtype, rights] of [
     // Pages decide their own presence (under their own home) and grant this
     // server read on it; the editor lists every page's presence through this.
@@ -149,6 +158,7 @@ export function routeAll(): AudioRouteDoc[] {
       windows.push(projectId);
     const prev = _routes.get(audioRouteId(projectId)) ?? null;
     const next = routeAudio(
+      projectId,
       settings,
       byProject.get(projectId) ?? [],
       onAirOf(projectId),
@@ -156,7 +166,10 @@ export function routeAll(): AudioRouteDoc[] {
     );
     out.push(next);
     if (!prev || JSON.stringify(prev) !== JSON.stringify(next))
-      _routes.set(next.id, '', next as RouteDoc, { channel: RUNTIME });
+      putDoc(_routes, next as RouteDoc, {
+        channel: RUNTIME,
+        parent: { rtype: 'project', id: projectId },
+      });
   }
   const key = windows.sort().join(',');
   if (audioWindowsOf && key !== lastWindows) {

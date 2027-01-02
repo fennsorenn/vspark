@@ -26,6 +26,7 @@
  * Without a mesh (unit tests that don't start one, early boot) every write is
  * a no-op and every read is `undefined`, logged once.
  */
+import { parentOf } from '@fennsorenn/mesh';
 import type { Collection } from '@fennsorenn/mesh';
 import { getMeshCollection } from '../mesh/index.js';
 import {
@@ -39,6 +40,7 @@ import {
   variableRef,
   type VariableRef,
 } from '@vspark/shared/variables';
+import { putDoc } from '../mesh/stored.js';
 
 // Naming lives in @vspark/shared/variables (the editor addresses the same
 // documents); re-exported for existing importers.
@@ -106,18 +108,18 @@ export function writeVariable(
   }
   const pid = persistentVariableId(ref);
   const rid = runtimeVariableId(ref);
+  const parent = { rtype: 'project', id: ref.projectId };
   const doc = (id: string): VariableDoc => ({
     id,
-    projectId: ref.projectId,
     scope: ref.scope,
     name: ref.name,
     value: v,
   });
   if (persistent) {
-    c.persistent.set(pid, '', doc(pid), { undo: false });
+    putDoc(c.persistent, doc(pid), { undo: false, parent });
     if (c.runtime.get(rid)) c.runtime.remove(rid);
   } else {
-    c.runtime.set(rid, '', doc(rid));
+    putDoc(c.runtime, doc(rid), { parent });
     if (c.persistent.get(pid)) c.persistent.remove(pid, { undo: false });
   }
 }
@@ -170,7 +172,7 @@ export function onVariableChange(cb: (ref: VariableRef) => void): () => void {
   const handle = (change: { doc?: VariableDoc; id: string }) => {
     const d = change.doc;
     if (d) {
-      cb({ projectId: d.projectId, scope: d.scope, name: d.name });
+      cb({ projectId: parentOf(d)?.id ?? '', scope: d.scope, name: d.name });
       return;
     }
     // A removal carries no document: recover the ref from the id.

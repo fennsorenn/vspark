@@ -11,6 +11,8 @@ import { i18n, render, screen } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { NotFound } from '../src/components/NotFound';
 import type { ProjectDoc } from '../src/mesh/projects';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const loaded = vi.hoisted(() => ({ value: true }));
 vi.mock('../src/mesh/peer', async (importOriginal) => {
@@ -76,9 +78,12 @@ describe('not found (U10)', () => {
 
   it('shows the page for a project that exists', () => {
     loaded.value = true;
-    testPeer()
-      .collection<ProjectDoc>('project')
-      .create({ id: 'p1', name: 'P', description: '', active: true });
+    putDoc(typedCollection<ProjectDoc>(testPeer(), 'project'), {
+      id: 'p1',
+      name: 'P',
+      description: '',
+      active: true,
+    });
     renderAt('/media-input/p1');
     expect(document.querySelector('.vs-not-found')).toBeNull();
     expect(screen.getByText('media-input-window')).toBeTruthy();

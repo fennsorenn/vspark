@@ -18,8 +18,9 @@ import { resetFoldsForTests } from '../src/lib/folds';
 import { useEscapeKey } from '../src/hooks/useEscapeKey';
 import { currentLookEntry, useLookEditStore } from '../src/store/lookEditStore';
 import { useSelectionStore } from '../src/store/selectionStore';
+import { asDoc } from '../../shared/test/helpers/docs';
 
-const THEME: Theme = {
+const THEME: Theme = asDoc('theme', {
   id: 't1',
   projectId: 'p',
   name: 'Cozy',
@@ -34,7 +35,7 @@ const THEME: Theme = {
     title: { type: 'text', default: 'Hi', order: 2 },
   },
   defaults: { colours: 'fern' },
-};
+});
 const LOOKS: Look[] = [
   {
     id: 'outline',
@@ -63,7 +64,7 @@ const LOOKS: Look[] = [
     css: '',
     vars: {},
   },
-];
+].map((d) => asDoc('look', d));
 /** The themes the editor sees (a test may take the colour set away). */
 let themesShown: Theme[] = [THEME];
 const LAYERS = [
@@ -83,7 +84,7 @@ const LAYERS = [
     rootComposeSceneId: 'scene1',
     config: {},
   },
-];
+].map((d) => asDoc('compose_layer', d));
 
 vi.mock('../src/components/DialogProvider', () => ({
   useConfirm: () => vi.fn(),

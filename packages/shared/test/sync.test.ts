@@ -2,12 +2,12 @@
  *  is tested in @fennsorenn/mesh. */
 import { describe, it, expect } from 'vitest';
 import {
-  compareHLC,
   type Grant,
   type HLC,
   type IsDescendant,
   type Subscription,
 } from '@fennsorenn/mesh';
+import { compareHLC } from '@fennsorenn/mesh/integration';
 import {
   makeHlcClock,
   keyMatches,

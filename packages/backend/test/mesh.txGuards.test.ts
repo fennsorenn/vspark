@@ -12,15 +12,16 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
-  createLoopbackPair,
   createMeshPeer,
   makeClientParticipantId,
   type MeshPeer,
 } from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
+import { putDoc, removeTree } from './helpers/mesh.js';
 
 function attachTab() {
   const server = getMeshPeer()!;
@@ -28,7 +29,6 @@ function attachTab() {
   const lb = createLoopbackPair(server.id, id);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
-    modelsVersion: MODELS_VERSION,
     identity: { peerId: id },
     models: MODELS,
     transports: [lb.b],
@@ -96,7 +96,7 @@ describe('guards on a tab tx', () => {
     ).body.data.id as string;
     const t = await tab();
 
-    const removed = Promise.all(t.peer.removeTree(nodeId).map((h) => h.ack));
+    const removed = removeTree(t.peer, nodeId).ack;
     await t.flush();
     await removed;
     expect(row('scene_nodes', nodeId)).toBeUndefined();
@@ -114,7 +114,7 @@ describe('guards on a tab tx', () => {
     const behaviors = t.peer.collection('behavior');
     const outcomes = await (async () => {
       const handles = t.peer.batch(() => [
-        nodes.create({
+        putDoc(nodes, {
           id: 'n-new',
           projectId,
           rootSceneNodeId: sceneId,
@@ -124,7 +124,7 @@ describe('guards on a tab tx', () => {
           components: {},
           properties: {},
         } as never),
-        behaviors.create({
+        putDoc(behaviors, {
           id: 'b-new',
           nodeId: 'n-new',
           kind: 'breathing',
@@ -152,7 +152,7 @@ describe('guards on a tab tx', () => {
     const behaviors = t.peer.collection('behavior');
     const handles = t.peer.batch(() => [
       nodes.remove(nodeId),
-      behaviors.create({
+      putDoc(behaviors, {
         id: 'b-orphan',
         nodeId,
         kind: 'breathing',

@@ -41,6 +41,7 @@ import { applyFrameImage as applyFrameImageTo } from './composeFrame';
 import { looksNow, themesNow } from '../../mesh/looks';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneContentRoot, sceneNodesNow } from '../../mesh/nodes';
+import { inScene } from '../../mesh/tree';
 
 // ---------------------------------------------------------------------------
 // Shared registry of the node + compose-layer kinds the user can create, plus
@@ -106,11 +107,7 @@ export function uniqueName(base: string, taken: Set<string>): string {
 /** Default-name dedupe for a node in a given scene. */
 export function nextNodeName(def: NodeKindDef, sceneId: string): string {
   const root = sceneContentRoot(sceneId);
-  const taken = new Set(
-    sceneNodesNow()
-      .filter((n) => n.rootSceneNodeId === root)
-      .map((n) => n.name)
-  );
+  const taken = new Set(inScene(sceneNodesNow(), root).map((n) => n.name));
   const base = i18n.t(`kinds:node.${def.i18nKey}`, {
     defaultValue: def.label,
   });
@@ -457,9 +454,7 @@ export async function createLayer(
   }
 
   const taken = new Set(
-    composeLayersNow()
-      .filter((l) => l.rootComposeSceneId === composeSceneId)
-      .map((l) => l.name)
+    inScene(composeLayersNow(), composeSceneId).map((l) => l.name)
   );
   const name = uniqueName(baseName, taken);
 
@@ -509,16 +504,18 @@ export function applyFrameImage(layerId: string, assetId: string): void {
  *
  *  Dropped ONTO a layer of the matching kind (an image on an image layer), it
  *  replaces that layer's asset — unless `add` (Shift held), which adds a new
- *  layer next to it instead. Dropped onto a group it becomes a child of the
- *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
+ *  layer next to it instead (in `parentId`). Dropped onto a group it becomes a
+ *  child of the group; anywhere else it becomes a new layer in `parentId`'s
+ *  group. Returns
  *  false when no layer can show the asset. */
 export async function dropAssetIntoCompose(
   asset: { id: string; kind: string; name: string },
   composeSceneId: string,
   opts: {
     /** The layer the asset was dropped onto, if any. */
-    onto?: { id: string; kind: string; parentId: string | null } | null;
-    /** Group a new layer goes into when there is no `onto` layer. */
+    onto?: { id: string; kind: string } | null;
+    /** The group a new layer goes into (the one `onto` is in); null for the top
+     *  of the scene. */
     parentId?: string | null;
     add?: boolean;
     at?: { x: number; y: number };
@@ -540,11 +537,7 @@ export async function dropAssetIntoCompose(
     useSelectionStore.getState().selectComposeLayer(onto.id);
     return true;
   }
-  const parentId = onto
-    ? onto.kind === 'group'
-      ? onto.id
-      : onto.parentId
-    : (opts.parentId ?? null);
+  const parentId = onto?.kind === 'group' ? onto.id : (opts.parentId ?? null);
   await createLayer(composeSceneId, kind, parentId, {
     assetId: asset.id,
     name: asset.name,

@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import {
-  createLoopbackPair,
-  createMeshPeer,
-  makeClientParticipantId,
-} from '@fennsorenn/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { createMeshPeer, makeClientParticipantId } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { MODELS, typedCollection, RUNTIME } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
@@ -28,6 +25,7 @@ import {
   viewerPresenceId,
   type ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
+import { putDoc } from './helpers/mesh.js';
 
 /**
  * Project audio output (workstream I, dev-notes/plans/setup-session-fixes.md):
@@ -49,9 +47,8 @@ describe('audio output', () => {
     source: ViewerPresenceDoc['source'],
     sceneId: string | null = 'S1'
   ) =>
-    viewerPresenceCollection()!.set(
-      `vp:${id}`,
-      '',
+    putDoc(
+      viewerPresenceCollection()!,
       {
         id: `vp:${id}`,
         projectId,
@@ -60,7 +57,7 @@ describe('audio output', () => {
         source,
         obsActive: null,
       },
-      { channel: 'runtime' }
+      { channel: RUNTIME }
     );
   const route = () => {
     routeAll();
@@ -72,7 +69,7 @@ describe('audio output', () => {
     expect(route()).toMatchObject({ media: ['vp:tab'], cues: 'vp:tab' });
     present('win', 'window');
     expect(route()?.media).toEqual(['vp:win']);
-    viewerPresenceCollection()!.remove('vp:win', { channel: 'runtime' });
+    viewerPresenceCollection()!.remove('vp:win', { channel: RUNTIME });
     expect(route()?.media).toEqual(['vp:tab']);
   });
 
@@ -82,7 +79,7 @@ describe('audio output', () => {
     present('aw', 'window', null);
     const settings = getMeshCollection('audio_settings')!;
     const id = audioSettingsId(projectId);
-    await settings.create({
+    await putDoc(settings, {
       id,
       projectId,
       mode: 'app',
@@ -96,7 +93,7 @@ describe('audio output', () => {
       getDb().prepare('SELECT * FROM audio_settings WHERE id = ?').get(id)
     ).toMatchObject({ mode: 'app', scenes: '["S1"]', device: 'Cable' });
     expect(
-      (await settings.create({ id, projectId, mode: 'loud', scenes: [] }).ack)
+      (await putDoc(settings, { id, projectId, mode: 'loud', scenes: [] }).ack)
         .status
     ).toBe('rejected');
   });
@@ -104,7 +101,7 @@ describe('audio output', () => {
   it('an inactive project has no audio window; switching it on opens it', async () => {
     const windows: string[][] = [];
     setAudioWindowSink((ids) => windows.push(ids));
-    await getMeshCollection('audio_settings')!.create({
+    await putDoc(getMeshCollection('audio_settings')!, {
       id: audioSettingsId(projectId),
       projectId,
       mode: 'app',
@@ -135,7 +132,6 @@ describe('audio output', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
       identity: { peerId: tabId },
       models: MODELS,
       transports: [lb.b],
@@ -150,28 +146,24 @@ describe('audio output', () => {
     try {
       await flush();
       const vp = viewerPresenceId(tabId);
-      tab
-        .collection<
-          ViewerPresenceDoc & Record<string, unknown>
-        >('viewer_presence')
-        .set(
-          vp,
-          '',
-          {
-            id: vp,
-            projectId,
-            page: 'compose',
-            sceneId: 'S1',
-            source: 'browser',
-            obsActive: null,
-          },
-          { channel: 'runtime' }
-        );
+      putDoc(
+        typedCollection<ViewerPresenceDoc & Record<string, unknown>>(
+          tab,
+          'viewer_presence'
+        ),
+        {
+          id: vp,
+          projectId,
+          page: 'compose',
+          sceneId: 'S1',
+          source: 'browser',
+          obsActive: null,
+        },
+        { channel: RUNTIME }
+      );
       await flush();
       // The tab decides its presence; the server holds a cache of it.
-      expect(tab.deciderFor(tab.collection('viewer_presence'), vp)).toBe(
-        'self'
-      );
+      expect(tab.decider.isSelf('viewer_presence', vp)).toBe(true);
       expect(viewerPresenceCollection()!.get(vp)).toMatchObject({ projectId });
       expect(
         audioRouteCollection()!.get(audioRouteId(projectId))

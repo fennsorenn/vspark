@@ -6,16 +6,15 @@
  * kept — while cycleMs, a length, arrives unchanged.
  */
 import { describe, expect, it } from 'vitest';
-import { modelDecl } from '@vspark/shared/models';
 import {
-  createLoopbackPair,
-  createMeshPeer,
-  HOME_RTYPE,
-  type ModelDecl,
-} from '@fennsorenn/mesh';
-
-const home = (peerId: string) => ({ rtype: HOME_RTYPE, id: peerId });
-const homeParent = (peerId: string) => () => home(peerId);
+  ProjectModel,
+  SceneNodeModel,
+  ScheduledAnimationModel,
+  typedCollection,
+} from '@vspark/shared/models';
+import { createMeshPeer, modelOf } from '@fennsorenn/mesh';
+import { createLoopbackPair } from '@fennsorenn/mesh/integration';
+import { putDoc, seedNodes } from './helpers/mesh.js';
 
 interface Entry {
   id: string;
@@ -28,9 +27,7 @@ interface Entry {
   cycleMs: number | null;
 }
 
-const MODELS: Record<string, ModelDecl<any>> = {
-  scheduled_animation: modelDecl('scheduled_animation'),
-};
+const MODELS = [ProjectModel, SceneNodeModel, ScheduledAnimationModel];
 
 const RUCD = { read: true, update: true, create: true, delete: true };
 
@@ -47,20 +44,19 @@ async function pair(skewB: number) {
     models: MODELS,
     now: () => Date.now() + skewB,
   });
-  const ca = a.collection<Entry>('scheduled_animation', {
-    parent: homeParent('A'),
-  });
-  const cb = b.collection<Entry>('scheduled_animation', {
-    parent: homeParent('A'),
-  });
+  const ca = typedCollection<Entry>(a, 'scheduled_animation');
+  const cb = typedCollection<Entry>(b, 'scheduled_animation');
   a.grants.grant({
     grantee: 'B',
-    root: home('A'),
-    types: ['scheduled_animation'],
+    root: { rtype: 'home', id: 'A' },
+    types: ['project', 'scene_node', 'scheduled_animation'],
     rights: RUCD,
   });
   await lb.flush();
-  await b.subscribe({ types: ['scheduled_animation'] });
+  seedNodes(a, 'av');
+  await b.subscribe({
+    types: ['project', 'scene_node', 'scheduled_animation'],
+  });
   return {
     ca,
     cb,
@@ -71,7 +67,7 @@ async function pair(skewB: number) {
 
 describe('scheduled_animation clock fields', () => {
   it('declares startEpoch and cycleStart, not cycleMs', () => {
-    expect(modelDecl('scheduled_animation').clockFields).toEqual([
+    expect(modelOf(ScheduledAnimationModel).decl.clockFields).toEqual([
       'startEpoch',
       'cycleStart',
     ]);
@@ -82,7 +78,7 @@ describe('scheduled_animation clock fields', () => {
     const t = await pair(SKEW);
     try {
       const cycleStartOnB = Date.now() + SKEW;
-      t.cb.create({
+      putDoc(t.cb, {
         id: 'e2',
         avatarNodeId: 'av',
         clipId: 'c2',
@@ -109,7 +105,7 @@ describe('scheduled_animation clock fields', () => {
   it('leaves a null cycleStart null', async () => {
     const t = await pair(7000);
     try {
-      t.cb.create({
+      putDoc(t.cb, {
         id: 'e1',
         avatarNodeId: 'av',
         clipId: 'c1',

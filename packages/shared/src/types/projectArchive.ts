@@ -2,7 +2,7 @@
 import type { BlobRefValue } from './blob.js';
 
 /**
- * A request on the `project_archive` collection (control channel), from a tab
+ * A request to the server's `project_archive` mailbox, from a tab
  * to its own server: export a project to a `.vspark` file, or import one
  * (dev-notes/plans/project-export-import.md). The file travels as a mesh blob
  * both ways (`BlobRefValue`).

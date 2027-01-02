@@ -3,13 +3,7 @@
  * camera effects, imported animation clips, the avatar's timeline).
  */
 import { clockField, field, model } from '@fennsorenn/mesh';
-import {
-  type Dto,
-  inProject,
-  nonEmpty,
-  type ParentRef,
-  stringRef,
-} from './parents.js';
+import { type Dto, nonEmpty } from './rows.js';
 
 /** The remote subtree a scene node points at through
  *  `components.remoteRef { ownerPeerId, remoteObjectId }`, if it has one. */
@@ -29,30 +23,18 @@ export function remoteRefOf(
 }
 
 /**
- * Top-level nodes have parentId null and hang off the scene root through
- * rootSceneNodeId; the scene root (rootSceneNodeId is its own id) hangs off
- * its project. A scene shared from another home is cached unchanged, so its
- * root still names its author's project; the receiving peer places it under
- * its share document in its own index (mesh share.ts), not under that
- * project. A mount document — a collab scene mount (kind 'scene') or a
+ * A scene root hangs off its project, every other node off a node of its
+ * scene: a top-level one (parentId null) off the scene root. A scene shared
+ * from another home is cached unchanged, so its projectId still names its
+ * author's project; the receiving peer places it under its share document in
+ * its own tree (mesh share.ts), not under that project. A mount document — a collab scene mount (kind 'scene') or a
  * placed object (kind 'remote_object') — is a node of this peer's own
  * project that points at such a subtree through components.remoteRef.
  */
-@model('scene_node')
+@model('scene_node', { parents: ['project', 'scene_node'], ordered: false })
 export class SceneNodeModel {
   @field('uuid') id!: string;
-  @field('uuid') parentId!: string | null;
-  @field('uuid') rootSceneNodeId!: string;
-  @field('uuid') projectId!: string;
   @field('json') components!: Record<string, unknown>;
-
-  static parent(d: Dto): ParentRef {
-    return typeof d.parentId === 'string'
-      ? { rtype: 'scene_node', id: d.parentId }
-      : typeof d.rootSceneNodeId === 'string' && d.rootSceneNodeId !== d.id
-        ? { rtype: 'scene_node', id: d.rootSceneNodeId }
-        : inProject()(d);
-  }
 
   /** A scene node with a remoteRef mounts the remote scene node it names. */
   static mountOf(
@@ -68,40 +50,28 @@ export class SceneNodeModel {
   }
 }
 
-@model('behavior')
+@model('behavior', { parents: ['scene_node'], ordered: false })
 export class BehaviorModel {
   @field('uuid') id!: string;
-  @field('uuid') nodeId!: string;
-
-  static parent = stringRef('scene_node', 'nodeId');
 }
 
-@model('camera_effect')
+@model('camera_effect', { parents: ['scene_node'], ordered: false })
 export class CameraEffectModel {
   @field('uuid') id!: string;
-  @field('uuid') nodeId!: string;
-
-  static parent = stringRef('scene_node', 'nodeId');
 }
 
 /** FBX/BVH imports belong to their source node. */
-@model('animation_clip')
+@model('animation_clip', { parents: ['scene_node'], ordered: false })
 export class AnimationClipModel {
   @field('uuid') id!: string;
-  @field('uuid') sourceNodeId!: string;
-
-  static parent = stringRef('scene_node', 'sourceNodeId');
 }
 
 /** A timeline entry belongs to its avatar node; startEpoch and cycleStart
  *  (the start of a repeating queue's first pass) are wall-clock anchors on
  *  the writer's clock. cycleMs is a length, not a time, so it isn't one. */
-@model('scheduled_animation')
+@model('scheduled_animation', { parents: ['scene_node'], ordered: false })
 export class ScheduledAnimationModel {
   @field('uuid') id!: string;
-  @field('uuid') avatarNodeId!: string;
   @clockField() @field('timestamp') startEpoch!: number;
   @clockField() @field('timestamp') cycleStart!: number;
-
-  static parent = stringRef('scene_node', 'avatarNodeId');
 }

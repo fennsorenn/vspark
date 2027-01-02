@@ -12,7 +12,7 @@
  * carries the same flag. See principle-adjacent notes in
  * dev-notes/modules/mesh.md (Undo / redo → Opting out).
  */
-import { collectionOf } from './docs';
+import { collectionOf, putDoc } from './docs';
 import {
   anchorFor,
   playbackDocId,
@@ -36,7 +36,6 @@ function put(clipId: string, patch: Partial<ClipPlayback>): void {
   const cur = playbackOf(clipId);
   const doc: ClipPlayback = {
     id: playbackDocId(clipId),
-    clipId,
     state: 'stopped',
     startEpoch: null,
     pausedAtT: null,
@@ -45,7 +44,7 @@ function put(clipId: string, patch: Partial<ClipPlayback>): void {
     ...cur,
     ...patch,
   };
-  c.set(doc.id, '', doc, OPTS);
+  putDoc(c, doc, { rtype: 'track_clip', id: clipId }, OPTS);
 }
 
 /** Start from the beginning. */
@@ -94,7 +93,7 @@ export function commitSeek(clipId: string, t: number): void {
 /** In-flight scrub, on the lossy `preview` channel: other peers follow the drag
  *  without it becoming model state, and nothing persists until release.
  *
- *  One overlay PER FIELD — a pathless ephemeral write is a root overlay that
+ *  One overlay PER FIELD — a pathless preview is a root overlay that
  *  replaces the composed doc wholesale, losing the id along with everything
  *  else. */
 export function previewSeek(clipId: string, t: number): void {

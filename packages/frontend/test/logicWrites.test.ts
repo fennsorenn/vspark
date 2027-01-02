@@ -11,6 +11,7 @@
  * logic collection pins the exact op each helper issues.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 interface Write {
   id: string;
@@ -53,8 +54,14 @@ const logicCollection = {
     return { ack: Promise.resolve({ status: 'acked' }) };
   },
   all: () => [...docs.values()],
-  create: (doc: { id: string }) => {
-    writes.push({ id: doc.id, path: '', value: doc, op: 'set' });
+  create: (doc: { id: string }, opts?: { parent?: object }) => {
+    writes.push({
+      id: doc.id,
+      path: '',
+      value: doc,
+      parent: opts?.parent,
+      op: 'set',
+    });
     docs.set(doc.id, doc);
     return { ack: Promise.resolve({ status: 'acked' }) };
   },
@@ -64,8 +71,6 @@ vi.mock('../src/mesh/peer', () => ({
   getMeshHandles: () => ({
     peer: {
       collection: () => logicCollection,
-      // A graph has nothing hanging off it: the tree is the doc itself.
-      removeTree: (id: string) => [logicCollection.remove(id)],
     },
     serverPeerId: 'server',
     collections: { logic: logicCollection },
@@ -105,18 +110,14 @@ describe('logic writes', () => {
     docs.clear();
   });
 
-  it('creating authors on the mesh, with the owner on the doc', async () => {
+  it('creating authors on the mesh, under the owner', async () => {
     const { commitLogicCreate } = await import('../src/mesh/logicWrites');
 
     await commitLogicCreate({ kind: 'scene_node', id: 'n1' }, 'Graph');
 
     expect(writes).toHaveLength(1);
-    expect(writes[0].value).toMatchObject({
-      ownerKind: 'scene_node',
-      ownerId: 'n1',
-      name: 'Graph',
-      enabled: true,
-    });
+    expect(writes[0].value).toMatchObject({ name: 'Graph', enabled: true });
+    expect(writes[0].parent).toEqual({ rtype: 'scene_node', id: 'n1' });
   });
 
   it('pasting several graphs creates each on the owner', async () => {
@@ -135,9 +136,10 @@ describe('logic writes', () => {
     ]);
 
     expect(made.map((g) => g.name)).toEqual(['A', 'B']);
-    expect(writes.map((w) => w.value)).toMatchObject([
-      { ownerKind: 'compose_layer', ownerId: 'L', name: 'A' },
-      { ownerKind: 'compose_layer', ownerId: 'L', name: 'B' },
+    const parent = { rtype: 'compose_layer', id: 'L' };
+    expect(writes).toMatchObject([
+      { value: { name: 'A' }, parent },
+      { value: { name: 'B' }, parent },
     ]);
   });
 
@@ -316,15 +318,16 @@ describe('logic writes', () => {
   });
 
   it('logicFor lists one owner in creation order', async () => {
-    const mk = (id: string, ownerId: string, createdAt: string) => ({
-      id,
-      ownerKind: 'scene_node',
-      ownerId,
-      name: id,
-      enabled: true,
-      descriptor: { nodes: {}, edges: {} },
-      createdAt,
-    });
+    const mk = (id: string, ownerId: string, createdAt: string) =>
+      asDoc('logic', {
+        id,
+        ownerKind: 'scene_node',
+        ownerId,
+        name: id,
+        enabled: true,
+        descriptor: { nodes: {}, edges: {} },
+        createdAt,
+      });
     docs.set('b', mk('b', 'n1', '2024-01-02'));
     docs.set('a', mk('a', 'n1', '2024-01-01'));
     docs.set('other', mk('other', 'n2', '2024-01-01'));

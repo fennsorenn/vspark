@@ -47,6 +47,8 @@ import {
 } from '../src/components/editor/TrackingMix';
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 import type { MixOutputs } from '@vspark/shared/trackingMix';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 const tp = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'properties', ...opts });
@@ -74,25 +76,24 @@ function seedGraph(behaviorId: string, nodeKinds: string[]) {
       { id: `n${i}`, kind, position: { x: 0, y: 0 } },
     ])
   );
-  testPeer()
-    .collection<{ id: string }>('logic')
-    .put(
-      {
+  loadDoc(
+    typedCollection<{ id: string }>(testPeer(), 'logic'),
+    {
+      id: `g:${behaviorId}`,
+      ownerKind: 'behavior',
+      ownerId: behaviorId,
+      name: 'g',
+      enabled: true,
+      descriptor: {
         id: `g:${behaviorId}`,
-        ownerKind: 'behavior',
-        ownerId: behaviorId,
-        name: 'g',
-        enabled: true,
-        descriptor: {
-          id: `g:${behaviorId}`,
-          label: 'g',
-          readonly: false,
-          nodes,
-          edges: {},
-        },
-      } as { id: string },
-      { v: { t: ++graphClock, c: 0, n: 'seed' } }
-    );
+        label: 'g',
+        readonly: false,
+        nodes,
+        edges: {},
+      },
+    } as { id: string },
+    { v: { t: ++graphClock, c: 0, n: 'seed' } }
+  );
 }
 
 /** buildMixSources' outputs, as the template graphs of these behaviors give. */

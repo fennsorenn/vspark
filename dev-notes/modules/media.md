@@ -49,7 +49,9 @@ showing the entity, and the audio output plays on-air media. See
 The arithmetic lives here once, for the backend (writer) and the players
 (followers), like `clipPlayback.ts`.
 
-- `MediaPlaybackDoc { id, targetKind, targetId, state: 'playing'|'paused'|'stopped', startEpoch, pausedAtT, sourceAssetId, volume, muted, origin: 'command'|'autoplay' }`.
+- `MediaPlaybackDoc { id, targetKind, state: 'playing'|'paused'|'stopped', startEpoch, pausedAtT, sourceAssetId, volume, muted, origin: 'command'|'autoplay' }`.
+  Its parent is the entity (or the `spawn` of a copy, whose `targetKind` is the kind of
+  the entity copied).
   `startEpoch` is wall-clock ms at which position 0 played; `sourceAssetId` is a
   swapped-in collection video (see [Media one-shots](#play-a-collection-video-on-an-existing-video-entity));
   `volume` / `muted` are null when the entity's own setting applies.
@@ -69,7 +71,7 @@ The arithmetic lives here once, for the backend (writer) and the players
 ### Mesh model + persistence
 
 - `media_playback` in `@vspark/shared/models`: parented to its target
-  (`scopedTo('targetKind', 'targetId')`, so it is removed with the target),
+  (so it is removed with the target),
   `clockFields: ['startEpoch']`, retained.
 - Backend collection (`backend/src/mesh/index.ts`): tabs read and delete only
   (`TAB_READ_DELETE`), table `media_playback` (migration `054_media_playback`),
@@ -135,7 +137,7 @@ colour `#7a3a6a`):
 - `@eventIn('fire', 'Trigger')` → `mediaControlManager.dispatch` with
   `config.action` (default `play`). Target id resolves from the wired `target`
   input, else `config.targetId`; `config.targetKind` (default `scene_node`)
-  becomes the document's `targetKind` (parent and persistence check).
+  becomes the document's `targetKind`; the target becomes its parent.
 - `@eventIn('spawnRef', 'SpawnRef')` → a `SpawnRef` event from `spawn_clip` retargets
   the command to the spawned instance (`ref.tmpNodeId`) for that fire, mirroring the
   `set_*_param` spawnRef pattern. See [spawn.md](spawn.md).
@@ -166,37 +168,32 @@ Ports are static (no dynamic ports), so no `infer_nodes.ts` entry is needed.
 sound with no entity in the scene, and playing an arbitrary collection video on
 an existing video node / layer, temporarily.
 
-### Play a sound without an entity — the `sound_cue` model
+### Play a sound without an entity — `sound_cue` messages
 
-- **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
-  (`packages/shared/src/types/media.ts`). `id` is `sc:<projectId>` (`soundCueId`; or `<sceneId>:sound`
-  for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
-  a tab); `volume` is 0..1
-  (default 1); `cueId` is fresh per cue so the same sound twice is still a
-  change. The sound is a collection asset (`assetId`) or generated audio held
-  on the mesh as a blob (`audio: BlobRefValue`, see
-  [Generated audio](#generated-audio-plugin-generated-sound)).
+- **Shared:** `SoundCue = { id?, projectId, action?, assetId?, audio?, volume?, cueId }`
+  (`packages/shared/src/types/media.ts`). `id` is the message's id; `volume` is 0..1
+  (default 1); `cueId` is fresh per cue. The sound is a collection asset
+  (`assetId`) or generated audio held on the mesh as a blob (`audio: BlobRefValue`,
+  see [Generated audio](#generated-audio-plugin-generated-sound)).
   `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
-  `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models/runtime.ts`): channel
-  `control` (unretained), listed in `TAB_MODELS`. A project cue hangs off the `project`
-  document (`inProject()`); a cue with `sceneId` is parented to that scene
-  (`scene_node`).
-- **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
-  same tab read grant as the other runtime collections, exposed as
-  `soundCueCollection()` (null before the mesh is up).
-  `MediaControlManager.playSound(projectId, assetId, volume?)` publishes one
-  document per project (key = `soundCueId(projectId)`, i.e. `sc:<projectId>`, so cues stay in order) with a fresh
-  `cueId`; volume is clamped to 0..1, and an empty project or asset is a no-op.
-  Being on the unretained `control` channel, a tab that connects later does not
-  replay an old cue, and nothing reaches SQLite.
+  `cueId` in every tab still playing it. Message type
+  `sound_cue` (`packages/shared/src/models/commands.ts`), sent to the project's
+  mailbox `sc:<projectId>` (`soundCueId`); see
+  [mesh.md](mesh.md#commands-and-messages-mailboxes).
+- **Backend:** `mesh/runtime.ts` opens a mailbox for every own project
+  (`soundCueBox`) and grants our tabs read on `sound_cue`.
+  `MediaControlManager.playSound(projectId, assetId, volume?)` sends one cue with a
+  fresh `cueId`; volume is clamped to 0..1, and an empty project or asset is a
+  no-op. The mailbox keeps a cue for 5 s (`SOUND_CUE_TIMEOUT_MS`), for a tab whose
+  link just dropped. Nothing reaches SQLite.
 - **Signal node `play_sound`** (`signal/nodes/play_sound.ts`, label "Play
   Sound", tags `['output']`): `@eventIn('fire')`, `@valueIn('assetId',
   'String')`, `@valueIn('volume', 'Float')`, each falling back to config when
   unwired. The project comes from the `_projectId` config field that
   `LogicManager` injects; without it (or without an asset) the fire does nothing.
-- **Frontend:** `mesh/soundCues.ts` — `useSoundCues(projectId, audible)` observes
-  `sound_cue`, ignores removals and cues whose `projectId` is not this project
-  (collaborators' sounds arrive as cues of this project, see
+- **Frontend:** `mesh/soundCues.ts` — `useSoundCues(projectId, audible)` subscribes to the
+  project's mailbox, ignores cues sent before the page listened (collaborators'
+  sounds arrive here too, see
   [Sound cues for collaborators](#sound-cues-for-collaborators)), and hands each
   cue to `applySoundCue(cue, audible, fetchBlob)`: a `stop` cue stops the cue it
   names (whether or not the tab is audible); otherwise, while `audible`, it plays
@@ -223,12 +220,12 @@ blobs in commit `3ce7beec`; released in vspark v0.17.0; for the TTS plugin —
 - `MediaControlManager.playAudio(projectId, data, mime, volume?)` hashes the bytes
   (`node:crypto` sha256), puts them in the backend peer's mesh blob store
   (`meshBlobs().putHashed`, `mesh/runtime.ts`; TTL 10 min
-  `GENERATED_AUDIO_TTL_MS`) and publishes a `sound_cue` whose `audio` is the
+  `GENERATED_AUDIO_TTL_MS`) and sends a `sound_cue` whose `audio` is the
   `BlobRef` and a fresh `cueId` (returned; null before the mesh is up). It throws
   on empty data, more than 50 MB (`GENERATED_AUDIO_MAX_BYTES`) or a non-`audio/*`
-  MIME. `stopCue(projectId, cueId)` publishes a `stop` cue.
-- Tabs fetch the bytes over the mesh (see [mesh.md](mesh.md#blobs)): the cue is a
-  `control` message, so the recipient may fetch the blob for 10 minutes.
+  MIME. `stopCue(projectId, cueId)` sends a `stop` cue.
+- Tabs fetch the bytes over the mesh (see [mesh.md](mesh.md#blobs)): whoever was sent the cue may
+  fetch the blob it names for 10 minutes.
 - *Historical:* until `3ce7beec` the bytes sat in `media_control/transient.ts`
   (`TransientAudioStore`) and were served by `GET /api/media/transient/:id`; both
   are removed (principle 7 in [mesh.md](mesh.md#7-the-mesh-is-the-only-clientserver-channel)).
@@ -246,8 +243,9 @@ blobs in commit `3ce7beec`; released in vspark v0.17.0; for the TTS plugin —
 v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
 
 - `collab_scenes.share_sounds` (migration 050) on the author's link rows;
-  `setCollabShareSounds` / `soundSharedLinks` / `mountedProjectOf` in
-  `multiplayer/collabScene.ts`.
+  `setCollabShareSounds` / `soundSharedScenes` in `multiplayer/collabScene.ts`.
+  Since mesh 0.4 the switch also gives or takes a grant (`grantCollabSounds` in
+  `mesh/collab.ts`): read on `sound_cue` at the scene, for that peer alone.
 - REST `PUT /api/connections/collab/:sceneId/peers/:peerId/sounds {on}`;
   `GET /connections/shares` returns `soundsFor` per scene share. The Connections
   window's "Shared by you" list has a per-grantee checkbox
@@ -255,29 +253,23 @@ v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
   Collab links are not mesh documents yet, so this rides REST like the other
   collab endpoints — a mesh-sole-channel gap (see
   [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md) W1), not a decision.
-- **Author:** `MediaControlManager` (`toCollaborators`) writes, for every link
-  with the switch on, a copy of each cue **addressed to that link's peer**
-  (`set(..., { channel: 'control', to: peerId })`): id `<sceneId>:sound`,
-  `sceneId` set, parented to the scene so the scene's collab grant lets it
-  through egress. An addressed write is not applied locally and is delivered
-  only to the addressee, so another peer mounting the same scene with the switch
-  off gets nothing (and, never sent the blob reference, cannot fetch the
-  audio). Asset sounds go as blobs in the copy (`assetBlob` reads the file; the
-  mounting peer lacks the asset); a missing file skips the copy. Stops are
-  copied too.
+- **Author:** `MediaControlManager` (`toCollaborators`) sends a copy of each cue to
+  the mailbox of every shared scene that some peer has sounds on for
+  (`sc:<sceneId>`, under the scene). `sound_cue` is not in `SCENE_TREE_TYPES`, so a
+  peer with the switch off can't read that mailbox. Switching it on
+  empties the mailbox first (`emptySoundCueBox`), so that peer never gets a cue from
+  before. Asset sounds go as blobs in the
+  copy (`assetBlob` reads the file; the mounting peer lacks the asset); a missing
+  file skips the copy. Stops are copied too.
 - **Mounting server:** `relayCollaboratorCues` (`mesh/runtime.ts`, wired in
-  `initBackendMesh`) turns a copy from another peer into an ordinary cue of the
-  project it mounted that scene into from that author (`mountedProjectOf`;
-  none → dropped): id and `projectId` = that project, `sceneId` removed. It is
-  rewritten rather than passed on, because a write under the shared scene would
-  go back to the author (who granted the mounting peer writes there) and on to
-  every other peer mounting the scene. Its tabs then fetch the audio through
-  their server (pull-through).
+  `initBackendMesh`) listens to the mailbox of every shared scene one of its
+  projects mounts, and passes each cue on to the mailboxes of those projects.
+  Without the author's grant the subscription just waits. Its tabs then fetch the
+  audio through their server (pull-through).
 - History: the first version (`f446fb08`) wrote one unaddressed copy per scene,
-  which reached every peer mounting the scene, switched on or not; fixed in
-  `a7514a5c`.
-- Relies on the mesh fix that indexes unstored documents by the parent they carry
-  (the `@fennsorenn/mesh` design doc, [Reads](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#reads-synchronous-local-replica)).
+  which reached every peer mounting the scene, switched on or not; `a7514a5c` addressed
+  each copy to one peer. Mesh 0.4 has no addressed writes, hence the mailbox per
+  scene and the separate grant.
 - Tests: `packages/backend/test/media.collabSounds.test.ts`,
   `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server B
   with the switch on → B's tab, with pull-through; server C mounting the same
@@ -324,8 +316,8 @@ EN + DE).
 
 `Viewport.tsx` `VideoNode`. A flat-mounted plane textured with a live `<video>` via
 `THREE.VideoTexture`, mirroring `billboard` facing / backface / size. Like billboards
-it is **flat-mounted** (rendered at the top level, not nested in the React tree by
-`parentId`), so reparenting doesn't remount the element and restart playback.
+it is **flat-mounted** (rendered at the top level, not nested in the React tree under its
+parent), so reparenting doesn't remount the element and restart playback.
 
 `components.video` config: `assetId`/`sourceUrl`, `facing` (`screen`|`world`),
 `backface` (`none`|`mirror`), `width`/`height`/`alpha`, and playback:
@@ -532,9 +524,9 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `track_clips/mediaEvents.ts` — clip event lanes fired by the backend (`tickMediaEvents`, `crossings`, `startMediaEvents`); `track_clips/lifecycle.ts` also ticks it from the finished-clip sweep
 - `mesh/index.ts` — the `media_playback` collection (tab rights, table, `persists`); `sync/resources.ts` — its row mapping
 - `db/migrations/054_media_playback.{sql,ts}`
-- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
+- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — copies to the mailboxes of shared scenes
 - `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
-- `mesh/runtime.ts` — the `control` channel, and the `sound_cue` collection
+- `mesh/runtime.ts` — the sound mailboxes (`soundCueBox`, `relayCollaboratorCues`)
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)
 - `routes/track-clips.ts` — event load + `PUT /track-clips/:id/events`
@@ -549,7 +541,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
   `types/scene.ts` — `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
 - `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
-- `models/clips.ts`, `models/runtime.ts` — `media_playback` and `sound_cue` mesh models
+- `models/clips.ts`, `models/commands.ts` — `media_playback` model and `sound_cue` message type
 - `actions.ts` — `play_sound` / `play_video` in `RESPONSE_TYPES`
 
 **Frontend:**

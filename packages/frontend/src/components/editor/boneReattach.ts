@@ -1,5 +1,5 @@
 import type { StageObject } from '../../store/editorTypes';
-import { commitNodePatch } from '../../mesh/writes';
+import { commitNodeMove } from '../../mesh/writes';
 import { worldToBoneLocalTransform, worldTransform } from './boneAttachPick';
 import { boneOnGroup } from '../../rig/rigSkeleton';
 
@@ -26,10 +26,7 @@ export async function reattachToBone(
   avatarId: string,
   bone: string
 ): Promise<void> {
-  const patch: Partial<StageObject> = {
-    parentId: avatarId,
-    boneAttachment: bone,
-  };
+  const patch: Partial<StageObject> = { boneAttachment: bone };
   const group = await nodeGroup(nodeId);
   // The bone of the avatar's or model's group (the first canvas' copy; the
   // group carries its rig, see rig/rigSkeleton.ts).
@@ -41,16 +38,16 @@ export async function reattachToBone(
         ...worldToBoneLocalTransform(group, boneNode),
       },
     } as StageObject['components'];
-  commitNodePatch(nodeId, patch);
+  commitNodeMove(nodeId, avatarId, patch);
 }
 
 /** Detach `nodeId` from its bone to the scene's top level. */
 export async function detachFromBoneKeepPlace(nodeId: string): Promise<void> {
-  const patch: Partial<StageObject> = { parentId: null, boneAttachment: null };
+  const patch: Partial<StageObject> = { boneAttachment: null };
   const group = await nodeGroup(nodeId);
   if (group)
     patch.components = {
       transform: { type: 'transform', ...worldTransform(group) },
     } as StageObject['components'];
-  commitNodePatch(nodeId, patch);
+  commitNodeMove(nodeId, null, patch);
 }

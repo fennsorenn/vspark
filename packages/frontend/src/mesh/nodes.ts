@@ -9,11 +9,10 @@
  * `kind: 'scene'` document of our project whose `components.remoteRef` names
  * the shared scene's root (its author's id). The scene list shows the mount
  * (its id is the scene id the editor works with); the shared scene's nodes are
- * cached unchanged, so they keep their author's `projectId` and hang off the
- * remote root (`rootSceneNodeId`). `SceneItem.contentRootId` is that root, and
- * `sceneContentRoot(sceneId)` resolves a scene id — a mount's or the root's
- * own — to it: compare a node's `rootSceneNodeId` with it, never with the
- * scene id. One shared scene may be mounted several times. Two views are laid
+ * cached unchanged and hang off the remote root. `SceneItem.contentRootId` is
+ * that root, and `sceneContentRoot(sceneId)` resolves a scene id — a mount's or
+ * the root's own — to it: ask for the nodes in it (`inScene`, ./tree), never
+ * for those in the scene id. One shared scene may be mounted several times. Two views are laid
  * over the documents:
  *
  *   - `liveNodes`: a node's transform while a local gesture or a received
@@ -26,7 +25,8 @@
  *     node (sync/sharedProjection.ts, Phase 6 — goes with W7).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { useMeshSelector } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
@@ -36,6 +36,7 @@ import { useProjectedNodesStore } from '../store/projectedNodesStore';
 import { type SceneItem, type StageObject } from '../store/editorTypes';
 import { remoteRefOf } from '@vspark/shared/models';
 import { shareIdFor } from '@fennsorenn/mesh';
+import { isUnder, rootsIn } from './tree';
 
 const RTYPE = 'scene_node';
 
@@ -72,7 +73,7 @@ const projectScenes = (
   docs: readonly StageObject[],
   projectId: string
 ): StageObject[] =>
-  docs.filter((d) => d.kind === 'scene' && d.projectId === projectId);
+  docs.filter((d) => d.kind === 'scene' && isUnder(d, 'project', projectId));
 
 function projectNodes(
   docs: StageObject[],
@@ -82,18 +83,11 @@ function projectNodes(
 ): StageObject[] {
   const out: StageObject[] = [];
   if (projectId) {
-    // A mounted scene's nodes keep their author's projectId: they belong to
-    // this project through the mount.
-    const mounted = new Set<string>();
-    for (const sc of projectScenes(docs, projectId)) {
-      const r = mountedRoot(sc);
-      if (r) mounted.add(r);
-    }
+    // A mounted scene's nodes belong to this project through the mount.
+    const shown = new Set(projectScenes(docs, projectId).map(contentRootOf));
+    const rootOf = rootsIn(docs);
     for (const d of docs)
-      if (
-        d.kind !== 'scene' &&
-        (d.projectId === projectId || mounted.has(d.rootSceneNodeId))
-      )
+      if (d.kind !== 'scene' && shown.has(rootOf(d)))
         out.push(withLive(d, live[d.id]));
   }
   for (const p of projected) out.push(withLive(p, live[p.id]));
@@ -144,7 +138,7 @@ const NO_LIVE: Record<string, Record<string, number>> = {};
  *  it — at a drag's rate (one op per field every 33ms) recomputing them
  *  re-rendered the whole editor many times a second. */
 const transformPreview = (c: AppliedChange<StageObject>) =>
-  c.op === 'ephemeral' && !!c.path?.startsWith('components.transform.');
+  c.op === 'layer' && !!c.path?.startsWith('components.transform.');
 const LIST_OPTS = { skip: transformPreview };
 
 /** The open project's nodes (every scene's, not the scene roots), plus the
@@ -163,6 +157,18 @@ export function useSceneNodes(): StageObject[] {
     () => projectNodes(docs, projectId, NO_LIVE, projected),
     [docs, projectId, projected]
   );
+}
+
+/** The nodes of the open project's own scenes: none of a scene it mounts or of
+ *  an object a peer shares. */
+export function useOwnSceneNodes(): StageObject[] {
+  const nodes = useSceneNodes();
+  const scenes = useScenes();
+  return useMemo(() => {
+    const own = new Set(scenes.filter((s) => !s.mount).map((s) => s.id));
+    const rootOf = rootsIn(nodes);
+    return nodes.filter((n) => !n.remote && own.has(rootOf(n)));
+  }, [nodes, scenes]);
 }
 
 /** The open project's scenes. */
@@ -236,7 +242,9 @@ export function sceneContentRoot(
 ): string | null {
   if (!sceneId) return null;
   // Pure helpers call this too; without a peer nothing is mounted.
-  const d = getMeshHandles()?.peer.collection<StageObject>(RTYPE).get(sceneId);
+  const d = getMeshHandles()
+    ? collectionOf<StageObject>(RTYPE).get(sceneId)
+    : undefined;
   return d ? contentRootOf(d) : sceneId;
 }
 

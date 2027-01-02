@@ -19,6 +19,7 @@
  *
  * See dev-notes/modules/spawn.md.
  */
+import { HOME_RTYPE, parentOf } from '@fennsorenn/mesh';
 import { randomUUID } from 'crypto';
 import {
   SPAWN_ID_PREFIX,
@@ -28,11 +29,12 @@ import {
   type SpawnKind,
 } from '@vspark/shared/spawn';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
-import { RUNTIME_CHANNEL, runtimeHome } from '../mesh/runtime.js';
+import { RUNTIME_CHANNEL } from '../mesh/runtime.js';
 import { spawnCollection } from '../mesh/spawns.js';
 import { onClipStopped, onSweep } from '../track_clips/lifecycle.js';
 import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import { nodeWorldTransform } from './worldTransform.js';
+import { putDoc, sceneRootOf } from '../mesh/stored.js';
 
 export type SpawnedKind = SpawnKind;
 
@@ -97,19 +99,9 @@ export class SpawnManager {
       console.warn(`[spawn] clip ${clipId} not found`);
       return null;
     }
-    const kind: SpawnKind | null =
-      typeof clip.ownerNodeId === 'string'
-        ? 'scene_node'
-        : typeof clip.ownerLayerId === 'string'
-          ? 'compose_layer'
-          : null;
-    const source = (clip.ownerNodeId ?? clip.ownerLayerId) as string | null;
-    if (!kind || !source) {
-      console.warn(
-        `[spawn] clip ${clipId} has no owner; cannot determine what to copy`
-      );
-      return null;
-    }
+    const owner = parentOf(clip)!;
+    const kind = owner.rtype as SpawnKind;
+    const source = owner.id;
     const placed =
       kind === 'scene_node'
         ? this._sceneNodeCopy(source)
@@ -125,8 +117,10 @@ export class SpawnManager {
     // source's scene, so this server decides and keeps it (mesh-home-tree.md
     // phase 6). Without a mesh peer it is treated as our own, as before.
     const peer = getMeshPeer();
-    const home =
-      peer && !peer.isOwnHome(kind, placed.sceneId) ? runtimeHome() : null;
+    const parent =
+      peer && !peer.decider.isSelf(kind, placed.sceneId)
+        ? { rtype: HOME_RTYPE, id: peer.id }
+        : { rtype: kind, id: placed.sceneId };
     const doc: SpawnDoc = {
       id,
       kind,
@@ -138,13 +132,12 @@ export class SpawnManager {
       // A looping clip without a timeout runs until it is stopped (spawn.md).
       endsAt: spawnEndsAt(startedAt, { duration, loop }, opts.timeout),
       loop,
-      ...(home ? { home } : {}),
     };
     // `set_*_param` writes against the copy during the same event chain find
     // its scene without a database row.
     runtimeOverrideManager.registerTarget(id, placed.sceneId);
     this._mine.add(id);
-    col.set(id, '', doc, OPTS);
+    putDoc(col, doc, { ...OPTS, parent });
     return { tmpNodeId: id, tmpClipId: id, kind };
   }
 
@@ -192,18 +185,17 @@ export class SpawnManager {
     sourceId: string
   ): { overrides: Dto; sceneId: string } | null {
     const src = getMeshCollection('scene_node')?.get(sourceId);
-    if (!src || typeof src.rootSceneNodeId !== 'string') {
+    if (!src) {
       console.warn(`[spawn] scene_node ${sourceId} not found`);
       return null;
     }
     const w = nodeWorldTransform(sourceId);
     return {
-      sceneId: src.rootSceneNodeId,
+      sceneId: sceneRootOf('scene_node', sourceId),
       overrides: {
         // Templates are typically hidden so they don't render alongside
         // their spawns.
         hidden: false,
-        parentId: null,
         boneAttachment: null,
         components: {
           transform: {
@@ -232,14 +224,10 @@ export class SpawnManager {
       console.warn(`[spawn] compose_layer ${sourceId} not found`);
       return null;
     }
-    // A layer belongs to its compose scene; a compose scene is its own root.
-    const sceneId =
-      src.kind === 'compose_scene' ? sourceId : src.rootComposeSceneId;
-    if (typeof sceneId !== 'string' || !sceneId) {
-      console.warn(`[spawn] compose_layer ${sourceId} is in no compose scene`);
-      return null;
-    }
-    return { sceneId, overrides: { visible: true } };
+    return {
+      sceneId: sceneRootOf('compose_layer', sourceId),
+      overrides: { visible: true },
+    };
   }
 }
 

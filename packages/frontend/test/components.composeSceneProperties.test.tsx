@@ -32,6 +32,8 @@ vi.mock('../src/hooks/useTrackClipRecorder', () => ({
 
 import { ComposeSceneProperties } from '../src/components/editor/ComposeLayerProperties';
 import { seedEditor, testPeer } from './helpers/mesh';
+import { typedCollection, RUNTIME } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const scene = {
   id: 'cs1',
@@ -62,24 +64,21 @@ const tc = (key: string, opts?: Record<string, unknown>) =>
 
 /** The scene as the mesh holds it now. */
 const cs1 = () =>
-  testPeer().collection<ComposeLayerRecord>('compose_layer').get('cs1');
+  typedCollection<ComposeLayerRecord>(testPeer(), 'compose_layer').get('cs1');
 
 /** The output window's runtime state, as the server publishes it. */
 const outputStatus = (fields: Record<string, unknown>) =>
   act(() => {
-    testPeer()
-      .collection('server_status')
-      .set(
-        'output_window:main',
-        '',
-        {
-          id: 'output_window:main',
-          kind: 'output_window',
-          key: 'main',
-          ...fields,
-        },
-        { channel: 'runtime' }
-      );
+    putDoc(
+      testPeer().collection('server_status'),
+      {
+        id: 'output_window:main',
+        kind: 'output_window',
+        key: 'main',
+        ...fields,
+      },
+      { channel: RUNTIME }
+    );
   });
 
 describe('ComposeSceneProperties — OBS window capture', () => {

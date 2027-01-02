@@ -13,6 +13,8 @@ import {
 import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 import { useSelectionStore } from '../src/store/selectionStore';
 import { resetFoldsForTests } from '../src/lib/folds';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 vi.mock('../src/components/DialogProvider', () => ({
   useConfirm: () => vi.fn().mockResolvedValue(false),
@@ -189,19 +191,18 @@ describe('compose tree rows (B8)', () => {
 
   it('links clips and logic on the selected row, not inline sections', async () => {
     seed([layer('t', null)]);
-    testPeer()
-      .collection<{ id: string }>('track_clip')
-      .put(
-        {
-          id: 'c1',
-          name: 'Fly',
-          ownerLayerId: 't',
-          duration: 1,
-          mode: 'override',
-          lanes: {},
-        } as { id: string },
-        SEED
-      );
+    loadDoc(
+      typedCollection<{ id: string }>(testPeer(), 'track_clip'),
+      {
+        id: 'c1',
+        name: 'Fly',
+        ownerLayerId: 't',
+        duration: 1,
+        mode: 'override',
+        lanes: {},
+      } as { id: string },
+      SEED
+    );
     useSelectionStore.getState().selectComposeLayer('t');
     const { container } = renderWithProviders(<ComposeTree />);
     const row = rowOf(container, 't');
@@ -236,39 +237,37 @@ describe('compose tree rows (B8)', () => {
 
   it('marks every row with clips or logic by an icon that opens them', async () => {
     seed([layer('t', null), layer('u', null), layer('plain', null)]);
-    testPeer()
-      .collection<{ id: string }>('track_clip')
-      .put(
+    loadDoc(
+      typedCollection<{ id: string }>(testPeer(), 'track_clip'),
+      {
+        id: 'c1',
+        name: 'Fly',
+        ownerLayerId: 't',
+        duration: 1,
+        mode: 'override',
+        lanes: {},
+      } as { id: string },
+      SEED
+    );
+    for (const id of ['g1', 'g2'])
+      loadDoc(
+        typedCollection<{ id: string }>(testPeer(), 'logic'),
         {
-          id: 'c1',
-          name: 'Fly',
-          ownerLayerId: 't',
-          duration: 1,
-          mode: 'override',
-          lanes: {},
+          id,
+          ownerKind: 'compose_layer',
+          ownerId: 'u',
+          name: id,
+          enabled: true,
+          descriptor: {
+            id,
+            label: id,
+            readonly: false,
+            nodes: {},
+            edges: {},
+          },
         } as { id: string },
         SEED
       );
-    for (const id of ['g1', 'g2'])
-      testPeer()
-        .collection<{ id: string }>('logic')
-        .put(
-          {
-            id,
-            ownerKind: 'compose_layer',
-            ownerId: 'u',
-            name: id,
-            enabled: true,
-            descriptor: {
-              id,
-              label: id,
-              readonly: false,
-              nodes: {},
-              edges: {},
-            },
-          } as { id: string },
-          SEED
-        );
     useSelectionStore.getState().selectComposeLayer(null);
     useSelectionStore.getState().clearSelection('compose_layer');
     const { container } = renderWithProviders(<ComposeTree />);

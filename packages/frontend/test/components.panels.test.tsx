@@ -224,7 +224,9 @@ vi.mock('../src/components/editor/AssetThumb', () => ({
 // ── Panel imports (after all mocks) ──────────────────────────────────────────
 import { SceneGraph } from '../src/components/editor/SceneGraph';
 import { AssetManager } from '../src/components/editor/AssetManager';
-import { docsOf, seedEditor, testPeer } from './helpers/mesh';
+import { docsOf, seedEditor, testPeer, hold } from './helpers/mesh';
+import { typedCollection } from '@vspark/shared/models';
+import { loadDoc } from './helpers/mesh';
 
 // ── Shared state factories ────────────────────────────────────────────────────
 
@@ -428,25 +430,24 @@ describe('SceneGraph', () => {
         makeNode({ id: 'node-2', name: 'Plain' }),
       ],
     });
-    testPeer()
-      .collection<{ id: string }>('logic')
-      .put(
-        {
+    loadDoc(
+      typedCollection<{ id: string }>(testPeer(), 'logic'),
+      {
+        id: 'g1',
+        ownerKind: 'scene_node',
+        ownerId: 'node-1',
+        name: 'g1',
+        enabled: true,
+        descriptor: {
           id: 'g1',
-          ownerKind: 'scene_node',
-          ownerId: 'node-1',
-          name: 'g1',
-          enabled: true,
-          descriptor: {
-            id: 'g1',
-            label: 'g1',
-            readonly: false,
-            nodes: {},
-            edges: {},
-          },
-        } as { id: string },
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+          label: 'g1',
+          readonly: false,
+          nodes: {},
+          edges: {},
+        },
+      } as { id: string },
+      { v: { t: 1, c: 0, n: 'seed' } }
+    );
     const { container } = renderWithProviders(<SceneGraph />);
     const row = (id: string) =>
       container.querySelector<HTMLElement>(
@@ -528,21 +529,20 @@ describe('SceneGraph', () => {
     const scene = makeScene({ id: 'scene-1', name: 'Main Scene' });
     const node = makeNode({ id: 'node-1', name: 'Spawn Template' });
     seedEditor({ scenes: [scene], activeSceneId: 'scene-1', nodes: [node] });
-    testPeer()
-      .collection('spawn')
-      .put(
-        {
-          id: '__spawn:x',
-          kind: 'scene_node',
-          source: 'node-1',
-          clip: 'c1',
-          sceneId: 'scene-1',
-          overrides: { hidden: false },
-          startedAt: Date.now(),
-          endsAt: null,
-        },
-        { v: { t: 1, c: 0, n: 'seed' } }
-      );
+    loadDoc(
+      testPeer().collection('spawn'),
+      {
+        id: '__spawn:x',
+        kind: 'scene_node',
+        source: 'node-1',
+        clip: 'c1',
+        sceneId: 'scene-1',
+        overrides: { hidden: false },
+        startedAt: Date.now(),
+        endsAt: null,
+      },
+      { v: { t: 1, c: 0, n: 'seed' } }
+    );
     const { container } = renderWithProviders(<SceneGraph />);
     expect(container.textContent?.split('Spawn Template')).toHaveLength(2);
   });
@@ -1176,6 +1176,7 @@ describe('AssetManager', () => {
         { id: 'au1', name: 'Song.mp3', kind: 'audio', url: '/assets/song.mp3' },
       ],
     });
+    hold('compose_layer', 'cs-1');
     const { container } = renderWithProviders(<AssetManager />);
     const add = container.querySelector<HTMLButtonElement>(
       '.vs-asset-add-audio'

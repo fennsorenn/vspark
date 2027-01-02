@@ -31,6 +31,7 @@ import {
   LOOK_KINDS,
   THEME_FILE_EXT,
   type Look,
+  themeIdOf,
 } from '@vspark/shared/looks';
 import { useSelectionStore } from '../../store/selectionStore';
 import { useLookEditStore, currentLookEntry } from '../../store/lookEditStore';
@@ -44,9 +45,9 @@ import {
   createTheme,
   ensureOwnTheme,
   moveTheme,
-  setLookField,
   useLooks,
   useThemes,
+  moveLook,
 } from '../../mesh/looks';
 import {
   builtinLooksOf,
@@ -61,7 +62,8 @@ import { ContextMenu, type ContextMenuItem } from '../editor/ContextMenu';
 import { useKindLabel, useLookName } from './LookPicker';
 import { LookCard } from './LookCard';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
-import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import { useMeshAll } from '@fennsorenn/mesh-react';
+import { useCollection } from '../../mesh/useCollection';
 import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../plugins/loader';
 import { DND_LOOK } from '../editor/dnd';
@@ -109,7 +111,7 @@ export function sortKinds(kinds: Iterable<string>): string[] {
  *  each in the theme's order. */
 export function lookGroups(looks: readonly Look[], themeId: string): Look[][] {
   const own = looks
-    .filter((l) => l.themeId === themeId)
+    .filter((l) => themeIdOf(l) === themeId)
     .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
   return sortKinds(own.map((l) => l.kind)).map((k) =>
     own.filter((l) => l.kind === k)
@@ -273,8 +275,7 @@ export function LooksLibrary() {
   // a new colour set as a harmonic one with the standard sliders.
   const newLook = async (themeId: string, kind: string) => {
     if (kind === COLOUR_SET_KIND) {
-      const set = await createLook({
-        themeId,
+      const set = await createLook(themeId, {
         kind,
         name: t('dock.newLookName', { kind: kindLabel(kind) }),
         template: '',
@@ -327,7 +328,7 @@ export function LooksLibrary() {
       .filter((l): l is Look => !!l);
   };
   /** Built-in looks have no theme; they can't be moved or deleted. */
-  const ownLooks = (ls: Look[]) => ls.filter((l) => !!l.themeId);
+  const ownLooks = (ls: Look[]) => ls.filter((l) => !!themeIdOf(l));
   const pick = (e: React.MouseEvent, look: Look) => {
     sel.onItemClick(e, look.id);
     if (!(e.ctrlKey || e.metaKey || e.shiftKey))
@@ -341,7 +342,7 @@ export function LooksLibrary() {
   /** Copies of the looks, each in its own theme (a built-in one in the
    *  project's own theme) — one undo step. */
   const duplicateMany = async (ls: Look[]) => {
-    const own = ls.some((l) => !l.themeId)
+    const own = ls.some((l) => !themeIdOf(l))
       ? await ensureOwnTheme(t('dock.ownThemeName'))
       : null;
     const made = await Promise.all(
@@ -349,7 +350,7 @@ export function LooksLibrary() {
         ls.map((l) =>
           duplicateLook(
             l,
-            l.themeId ?? own!.id,
+            themeIdOf(l) ?? own!.id,
             t('editor.copyName', { name: lookName(l) })
           )
         )
@@ -360,8 +361,7 @@ export function LooksLibrary() {
   };
   const moveMany = (ls: Look[], themeId: string) =>
     meshBatch(() => {
-      for (const l of ownLooks(ls))
-        if (l.themeId !== themeId) setLookField(l.id, 'themeId', themeId);
+      for (const l of ownLooks(ls)) moveLook(l.id, themeId);
     });
   /** Delete the looks: one question — the keep/switch choice when elements
    *  use them, else a confirmation. One undo step. */

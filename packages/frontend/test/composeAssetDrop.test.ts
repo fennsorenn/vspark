@@ -38,7 +38,7 @@ describe('dropAssetIntoCompose', () => {
 
   it('replaces the asset of a matching layer', async () => {
     await dropAssetIntoCompose(image, 'cs', {
-      onto: { id: 'L', kind: 'image', parentId: null },
+      onto: { id: 'L', kind: 'image' },
     });
     expect(writes.commitLayerPath).toHaveBeenCalledWith('L', 'assetId', 'a1');
     expect(writes.commitLayerCreate).not.toHaveBeenCalled();
@@ -46,7 +46,7 @@ describe('dropAssetIntoCompose', () => {
 
   it('makes an image the 9-slice image of a frame it is dropped onto', async () => {
     await dropAssetIntoCompose(image, 'cs', {
-      onto: { id: 'F', kind: 'frame', parentId: null },
+      onto: { id: 'F', kind: 'frame' },
     });
     // The frame (a solid look) switches to the built-in 9-slice look.
     expect(writes.commitLayerPath).toHaveBeenCalledWith('F', 'config', {
@@ -57,7 +57,7 @@ describe('dropAssetIntoCompose', () => {
 
   it('adds a video next to a frame instead', async () => {
     await dropAssetIntoCompose({ id: 'v', kind: 'video', name: 'Clip' }, 'cs', {
-      onto: { id: 'F', kind: 'frame', parentId: null },
+      onto: { id: 'F', kind: 'frame' },
     });
     expect(writes.commitLayerPath).not.toHaveBeenCalled();
     expect(writes.commitLayerCreate).toHaveBeenCalled();
@@ -65,7 +65,8 @@ describe('dropAssetIntoCompose', () => {
 
   it('adds next to a matching layer when Shift is held', async () => {
     await dropAssetIntoCompose(image, 'cs', {
-      onto: { id: 'L', kind: 'image', parentId: 'G' },
+      onto: { id: 'L', kind: 'image' },
+      parentId: 'G',
       add: true,
     });
     expect(writes.commitLayerPath).not.toHaveBeenCalled();
@@ -77,7 +78,7 @@ describe('dropAssetIntoCompose', () => {
 
   it('nests in a group it is dropped onto', async () => {
     await dropAssetIntoCompose(image, 'cs', {
-      onto: { id: 'G', kind: 'group', parentId: null },
+      onto: { id: 'G', kind: 'group' },
     });
     expect(writes.commitLayerCreate).toHaveBeenCalledWith(
       'cs',
@@ -87,7 +88,7 @@ describe('dropAssetIntoCompose', () => {
 
   it('adds a video layer onto an image layer (kinds differ)', async () => {
     await dropAssetIntoCompose({ id: 'v', kind: 'video', name: 'Clip' }, 'cs', {
-      onto: { id: 'L', kind: 'image', parentId: null },
+      onto: { id: 'L', kind: 'image' },
       at: { x: 10.4, y: 20.6 },
     });
     expect(writes.commitLayerCreate).toHaveBeenCalledWith(

@@ -1,8 +1,9 @@
-import { compareByOrder } from '@fennsorenn/mesh';
+import { compareByOrder } from '@vspark/shared/orderKeys';
 import type { ComposeLayerRecord } from '../../api/client';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';
 import { effectiveLayersNow, layerVisible } from './composeGeometry';
+import { parentElementId } from '../../mesh/tree';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -102,6 +103,16 @@ function childFrame(parent: LayerFrame, layer: ComposeLayerRecord): LayerFrame {
   };
 }
 
+/** The layer `layer` is in, of those in `byId`; undefined at the top of its
+ *  compose scene (the scene itself has no frame and isn't drawn). */
+export function groupLayerOf(
+  layer: ComposeLayerRecord,
+  byId?: ReadonlyMap<string, ComposeLayerRecord>
+): ComposeLayerRecord | undefined {
+  const up = byId?.get(parentElementId(layer) ?? '');
+  return up?.kind === 'compose_scene' ? undefined : up;
+}
+
 /** Walk a layer's parent chain (root-most first), guarding against cycles and
  *  parents that aren't part of the provided lookup. */
 function ancestorChain(
@@ -110,11 +121,11 @@ function ancestorChain(
 ): ComposeLayerRecord[] {
   const chain: ComposeLayerRecord[] = [];
   const seen = new Set<string>([layer.id]);
-  let cur = layer.parentId ? byId.get(layer.parentId) : undefined;
+  let cur = groupLayerOf(layer, byId);
   while (cur && !seen.has(cur.id)) {
     chain.push(cur);
     seen.add(cur.id);
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    cur = groupLayerOf(cur, byId);
   }
   return chain.reverse();
 }
@@ -152,7 +163,7 @@ export function layerFrame(
 /** Whether a layer is shown right now: it and every layer enclosing it are
  *  visible (own flag, or a graph's `visible` override — `layerVisible`), as
  *  the layer stack renders it (`LayerShownContext`): hiding a group hides its
- *  children. The walk follows `parentId` through `byId` and stops where the
+ *  children. The walk goes up the parents through `byId` and stops where the
  *  stack roots a layer — at the compose_scene row (the stack never renders it,
  *  so its flag doesn't count) or at a parent outside `byId`. Layers of an
  *  included scene aren't in the including scene's hit-test set, so the
@@ -169,7 +180,7 @@ export function layerShownNow(
   for (
     let cur: ComposeLayerRecord | undefined = layer;
     cur && cur.kind !== 'compose_scene' && !seen.has(cur.id);
-    cur = cur.parentId ? byId?.get(cur.parentId) : undefined
+    cur = groupLayerOf(cur, byId)
   ) {
     seen.add(cur.id);
     if (!layerVisible(cur, visibleOverrideOf(cur.id))) return false;
@@ -270,7 +281,7 @@ export function layersAtClientPoint(
     for (
       let cur: ComposeLayerRecord | undefined = l, guard = 0;
       cur && guard < 64;
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined, guard++
+      cur = groupLayerOf(cur, byId), guard++
     )
       path.unshift(cur);
     return path;
@@ -304,12 +315,12 @@ export function layerPxSize(
 ): { w: number; h: number } {
   const chain: ComposeLayerRecord[] = [];
   const seen = new Set<string>();
+  const byId = new Map(layers.map((l) => [l.id, l]));
   let cur: ComposeLayerRecord | undefined = layer;
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
     chain.unshift(cur);
-    const pid: string | null | undefined = cur.parentId;
-    cur = pid ? layers.find((l) => l.id === pid) : undefined;
+    cur = groupLayerOf(cur, byId);
   }
   let w = frameW;
   let h = frameH;
@@ -340,11 +351,8 @@ export function parentPxSize(
   frameW: number,
   frameH: number
 ): { w: number; h: number } {
-  const parent = layer.parentId
-    ? layers.find((l) => l.id === layer.parentId)
-    : undefined;
-  if (!parent || parent.kind === 'compose_scene')
-    return { w: frameW, h: frameH };
+  const parent = groupLayerOf(layer, new Map(layers.map((l) => [l.id, l])));
+  if (!parent) return { w: frameW, h: frameH };
   return layerPxSize(parent, layers, frameW, frameH);
 }
 

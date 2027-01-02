@@ -32,11 +32,11 @@
  * write helpers (mesh/writes.ts, mesh/docs.ts) instead.
  */
 import {
-  useCollection,
   useMeshField as useDocumentField,
   type MeshField,
   type MeshFieldOptions,
 } from '@fennsorenn/mesh-react';
+import { useCollection } from '../mesh/useCollection';
 
 export type { MeshField, MeshFieldOptions };
 

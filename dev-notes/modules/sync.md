@@ -130,7 +130,7 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 **Still on legacy WS kinds (transport-level):**
 
 - **Live pose pipeline** — `vmc_pose` / `vmc_blendshapes` / `ik_targets` still emit their legacy kinds at ~60–90 Hz; the stream rtypes are registered but `sync.stream.publish` is not yet on the hot path (deferred until runtime-verifiable).
-- **Runtime overrides** and **data channels** are mesh collections on the `runtime` channel (`runtime_override`, `data_field`); their old `runtime_override_*` / `data_channel_*` messages are gone.
+- **Runtime overrides** and **data channels** are mesh collections on the `RUNTIME` channel (`runtime_override`, `data_field`); their old `runtime_override_*` / `data_channel_*` messages are gone.
 
 ## Deferred / not yet done
 

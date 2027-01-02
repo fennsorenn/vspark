@@ -5,17 +5,17 @@
  * off the undo stack: they are runtime state, not document edits (the same
  * rule the backend store follows).
  */
-import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useMeshDoc } from '@fennsorenn/mesh-react';
+import { useCollection } from './useCollection';
 import {
   persistentVariableId,
   runtimeVariableId,
   type VariableRef,
 } from '@vspark/shared/variables';
-import { collectionOf } from './docs';
+import { collectionOf, putDoc } from './docs';
 
 interface VariableDoc {
   id: string;
-  projectId: string;
   scope: string;
   name: string;
   value: unknown;
@@ -47,7 +47,8 @@ export function writeVariable(
   const id = persistent ? pid : rid;
   const doc: VariableDoc = {
     id,
-    ...ref,
+    scope: ref.scope,
+    name: ref.name,
     value: JSON.parse(JSON.stringify(value ?? null)),
   };
   const target = collectionOf<VariableDoc>(
@@ -56,7 +57,7 @@ export function writeVariable(
   const other = collectionOf<VariableDoc>(
     persistent ? 'runtime_variable' : 'variable'
   );
-  target.set(id, '', doc, { undo: false });
+  putDoc(target, doc, { rtype: 'project', id: ref.projectId }, { undo: false });
   const otherId = persistent ? rid : pid;
   if (other.get(otherId)) other.remove(otherId, { undo: false });
 }

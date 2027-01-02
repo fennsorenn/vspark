@@ -26,6 +26,7 @@ import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { actionLifecycle, type ActionDoc } from '../actions/lifecycle.js';
 import { rowToAction, type ActionRow } from '../sync/resources.js';
+import { putDoc } from '../mesh/stored.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -172,9 +173,8 @@ router.post('/projects/:projectId/actions', async (req, res) => {
   if (!def) return fail(res, 400, `unknown action kind "${body.kind}"`);
   if (!getMeshCollection('action')) return fail(res, 500, 'store not ready');
   const id = body.id ?? randomUUID();
-  const refused = await actionLifecycle.create({
+  const refused = await actionLifecycle.create(req.params.projectId, {
     id,
-    projectId: req.params.projectId,
     kind: body.kind,
     name: body.name ?? def.label,
     enabled: body.enabled ?? true,
@@ -244,7 +244,7 @@ router.put('/actions/:id', async (req, res) => {
         }
       : {}),
   };
-  const out = await col.set(req.params.id, '', doc).ack;
+  const out = await putDoc(col, doc).ack;
   if (out.status === 'rejected')
     return fail(res, 400, out.reason ?? 'rejected');
   const row = rowOf(req.params.id);
@@ -290,7 +290,7 @@ router.delete('/actions/:id', async (req, res) => {
   const col = getMeshCollection('action');
   if (!col?.get(req.params.id)) return fail(res, 404, 'action not found');
   // The graph is a child document: removing the action removes it too (the
-  // tap's removeTree), each with its tombstone.
+  // tap's subtree removal), each with its tombstone.
   const out = await col.remove(req.params.id).ack;
   if (out.status === 'rejected')
     return fail(res, 400, out.reason ?? 'rejected');

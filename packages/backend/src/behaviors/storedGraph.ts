@@ -13,6 +13,7 @@
  * (`behaviorContextConfig` — by node KIND, so a `scene_entity`, `behavior_id`
  * or `settings` node the user adds on the canvas works like the template's).
  */
+import { projectIdOf } from '../mesh/stored.js';
 import { getDb } from '../db/index.js';
 import {
   toGraphDescriptor,
@@ -160,7 +161,7 @@ export function behaviorContextConfig(
   // Every node gets the project as `_projectId`, as in Logic graphs, so
   // project-scoped nodes (a colour from the default colour set) work in a
   // behavior graph too. Underscore-prefixed: never user config.
-  const _projectId = projectOfSceneNode(ctx.sceneNodeId);
+  const _projectId = projectIdOf(ctx.sceneNodeId);
   switch (kind) {
     case 'scene_entity':
       return { nodeId: ctx.sceneNodeId, _projectId };
@@ -171,13 +172,4 @@ export function behaviorContextConfig(
     default:
       return { _projectId };
   }
-}
-
-/** The project a scene node belongs to, from the replica; undefined when
- *  unknown (tests without a mesh). */
-function projectOfSceneNode(id: string): string | undefined {
-  const doc = getMeshCollection('scene_node')?.get(id) as
-    | { projectId?: unknown }
-    | undefined;
-  return typeof doc?.projectId === 'string' ? doc.projectId : undefined;
 }

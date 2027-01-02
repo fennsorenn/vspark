@@ -313,11 +313,11 @@ viewer-supplied text.
 | rtype | Channel | Written by | Read by | Notes |
 |---|---|---|---|---|
 | `plugin` | runtime | server | own tabs | id `<serverPeerId>:<pluginId>`; hangs off the server's home; status, contributions (`contributes: PluginContributes` — `nodes`, `triggers`, `steps`, `presets`, `composites`; the Settings → Plugins tab shows the counts), merged locales, help, providers, code base URL (`mesh/plugins.ts`) |
-| `plugin_name` | runtime | server | own tabs; peers we share with | `PluginNameDoc` `{ id, server, pluginId, name }`, id `pn:<serverPeerId>:<pluginId>` (`pluginNameId`); the plugin's localized names only, written next to each `plugin` doc and removed with it (`publishPlugins`); hangs off the server's home, not off the `plugin` doc, because a peer that reads the names does not hold the `plugin` doc |
+| `plugin_name` | runtime | server | own tabs; peers we share with | `PluginNameDoc` `{ id, pluginId, name }`, id `pn:<serverPeerId>:<pluginId>` (`pluginNameId`); the plugin's localized names only, written next to each `plugin` doc and removed with it (`publishPlugins`); hangs off the server's home, not off the `plugin` doc, because a peer that reads the names does not hold the `plugin` doc |
 | `plugin_account` | committed (`plugin_accounts`) | server creates; tabs rename / default / delete | own tabs | no tokens (server-only column) |
 | `plugin_app` | committed (`plugin_apps`) | tabs | own tabs | id `<projectId>:<provider>`; declared app fields only |
 | `plugin_catalog` | runtime | server | own tabs | Settings → Plugins tab rows (`mesh/pluginCatalog.ts`) |
-| `plugin_command` | control | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
+| `plugin_command` (a message, not a document) | mailbox | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
 | `plugin_status` | runtime | server | own tabs | id `<pluginId>:<statusId>`; field status circles (`ctx.status`) |
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
 | `server_status` `plugin_account:<id>` | runtime | server | own tabs | account status |

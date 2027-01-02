@@ -24,13 +24,18 @@ vi.mock('../src/mesh/projectArchive', async (importOriginal) => ({
 }));
 
 import { duplicateProject } from '../src/mesh/projectArchive';
+import { typedCollection } from '@vspark/shared/models';
+import { putDoc } from './helpers/mesh';
 
 const q = <T extends Element>(sel: string) => document.querySelector(sel) as T;
 
 function seed(id: string, name: string) {
-  testPeer()
-    .collection<ProjectDoc>('project')
-    .create({ id, name, description: '', active: true } as ProjectDoc);
+  putDoc(typedCollection<ProjectDoc>(testPeer(), 'project'), {
+    id,
+    name,
+    description: '',
+    active: true,
+  } as ProjectDoc);
 }
 
 const render = () =>

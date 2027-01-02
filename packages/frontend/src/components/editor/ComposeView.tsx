@@ -53,6 +53,7 @@ import { isTypingTarget } from '../../lib/keys';
 import { overlayOpen } from '../../hooks/useEscapeKey';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import { assetNow, useAssets } from '../../mesh/assets';
+import { groupsIn, inScene } from '../../mesh/tree';
 
 /** Fallback canonical compose resolution when a scene has none set. */
 export const DEFAULT_COMPOSE_WIDTH = 1920;
@@ -427,10 +428,7 @@ export function ComposeView() {
   // All layers in the active compose scene. 3D output is itself a camera_view
   // layer, so there's no separate camera filter anymore.
   const stackLayers = useMemo(
-    () =>
-      composeLayers.filter(
-        (l) => l.rootComposeSceneId === activeComposeSceneId
-      ),
+    () => inScene(composeLayers, activeComposeSceneId),
     [composeLayers, activeComposeSceneId]
   );
 
@@ -577,8 +575,10 @@ export function ComposeView() {
       if (!asset) return;
       const kind = assetLayerKind(asset.kind);
       const target = add ? null : layerOfKindAt(kind, e.clientX, e.clientY);
+      const onto = stackLayers.find((l) => l.id === target);
       await dropAssetIntoCompose(asset, activeComposeSceneId, {
-        onto: target ? stackLayers.find((l) => l.id === target) : null,
+        onto,
+        parentId: onto && groupsIn(stackLayers)(onto),
         at: drop,
         noFrame,
       });

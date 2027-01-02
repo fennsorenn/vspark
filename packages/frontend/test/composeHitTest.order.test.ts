@@ -8,13 +8,14 @@
 import { describe, it, expect } from 'vitest';
 import { layersAtClientPoint } from '../src/components/editor/composeHitTest';
 import type { ComposeLayerRecord } from '../src/api/client';
+import { asDoc } from '../../shared/test/helpers/docs';
 
 const L = (
   id: string,
   orderKey: string,
   parentId: string | null = null
 ): ComposeLayerRecord =>
-  ({
+  asDoc('compose_layer', {
     id,
     orderKey,
     parentId,
@@ -30,7 +31,7 @@ const L = (
     anchorH: 'left',
     anchorV: 'top',
     visible: true,
-  }) as unknown as ComposeLayerRecord;
+  });
 
 const rect = { left: 0, top: 0, width: 100, height: 100 } as DOMRect;
 

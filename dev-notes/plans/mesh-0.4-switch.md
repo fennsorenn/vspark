@@ -1,0 +1,73 @@
+# V1: vspark on mesh 0.4 (branch `feature/mesh-0.4-switch`)
+
+> **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0
+> The overall plan is `mesh-0.4-implementation.md` (branch `feature/mesh-review-2`). This
+> file holds what was settled for V1 and what V1 leaves in place only for a while.
+
+## Settled (user, 2027-01-02)
+
+- **V1 is split into two parts, each with all gates.** V1a switches to 0.4: the mesh
+  manages every document's parent, and documents keep their parent fields (`parentId`,
+  `nodeId`, `projectId`, `ownerId` ...) as a copy. V1b removes the copies, type by type,
+  and reads the parent through the tree accessors.
+- **Commands become mailboxes in V1a** (the mailbox half of V6), because 0.4 has no
+  `control` channel, `request` or `reply`. V6 keeps only the write-outcome observer
+  (decision 27).
+- **Sound cues** go to one mailbox per project and one per shared scene. `sound_cue`
+  leaves the scene's type list; a collab link's sound switch issues or revokes its own
+  grant for it on that scene.
+- **The mesh signs with its own key pair**, stored beside the identity key in
+  `server_identity`. The identity key signs challenges that come from others, so the two
+  stay apart.
+
+## Settled for V1b (user, 2027-01-02)
+
+- **The parent is on the object, but not as a data field.** From mesh 0.5 every document
+  the mesh hands out carries its parent under a symbol key, and `parentOf(doc)` reads it.
+  V1b drops the parent fields and its helpers and components read `parentOf(node)`; they
+  need no peer. A changed parent is always a move.
+
+### How V1b did it
+
+- **No document field says where the document sits.** Gone: `parentId`, `rootSceneNodeId`,
+  `rootComposeSceneId`, `projectId`, `nodeId`, `sourceNodeId`, `avatarNodeId`,
+  `ownerNodeId` / `ownerLayerId`, `ownerKind` / `ownerId`, `themeId`, `clipId` of a
+  playback, `targetId` of a media playback and of a runtime override, and the home stamps
+  (`home`, `server`, `of`). The home stamps were planned for V2; that part of V2 is done.
+- **Kept as data**, because the parent doesn't say it: `targetKind` (on a spawned copy it
+  is the kind of what was copied), `scope` / `scopeKind` of a data field, `kind` /
+  `sceneId` of a spawn, `projectId` / `sceneId` of a viewer presence, the targets of clip
+  lanes and events, `clipId` of a scheduled animation, `boneAttachment`, `cameraNodeId`.
+- **Rows keep the old form until V8** (table below). A REST row of a mounted node has
+  `project_id: null`: the root of a shared scene sits under its `share` document, so the
+  author's project isn't known here. For the same reason the local same-project check of a
+  new scene instance is skipped there; the author's server checks.
+- **The top level of a scene** is the scene root as parent. In the editor's functions
+  `parentId: null` still means "top of the scene"; the write helpers in `mesh/docs.ts` turn
+  it into the root.
+- **Tests** write flat records and turn them into documents with `asDoc` / `placeIn`
+  (`packages/shared/test/helpers/docs.ts`). `toEqual` against a plain literal ignores the
+  parent a document carries (`packages/shared/test/setup.ts`); against a document made with
+  `withParent` it compares it.
+
+## Temporary settings
+
+Every one is marked in the code with `TEMP(mesh-0.4, <phase>)`. A phase is not done while
+its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
+
+| Temporary | Why | Removed in |
+|---|---|---|
+| `ordered: false` on every model | sibling order is still app data (`orderKey`, `order`, `sort_order`) | **V7** |
+| Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...) | 0.4 no longer exports them | **V7** |
+| The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`) | as in 0.3: a mounted scene keeps its overrides while its author is offline | **V5** |
+| Rows: `packages/shared/src/models/rows.ts` turns a document into the record with today's parent columns and back, for SQLite, the REST answers and the old `/ws` echoes | no converter for stored data; the tap and the tables stay as they are | **V8** |
+| `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents | the model classes don't declare every field yet, and 0.4 types a collection by its class | **V8** (decision 106) |
+| `packages/shared/src/legacyMesh.ts`: 0.3 helpers 0.4 no longer exports, for the object-share relay and the client mesh's clock | those paths run beside the mesh and aren't part of 0.4 | with those paths: W7 of `mesh-sole-channel.md` |
+
+## Open
+
+- **e2e:mp, "B's tab gets A's tab's traffic over a direct link"** timed out once (30 s; it
+  normally takes about 3 s) in the multiplayer runs of V1b. Its cause isn't known: the
+  trace was overwritten by the next run. Afterwards it passed 16 of 16 times on the branch
+  and 10 of 10 on `dev` before the switch (mesh 0.3). If it fails again, keep
+  `e2e/test-results` before rerunning.

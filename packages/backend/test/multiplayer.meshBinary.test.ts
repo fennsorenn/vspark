@@ -4,9 +4,10 @@
  * and a mesh blob fetched across it.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
+import { createMeshPeer, field, model, type MeshPeer } from '@fennsorenn/mesh';
 import { ServerMesh, type MeshSignaling } from '../src/multiplayer/mesh.js';
 import { ServerMeshTransport } from '../src/mesh/serverMeshTransport.js';
+import { typedCollection } from '@vspark/shared/models';
 
 function pair(): { a: ServerMesh; b: ServerMesh } {
   const handlers = new Map<string, (from: string, data: never) => void>();
@@ -27,6 +28,11 @@ async function waitFor(cond: () => boolean, ms = 15_000): Promise<void> {
     if (Date.now() - start > ms) throw new Error('waitFor timed out');
     await new Promise((r) => setTimeout(r, 20));
   }
+}
+
+@model('doc', { parents: ['home'] })
+class DocModel {
+  @field('string') id!: string;
 }
 
 const open: ServerMesh[] = [];
@@ -67,21 +73,24 @@ describe('ServerMesh binary frames', () => {
     open.push(a, b);
     const pa = createMeshPeer({
       identity: { peerId: 'A' },
+      models: [DocModel],
       transports: [new ServerMeshTransport(a)],
     });
     const pb = createMeshPeer({
       identity: { peerId: 'B' },
+      models: [DocModel],
       transports: [new ServerMeshTransport(b)],
     });
     peers.push(pa, pb);
-    // Every doc hangs off A's home; A grants B read on them there.
-    const parent = () => ({ rtype: 'home', id: 'A' });
-    const aDocs = pa.collection<{ id: string; [k: string]: unknown }>('doc', {
-      parent,
-    });
-    const bDocs = pb.collection<{ id: string; [k: string]: unknown }>('doc', {
-      parent,
-    });
+    // A grants B read on every doc, in its home.
+    const aDocs = typedCollection<{ id: string; [k: string]: unknown }>(
+      pa,
+      'doc'
+    );
+    const bDocs = typedCollection<{ id: string; [k: string]: unknown }>(
+      pb,
+      'doc'
+    );
     pa.grants.grant({
       grantee: 'B',
       root: { rtype: 'home', id: 'A' },

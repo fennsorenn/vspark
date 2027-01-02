@@ -2,6 +2,8 @@ import type { Live2dBundleReport, Live2dFileRef } from '@vspark/shared/live2d';
 import { guessAssetKind } from '../assetKind';
 import { itemsOf, type IdMap } from '@vspark/shared/idMap';
 import { toGraphDescriptor } from '@vspark/shared/signal';
+import { parentOf, withParent } from '@fennsorenn/mesh';
+import { parentOfRow } from '@vspark/shared/models';
 
 export type { Live2dBundleReport, Live2dFileRef };
 
@@ -53,11 +55,26 @@ function normalizeFilePath(raw: unknown): string | null {
   return s;
 }
 
+/** `out`, made from `r`, where `r` sits: `r`'s own parent when it is a mesh
+ *  document, else the one its row names in `fields`. */
+const placed = <T extends object>(
+  rtype: string,
+  r: object,
+  out: T,
+  fields: Record<string, unknown>
+): T =>
+  withParent(
+    out,
+    parentOf(r) ??
+      parentOfRow(rtype, { id: (r as { id?: unknown }).id, ...fields })
+  );
+
 // snake_case → camelCase for rows coming out of SQLite
 function mapNode(
   r: Record<string, unknown>,
   rootSceneNodeId?: string
 ): StageObject {
+  const root = r.root_scene_node_id ?? r.rootSceneNodeId ?? rootSceneNodeId;
   const components =
     typeof r.components === 'string'
       ? JSON.parse(r.components as string)
@@ -77,15 +94,9 @@ function mapNode(
     typeof r.properties === 'string'
       ? JSON.parse(r.properties as string)
       : (r.properties ?? {});
-  return {
+  // backend may return snake_case (from SQLite rows) or camelCase (from INSERT response)
+  const node: StageObject = {
     id: r.id as string,
-    // backend may return snake_case (from SQLite rows) or camelCase (from INSERT response)
-    rootSceneNodeId: (r.root_scene_node_id ??
-      r.rootSceneNodeId ??
-      rootSceneNodeId ??
-      '') as string,
-    projectId: (r.project_id ?? r.projectId ?? '') as string,
-    parentId: (r.parent_id ?? r.parentId ?? null) as string | null,
     boneAttachment: (r.bone_attachment ?? r.boneAttachment ?? null) as
       | string
       | null,
@@ -96,6 +107,11 @@ function mapNode(
     properties,
     hidden: Boolean(r.hidden),
   };
+  return placed('scene_node', r, node, {
+    parentId: r.parent_id ?? r.parentId,
+    rootSceneNodeId: root,
+    projectId: r.project_id ?? r.projectId,
+  });
 }
 
 function mapScene(r: Record<string, unknown>): SceneItem {
@@ -120,9 +136,8 @@ function mapScene(r: Record<string, unknown>): SceneItem {
 }
 
 function mapAsset(r: Record<string, unknown>): AssetFile {
-  return {
+  const file: AssetFile = {
     id: r.id as string,
-    projectId: (r.project_id ?? '') as string,
     name: (r.original_name ?? '') as string,
     storedPath: (r.stored_path ?? '') as string,
     url: r.stored_path as string,
@@ -130,6 +145,9 @@ function mapAsset(r: Record<string, unknown>): AssetFile {
     kind: guessAssetKind((r.original_name as string) ?? ''),
     metadata: parseAssetMetadata(r.metadata),
   };
+  return placed('asset_file', r, file, {
+    projectId: r.project_id ?? r.projectId,
+  });
 }
 
 /** Parse the asset_files.metadata JSON column (string|object|null) → typed. */
@@ -199,9 +217,6 @@ export interface NodeProperties {
 
 export interface StageObject {
   id: string;
-  rootSceneNodeId: string;
-  projectId: string;
-  parentId: string | null;
   boneAttachment?: string | null;
   name: string;
   kind: string;
@@ -221,7 +236,6 @@ export type AssetKind =
 
 export interface AssetFile {
   id: string;
-  projectId: string;
   name: string;
   storedPath: string;
   url: string;
@@ -237,7 +251,6 @@ export interface AssetFile {
 
 export interface BehaviorRecord {
   id: string;
-  nodeId: string;
   kind: string;
   enabled: boolean;
   config: Record<string, unknown>;
@@ -245,7 +258,6 @@ export interface BehaviorRecord {
 
 export interface CameraEffectRecord {
   id: string;
-  nodeId: string;
   kind: string;
   enabled: boolean;
   config: Record<string, unknown>;
@@ -269,10 +281,7 @@ export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 
 export interface ComposeLayerRecord {
   id: string;
-  projectId: string;
-  rootComposeSceneId: string | null;
   cameraNodeId: string | null;
-  parentId: string | null;
   name: string;
   kind: ComposeLayerKind;
   assetId: string | null;
@@ -285,7 +294,7 @@ export interface ComposeLayerRecord {
   anchorH: ComposeAnchorH;
   anchorV: ComposeAnchorV;
   /** Sibling order: string fractional key, ascending = back→front, tie-broken
-   *  by id. Scoped to (rootComposeSceneId, parentId). */
+   *  by id. Among the layers with the same parent. */
   orderKey: string;
   visible: boolean;
 }
@@ -330,9 +339,6 @@ export interface TrackClipEventRecord {
 
 export interface TrackClipRecord {
   id: string;
-  /** Owner is exactly one of these (the other is null). */
-  ownerNodeId: string | null;
-  ownerLayerId: string | null;
   name: string;
   duration: number;
   loop: boolean;
@@ -343,25 +349,33 @@ export interface TrackClipRecord {
 }
 
 export function mapBehavior(r: Record<string, unknown>): BehaviorRecord {
-  return {
-    id: r.id as string,
-    nodeId: (r.node_id ?? r.nodeId ?? '') as string,
-    kind: r.kind as string,
-    enabled: Boolean(r.enabled),
-    config:
-      typeof r.config === 'string' ? JSON.parse(r.config) : (r.config ?? {}),
-  };
+  return placed(
+    'behavior',
+    r,
+    {
+      id: r.id as string,
+      kind: r.kind as string,
+      enabled: Boolean(r.enabled),
+      config:
+        typeof r.config === 'string' ? JSON.parse(r.config) : (r.config ?? {}),
+    },
+    { nodeId: r.node_id ?? r.nodeId }
+  );
 }
 
 function mapCameraEffect(r: Record<string, unknown>): CameraEffectRecord {
-  return {
-    id: r.id as string,
-    nodeId: (r.node_id ?? r.nodeId ?? '') as string,
-    kind: r.kind as string,
-    enabled: Boolean(r.enabled),
-    config:
-      typeof r.config === 'string' ? JSON.parse(r.config) : (r.config ?? {}),
-  };
+  return placed(
+    'camera_effect',
+    r,
+    {
+      id: r.id as string,
+      kind: r.kind as string,
+      enabled: Boolean(r.enabled),
+      config:
+        typeof r.config === 'string' ? JSON.parse(r.config) : (r.config ?? {}),
+    },
+    { nodeId: r.node_id ?? r.nodeId }
+  );
 }
 
 function pickFractional(
@@ -452,10 +466,8 @@ export function mapTrackClip(r: Record<string, unknown>): TrackClipRecord {
   const rawEvents = itemsOf(
     r.events as IdMap<Record<string, unknown>> | undefined
   ).sort((a, b) => Number(a.t ?? 0) - Number(b.t ?? 0));
-  return {
+  const clip: TrackClipRecord = {
     id: r.id as string,
-    ownerNodeId: (r.owner_node_id ?? r.ownerNodeId ?? null) as string | null,
-    ownerLayerId: (r.owner_layer_id ?? r.ownerLayerId ?? null) as string | null,
     name: r.name as string,
     duration: Number(r.duration ?? 2),
     loop: r.loop === undefined ? false : Boolean(r.loop),
@@ -464,19 +476,18 @@ export function mapTrackClip(r: Record<string, unknown>): TrackClipRecord {
     lanes: rawLanes.map(mapTrackClipLane),
     events: rawEvents.map(mapTrackClipEvent),
   };
+  return placed('track_clip', r, clip, {
+    ownerNodeId: r.owner_node_id ?? r.ownerNodeId,
+    ownerLayerId: r.owner_layer_id ?? r.ownerLayerId,
+  });
 }
 
 export function mapComposeLayer(
   r: Record<string, unknown>
 ): ComposeLayerRecord {
-  return {
+  const layer: ComposeLayerRecord = {
     id: r.id as string,
-    projectId: (r.project_id ?? r.projectId ?? '') as string,
-    rootComposeSceneId: (r.root_compose_scene_id ??
-      r.rootComposeSceneId ??
-      null) as string | null,
     cameraNodeId: (r.camera_node_id ?? r.cameraNodeId ?? null) as string | null,
-    parentId: (r.parent_id ?? r.parentId ?? null) as string | null,
     name: r.name as string,
     kind: r.kind as ComposeLayerKind,
     assetId: (r.asset_id ?? r.assetId ?? null) as string | null,
@@ -494,6 +505,11 @@ export function mapComposeLayer(
     orderKey: String(r.order_key ?? r.orderKey ?? ''),
     visible: r.visible === undefined ? true : Boolean(r.visible),
   };
+  return placed('compose_layer', r, layer, {
+    parentId: r.parent_id ?? r.parentId,
+    rootComposeSceneId: r.root_compose_scene_id ?? r.rootComposeSceneId,
+    projectId: r.project_id ?? r.projectId,
+  });
 }
 
 // Scenes — backend returns { scenes, nodes, behaviors, cameraEffects, composeLayers, trackClips }
@@ -567,6 +583,11 @@ export const getNodes = (sceneId: string) =>
     rows.map((r) => mapNode(r, sceneId))
   );
 
+/** What an edit of a node over REST changes; `parentId` moves it. */
+export type NodeEdit = Partial<Omit<StageObject, 'id'>> & {
+  parentId?: string | null;
+};
+
 /** Phase 6: a registered hook that diverts edits of a *writable remote* node to
  *  its owner over the mesh instead of this server's REST API. Returns true if it
  *  handled the op (REST is then skipped). Keeps api/client decoupled from the
@@ -574,7 +595,7 @@ export const getNodes = (sceneId: string) =>
 export type RemoteWriteRouter = (
   op: 'update' | 'delete',
   id: string,
-  data?: Partial<Omit<StageObject, 'id' | 'rootSceneNodeId' | 'projectId'>>
+  data?: NodeEdit
 ) => boolean;
 let remoteWriteRouter: RemoteWriteRouter | null = null;
 export function setRemoteWriteRouter(r: RemoteWriteRouter | null): void {
@@ -583,7 +604,7 @@ export function setRemoteWriteRouter(r: RemoteWriteRouter | null): void {
 
 export const createNode = (
   sceneId: string,
-  data: Omit<StageObject, 'id' | 'rootSceneNodeId' | 'projectId'>
+  data: Omit<StageObject, 'id'> & { parentId?: string | null }
 ) =>
   request<Record<string, unknown>>(`/scenes/${sceneId}/nodes`, {
     method: 'POST',
@@ -598,10 +619,7 @@ export const createNode = (
     }),
   }).then((r) => mapNode(r, sceneId));
 
-export const updateNode = (
-  id: string,
-  data: Partial<Omit<StageObject, 'id' | 'rootSceneNodeId' | 'projectId'>>
-) => {
+export const updateNode = (id: string, data: NodeEdit) => {
   if (remoteWriteRouter?.('update', id, data)) return Promise.resolve();
   const body: Record<string, unknown> = {};
   if (data.name !== undefined) body.name = data.name;
@@ -719,10 +737,7 @@ export const deleteAsset = (id: string) =>
   request<void>(`/assets/${id}`, { method: 'DELETE' });
 
 // Node Components
-export const createBehavior = (
-  nodeId: string,
-  comp: Omit<BehaviorRecord, 'nodeId'>
-) =>
+export const createBehavior = (nodeId: string, comp: BehaviorRecord) =>
   request<Record<string, unknown>>(`/scene-nodes/${nodeId}/behaviors`, {
     method: 'POST',
     body: JSON.stringify({
@@ -748,7 +763,7 @@ export const deleteBehavior = (id: string) =>
 // Camera Effects
 export const createCameraEffect = (
   nodeId: string,
-  effect: Omit<CameraEffectRecord, 'nodeId'>
+  effect: CameraEffectRecord
 ) =>
   request<Record<string, unknown>>(`/scene-nodes/${nodeId}/effects`, {
     method: 'POST',
@@ -775,9 +790,9 @@ export const deleteCameraEffect = (id: string) =>
 // Compose Layers
 export const updateComposeLayer = (
   id: string,
-  patch: Partial<
-    Omit<ComposeLayerRecord, 'id' | 'projectId' | 'rootComposeSceneId' | 'kind'>
-  >
+  patch: Partial<Omit<ComposeLayerRecord, 'id' | 'kind'>> & {
+    parentId?: string | null;
+  }
 ) =>
   request<Record<string, unknown>>(`/compose-layers/${id}`, {
     method: 'PUT',
@@ -809,7 +824,11 @@ export const getComposeSceneLayers = (composeSceneId: string) =>
 
 export const createComposeSceneLayer = (
   composeSceneId: string,
-  layer: Partial<ComposeLayerRecord> & { name: string; kind: ComposeLayerKind }
+  layer: Partial<ComposeLayerRecord> & {
+    name: string;
+    kind: ComposeLayerKind;
+    parentId?: string | null;
+  }
 ) =>
   request<Record<string, unknown>>(`/compose-scenes/${composeSceneId}/layers`, {
     method: 'POST',
@@ -1384,8 +1403,6 @@ export interface PresetRecord extends PresetSummary {
 
 export interface LogicRecord {
   id: string;
-  ownerKind: string;
-  ownerId: string;
   name: string;
   enabled: boolean;
   /** The RUNTIME shape (nodes/edges as lists) — what the canvas renders and the
