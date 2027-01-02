@@ -78,7 +78,7 @@ Declarations live in `types/<domain>.ts` (table above); the list below is by top
 
 **Node kinds**: `'scene' | 'scene_instance' | 'avatar' | 'model' | 'light' | 'camera' | 'trigger' | 'particle' | 'sfx' | 'fx' | 'prop' | 'godray_caster' | 'billboard' | 'video' | 'audio' | 'group' | 'text_troika' | 'text_canvas' | 'feed'`
 
-**Key interfaces**:
+**Key interfaces** (fields that name a parent, like `parentId`, `nodeId` or `ownerId`, are the form of a REST row; mesh documents have none, see [mesh.md](mesh.md#homes-and-the-tree)):
 - `SceneNode` — id, parentId, boneAttachment, name, kind, filePath, hidden, components (legacy JSON)
 - `Scene` — id, projectId, name, createdAt, updatedAt, runtimeSettings, nodes
 - `Project` — id, name, description, createdAt, updatedAt, scenes

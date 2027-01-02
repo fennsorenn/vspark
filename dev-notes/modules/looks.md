@@ -65,9 +65,11 @@ right-hand Properties panel, which is where the look/theme editor is shown today
   `value?` (the look's own value), `options` / `alpha` / `min` / `max` / `step`,
   `group?`. `VarDecls` is keyed by variable key; a removed key is stored as `null`
   (mesh documents cannot drop a key).
-- `Look` — `{ id, themeId (null = built-in), kind, name, template, css, vars, order?,
+- `Look` — `{ id, kind, name, template, css, vars, order?,
   sourceId? }`. `sourceId` identifies the look across theme file imports.
-- `Theme` — `{ id, projectId, name, sourceId, version, order, own, vars, defaults,
+  A look's parent is its theme: `themeIdOf(look)` (null = built-in). In the editor,
+  `createLook(themeId, look)` and `moveLook(id, themeId)` (`mesh/looks.ts`).
+- `Theme` — `{ id, name, sourceId, version, order, own, vars, defaults,
   presets }`. `presets`: theme presets (preset id → preset, `null` = removed).
   `own` marks the project's own theme ("Save as look" target). `defaults`: slot key →
   look id; `null` = none; `''` / absent = no say, next theme decides.

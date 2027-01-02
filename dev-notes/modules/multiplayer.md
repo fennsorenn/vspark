@@ -179,10 +179,9 @@ a placed object), and the author's scene is still co-edited under it. See
 does, because the scene sits in the author's tree (see mesh.md
 [Authority](mesh.md#authority)).
 
-- **How the mounting side finds the author.** On the mounting server and its
-  tabs the scene root names the author's project, which they don't hold; the
-  mounting server places it under its share document (`share:<author>:<scene>`)
-  in its own index, and who decides is that share's `home` (phase 5; see
+- **How the mounting side finds the author.** The mounting server and its tabs
+  don't hold the author's project; there the scene root's parent is the share
+  document (`share:<author>:<scene>`), and who decides is that share's `home` (phase 5; see
   mesh.md [Shares and mounts](mesh.md#shares-and-mounts)). In phases 3–4 it
   was the issuer of the grant the scene arrived under (interim).
 - **The path of a write.** A collaborator tab's write goes from the tab to
@@ -588,7 +587,7 @@ two-box test reproduces the *topology* but not the bug:
 - Two frontends (`VITE_BACKEND_PORT=3001/3002`), edits driven through the real UI.
 - Result: receiver→author propagated correctly for **all** of move / update /
   create / delete, end-to-end (sharer's backend **and** its rendered UI).
-- The backend mesh channel and the `validate()` projectId re-scope
+- The backend mesh channel and the `validate()` of scene nodes
   ([mesh/index.ts](../../packages/backend/src/mesh/index.ts) scene_node binding) are
   fine. Note the transform lives in `components.transform` (`x,y,z,…`), **not**
   `properties.transform` — check the right field when verifying a "move".
@@ -596,7 +595,7 @@ two-box test reproduces the *topology* but not the bug:
 So this is almost certainly a **state/timing** fault, not a deterministic code
 path. Receiver→author for a collab scene rides the **mesh subscription** (the
 author subscribes to the receiver's scene subtree), *not* the `_share_write`
-path (mounted nodes are local on the receiver — receiver's `projectId`, not
+path (mounted nodes are local on the receiver, not
 `remote`-tagged — so `routeRemoteWrite` falls through to local REST → the
 receiver's mesh collection → fan-out).
 

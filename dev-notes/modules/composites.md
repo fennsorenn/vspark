@@ -336,7 +336,7 @@ As built:
   and not in the MCP `list_presets` tool — a known gap, out of scope for this round.
 - **Guard** — `composites/guard.ts`:
   - `guardPartMove` is called from the `scene_node` and `compose_layer` mesh bindings'
-    `validate` (which now receives `prev`); it refuses a change of `parentId` / root
+    `validate` (which now receives `prev`); it refuses a change of parent
     for a listed part, for every writer.
   - `partDeleteRefusal` is used by `DELETE /api/scene-nodes/:id` and
     `DELETE /api/compose-layers/:id` → 409, code `COMPOSITE_PART`.
@@ -391,7 +391,7 @@ instantiate, so every caller (editor, assistant) gets them.
   (with toasts), `dissolveComposite`, `compositeView`, and `commitSettingWrites` (one
   `meshBatch`).
 - The write helpers in `mesh/writes.ts` and `mesh/layerWrites.ts` check on every move
-  (patch / path containing `parentId`) and every delete. Delete-keeping-children on a
+  (`commitNodeMove`, `commitLayerMove`) and every delete. Delete-keeping-children on a
   composite root drops the marker in the same batch. `commitPromoteLayerToNode`
   refuses a part.
 - `components/editor/composites/`:

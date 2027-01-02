@@ -168,9 +168,9 @@ No migration was added for the remodel: the stored rows are converted at boot
 
 ### Mesh model `action`
 
-DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
+Document `{ id, kind, name, enabled, settings, templateFingerprint,
 createdAt }`. Hangs off its `project` document, and its graph
-(`logic`, `ownerKind: 'action'`) off the action.
+(`logic`) off the action.
 Tabs have full rights (`TAB_AUTHORED`). The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every
@@ -182,7 +182,7 @@ dropped such rows, which is why actions of a removed plugin's kind were
 
 ### The graph
 
-A `logic` document with `ownerKind: 'action'`, `ownerId: <action id>`, created
+A `logic` document whose parent is the action, created
 under the derived id `actionGraphId(actionId)` (`<actionId>-graph`), looked up
 by ownership. An action-owned graph sits under its action, so removing the action removes the graph
 with it, in one undo step.
@@ -353,7 +353,7 @@ node matches.
   the step has a mode toggle / on / off, default toggle. Implementation
   choices (not user decisions): the write is `undo: false` (an automation
   write); the picker lists only behaviors on the open project's own nodes
-  (`node.projectId === projectId`), not mounted collab scenes, because the
+  (`useOwnSceneNodes`), not mounted collab scenes, because the
   step runs on this server and writes its local behavior docs.
   `responsePreview` emits a `ref` token of `ResponseRefKind` `'behavior'`
   plus `behaviorMode.<mode>`. Editor: field control `'behavior'` (picker from

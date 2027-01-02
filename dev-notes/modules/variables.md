@@ -52,7 +52,7 @@ the editor's buttons apply exactly what the nodes apply:
 
 ## Storage — `backend/src/variables/store.ts`
 
-One mesh document per variable, `{ id, projectId, scope, name, value }`, in exactly one
+One mesh document per variable, `{ id, scope, name, value }`, under its project, in exactly one
 of two collections (both declared in `packages/shared/src/models/variables.ts`):
 
 | rtype | channel | persisted | id |

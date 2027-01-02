@@ -49,7 +49,9 @@ showing the entity, and the audio output plays on-air media. See
 The arithmetic lives here once, for the backend (writer) and the players
 (followers), like `clipPlayback.ts`.
 
-- `MediaPlaybackDoc { id, targetKind, targetId, state: 'playing'|'paused'|'stopped', startEpoch, pausedAtT, sourceAssetId, volume, muted, origin: 'command'|'autoplay' }`.
+- `MediaPlaybackDoc { id, targetKind, state: 'playing'|'paused'|'stopped', startEpoch, pausedAtT, sourceAssetId, volume, muted, origin: 'command'|'autoplay' }`.
+  Its parent is the entity (or the `spawn` of a copy, whose `targetKind` is the kind of
+  the entity copied).
   `startEpoch` is wall-clock ms at which position 0 played; `sourceAssetId` is a
   swapped-in collection video (see [Media one-shots](#play-a-collection-video-on-an-existing-video-entity));
   `volume` / `muted` are null when the entity's own setting applies.
@@ -135,7 +137,7 @@ colour `#7a3a6a`):
 - `@eventIn('fire', 'Trigger')` → `mediaControlManager.dispatch` with
   `config.action` (default `play`). Target id resolves from the wired `target`
   input, else `config.targetId`; `config.targetKind` (default `scene_node`)
-  becomes the document's `targetKind` (parent and persistence check).
+  becomes the document's `targetKind`; the target becomes its parent.
 - `@eventIn('spawnRef', 'SpawnRef')` → a `SpawnRef` event from `spawn_clip` retargets
   the command to the spawned instance (`ref.tmpNodeId`) for that fire, mirroring the
   `set_*_param` spawnRef pattern. See [spawn.md](spawn.md).
@@ -314,8 +316,8 @@ EN + DE).
 
 `Viewport.tsx` `VideoNode`. A flat-mounted plane textured with a live `<video>` via
 `THREE.VideoTexture`, mirroring `billboard` facing / backface / size. Like billboards
-it is **flat-mounted** (rendered at the top level, not nested in the React tree by
-`parentId`), so reparenting doesn't remount the element and restart playback.
+it is **flat-mounted** (rendered at the top level, not nested in the React tree under its
+parent), so reparenting doesn't remount the element and restart playback.
 
 `components.video` config: `assetId`/`sourceUrl`, `facing` (`screen`|`world`),
 `backface` (`none`|`mirror`), `width`/`height`/`alpha`, and playback:

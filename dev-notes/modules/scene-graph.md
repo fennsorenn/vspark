@@ -135,7 +135,7 @@ A figure with a dot per main humanoid bone (`BODY_MAP_DOTS`, 20 bones; the rig's
 
 While a map is open, `rigStore.bodyMapNodeId` names its avatar and the viewport shows that avatar's skeleton helper (this replaced `boneListExpanded`, which the bones toggle set). Hovering a dot sets `setHoveredBone(bone, avatarId)`; the viewport's bone highlight now only lights that avatar (`hoveredBoneNodeId`; null still means every avatar). The map's ? is the `scene#attach-bone` HelpButton that used to sit next to the bones toggle.
 
-**Attached to** (`properties/AttachedToRow.tsx`, at the top of the Transform section for a node with `boneAttachment`): opens the parent's map in pick mode; picking re-attaches through `reattachToBone`, **Detach** through `detachFromBoneKeepPlace` (`boneReattach.ts`). Both keep the node's world placement (**Decided** by the user 2026-12-28, bone-workflow decision 11), re-expressing the drawn group's world transform under the bone's raw node, or at the scene's top level, the way Compose attach-on-drop does; when the node or the avatar isn't drawn only `parentId`/`boneAttachment` change. `boneReattach.ts` loads `Viewport.tsx` lazily so the Properties tree doesn't import the renderer.
+**Attached to** (`properties/AttachedToRow.tsx`, at the top of the Transform section for a node with `boneAttachment`): opens the parent's map in pick mode; picking re-attaches through `reattachToBone`, **Detach** through `detachFromBoneKeepPlace` (`boneReattach.ts`). Both keep the node's world placement (**Decided** by the user 2026-12-28, bone-workflow decision 11), re-expressing the drawn group's world transform under the bone's raw node, or at the scene's top level, the way Compose attach-on-drop does; when the node or the avatar isn't drawn only the parent and `boneAttachment` change. `boneReattach.ts` loads `Viewport.tsx` lazily so the Properties tree doesn't import the renderer.
 
 The Compose attach-on-drop (ComposeSceneInteractions) also lights up the bone under the pointer during an attach drag (throttled to one skinned-mesh pick per 50 ms), and clears it on release. Not built (decision 10): dropping tree rows onto the 3D view. The zoomed finger view of decision 7 is the hand detail views above (`feature/bone-picker-skeletons`, 2026-12-29). Compose attach-on-drop only targets VRM avatars (`getVrmForScene` in its bone pick), not non-VRM rigs.
 
@@ -152,10 +152,10 @@ band falls through to `inside`, because a drop under an open group reads as "fir
 child", not "after the whole group". The compose tree passes the same flag.
 
 - Drag a node row → sets drag state
-- Drop **inside** a node → `PUT /scene-nodes/:draggedId` with `parentId: targetId` (reparent as child)
-- Drop **before/after** a node → reparent to the target's *sibling group*, i.e. `parentId: target.parentId`. The stage tree has no persisted sibling order, so before and after both resolve to "join the target's parent group"; the target keeps its `boneAttachment`.
-- Drop onto a dot of an avatar's body map → `parentId: avatarNodeId` and `boneAttachment: boneName` (see Body map above)
-- Drop onto the root area → `PUT /scene-nodes/:draggedId` with `parentId: null, boneAttachment: null`
+- Drop **inside** a node → `commitNodeMove(draggedId, targetId)` (a mesh move, `mesh/writes.ts`)
+- Drop **before/after** a node → reparent to the target's *sibling group*, i.e. under the target's parent. The stage tree has no persisted sibling order, so before and after both resolve to "join the target's parent group"; the target keeps its `boneAttachment`.
+- Drop onto a dot of an avatar's body map → under the avatar node, with `boneAttachment: boneName` (see Body map above)
+- Drop onto the root area → `commitNodeMove(draggedId, null, { boneAttachment: null })`: the scene root becomes the parent
 - A **self/descendant cycle guard** (`isSelfOrDescendant`) rejects drops that would parent a node into itself or one of its own descendants.
 - Visual feedback: distinct before / after / inside drop indicators on the target row.
 
@@ -176,7 +176,7 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   all shown nodes of the active scene.
 - **Drag.** Dragging a selected row while several are selected records them (`dragMany`
   ref); a plain same-scene drop moves them all with `commitNodesMove(ids, parentId, bone)`
-  — the topmost selected nodes get the new `parentId` and `boneAttachment` in one
+  — the topmost selected nodes get the new parent and `boneAttachment` in one
   `meshBatch` / undo action, skipping composite parts that would leave their parent and
   moves into a node's own subtree. As there is no stored sibling order, a before/after
   drop of several joins the target's parent group. Ctrl-copy and cross-scene drops of a
@@ -270,7 +270,7 @@ In the row's flow, never in the bar (`.sg-flow`):
 - **Camera preview** (camera nodes only, in the ⋯ / right-click menu, `vs-node-ctx-preview-effects`) → `setPreviewEffectsCamera(nodeId)` — enables post-processing in the viewport for this camera
 - **Viewer link** (camera nodes only, in the menu, `vs-node-ctx-open-viewer`) → opens `/viewer/:projectId/:nodeId` in a new tab
 - **Context menu** (right-click): real popup menu (was `window.prompt` based; refactored in `13f0021`) using the generic `components/ContextMenu.tsx`. `SceneNodeContextMenu` and `SceneContextMenu` build item lists for the generic menu (they used to render their own markup), so they share its keyboard support and shortcut hints (see [frontend.md § Keyboard](frontend.md#keyboard--overlays-menus-fields)). Items include Add Child, Move Into, Unparent, Delete, plus Copy / Paste entries that gate on the editor clipboard kind (`d26518a`, `47af189`) — see [clipboard.md](clipboard.md).
-- **Scene-root context menu** (`SceneContextMenu`, right-click the scene row): offers **Add node**, **Paste node at top level**, and **Paste logic here** so the user can create or paste directly at the scene's top level (`parentId: null`). `handlePasteNodeAsChild` and `refreshSceneNodes` take an explicit `sceneId`. i18n keys: `sceneGraph.context.addNode`, `sceneGraph.context.pasteNodeAtRoot`.
+- **Scene-root context menu** (`SceneContextMenu`, right-click the scene row): offers **Add node**, **Paste node at top level**, and **Paste logic here** so the user can create or paste directly at the scene's top level. `handlePasteNodeAsChild` and `refreshSceneNodes` take an explicit `sceneId`. i18n keys: `sceneGraph.context.addNode`, `sceneGraph.context.pasteNodeAtRoot`.
 
 ### Bone list source (live bones, then asset metadata)
 
@@ -331,7 +331,7 @@ The camera's visibility is not read for outputs: its hidden flag, a graph's `vis
 | `audio` | `AudioNode` | Non-visual Web Audio source — see [media.md](media.md) |
 | `group` | `THREE.Group` | No geometry |
 
-**Particles, billboards, video and audio nodes are rendered at the top level** (not nested inside the React tree), even though they have a `parentId` in the DB. This preserves React component instance identity across reparenting — for particles it avoids destroying pools; for `video`/`audio` it keeps the `<video>`/Web Audio element from remounting and restarting playback. See [nodes/particle.md](nodes/particle.md) and [media.md](media.md).
+**Particles, billboards, video and audio nodes are rendered at the top level** (not nested inside the React tree), even though they have a parent. This preserves React component instance identity across reparenting — for particles it avoids destroying pools; for `video`/`audio` it keeps the `<video>`/Web Audio element from remounting and restarting playback. See [nodes/particle.md](nodes/particle.md) and [media.md](media.md).
 
 ### Node registry
 
@@ -362,8 +362,8 @@ Extending the heuristic: add a naming scheme's part words / side words in `human
 
 Inside a **camera-view** compose layer you can drag the 3D scene objects it shows (`ComposeSceneInteractions`, the compose 3D drag/pick layer). When **`composeAttachEnabled`** is on **or Shift is held**, `ComposeSceneInteractions.onUp` (the drop) rebinds the dragged node instead of just persisting its position:
 
-- **Dropped over a model** → parent it to the bone under the drop: `{ parentId: avatarNodeId, boneAttachment: boneName, components.transform: <bone-local> }`, reusing the existing render path (`renderNodeElement`'s bone-followers + `BoneAttacher`).
-- **Dropped clear of any model** → if it was attached/non-top-level, detach back to top level (`parentId: null, boneAttachment: null`, transform = world).
+- **Dropped over a model** → parent it to the bone under the drop: `commitNodeMove(id, avatarNodeId, { boneAttachment: boneName, components.transform: <bone-local> })`, reusing the existing render path (`renderNodeElement`'s bone-followers + `BoneAttacher`).
+- **Dropped clear of any model** → if it was attached/non-top-level, detach back to top level (`commitNodeMove(id, null, …)`, `boneAttachment: null`, transform = world).
 
 Both preserve world placement. The target bone is found by `pickBoneUnderRay` (in `ComposeSceneInteractions`), cast **from the cursor** (`ev.clientX/Y` → NDC → ray) so you pin to exactly what you point at. It does a real skinning-aware **triangle raycast** against the posed mesh — via `SkinnedMesh.prototype.raycast` (the instance `.raycast` is stubbed to `noop` for the fast AABB node-picker) — then reads the dominant skin weight at the closest vertex of the hit face (`dominantBoneForHit`). This is geometry- and animation-accurate, unlike the coarse per-bone boxes the *node* picker uses (which target bounding volumes, not the surface).
 

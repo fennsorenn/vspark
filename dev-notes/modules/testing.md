@@ -106,7 +106,7 @@ Each `beforeEach` call gets a completely isolated DB — no state leaks between 
 - `seedClip(clip)` / `clipDoc(clip)` — a track clip in record form → its keyed-by-id document form, into the peer.
 - `docsOf(rtype)` — read back a collection's documents to assert a write.
 
-Seed any other rtype with `testPeer().collection('<rtype>').create(...)` / `.put(...)`. Because the test peer is not a participant it decides its own writes, so a test writes, reads back and undoes as the app does.
+Seed any other rtype with `putDoc(testPeer().collection('<rtype>'), record)` (a write) or `loadDoc` (hydrated). Records here and in `seedEditor` are flat: they name what they belong to (`nodeId`, `parentId`, …), and the helper creates the document under that parent, on stubs if needed. What a test hands to a component or a pure function is `asDoc('<rtype>', record)`. How that works, and what `toEqual` compares, is in [mesh.md](mesh.md#homes-and-the-tree). Because the test peer is not a participant it decides its own writes, so a test writes, reads back and undoes as the app does.
 
 ```tsx
 import { renderWithProviders } from './helpers/render.js';

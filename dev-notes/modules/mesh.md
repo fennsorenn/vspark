@@ -9,10 +9,10 @@ rtype ([Undo / redo](#undo--redo-per-peer)), direct tab↔tab links
 ([Direct links (tabs)](#direct-links-tabs)). See [Remaining](#remaining) for
 the rest.
 
-**Mesh 0.4:** part V1a (the switch from 0.3) is implemented on
-`feature/mesh-0.4-switch`. V1b to V8 are planned. What V1a leaves in place only
-for a while is listed in [Mesh 0.4: phases and temporary
-parts](#mesh-04-phases-and-temporary-parts).
+**Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
+parent in a field) are implemented on `feature/mesh-0.4-switch`, on the 0.5
+packages. V2 to V8 are planned. What stays in place only for a while is listed in
+[Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
 principles vspark holds the mesh to, vspark's models, grants and collections,
@@ -30,7 +30,7 @@ in its `src/`.
 - **Packages.** `@fennsorenn/mesh` (core: `MeshPeer`, `Collection`, `Replica`,
   channels, grants, blobs), `@fennsorenn/mesh-react` (hooks), and
   `@fennsorenn/mesh-transports` (WS pair, `WebRtcTransport`, `BinaryPacer`),
-  all `^0.4.0`, public on npmjs. The backend depends on `mesh` and
+  all `^0.5.0`, public on npmjs. The backend depends on `mesh` and
   `mesh-transports`, the frontend on all three, `@vspark/shared` on `mesh`. Source:
   github.com/fennsorenn/mesh. The former `packages/mesh`,
   `packages/mesh-transports` and `packages/mesh-react` workspace packages are
@@ -81,8 +81,8 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 
 | Phase | Status | What |
 | --- | --- | --- |
-| V1a | implemented | vspark runs on 0.4; documents keep their parent fields as a copy |
-| V1b | planned | the parent fields go, type by type; code reads the parent from the tree |
+| V1a | implemented | vspark runs on 0.4 |
+| V1b | implemented | no document names its parent in a field; code reads `parentOf(doc)` (mesh 0.5) |
 | V2 | planned | ids and removal: app cleanups below a removed document go |
 | V3 | planned | scenes as a type of their own; a tab subscribes per project |
 | V4 | planned | grants issued in one place; collab and object shares as grant documents |
@@ -92,10 +92,10 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V8 | planned | the mesh's storage adapter replaces the persistence tap |
 
 Temporary code carries `TEMP(mesh-0.4, <phase>)`. A phase is not done while
-`grep -rn "TEMP(mesh-0.4, V1b)" packages` (with its name) still finds
-something. In short: parent fields as a copy (V1b), `ordered: false` on every
+`grep -rn "TEMP(mesh-0.4, V7)" packages` (with its name) still finds
+something. In short: `ordered: false` on every
 document model and the order-key helpers (V7), `endsWithWriter: false` on `RUNTIME` (V5),
-the place worked out from today's columns when rows load (V8), and the casts
+the rows that name the parent (`models/rows.ts`, V8), and the casts
 `typedCollection` / `useCollection` (V8).
 
 ### Which plan is which
@@ -307,9 +307,9 @@ name yet (open question in the plan).
 
 **Where a document sits is the mesh's business** (mesh 0.4,
 [Placement](https://github.com/fennsorenn/mesh/blob/dev/dev-notes/modules/mesh.md#placement)).
-The parent is not read from the document. A create names it
-(`col.create(doc, { parent })`), `col.move(id, { parent })` changes it, and
-`peer.tree` reads it (`parentOf`, `children`, `subtree`, `ancestors`). A create
+A create names the parent (`col.create(doc, { parent })`), `col.move(id, { parent })`
+changes it, and `parentOf(doc)` reads it; `peer.tree` has `parentOf`, `children`,
+`subtree` and `ancestors` by id. A create
 without a parent lands under the writer's own home.
 
 **Declaring parents in vspark.** Each type is a `@model` class in
@@ -319,36 +319,81 @@ the class list `scripts/autoload.mjs` generates from the annotations
 (`models.autoload.generated.ts`). `ordered: false` stands on every document model until
 V7, because sibling order is still app data (`orderKey`, `order`, `sort_order`).
 
-**Parent fields are a copy until V1b (temporary).** Documents still carry
-`parentId`, `nodeId`, `projectId`, `ownerId` and the like, and most of the code
-reads them. Fields and place must name the same parent:
+**No document field names the parent.** Every document the mesh hands out carries
+its parent (in a symbol slot, so a spread keeps it and JSON drops it).
 
-- `parentFromFields(rtype, doc, rtypeOf?)` (`models/parentFields.ts`) says which
-  parent the fields name. Every stored type needs an entry there.
-- **Tab** (`frontend/src/mesh/docs.ts`): `createUnder` and `putDoc` create a
-  document where its fields say. `setAndMove` and `updateAndMove` change fields
-  and, when they name another parent, move the document in the same batch.
-  `setField`, `patchDoc` and `createDoc` use them. `putDoc` on a document that is
-  there replaces it, and moves it if its fields name another parent.
-- **Backend** (`backend/src/mesh/stored.ts`): `putDoc` writes a whole document,
-  new or not, and moves it if its fields name another parent. `placeFromRow` gives
-  the place of a document loaded from SQLite (until V8).
-- **The check.** At the end of each set `checkPlaces` (`backend/src/mesh/index.ts`)
-  compares both for every stored document of this server's home
-  (`parentMismatch`). A mismatch refuses the whole set with
-  `parent-fields: ...`. So a move and the fields that copy it go in one batch.
-  Runtime types and cached documents are not checked.
+- **Read it** with `parentOf(doc)` from `@fennsorenn/mesh`: `{ rtype, id }`, or null.
+  The frontend's helpers are in `mesh/tree.ts` and work on any list of documents,
+  without the peer: `parentIdOf` (the id, `''` for none), `parentElementId` (the
+  node or layer above; null for a scene root), `isUnder(doc, rtype, id)`,
+  `childrenIn(docs, parentId)`, `rootsIn(docs)` (document → its scene root),
+  `groupsIn(docs)` (document → the element it is in, null at the top of its scene),
+  `inScene(docs, rootId)`. `projectIdOf` and `sceneRootOf` look further up; they
+  are in `mesh/docs.ts` and in the backend's `mesh/stored.ts`. In a `validate`,
+  `parentOf(data)` is the parent the write would leave; for documents above it ask
+  `ctx.store.parentOf(rtype, id)` (`rootIn`, `docGuards.ts`).
+- **The top of a scene** has the scene root as its parent. In the editor's functions a
+  `parentId` argument of null means the top of the scene; `elementPlace`
+  (`mesh/docs.ts`) turns it into the root.
+- **Create** names the parent: `createDoc(rtype, doc, parent)` or
+  `createUnder(col, doc, parent)` in a tab, `putDoc(col, doc, { parent })` on the
+  backend.
+- **A changed parent is always a move**, never a field write:
+  `moveElement(rtype, id, parentId, patch)` (and `commitMove`, which also reports a
+  refusal) moves a node or layer and writes the fields that change with it in one
+  undo step. The editor calls `commitNodeMove` (`mesh/writes.ts`) and
+  `commitLayerMove` (`mesh/layerWrites.ts`), which also keep a composite's parts in
+  place; a look moves with `moveLook` (`mesh/looks.ts`).
+- **Kept as data**, because the parent doesn't say it: `targetKind` of a playback or
+  override (on a spawned copy, the kind of what was copied), `scope` / `scopeKind` of
+  a data field, `kind` / `sceneId` of a spawn, `projectId` / `sceneId` of a viewer
+  presence, the targets of clip lanes and events, `clipId` of a scheduled animation,
+  `boneAttachment`, `cameraNodeId`.
 
 **Whole-document writes go through `putDoc`.** Mesh 0.4 refuses
 `set(id, '', doc)` on a document that isn't there (`not-found`).
+
+- **Tab:** `putDoc(col, doc, parent)` replaces a document where it is, or creates it
+  under `parent`. It doesn't move one.
+- **Backend:** `putDoc(col, doc, { parent })` also moves it when `parent` is another
+  one. Without `parent` it uses the one the document carries, else this server's home.
+
+**Rows (until V8).** SQLite columns, REST answers and the legacy `/ws` echoes still name
+the parent (`parent_id` / `parentId`, `nodeId`, `projectId`, `ownerKind` / `ownerId`,
+...). A record in that form is called a row. `packages/shared/src/models/rows.ts` has
+one entry per type and converts: `parentOfRow(rtype, row)`, `docOfRow(rtype, row)`
+(the row without those fields), `rowOfDoc(rtype, doc, chain)` (`chain`: the
+ancestors, nearest first). On the backend (`mesh/stored.ts`) `rowOf(rtype, doc)` makes
+the row of a document, `putRow(col, row)` writes one given as a row (REST routes,
+presets), and `placeFromRow` gives the place of a loaded one. In the editor the record
+mappers in `api/client.ts` turn REST rows into documents that carry their parent.
+
+- A resource's `load` / `save` (`sync/resources.ts`) work on rows. When a node or layer
+  goes to another scene or project, `moveRowsBelow` updates the rows below it.
+- The row of a mounted node has no project (`project_id: null` over REST): its scene
+  root sits under the share document, so the author's project isn't known here. REST
+  skips the same-project check of a new scene instance there; the author's server
+  checks it.
+- The `prev` an `onSaved` gets is read from SQLite and carries no parent.
+
+Tests: `packages/backend/test/mesh.rows.test.ts`.
+
+**Documents in tests** are written as flat records, in the form of a row, and turned into
+documents (`packages/shared/test/helpers/docs.ts`): `asDoc(rtype, record)` is the
+document as the mesh hands it out, `placeIn` the parent the record names, `fieldsIn` its
+own fields. The backend's and the frontend's `test/helpers/mesh.ts` have a
+`putDoc(col, record)` that creates a record under the parent it names; the frontend's
+makes a stub parent when the test has none. `toEqual` against a plain literal ignores the
+parent a document carries (`packages/shared/test/setup.ts`); against a document made with
+`asDoc` or `withParent` it compares it.
 
 **Where each type hangs** (test `packages/shared/test/models.parents.test.ts`):
 
 | under | types |
 | --- | --- |
-| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status` (`home`); `data_field` of no entity (global, or a project's) and `server_status` without `of`; writer-tree patches: a `spawn` or scoped `data_field` that carries `home` (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
-| its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
-| an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses with `of`, looks, `node_stream` (its node), a shared scene's sound mailbox |
+| its home | `project`, `plugin`, `plugin_name`, `plugin_catalog`, `plugin_status`; `data_field` of no entity (global, or a project's) and a `server_status` about the server itself; writer-tree patches: a `spawn` or scoped `data_field` about another home's content (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
+| its project | scene roots (`scene_node` of kind `scene`) and compose scenes (`compose_layer` of kind `compose_scene`), `action`, project logic (`logic`), `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
+| an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses about a document, looks (their theme), `node_stream` (its node), a shared scene's sound mailbox |
 | its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
 | nothing | `home` (the root) |
 
@@ -357,14 +402,11 @@ the tree of the peer that receives them. Since V1a all command mailboxes are in
 the server's home; the project a command is about is in its fields. The other
 rows follow the review notes' table, also accepted by the user.
 
-**How a project names its home** (_inferred_, no migration): the value is
-derived, not stored. Only this server's own projects are documents, so the
-project resource's `load` (`backend/src/sync/resources.ts`) sets `home` to this
-server's peer id, and `validate` in `backend/src/projects/stored.ts` sets it on
-every write, whatever the writer sent, and refuses a move to another home. A tab creating a project sends its
-server's peer id. A mounted scene root names its author's project, which the
-mounting peer doesn't hold; it is placed under its share document in the
-mounting peer's index.
+**A project's home** (_inferred_, no migration) is this server: only its own projects
+are documents, and the column doesn't exist, so a loaded project is placed at this
+server's home (`placeFromRow`). `validate` in `backend/src/projects/stored.ts` refuses
+a move to another home. A mounted scene root has its share document as its parent on
+the mounting peer, which doesn't hold the author's project.
 
 Tombstone ancestor chains (migration 042) end in `…, sceneRoot, projectId,
 homeId`; chains persisted before phase 1 lack the last two and are not
@@ -468,9 +510,9 @@ case for this; it is vspark's model declarations and managers.
 
 How it is built (_inferred_, the spec's choices, refinable):
 
-- **Parent.** A patch carries `home` = the writer's peer id and is created under
-  that home (`spawn` and `data_field` in `models/parentFields.ts` look at `home`
-  first). Not the mount document (one share can be
+- **Parent.** A patch is created under the writer's home. A tab recognizes a
+  data-field patch by that (a scoped field whose parent is a home), the backend by
+  its id. Not the mount document (one share can be
   mounted several times, and `spawn_clip` / `set_data` have no project
   context) and not the share document (its children resolve to the author's
   home).
@@ -1011,7 +1053,7 @@ and its place; its row goes when the mesh drops or removes it, and all rows of
 a share go with the share. `hydrateCaches` puts the rows of held, mounted
 shares back after every binding has hydrated, as cached documents
 (`Collection.put(doc, { v, paths, place })`; a row cached before mesh 0.4 has no
-place, which then comes from its fields); rows of a share
+place, which then comes from the parent fields it still has); rows of a share
 that is gone or unmounted are deleted then. A dropped cached document runs
 `onRemoving(id, true)`, so the `scene_node` binding keeps our camera views of a
 dropped camera (_inferred_). A mount is an ordinary `scene_node` row of this
@@ -1088,7 +1130,7 @@ handlers); elsewhere non-React code reads through `mesh/docs.ts`
 | `mesh/clipReads.ts` | track clips: `useTrackClips`, `useTrackClip` (+ the `trackClipRecordOf` doc→record mapper) |
 | `mesh/ownedCounts.ts` | `useOwnedCounts` — clip / logic counts per element for the tree badges; reads both collections, so it sits beside `clipReads` / `logicReads` |
 | `mesh/compose.ts` | `useComposeLayer` / `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow`                                                                                                                                                   |
-| `mesh/nodes.ts`   | `useSceneNodes` / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow`                                                                                                                                                                                           |
+| `mesh/nodes.ts`   | `useSceneNodes` / `useOwnSceneNodes` (without mounted scenes and shared objects) / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow`                                                                                                                                                                                           |
 | `mesh/runtime.ts` | `useServerCapabilities`, `useRuntimeOverrides`, `useVisibleOverrides(kind)` / `useSceneNodeVisibleOverrides` + `visibleOverrideNow(kind, id)` (graph-driven `visible`, see [runtime-overrides.md](runtime-overrides.md#visibility)), `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
 
 `useMeshSelector(collection, selector, compute, opts?)`: a hook whose `compute`
@@ -1116,7 +1158,7 @@ directly.
 **Primitives** — `mesh/docs.ts`, the imperative side: `collectionOf(rtype)`,
 `readDoc`, `setField` (one undo step), `previewField` (lossy `preview`
 channel, throttled to one per 33ms per field), `patchDoc` (merge-patch, one
-undo step), `createDoc`, `putDoc`, `createUnder`, `setAndMove`, `updateAndMove`
+undo step), `createDoc`, `putDoc`, `createUnder`, `moveElement`, `commitMove`
 (see [Homes and the tree](#homes-and-the-tree)), `removeDoc` (the doc and
 everything contained in it, one `col.remove`, one undo action). Refusals are reported through
 `writeFeedback.ts`.
@@ -1180,9 +1222,9 @@ Two failures worth knowing in advance:
 
 - An rtype declared on only ONE peer: the two refuse to link (the hash of the
   declarations differs), so nothing syncs at all.
-- A stored type without an entry in `models/parentFields.ts` (until V1b): its rows
-  load directly under this server's home, and every write to it is refused
-  (`parent-fields: ... its fields name nothing`).
+- A stored type whose table names the parent but without an entry in
+  `models/rows.ts` (until V8): its rows load directly under this server's home, and
+  `save` gets a row without the parent.
 
 ### Backend
 
@@ -1221,8 +1263,9 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    `project`, else `home` — see [Homes and the tree](#homes-and-the-tree).
    Tabs open and subscribe to every document type (`TAB_TYPES` is derived), so
    there is no list to extend and no version to bump.
-6. **Parent fields** (until V1b) — every stored type needs a field that names its
-   parent and an entry in `PARENT` in `packages/shared/src/models/parentFields.ts`.
+6. **Row form** (until V8) — a stored type gets an entry in `ROWS` in
+   `packages/shared/src/models/rows.ts`: which fields of its row name the parent. The
+   document itself has no such field.
 7. **Scene subtree** — if it can sit below a scene node and collaborators should
    get it, add it to `SCENE_TREE_TYPES` in `packages/shared/src/models.ts`.
 8. **Read hooks** — a hook in the domain's `packages/frontend/src/mesh/<domain>Reads.ts`
@@ -1247,8 +1290,8 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
   must come from the data (`t`) or a field (a fractional index). Persistence
   writes rows for the live elements only, so tombstones never reach SQLite.
 - **Ids are globally unique across rtypes.** The mesh refuses a document whose id
-  another type uses (`id-in-use`), so a doc must not reuse its parent's id. `clip_playback` has its own uuid plus a `clipId`, precisely
-  for this.
+  another type uses (`id-in-use`), so a doc must not reuse its parent's id. `clip_playback` has an id of its own
+  (`pb:<clipId>`), precisely for this.
 - **Only the model class (`packages/shared/src/models/`) changes in
   shared.** `SyncEnvelope.rtype` is a free-form string; there is no rtype union
   or zod schema to extend. Nor is `backend/src/sync/containmentIndex.ts` a
@@ -1298,11 +1341,11 @@ existing scene-subtree grants route them cross-type:
 | rtype              | key                                                           | notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runtime_override` | `${targetKind}:${targetId}:${paramPath}`                      | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove`                                                                                                                                                                                                                                                                                                                                                                      |
-| `data_field`       | `${scope}:${field}`                                           | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id), and so does a project's. A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
+| `data_field`       | `${scope}:${field}`                                           | one document per published field, which is what makes `set`'s merge structural; hangs off the entity it is scoped to (`scope`, `scopeKind`). Scope `''` is global and hangs off the home of the publishing server, and so does a project's. A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
 | `server_status`    | `${kind}:${key}`                                              | server-authored status (`mesh/status.ts`), see below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md)                                                                                                                                                                                                                                                                                                          |
-| `plugin`           | `${serverPeerId}:${pluginId}`                                 | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md)                                                                                                                                                                                                                                                                                                                                           |
-| `plugin_name`      | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`)             | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home (`server`) directly                                                                                                                                                                                                                                                                                                                       |
+| `plugin`           | `${serverPeerId}:${pluginId}`                                 | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home. See [plugins.md](plugins.md)                                                                                                                                                                                                                                                                                                                                           |
+| `plugin_name`      | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`)             | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home directly                                                                                                                                                                                                                                                                                                                       |
 | `plugin_catalog`   | plugin id                                                     | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests to a mailbox. Both are in the server's home                                                                                                                                                                                                                                                                                                                        |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
@@ -1322,8 +1365,7 @@ behavior, keyed by behavior id: capture state, fit report, live strengths; relea
 v0.18.0, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
 Producers call `publishStatus(kind, key, fields, of?)` (merges into the existing
 doc) or `publishTracking({ behaviorId, ... })`, and `clearStatus(kind, key)` to
-drop one. A status about a document names it in `of`, which becomes its
-containment parent: it is visible wherever that document is, and
+drop one. A status about a document (`of`) is created under it: it is visible wherever that document is, and
 `clearStatusOf(id)` — called from the persistence tap on every remove — drops it
 with the document. All of these no-op before the mesh is up. The frontend reads
 them straight from the replica: `useServerStatus` / `useServerStatuses` in
@@ -1400,8 +1442,7 @@ sections above describe the current state:
   compose-layer drag previews on the `preview` channel.
 - **Sibling ordering (compose layers):** a string fractional `orderKey`
   (`@fennsorenn/mesh` `src/fracIndex.ts`, migration 037); sort `(orderKey, id)`
-  ascending = back-to-front, per sibling set scoped to `(rootComposeSceneId,
-parentId)`. A move writes ONE row, so concurrent moves commute under LWW.
+  ascending = back-to-front, per set of layers with the same parent. A move writes ONE row, so concurrent moves commute under LWW.
 
 <a id="remaining"></a>
 
@@ -1431,7 +1472,7 @@ Outside that plan:
   doc's Key files).
 - `packages/shared/src/models.ts` — vspark's model entry point (`MODELS`,
   `TAB_TYPES`, `SCENE_TREE_TYPES`, `RUNTIME` / `STREAM`, `COMMAND_TYPES`,
-  `commandMailboxId`, `parentFromFields`, `nodeStreamId`, `typedCollection`,
+  `commandMailboxId`, `parentOfRow` / `docOfRow` / `rowOfDoc`, `nodeStreamId`, `typedCollection`,
   `remoteRefOf`, the model classes by name); the classes are in
   `packages/shared/src/models/`, listed in `models.autoload.generated.ts`.
 - `scripts/autoload.mjs` — writes / checks the generated class lists from the
@@ -1442,8 +1483,11 @@ Outside that plan:
   persistence, tab grants, `commitSet`.
 - `packages/backend/src/mesh/stored.ts` — `@stored`, `TAB_AUTHORED` /
   `TAB_READ_DELETE`, `serverModels`, the helpers stored classes share
-  (`rowExists`, `getMeshCollection`), and `putDoc`, `placeFromRow`,
-  `parentMismatch`.
+  (`rowExists`, `getMeshCollection`), and `putDoc`, `putRow`,
+  `rowOf`, `placeFromRow`, `projectIdOf`, `sceneRootOf`, `parentHasRow`.
+- `packages/frontend/src/mesh/tree.ts` — reading where documents sit;
+  `mesh/docs.ts` — creating, moving and editing them.
+- `packages/shared/src/models/rows.ts` — documents and rows (until V8).
 - `packages/backend/src/mesh/commands.ts`, `packages/frontend/src/mesh/commands.ts`
   — `serveCommands` and `requestCommand`.
 - `packages/backend/src/multiplayer/identity.ts`, `nodeEd25519.ts` — the mesh's key

@@ -25,8 +25,8 @@ The OS clipboard holds the content wrapped as `{ vspark: 'vspark.clipboard.v1', 
 | `graph` | `{ name, descriptor, sourceOwnerKind: OwnerKind }` | Whole logic copy/paste across scopes — `LogicSection` / Logic UI (`9ac2740`). (`kind` string kept.) |
 | `scene-node` | `{ preset: PresetPayloadInput }` | Scene-tree right-click (`d26518a`), editor Cmd/Ctrl+C/V, preset library Copy / Paste. Re-uses preset serialise/instantiate machinery; see [presets.md](presets.md). |
 | `compose-layer` | `{ preset: PresetPayloadInput }` | Compose-tree right-click (`d26518a`), editor Cmd/Ctrl+C/V, preset library Copy / Paste. |
-| `camera-effect` | `{ effect: Omit<CameraEffectRecord, 'id' \| 'nodeId'> }` | Camera-effect rows in `SceneGraph` (`d26518a` / `47af189`). |
-| `node-component` (`kind` string kept) | `{ component: Omit<BehaviorRecord, 'id' \| 'nodeId'> }` | Behavior rows in `SceneGraph` (`d26518a` / `47af189`). |
+| `camera-effect` | `{ effect: Omit<CameraEffectRecord, 'id'> }` | Camera-effect rows in `SceneGraph` (`d26518a` / `47af189`). |
+| `node-component` (`kind` string kept) | `{ component: Omit<BehaviorRecord, 'id'> }` | Behavior rows in `SceneGraph` (`d26518a` / `47af189`). |
 | `track-clip` | `{ clip: Omit<TrackClipRecord, ...ids>, sourceOwnerId, sourceOwnerKind }` | Clip rows in `ClipsSection` (`47af189`). Lane `targetId`s are preserved; paste decides whether to retarget to the destination owner — see `ClipsSection.handlePasteClip`. |
 
 `presetClipboardItem(preset)` makes the item from a serialised preset (`compose-layer`
@@ -67,7 +67,7 @@ compose layers still travel as one multi-root preset (above), not as `many`. The
 clip list has no *Copy N* (step 8). Tests: `packages/frontend/test/clipboardMany.test.ts`,
 `logicWrites.test.ts`, `componentPaste.test.ts`.
 
-Inner ids that the paste-side will re-mint (clip id, lane ids, kf ids, lane.clipId) are **deliberately omitted** so the destination can mint them.
+Inner ids that the paste-side will re-mint (clip id, lane ids, kf ids) are **deliberately omitted** so the destination can mint them.
 
 ## Wrapper tag
 

@@ -87,11 +87,9 @@ snapshot, so there is no `data_channel_snapshot` message and nothing wired into
 `onClientConnected`. A clear is a document remove; the whole-scope form is one
 remove per field.
 
-Each document carries `scopeKind` so both peers derive the same containment
-parent without a database lookup: a scoped field hangs off its entity (and so
-rides existing subtree grants to collab peers and object-share subscribers), a
-GLOBAL field (scope `''`) carries `home` (the publishing server's peer id) and
-hangs off that server's home document (see
+A scoped field is created under its entity, which `scope` and `scopeKind` name (and so
+rides existing subtree grants to collab peers and object-share subscribers); a
+GLOBAL field (scope `''`) hangs off the publishing server's home document (see
 [mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); this server's tabs read it
 through the `tabs:data_field` grant rooted at that home (`mesh/runtime.ts`). The `_share_datachannel` envelope and the collab `runtime_control` tap
 are deleted.
@@ -107,9 +105,8 @@ of the plain document (the scheme below is *inferred*, refinable):
   `backend/src/mesh/runtime.ts`), so it never shares an id with the author's
   own `<scope>:<field>` document (before phase 6 the two clobbered each other
   by LWW).
-- **Parent** the writer's home: the patch carries `home` (the writer's peer
-  id) as well as `scope` and `scopeKind`, and is created under that home
-  (`models/parentFields.ts` looks at `home` first). The writer
+- **Parent** the writer's home; `scope` and `scopeKind` name the entity. A tab
+  recognizes a patch by this: a scoped field that sits at a home. The writer
   decides and keeps it; its tabs read it through the `tabs:data_field` grant
   rooted at its home.
 - **Cross-home test** (`_crossHome`): a non-empty scope whose kind is known

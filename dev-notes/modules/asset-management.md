@@ -21,7 +21,7 @@ runtime projection of the table.
 
 - **Model** (`AssetFileModel` in `packages/shared/src/models/projects.ts`): `asset_file`, parent = its
   `project` document (removing the project removes its file documents). Document shape = the shared `AssetFile` type: `id`,
-  `projectId`, `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
+  `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
   `isDeduplicated`, `createdAt`, `metadata` (object or null).
 - **Stored class** (`StoredAssetFile`, `@stored` in `packages/backend/src/assets/stored.ts`): table
   `asset_files`, `clients: { read: true }` (tabs read; only the server writes),
