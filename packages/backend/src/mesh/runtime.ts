@@ -109,7 +109,7 @@ export interface DataFieldDoc {
   scope: string;
   /** What `scope` names; `null` for the global scope, and for a project's,
    *  which belong to no entity. */
-  scopeKind: 'scene_node' | 'compose_layer' | null;
+  scopeKind: 'scene' | 'scene_node' | 'compose_layer' | null;
   /** Set on a patch written by `seed` (a declared field's placeholder,
    *  before the first publish). Readers rank it below the author's field;
    *  the first real publish rewrites the patch without it. */
@@ -219,7 +219,7 @@ export function runtimeHome(): string | null {
  *  shared scene (the servers that mount it pass them on); made when it isn't
  *  there. Null before the mesh is up. */
 export function soundCueBox(root: {
-  rtype: 'project' | 'scene_node';
+  rtype: 'project' | 'scene';
   id: string;
 }): CueBox | null {
   const id = soundCueId(root.id);
@@ -236,7 +236,7 @@ export function soundCueBox(root: {
 /** That mailbox, without the cues it still holds (made when it isn't there).
  *  Who listens to it goes on with the new one. */
 export function emptySoundCueBox(root: {
-  rtype: 'project' | 'scene_node';
+  rtype: 'project' | 'scene';
   id: string;
 }): void {
   const boxes = _peer?.collection(MAILBOX_RTYPE);
@@ -285,7 +285,7 @@ export function relayCollaboratorCues(
     const share = shares.get(shareId);
     const wanted =
       !!share &&
-      share.root.rtype === 'scene_node' &&
+      share.root.rtype === 'scene' &&
       mountsOfShare(peer, shareId).length > 0;
     const sub = heard.get(shareId);
     if (wanted && !sub) heard.set(shareId, listen(share));
@@ -297,7 +297,7 @@ export function relayCollaboratorCues(
   for (const s of shares.all()) update(s.id);
   const unwatch = [
     shares.observe('**', (c) => update(c.id)),
-    typedCollection<Record<string, unknown>>(peer, 'scene_node').observe(
+    typedCollection<Record<string, unknown>>(peer, 'scene').observe(
       '**',
       (c) => {
         const mounts = shareIdOfMount(c.doc);

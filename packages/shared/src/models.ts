@@ -30,12 +30,13 @@ export {
 } from './models/commands.js';
 export {
   docOfRow,
+  type IsScene,
   parentOfRow,
   rowOfDoc,
   TYPES_WITH_PARENT_COLUMNS,
 } from './models/rows.js';
 export { nodeStreamId } from './models/runtime.js';
-export { remoteRefOf } from './models/scene.js';
+export { remoteRefOf, SCENE_PARENTS } from './models/scene.js';
 /** The model classes, by name (for backend subclasses and tests). */
 export * from './models.autoload.generated.js';
 
@@ -49,6 +50,21 @@ export type ModelName = AutoloadedModelName;
 export const TAB_TYPES: readonly ModelName[] = MODELS.map(modelOf)
   .filter(({ rtype, decl }) => !decl.message && rtype !== 'node_stream')
   .map(({ rtype }) => rtype as ModelName);
+
+/** What of {@link TAB_TYPES} can sit right at a home: a tab subscribes to these
+ *  for its whole server. */
+export const HOME_TYPES: readonly ModelName[] = TAB_TYPES.filter((t) =>
+  MODELS.some((m) => {
+    const { rtype, decl } = modelOf(m);
+    return rtype === t && decl.parents?.includes('home');
+  })
+);
+
+/** The rest sits in a project: a tab subscribes to these for the project it has
+ *  open, and for what that one mounts of other servers. */
+export const PROJECT_TYPES: readonly ModelName[] = TAB_TYPES.filter(
+  (t) => !HOME_TYPES.includes(t)
+);
 
 /** The collection of `rtype`, its documents typed `T`.
  *
@@ -68,6 +84,7 @@ export function typedCollection<T extends object>(
  *  node is added here too, or scene grants won't cover it. Sound cues are left
  *  out on purpose: they have a grant of their own (backend mesh/collab.ts). */
 export const SCENE_TREE_TYPES: readonly ModelName[] = [
+  'scene',
   'scene_node',
   'behavior',
   'camera_effect',

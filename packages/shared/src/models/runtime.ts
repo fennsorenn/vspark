@@ -1,6 +1,7 @@
 /** Runtime document types: short-lived state the server's graphs and
  *  managers publish (overrides, spawned copies, data fields, statuses, stream
  *  frames). */
+import { SCENE_PARENTS } from './scene.js';
 import { clockField, field, model } from '@fennsorenn/mesh';
 import { RUNTIME, STREAM } from './channels.js';
 
@@ -9,7 +10,7 @@ import { RUNTIME, STREAM } from './channels.js';
  *  kind, for a copy that of the entity copied: the parent doesn't say it. */
 @model('runtime_override', {
   channels: [RUNTIME],
-  parents: ['scene_node', 'compose_layer', 'spawn'],
+  parents: [...SCENE_PARENTS, 'compose_layer', 'spawn'],
   ordered: false,
 })
 export class RuntimeOverrideModel {
@@ -27,7 +28,7 @@ export class RuntimeOverrideModel {
  *  copy hangs off the spawn. startedAt / endsAt are on the writer's clock. */
 @model('spawn', {
   channels: [RUNTIME],
-  parents: ['home', 'scene_node', 'compose_layer'],
+  parents: ['home', ...SCENE_PARENTS, 'compose_layer'],
   ordered: false,
 })
 export class SpawnModel {
@@ -45,7 +46,7 @@ export class SpawnModel {
  *  writer-tree patch (mesh-home-tree.md, phase 6). */
 @model('data_field', {
   channels: [RUNTIME],
-  parents: ['home', 'scene_node', 'compose_layer', 'spawn'],
+  parents: ['home', ...SCENE_PARENTS, 'compose_layer', 'spawn'],
   ordered: false,
 })
 export class DataFieldModel {
@@ -71,7 +72,7 @@ export class ServerStatusModel {
  *  document counts, and because frames with the same keys go out in binary. */
 @model('node_stream', {
   channels: [STREAM],
-  parents: ['scene_node'],
+  parents: [...SCENE_PARENTS],
   ordered: false,
   unit: 'document',
 })

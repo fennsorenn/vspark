@@ -116,10 +116,11 @@ export class SpawnManager {
     // source's scene, so this server decides and keeps it (mesh-home-tree.md
     // phase 6). Without a mesh peer it is treated as our own, as before.
     const peer = getMeshPeer();
+    const sceneType = kind === 'scene_node' ? 'scene' : kind;
     const parent =
-      peer && !peer.decider.isSelf(kind, placed.sceneId)
+      peer && !peer.decider.isSelf(sceneType, placed.sceneId)
         ? { rtype: HOME_RTYPE, id: peer.id }
-        : { rtype: kind, id: placed.sceneId };
+        : { rtype: sceneType, id: placed.sceneId };
     const doc: SpawnDoc = {
       id,
       kind,

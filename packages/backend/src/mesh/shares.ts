@@ -32,7 +32,7 @@ import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 import { listAllGrants, storedGrant } from '../sync/grants.js';
 import { getMeshPeer } from './index.js';
-import { stored } from './stored.js';
+import { sceneOrNode, stored } from './stored.js';
 
 /** What other homes share with this server (the built-in mesh `share`
  *  document, @fennsorenn/mesh share.ts). The mesh writes them from grant
@@ -62,7 +62,7 @@ export function mirrorShareGrant(
   rowId?: string
 ): void {
   if (!peer) return;
-  const root = { rtype: 'scene_node', id: objectId };
+  const root = sceneOrNode(objectId);
   const id = rowId ?? storedGrant(grantee, root)?.id;
   if (!id) return;
   const k = key(grantee, objectId);
@@ -70,8 +70,8 @@ export function mirrorShareGrant(
   const gid = shareGrantId(id);
   if (prior && prior !== gid) peer.grants.revoke(prior);
   const row = getDb()
-    .prepare('SELECT name, kind FROM scene_nodes WHERE id = ?')
-    .get(objectId) as { name: string; kind: string } | undefined;
+    .prepare('SELECT name FROM scene_nodes WHERE id = ?')
+    .get(objectId) as { name: string } | undefined;
   gids.set(
     k,
     peer.grants.grant({
@@ -82,7 +82,7 @@ export function mirrorShareGrant(
       rights,
       offer: {
         ...(row ? { name: row.name } : {}),
-        kind: row?.kind === 'scene' ? 'scene' : 'object',
+        kind: root.rtype === 'scene' ? 'scene' : 'object',
       },
     })
   );
@@ -105,7 +105,7 @@ export function dropShareGrant(grantee: string, objectId: string): void {
  *  admit the same traffic) and keeps revocation uniform. */
 export function hydrateShareGrants(peer: MeshPeer): void {
   for (const g of listAllGrants()) {
-    if (g.root.rtype !== 'scene_node' || !g.rights.read) continue;
+    if (!g.rights.read) continue;
     mirrorShareGrant(g.grantee, g.root.id, g.rights, peer, g.id);
   }
 }

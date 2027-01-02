@@ -58,6 +58,10 @@ import { putDoc } from '../mesh/stored.js';
 
 const OPTS = { channel: RUNTIME_CHANNEL } as const;
 
+/** What a field can be scoped to. */
+const SCOPE_KINDS = ['scene', 'scene_node', 'compose_layer'] as const;
+type ScopeKind = (typeof SCOPE_KINDS)[number];
+
 export class DataChannelManager {
   private _unsubs: Array<() => void> = [];
 
@@ -68,10 +72,7 @@ export class DataChannelManager {
    *  the graph bound, a cache not hydrated yet) must not stay "unknown",
    *  or a field on it would be written under the author's id. An entity's
    *  kind cannot change, and a removal forgets it (`init`). */
-  private readonly _scopeKinds = new Map<
-    string,
-    'scene_node' | 'compose_layer' | null
-  >();
+  private readonly _scopeKinds = new Map<string, ScopeKind | null>();
 
   private _scopeKey(scope: unknown): string {
     return typeof scope === 'string' ? scope.trim() : '';
@@ -80,15 +81,12 @@ export class DataChannelManager {
   /** What a scope id names, so the document can carry its own containment
    *  parent. Read from the replica rather than SQLite: this runs on the publish
    *  path, which is chat-rate, and the collections are already in memory. */
-  private _scopeKind(scope: string): 'scene_node' | 'compose_layer' | null {
+  private _scopeKind(scope: string): ScopeKind | null {
     if (scope === '') return null;
     const cached = this._scopeKinds.get(scope);
     if (cached !== undefined) return cached;
-    const kind = getMeshCollection('scene_node')?.get(scope)
-      ? 'scene_node'
-      : getMeshCollection('compose_layer')?.get(scope)
-        ? 'compose_layer'
-        : null;
+    const kind =
+      SCOPE_KINDS.find((t) => getMeshCollection(t)?.get(scope)) ?? null;
     if (kind) this._scopeKinds.set(scope, kind);
     return kind;
   }
@@ -98,7 +96,7 @@ export class DataChannelManager {
    *  cached kind and ends our patches scoped to it. Idempotent. */
   init(): void {
     this.dispose();
-    for (const rtype of ['scene_node', 'compose_layer']) {
+    for (const rtype of SCOPE_KINDS) {
       const col = getMeshCollection(rtype);
       if (!col) continue;
       this._unsubs.push(

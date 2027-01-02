@@ -114,7 +114,7 @@ describe('PropertiesPanel — scene settings', () => {
     fireEvent.change(input, { target: { value: '  Stage A ' } });
     fireEvent.blur(input);
     expect(
-      docsOf<{ id: string; name: string }>('scene_node').find(
+      docsOf<{ id: string; name: string }>('scene').find(
         (d) => d.id === 'scene-1'
       )?.name
     ).toBe('Stage A');
@@ -132,7 +132,7 @@ describe('PropertiesPanel — scene settings', () => {
     fireEvent.change(input, { target: { value: '   ' } });
     fireEvent.blur(input);
     expect(input.value).toBe('Keep');
-    expect(docsOf<{ name: string }>('scene_node')[0].name).toBe('Keep');
+    expect(docsOf<{ name: string }>('scene')[0].name).toBe('Keep');
   });
 });
 

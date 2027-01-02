@@ -139,10 +139,10 @@ describe('tab rights are what each collection declares', () => {
     ).body.data;
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = typedCollection<Dto>(peer, 'scene_node');
-    await peer.subscribe(everything('scene_node'));
+    const scenes = typedCollection<Dto>(peer, 'scene');
+    await peer.subscribe(everything('scene'));
     await flush();
-    const res = await nodes.set(scene.id, 'name', 'Renamed by tab').ack;
+    const res = await scenes.set(scene.id, 'name', 'Renamed by tab').ack;
     expect(res.status).toBe('acked');
   });
 });

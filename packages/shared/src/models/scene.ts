@@ -1,5 +1,5 @@
 /**
- * Scene document types: scene nodes and what hangs off a node (behaviors,
+ * Scene document types: scenes, their nodes and what hangs off a node (behaviors,
  * camera effects, imported animation clips, the avatar's timeline).
  */
 import { clockField, field, model } from '@fennsorenn/mesh';
@@ -22,46 +22,62 @@ export function remoteRefOf(
     : null;
 }
 
-/**
- * A scene root hangs off its project, every other node off a node of its
- * scene: a top-level one (parentId null) off the scene root. A scene shared
- * from another home is cached unchanged, so its projectId still names its
- * author's project; the receiving peer places it under its share document in
- * its own tree (mesh share.ts), not under that project. A mount document — a collab scene mount (kind 'scene') or a
- * placed object (kind 'remote_object') — is a node of this peer's own
- * project that points at such a subtree through components.remoteRef.
- */
-@model('scene_node', { parents: ['project', 'scene_node'], ordered: false })
-export class SceneNodeModel {
+/** What a node of a scene may hang off: another node, or the scene itself. What
+ *  hangs off a node may hang off the scene too. */
+export const SCENE_PARENTS = ['scene', 'scene_node'];
+
+/** What a scene and a node of one have in common. Not a document type. */
+class SceneObject {
   @field('uuid') id!: string;
   @field('json') components!: Record<string, unknown>;
+}
 
-  /** A scene node with a remoteRef mounts the remote scene node it names. */
-  static mountOf(
-    d: Dto
-  ): { home: string; root: { rtype: string; id: string } } | null {
-    const r = remoteRefOf(d);
-    return r
-      ? {
-          home: r.ownerPeerId,
-          root: { rtype: 'scene_node', id: r.remoteObjectId },
-        }
-      : null;
+/** The share a document with a remoteRef mounts: of a scene, or of an object
+ *  placed in one. */
+const mounted = (rtype: 'scene' | 'scene_node', d: Dto) => {
+  const r = remoteRefOf(d);
+  return r
+    ? { home: r.ownerPeerId, root: { rtype, id: r.remoteObjectId } }
+    : null;
+};
+
+/**
+ * A scene: the root of its nodes, below its project. Its `properties` are the
+ * scene's runtime settings. A node never becomes a scene, nor the other way
+ * round.
+ *
+ * A scene shared from another home is cached unchanged, below its share document
+ * in the receiving peer's tree (mesh share.ts). A scene with a remoteRef is a
+ * mount: it belongs to this peer's own project and shows the scene it names.
+ */
+@model('scene', { parents: ['project'], ordered: false })
+export class SceneModel extends SceneObject {
+  static mountOf(d: Dto) {
+    return mounted('scene', d);
   }
 }
 
-@model('behavior', { parents: ['scene_node'], ordered: false })
+/** Everything in a scene: avatars, cameras, lights, groups ... One of kind
+ *  'remote_object' mounts an object another home shares. */
+@model('scene_node', { parents: SCENE_PARENTS, ordered: false })
+export class SceneNodeModel extends SceneObject {
+  static mountOf(d: Dto) {
+    return mounted('scene_node', d);
+  }
+}
+
+@model('behavior', { parents: SCENE_PARENTS, ordered: false })
 export class BehaviorModel {
   @field('uuid') id!: string;
 }
 
-@model('camera_effect', { parents: ['scene_node'], ordered: false })
+@model('camera_effect', { parents: SCENE_PARENTS, ordered: false })
 export class CameraEffectModel {
   @field('uuid') id!: string;
 }
 
 /** FBX/BVH imports belong to their source node. */
-@model('animation_clip', { parents: ['scene_node'], ordered: false })
+@model('animation_clip', { parents: SCENE_PARENTS, ordered: false })
 export class AnimationClipModel {
   @field('uuid') id!: string;
 }
@@ -69,7 +85,7 @@ export class AnimationClipModel {
 /** A timeline entry belongs to its avatar node; startEpoch and cycleStart
  *  (the start of a repeating queue's first pass) are wall-clock anchors on
  *  the writer's clock. cycleMs is a length, not a time, so it isn't one. */
-@model('scheduled_animation', { parents: ['scene_node'], ordered: false })
+@model('scheduled_animation', { parents: SCENE_PARENTS, ordered: false })
 export class ScheduledAnimationModel {
   @field('uuid') id!: string;
   @clockField() @field('timestamp') startEpoch!: number;

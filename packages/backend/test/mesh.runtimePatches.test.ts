@@ -78,7 +78,7 @@ function startAuthor() {
     home: AUTHOR,
   });
   const nodes = typedCollection<Dto>(a.peer, 'scene_node');
-  putDoc(nodes, {
+  putDoc(typedCollection<Dto>(a.peer, 'scene'), {
     id: SCENE,
     projectId: AUTHOR_PROJECT,
     rootSceneNodeId: SCENE,
@@ -148,7 +148,14 @@ describe('runtime patches in the writer tree', () => {
     const server = getMeshPeer()!;
     let author = startAuthor();
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
-    for (const r of ['share', 'project', 'scene_node', 'spawn', 'data_field']) {
+    for (const r of [
+      'share',
+      'project',
+      'scene',
+      'scene_node',
+      'spawn',
+      'data_field',
+    ]) {
       tab.peer.collection(r);
       void tab.peer.subscribe({ types: [r] });
     }
@@ -322,7 +329,7 @@ describe('runtime patches in the writer tree', () => {
     fields.set(x.mountId, { score: 2 });
     await x.flush();
     const doc = dataFieldCollection()!.get(dataFieldKey(x.mountId, 'score'));
-    expect(doc).toMatchObject({ scope: x.mountId, scopeKind: 'scene_node' });
+    expect(doc).toMatchObject({ scope: x.mountId, scopeKind: 'scene' });
     expect(x.server.tree.parentOf(doc!.id)?.id).toBe(x.mountId);
   });
 

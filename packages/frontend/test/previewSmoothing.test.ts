@@ -40,19 +40,16 @@ async function twoTabs() {
   // there, which is how it knows this peer decides the node.
   here.grants.grant({
     grantee: 'other',
-    root: { rtype: 'scene_node', id: 's1' },
-    types: ['scene_node'],
+    root: { rtype: 'scene', id: 's1' },
+    types: ['scene', 'scene_node'],
     rights: { read: true, update: true },
   });
   loadDoc(
-    here.collection('scene_node'),
+    here.collection('scene'),
     {
       id: 's1',
-      rootSceneNodeId: 's1',
       projectId: 'p1',
-      parentId: null,
       name: 'S',
-      kind: 'scene',
       components: {},
     },
     { v: { t: 1, c: 0, n: 'seed' } }
@@ -61,7 +58,7 @@ async function twoTabs() {
     v: { t: 1, c: 0, n: 'seed' },
   });
   await lb.flush();
-  await other.subscribe({ types: ['scene_node'] });
+  await other.subscribe({ types: ['scene', 'scene_node'] });
   await lb.flush();
   const { startPreviewSmoothing } = await import('../src/previewSmoother');
   const stop = startPreviewSmoothing(here);

@@ -70,13 +70,10 @@ function bootServer(
   );
   const nodes = typedCollection<{ id: string }>(srv, 'scene_node');
   loadDoc(
-    nodes,
+    typedCollection<{ id: string }>(srv, 'scene'),
     {
       id: 'scene-1',
-      kind: 'scene',
       name: 'S',
-      parentId: null,
-      rootSceneNodeId: 'scene-1',
       components: {},
       projectId: PROJECT,
     } as { id: string },

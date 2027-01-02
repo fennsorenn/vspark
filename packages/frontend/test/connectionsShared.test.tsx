@@ -91,9 +91,9 @@ describe('Connections — Shared with you', () => {
     expect(document.querySelectorAll('.vs-share-mount')).toHaveLength(1);
     act(() => mountBtn.click());
 
-    const mount = nodes()
+    const mount = typedCollection<Node>(testPeer(), 'scene')
       .all()
-      .find((n) => n.kind === 'scene' && n.id !== 's1');
+      .find((n) => n.id !== 's1');
     expect(mount).toMatchObject({
       components: {
         remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S' },
@@ -142,7 +142,7 @@ describe('Connections — Shared with you', () => {
     expect(containers()).toHaveLength(1);
   });
 
-  it('does not place an object into a mounted scene (its content is the author\'s)', async () => {
+  it("does not place an object into a mounted scene (its content is the author's)", async () => {
     seedShare({
       home: AUTHOR,
       rootId: 'obj',
@@ -153,21 +153,24 @@ describe('Connections — Shared with you', () => {
       activeSceneId: 'm1',
       scenes: [{ id: 's1', name: 'Own' }],
     });
-    loadDoc(nodes(), {
+    loadDoc(
+      typedCollection<Node>(testPeer(), 'scene'),
+      {
         id: 'm1',
-        kind: 'scene',
         projectId: 'p1',
-        rootSceneNodeId: 'm1',
-        parentId: null,
         name: 'Mounted',
         properties: {},
         components: {
           remoteRef: { ownerPeerId: AUTHOR, remoteObjectId: 'S' },
         },
-      } as Node, { v: { t: 1_000_000, c: 0, n: 'seed' } });
+      } as Node,
+      { v: { t: 1_000_000, c: 0, n: 'seed' } }
+    );
     await openShared();
     await screen.findByText('Crate');
-    const place = document.querySelector('.vs-share-place') as HTMLButtonElement;
+    const place = document.querySelector(
+      '.vs-share-place'
+    ) as HTMLButtonElement;
     await waitFor(() => expect(place.disabled).toBe(true));
     act(() => place.click());
     expect(

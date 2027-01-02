@@ -216,6 +216,7 @@ async function presetOf(from: PresetSource): Promise<ThemePreset | null> {
 
 /** Documents that may name a file (by id or path). */
 const USING_RTYPES = [
+  'scene',
   'scene_node',
   'compose_layer',
   'behavior',

@@ -36,12 +36,12 @@ async function setup() {
     "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerB', 'author', 'p1')"
   ).run();
   await mirrorRow('project', 'p1');
-  await mirrorRow('scene_node', 's1');
+  await mirrorRow('scene', 's1');
   const { getMeshPeer } = await import('../src/mesh/index.js');
   const { soundCueBox } = await import('../src/mesh/runtime.js');
   const peer = getMeshPeer()!;
   soundCueBox({ rtype: 'project', id: 'p1' });
-  soundCueBox({ rtype: 'scene_node', id: 's1' });
+  soundCueBox({ rtype: 'scene', id: 's1' });
   cues = hearCues(peer, 'p1');
   sent = hearCues(peer, 's1');
   mayHear = () =>
@@ -73,7 +73,7 @@ describe('collab sound sharing', () => {
     for (const grantee of ['peerB', 'peerC'])
       addGrant({
         grantee,
-        root: { rtype: 'scene_node', id: 's1' },
+        root: { rtype: 'scene', id: 's1' },
         rights: { read: true, update: true, create: true, delete: true },
       });
     expect(listSharedByMe()).toEqual([

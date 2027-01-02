@@ -71,6 +71,7 @@ describe('guards on a tab tx', () => {
     // are rooted, through its project.
     for (const r of [
       'project',
+      'scene',
       'scene_node',
       'behavior',
       'logic',

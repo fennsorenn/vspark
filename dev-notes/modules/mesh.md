@@ -11,8 +11,9 @@ the rest.
 
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
 parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
-removal) is implemented on `feature/mesh-0.4-ids`, waiting for review. V3 to V8
-are planned. What stays in place only for a while is listed in
+removal) is on the integration branch `feature/mesh-vspark`. V3 (scenes as a type of
+their own, a tab holds the open project) is implemented on
+`feature/mesh-0.4-scenes`. V4 to V8 are planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
@@ -84,8 +85,8 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | --- | --- | --- |
 | V1a | implemented | vspark runs on 0.4 |
 | V1b | implemented | no document names its parent in a field; code reads `parentOf(doc)` (mesh 0.5) |
-| V2 | implemented, waiting for review (`feature/mesh-0.4-ids`) | ids and removal: app cleanups below a removed document are gone |
-| V3 | planned | scenes as a type of their own; a tab subscribes per project |
+| V2 | implemented (`feature/mesh-vspark`) | ids and removal: app cleanups below a removed document are gone |
+| V3 | implemented (`feature/mesh-0.4-scenes`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
 | V4 | planned | grants issued in one place; collab and object shares as grant documents |
 | V5 | planned | runtime values as layers of their document |
 | V6 | planned | one observer for write outcomes (its mailbox half was done in V1a) |
@@ -315,10 +316,25 @@ without a parent lands under the writer's own home.
 
 **Declaring parents in vspark.** Each type is a `@model` class in
 `packages/shared/src/models/<domain>.ts` and lists the types it may sit under:
-`@model('behavior', { parents: ['scene_node'], ordered: false })`. `MODELS` is
+`@model('behavior', { parents: SCENE_PARENTS, ordered: false })`. `MODELS` is
 the class list `scripts/autoload.mjs` generates from the annotations
 (`models.autoload.generated.ts`). `ordered: false` stands on every document model until
 V7, because sibling order is still app data (`orderKey`, `order`, `sort_order`).
+
+**Scenes and nodes are two types.** A `scene` sits in a project, a `scene_node` under
+its scene or another node (`models/scene.ts`).
+
+- What can hang off a node can hang off the scene too: such a type lists
+  `SCENE_PARENTS` (`scene`, `scene_node`) as its parents.
+- A scene document has no `kind`. A node never becomes a scene or the other way
+  round: REST and the `scene_node` `validate` refuse it.
+- Both are rows of `scene_nodes`, a scene with kind `scene`
+  ([scene-graph.md](scene-graph.md#scenes-as-nodes-migration-018)). Fields that name an
+  owner or target by kind (`ownerKind`, `targetKind`) say `scene_node` for a scene as well;
+  a data field's `scopeKind` says `scene`.
+- So an id alone, or one with such a kind, may mean either. Ask which: `sceneOrNode(id)` / `isSceneId(id)`
+  on the backend (`mesh/stored.ts`), `elementRef('scene_node', id)` in a tab
+  (`mesh/docs.ts`).
 
 **No document field names the parent.** Every document the mesh hands out carries
 its parent (in a symbol slot, so a spread keeps it and JSON drops it).
@@ -330,12 +346,13 @@ its parent (in a symbol slot, so a spread keeps it and JSON drops it).
   `childrenIn(docs, parentId)`, `rootsIn(docs)` (document → its scene root),
   `groupsIn(docs)` (document → the element it is in, null at the top of its scene),
   `inScene(docs, rootId)`. `projectIdOf` and `sceneRootOf` look further up; they
-  are in `mesh/docs.ts` and in the backend's `mesh/stored.ts`. In a `validate`,
+  are in `mesh/docs.ts` and in the backend's `mesh/stored.ts` (`sceneRootOf('scene_node', id)`
+  gives the id of the `scene`). In a `validate`,
   `parentOf(data)` is the parent the write would leave; for documents above it ask
   `ctx.store.parentOf(rtype, id)` (`rootIn`, `docGuards.ts`).
-- **The top of a scene** has the scene root as its parent. In the editor's functions a
+- **The top of a scene** has the scene as its parent (for layers, the compose scene). In the editor's functions a
   `parentId` argument of null means the top of the scene; `elementPlace`
-  (`mesh/docs.ts`) turns it into the root.
+  (`mesh/docs.ts`) turns it into that parent, with its type.
 - **Create** names the parent: `createDoc(rtype, doc, parent)` or
   `createUnder(col, doc, parent)` in a tab, `putDoc(col, doc, { parent })` on the
   backend.
@@ -362,7 +379,8 @@ its parent (in a symbol slot, so a spread keeps it and JSON drops it).
 **Rows (until V8).** SQLite columns, REST answers and the legacy `/ws` echoes still name
 the parent (`parent_id` / `parentId`, `nodeId`, `projectId`, `ownerKind` / `ownerId`,
 ...). A record in that form is called a row. `packages/shared/src/models/rows.ts` has
-one entry per type and converts: `parentOfRow(rtype, row)`, `docOfRow(rtype, row)`
+one entry per type and converts: `parentOfRow(rtype, row, isScene)` (`isScene(id)` says
+whether an id the row names is a scene's), `docOfRow(rtype, row)`
 (the row without those fields), `rowOfDoc(rtype, doc, chain)` (`chain`: the
 ancestors, nearest first). On the backend (`mesh/stored.ts`) `rowOf(rtype, doc)` makes
 the row of a document, `putRow(col, row)` writes one given as a row (REST routes,
@@ -393,8 +411,8 @@ parent a document carries (`packages/shared/test/setup.ts`); against a document 
 | under | types |
 | --- | --- |
 | its home | `project`, `plugin`, `plugin_name`, `plugin_catalog`, `plugin_status`; `data_field` of no entity (global, or a project's) and a `server_status` about the server itself; writer-tree patches: a `spawn` or scoped `data_field` about another home's content (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `viewer_presence` (the page's home); the command mailboxes ([Commands](#commands-and-messages-mailboxes)) |
-| its project | scene roots (`scene_node` of kind `scene`) and compose scenes (`compose_layer` of kind `compose_scene`), `action`, project logic (`logic`), `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
-| an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses about a document, looks (their theme), `node_stream` (its node), a shared scene's sound mailbox |
+| its project | scenes (`scene`) and compose scenes (`compose_layer` of kind `compose_scene`), `action`, project logic (`logic`), `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, the project's sound mailbox |
+| an entity (a scene counts as one) | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields, statuses about a document, looks (their theme), `node_stream` (its node), a shared scene's sound mailbox |
 | its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
 | nothing | `home` (the root) |
 
@@ -424,11 +442,11 @@ subscription per share are described in the mesh doc,
 Server B (receiving peer)                         Server A (author, home of S)
 home(B)
  ├─ project L (B's)                               home(A)
- │   └─ scene_node M  kind 'scene'  ◄── mount      └─ project P
- │        components.remoteRef {A, S}                  └─ scene_node S (shared root)
+ │   └─ scene M  ◄── mount                         └─ project P
+ │        components.remoteRef {A, S}                  └─ scene S (shared root)
  │                                                          └─ … content
  └─ share  "share:A:S"   ◄── cache root (built-in, B's own)
-      home: A, root: scene_node S, grants, link
+      home: A, root: scene S, grants, link
       └─ (B's index only) S  ── cached subtree, content untouched (S still names P)
 ```
 
@@ -436,10 +454,11 @@ vspark's side:
 
 - **Offers.** vspark's collab grants carry `offer: { name, kind: 'scene' }`,
   object shares `kind: 'object'`; the receiving server copies the offer onto its
-  share document ("Shared with you").
-- **Mount documents.** vspark's `scene_node` declares `mountOf`, reading
+  share document ("Shared with you"). The share's root is a `scene` or a `scene_node`
+  accordingly (`isSceneShare`, `mesh/mounts.ts`).
+- **Mount documents.** vspark's `scene` and `scene_node` declare `mountOf`, reading
   `components.remoteRef { ownerPeerId, remoteObjectId }` (`remoteRefOf` in
-  `@vspark/shared/models`): a kind `'scene'` node is a mounted collab scene, a
+  `@vspark/shared/models`): a `scene` with one is a mounted collab scene, a
   `remote_object` node a placed object. A mount is a document of the mounting
   server's own home; one share may be mounted in several places.
 - **Deleting a mount** is an ordinary delete of the mounting server's own
@@ -450,7 +469,8 @@ vspark's side:
   forgotten (**Decided**, user, phase 4: no local copy is kept).
 - **Tab grants** list the `share` type, so a tab reads its server's share
   documents and reaches the cache through its ordinary grant on the server's
-  home.
+  home. It subscribes to the shared roots the open project mounts
+  ([What a tab holds](#what-a-tab-holds)).
 - Persistence (`mesh_shares`, `mesh_cache`): see [Backend wiring](#backend-wiring).
   The collab flow: [multiplayer.md](multiplayer.md#collab-mount-flow).
 
@@ -796,6 +816,9 @@ Design: [plans/mesh-native-undo.md](../plans/mesh-native-undo.md).
   **Decided** (user, 2026-12-17): a custom undo step in mesh rather than
   tab-authored asset docs.
 
+- **Opening another project clears the steps** (`peer.clearUndoHistory()`,
+  `mesh/projectScope.ts`): they are edits of documents the tab no longer holds.
+
 **Who authors decides who can undo.** Undo logs on the peer that _authors_ the
 committed write, and nowhere else. A UI write that travels over REST is authored
 by the **server** peer — it lands on the backend's process-global stack (shared
@@ -806,7 +829,7 @@ Current state, per rtype:
 
 | rtype           | UI write path                                                   | Undoable in the tab                                                                                                            |
 | --------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `scene_node`    | tab peer (`frontend/src/mesh/writes.ts`)                        | yes                                                                                                                            |
+| `scene`, `scene_node` | tab peer (`frontend/src/mesh/writes.ts`)                  | yes                                                                                                                            |
 | `compose_layer` | tab peer (`frontend/src/mesh/layerWrites.ts`)                   | yes                                                                                                                            |
 | `behavior`      | tab peer (`frontend/src/mesh/behaviorWrites.ts`)                | yes                                                                                                                            |
 | `camera_effect` | tab peer (`frontend/src/mesh/effectWrites.ts`)                  | yes                                                                                                                            |
@@ -1023,9 +1046,10 @@ its shared model in its domain folder, e.g. `scene/stored.ts`,
 `audio_output/stored.ts`; listed in `mesh/stored.autoload.generated.ts` by
 `pnpm autoload`), among them:
 
-- `scene_node` (parent: its parent node, else the scene root; a root: its project)
-- `behavior` (parent: owning node)
-- `camera_effect` (parent: owning node)
+- `scene` (parent: its project) and `scene_node` (parent: its parent node, else the
+  scene): `StoredScene` and `StoredSceneNode` share the table `scene_nodes`
+- `behavior` (parent: owning node or scene)
+- `camera_effect` (parent: owning node or scene)
 - `compose_layer` (parent: its parent layer, else the compose scene; a root: its project)
 - `track_clip` (parent: owning node or layer)
 - `scheduled_animation` (parent: owning avatar `scene_node`) — per-avatar clip timeline; see [animation.md](animation.md). `startEpoch` is a declared clock field (see [Clock fields](#clock-fields)).
@@ -1071,8 +1095,9 @@ shares back after every binding has hydrated, as cached documents
 place, which then comes from the parent fields it still has); rows of a share
 that is gone or unmounted are deleted then. A dropped cached document runs
 `onRemoving(id, true)`, so the `scene_node` binding keeps our camera views of a
-dropped camera (_inferred_). A mount is an ordinary `scene_node` row of this
-server's project. See [Shares and mounts](#shares-and-mounts) and
+dropped camera (_inferred_). A mount is an ordinary row of this server's project in
+`scene_nodes`. Migration 078 gives the stored shares, grants and cached documents of
+scenes the type `scene`. See [Shares and mounts](#shares-and-mounts) and
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene). Tests:
 `mesh.mounts.test.ts`, `mesh.shares.test.ts`.
 
@@ -1098,11 +1123,32 @@ and there is no load window to guard. (`Editor.tsx` and `meshProjection.ts`
 still call `initMeshPeer()`; with the peer already up that is a no-op.) The peer
 is created with the shared `MODELS`, opens a collection per rtype in
 `TAB_TYPES` (`@vspark/shared/models`: every document type except `node_stream`)
-plus `share`, and subscribes to each once (`{ types: [rtype] }`, no root). The mesh serves those subscriptions — from the
+plus `share`. The mesh serves its subscriptions — from the
 server, and over direct links from tabs of servers that shared with ours — and
 renews them after a reconnect. Transports: `WsBackendTransport`
 (`@fennsorenn/mesh-transports/wsClient`) to the own server, `WebRtcTransport`
 for direct links.
+
+<a id="what-a-tab-holds"></a>
+**What a tab holds:** its server's own documents and the open project, not the other
+projects' content.
+
+- **For the whole server:** one subscription without a root for `share` and for each of
+  `HOME_TYPES`, the types that can sit right at a home: `project`, `plugin`,
+  `plugin_name`, `plugin_catalog`, `plugin_status`, `viewer_presence`, and `spawn`, `data_field` and `server_status`, of which a tab
+  therefore has those of every project.
+- **For the open project:** `PROJECT_TYPES` (the rest of `TAB_TYPES`), subscribed by
+  `startProjectScope` (`mesh/projectScope.ts`) at the project, and at each scene or
+  object of another server it mounts. Those need a subscription of their own, because
+  they hang off their author's project.
+- **Mounts** made or removed while the project is open start and end theirs.
+- **A copy spawned from a mounted scene's clip** hangs off our server's home, so each one
+  gets a subscription too, for its overrides and its playback.
+- **Opening another project** ends the subscriptions of the one before; what only they
+  covered leaves the replica, and the undo steps are cleared.
+
+Both lists are derived from the models' `parents` (`@vspark/shared/models`). Test:
+`packages/frontend/test/projectScope.test.ts`, `e2e/tests/editor-project-switch.spec.ts`.
 
 **Participant ID:** `${serverPeerId}#${tabUuid}`, new on every page load and
 never stored. **Decided (user, 2026-10-04):** it used to live in sessionStorage
@@ -1156,8 +1202,8 @@ behavior's graph (audit bug #3). Users: `useBehaviorGraph`
 (`mesh/behaviorGraphs.ts`), `useServerStatuses`, `useVisibleOverrides`
 (`mesh/runtime.ts`).
 
-The tab subscribes server-wide, so the compose and node hooks filter to the open
-project. Mounted scenes are found through their mount documents (`mesh/nodes.ts`,
+The compose and node hooks filter to the open project (until V8): the tab also holds the
+content of placed objects, which isn't the project's own. Mounted scenes are found through their mount documents (`mesh/nodes.ts`,
 see [Shares and mounts](#shares-and-mounts)).
 
 Granularity is why reads are per-document where they can be: `useMeshDoc(col,
@@ -1178,7 +1224,7 @@ undo step), `createDoc`, `putDoc`, `createUnder`, `moveElement`, `commitMove`
 everything contained in it, one `col.remove`, one undo action). Refusals are reported through
 `writeFeedback.ts`.
 
-**Writes** — `mesh/writes.ts` (scene nodes), `layerWrites.ts`, `clipWrites.ts`,
+**Writes** — `mesh/writes.ts` (scenes and nodes), `layerWrites.ts`, `clipWrites.ts`,
 `logicWrites.ts`, `effectWrites.ts`, `behaviorWrites.ts`, `playbackWrites.ts`;
 see the Undo/redo table. Mesh-only, no REST fallback; the exception is
 projected remote nodes, which still go through `api.updateNode` /
@@ -1277,7 +1323,10 @@ save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    `parents` lists the types it may sit under: the entity it describes, else
    `project`, else `home` — see [Homes and the tree](#homes-and-the-tree).
    Tabs open and subscribe to every document type (`TAB_TYPES` is derived), so
-   there is no list to extend and no version to bump.
+   there is no list to extend and no version to bump. `parents` also decides how: a type
+   that lists `home` is held for the whole server, any other for the open project
+   ([What a tab holds](#what-a-tab-holds)).
+   A type that hangs off nodes lists `...SCENE_PARENTS`, not `scene_node` alone.
 6. **Row form** (until V8) — a stored type gets an entry in `ROWS` in
    `packages/shared/src/models/rows.ts`: which fields of its row name the parent. The
    document itself has no such field.
@@ -1485,7 +1534,7 @@ Outside that plan:
   external; source and design doc in github.com/fennsorenn/mesh (see the mesh
   doc's Key files).
 - `packages/shared/src/models.ts` — vspark's model entry point (`MODELS`,
-  `TAB_TYPES`, `SCENE_TREE_TYPES`, `RUNTIME` / `STREAM`, `COMMAND_TYPES`,
+  `TAB_TYPES`, `HOME_TYPES`, `PROJECT_TYPES`, `SCENE_TREE_TYPES`, `SCENE_PARENTS`, `RUNTIME` / `STREAM`, `COMMAND_TYPES`,
   `commandMailboxId`, `parentOfRow` / `docOfRow` / `rowOfDoc`, `nodeStreamId`, `typedCollection`,
   `remoteRefOf`, the model classes by name); the classes are in
   `packages/shared/src/models/`, listed in `models.autoload.generated.ts`.
@@ -1498,7 +1547,8 @@ Outside that plan:
 - `packages/backend/src/mesh/stored.ts` — `@stored`, `TAB_AUTHORED` /
   `TAB_READ_DELETE`, `serverModels`, the helpers stored classes share
   (`rowExists`, `getMeshCollection`), and `putDoc`, `putRow`,
-  `rowOf`, `placeFromRow`, `projectIdOf`, `sceneRootOf`, `parentHasRow`.
+  `rowOf`, `placeFromRow`, `projectIdOf`, `sceneRootOf`, `isSceneId`, `sceneOrNode`,
+  `parentHasRow`.
 - `packages/frontend/src/mesh/tree.ts` — reading where documents sit;
   `mesh/docs.ts` — creating, moving and editing them.
 - `packages/shared/src/models/rows.ts` — documents and rows (until V8).
@@ -1530,6 +1580,7 @@ Outside that plan:
 - `packages/frontend/src/mesh/peer.ts` — frontend peer creation + wiring
   (transports, `maxRedialMs`, token, `RTYPES`), plus `meshUndo` / `meshRedo` /
   `meshBatch` / `meshRecordUndoStep`.
+- `packages/frontend/src/mesh/projectScope.ts` — the subscriptions of the open project.
 - `packages/frontend/src/mesh/docs.ts` — imperative primitives over the tab's
   collections.
 - `packages/frontend/src/mesh/*Reads.ts`, `ownedCounts.ts`, `compose.ts`,

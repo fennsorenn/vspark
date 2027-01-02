@@ -84,8 +84,9 @@ function probes(): Dto[] {
   return out;
 }
 
-/** Where 0.4 differs on purpose: messages are not documents any more, and a
- *  stream frame is a document of its own below its node. */
+/** Where 0.4 differs on purpose: messages are not documents any more, a stream
+ *  frame is a document of its own below its node, and a scene is a type of its
+ *  own (test/models.parents.test.ts has the rows of both). */
 const CHANGED = new Set([
   'obs_command',
   'hotkey_command',
@@ -95,11 +96,14 @@ const CHANGED = new Set([
   'plugin_command',
   'sound_cue',
   'node_stream',
+  'scene_node',
 ]);
 
 describe('documents sit where models version 6 put them', () => {
   it('same types', () => {
-    expect([...COMPILED.keys()].sort()).toEqual(Object.keys(RECORD).sort());
+    expect([...COMPILED.keys()].sort()).toEqual(
+      [...Object.keys(RECORD), 'scene'].sort()
+    );
   });
 
   const docs = probes();

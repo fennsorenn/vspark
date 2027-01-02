@@ -7,7 +7,14 @@
  * authors the writes so they land on its undo stack; the REST endpoints stay
  * for outside services.
  */
-import { createDoc, patchDoc, previewField, removeDoc, setField } from './docs';
+import {
+  createDoc,
+  elementRef,
+  patchDoc,
+  previewField,
+  removeDoc,
+  setField,
+} from './docs';
 import type { Behavior } from '../store/editorTypes';
 
 import { randomUUID } from '@fennsorenn/mesh';
@@ -65,6 +72,6 @@ export function commitBehaviorCreate(
       enabled: spec.enabled !== false,
       config: spec.config ?? {},
     },
-    { rtype: 'scene_node', id: nodeId }
+    elementRef('scene_node', nodeId)
   );
 }

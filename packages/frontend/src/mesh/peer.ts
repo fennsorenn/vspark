@@ -2,8 +2,9 @@
  * The tab's mesh peer: its replica IS the app's document store.
  *
  * Opens one collection per document type the tab holds (`TAB_TYPES`, declared
- * once in `@vspark/shared/models`) and subscribes to each over the /mesh
- * WebSocket. Components read through the typed hooks in this directory and
+ * once in `@vspark/shared/models`) and subscribes over the /mesh WebSocket: to
+ * what sits at its server's home (`HOME_TYPES`) for the whole server, and to
+ * the rest for the open project (./projectScope). Components read through the typed hooks in this directory and
  * write through the `*Writes` modules; nothing mirrors the replica elsewhere.
  *
  * Lifecycle: `initMeshPeer()` once per tab (idempotent), awaited in main.tsx
@@ -24,7 +25,8 @@ import {
 import { BlobObjectStore } from '@fennsorenn/mesh/integration';
 import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
 import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
-import { MODELS, TAB_TYPES } from '@vspark/shared/models';
+import { HOME_TYPES, MODELS, TAB_TYPES } from '@vspark/shared/models';
+import { startProjectScope } from './projectScope';
 
 type Dto = Record<string, unknown>;
 
@@ -291,10 +293,10 @@ async function doInit(): Promise<MeshHandles> {
     for (const cb of _undoObservers) cb(s);
   });
 
-  // One subscription per document type. The mesh serves each from whoever
-  // granted it — our server, and over a direct link the tabs of a server that
-  // shared with ours — and renews it after a reconnect.
-  for (const rtype of RTYPES) {
+  // The mesh serves each subscription from whoever granted it — our server, and
+  // over a direct link the tabs of a server that shared with ours — and renews
+  // it after a reconnect.
+  for (const rtype of [...HOME_TYPES, SHARE_RTYPE]) {
     const sub = peer.subscribe({ types: [rtype] });
     if (rtype === 'plugin') _pluginsSubscribed = sub.then(() => undefined);
     if (rtype === 'project')
@@ -303,6 +305,8 @@ async function doInit(): Promise<MeshHandles> {
         for (const cb of _projectsLoadedObservers) cb();
       });
   }
+
+  startProjectScope(peer);
 
   // The app renders only once this resolves (main.tsx), so everything reads a
   // peer that exists.

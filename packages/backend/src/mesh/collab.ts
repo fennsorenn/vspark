@@ -17,7 +17,7 @@
  *
  * The receiving side has no code here. The grant is an offer: the peer's
  * mesh keeps a share document for it (@fennsorenn/mesh share.ts), its tabs list
- * it, and a mount document (a kind 'scene' scene node of one of its projects
+ * it, and a mount document (a scene of one of its projects
  * with components.remoteRef) makes its mesh subscribe to the scene; deleting
  * the mount removes it from that project and, with no mount left, drops the
  * cached scene (phase 5 of dev-notes/plans/mesh-home-tree.md; see
@@ -44,7 +44,7 @@ export function collabSceneGrant(
   return {
     id: `collab:${granteePeerId}:${sceneId}`,
     grantee: granteePeerId,
-    root: { rtype: 'scene_node', id: sceneId },
+    root: { rtype: 'scene', id: sceneId },
     types: SCENE_TREE_TYPES,
     rights: { read: true, update: true, create: true, delete: true },
     offer: { ...(name !== undefined ? { name } : {}), kind: 'scene' },
@@ -95,7 +95,7 @@ export function grantCollabSounds(
     return;
   }
   if (peer.collection('grant').get(id)) return; // on already
-  const root = { rtype: 'scene_node' as const, id: sceneId };
+  const root = { rtype: 'scene' as const, id: sceneId };
   // The mailbox still holds the last seconds' cues, sent while this peer had
   // its sounds off: it starts empty.
   emptySoundCueBox(root);

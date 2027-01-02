@@ -40,12 +40,16 @@ const node = (id: string, parentId: string | null, kind = 'group') => ({
   rootSceneNodeId: 's',
   projectId: 'p',
 });
-const S = { rtype: 'scene_node', id: 's' };
+const S = { rtype: 'scene', id: 's' };
 const A = { rtype: 'scene_node', id: 'a' };
 
 /** Scene s: a, b at its top. */
 function scene() {
-  seed(nodes(), node('s', null, 'scene'), { undo: false });
+  seed(
+    testPeer().collection('scene'),
+    { id: 's', name: 's', projectId: 'p' },
+    { undo: false }
+  );
   seed(nodes(), node('a', null), { undo: false });
   seed(nodes(), node('b', null), { undo: false });
 }
@@ -111,7 +115,7 @@ describe('the scene and project of an element', () => {
     seed(nodes(), node('a1', 'a'));
     expect(sceneRootOf('scene_node', 'a1')).toBe('s');
     expect(projectIdOf(nodes().get('a1'))).toBe('p');
-    expect(projectIdOf(nodes().get('s'))).toBe('p');
+    expect(projectIdOf(testPeer().collection('scene').get('s'))).toBe('p');
   });
 
   it('content of a scene shared with us names no project', () => {
@@ -124,28 +128,25 @@ describe('the scene and project of an element', () => {
 
 describe('reading a list of documents', () => {
   const list = [
-    node('s', null, 'scene'),
     node('a', null),
     node('a1', 'a'),
     { ...node('other', null), rootSceneNodeId: 's2' },
   ].map((n) => asDoc('scene_node', n));
   const byId = (id: string) => list.find((d) => d.id === id)!;
 
-  it('the scene of each, its root listed or not', () => {
+  it('the scene of each', () => {
     const rootOf = rootsIn(list);
-    expect(['s', 'a', 'a1', 'other'].map((i) => rootOf(byId(i)))).toEqual([
-      's',
+    expect(['a', 'a1', 'other'].map((i) => rootOf(byId(i)))).toEqual([
       's',
       's',
       's2',
     ]);
-    expect(inScene(list, 's').map((d) => d.id)).toEqual(['s', 'a', 'a1']);
+    expect(inScene(list, 's').map((d) => d.id)).toEqual(['a', 'a1']);
   });
 
   it('the group of each: none at the top of a scene', () => {
     const groupOf = groupsIn(list);
-    expect(['s', 'a', 'a1', 'other'].map((i) => groupOf(byId(i)))).toEqual([
-      null,
+    expect(['a', 'a1', 'other'].map((i) => groupOf(byId(i)))).toEqual([
       null,
       'a',
       null,

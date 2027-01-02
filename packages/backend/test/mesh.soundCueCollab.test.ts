@@ -68,7 +68,7 @@ describe('sound cues for collaborators', () => {
     const all: MeshPeer[] = [a, b, c, bt, ct];
     for (const p of all) {
       p.collection('project');
-      p.collection('scene_node');
+      p.collection('scene');
     }
     // The projects the cues hang off, in each server's own tree.
     for (const [s, id] of [
@@ -77,7 +77,7 @@ describe('sound cues for collaborators', () => {
       [c, 'PC'],
     ] as const)
       putDoc(typedCollection<Doc>(s, 'project'), { id, home: s.id });
-    putDoc(typedCollection<Doc>(a, 'scene_node'), {
+    putDoc(typedCollection<Doc>(a, 'scene'), {
       id: 'S',
       kind: 'scene',
       projectId: 'PA',
@@ -88,7 +88,7 @@ describe('sound cues for collaborators', () => {
     // The sounds only to B.
     const hear = {
       grantee: 'B',
-      root: { rtype: 'scene_node', id: 'S' },
+      root: { rtype: 'scene', id: 'S' },
       types: ['sound_cue'],
       rights: { read: true },
     };
@@ -99,7 +99,7 @@ describe('sound cues for collaborators', () => {
         parent: root,
         timeoutMs: CUE_MS,
       });
-    const atAuthor = box(a, { rtype: 'scene_node', id: 'S' });
+    const atAuthor = box(a, { rtype: 'scene', id: 'S' });
     await flush();
     for (const s of [b, c]) {
       s.grants.grant({

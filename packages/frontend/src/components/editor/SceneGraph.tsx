@@ -3043,7 +3043,7 @@ export function SceneGraph() {
     const isSelected = isActive && sceneSelected;
     const isCollapsed = collapsedScenes.has(scene.id);
     const rootNodes = childrenIn(nodes, scene.contentRootId).filter(
-      (n) => n.kind !== 'scene' && !n.remote
+      (n) => !n.remote
     );
 
     return (

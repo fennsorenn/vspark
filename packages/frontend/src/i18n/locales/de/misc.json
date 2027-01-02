@@ -20,6 +20,7 @@
   "write": {
     "subject": {
       "doc": "Die Änderung",
+      "scene": "Die Szene",
       "scene_node": "Der Knoten",
       "compose_layer": "Die Ebene",
       "track_clip": "Der Track-Clip",

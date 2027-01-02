@@ -5,7 +5,7 @@
  * on our server, created from the grant the author delivered and removed when
  * it is withdrawn (`@fennsorenn/mesh` share.ts). Our server's tab grant lets this
  * tab read them; nothing here writes one. "Shared with you" in Connections
- * lists them, and a mount — a scene of ours (`kind: 'scene'`) or a placed
+ * lists them, and a mount — a scene of ours or a placed
  * object (`remote_object`), both with `components.remoteRef` — names one by
  * (owner, root): `shareOf(ownerPeerId, remoteObjectId)`.
  *

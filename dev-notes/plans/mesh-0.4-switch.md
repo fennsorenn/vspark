@@ -1,4 +1,4 @@
-# V1 and V2: vspark on mesh 0.4
+# vspark on mesh 0.4: V1 and after
 
 > **Status:** V1a done and accepted (decision 106); V1b done and accepted, on mesh 0.5.0;
 > V1 merged into `dev` at `75855db5` (branch `feature/mesh-0.4-switch`). V2 merged into
@@ -83,6 +83,27 @@ Removing a document removes everything below it in the mesh, so the app no longe
 New e2e:mp test: iFacialMocap frames on A's avatar reach B's tab, and end when the avatar
 is deleted.
 
+## V3: scenes, and what a tab holds
+
+- **`scene` is a mesh type of its own** (decision 33), beside `scene_node`; both models
+  share the plain class `SceneObject`. A scene's document has no `kind`. What can sit in a
+  scene can sit under either (`SCENE_PARENTS`). A node can't become a scene or the other
+  way round: REST and the server's check refuse it.
+- **Rows are as before**: a scene is a row of `scene_nodes` with kind `scene`, and
+  `owner_kind` stays `scene_node` for what a scene owns. `StoredScene` and
+  `StoredSceneNode` share the table; `isSceneId` / `sceneOrNode` (`mesh/stored.ts`) tell
+  which of the two an id is.
+- **Shares** of a scene are rooted at a `scene`, shares of an object at a `scene_node`.
+  Migration 078 rewrites `grants`, `mesh_shares` and `mesh_cache`.
+- **A tab holds its server's own documents** (`HOME_TYPES`, types that can sit at a home)
+  **and the open project** (`PROJECT_TYPES`), no longer every project:
+  `frontend/src/mesh/projectScope.ts`. It subscribes to the open project, and to each
+  shared root that project mounts. Opening another project ends the subscriptions of the
+  one before and clears the undo steps.
+- **Left for V8:** `lazy: true` on `scene`. Without the storage loader the server would ask
+  every link for each id it doesn't know. The read hooks keep their project filters until
+  then: they also leave out the content of placed objects, which the tab holds too.
+
 ## Integration branch
 
 **Settled (user, 2027-01-02):** no mesh release per fix. `feature/mesh-vspark` runs on the
@@ -104,15 +125,16 @@ mesh checkout `~/projects/mesh-wt/next` (branch `feature/mesh-next`), through
 Every one is marked in the code with `TEMP(mesh-0.4, <phase>)`. A phase is not done while
 its marker is still found: `grep -rn "TEMP(mesh-0.4, V1b)" packages`.
 
-| Temporary | Why | Removed in |
-|---|---|---|
-| `pnpm.overrides` in the root `package.json` (JSON has no comments, so no marker there) | the phases use mesh fixes that aren't published yet | the final merge into `dev` |
-| `ordered: false` on every model | sibling order is still app data (`orderKey`, `order`, `sort_order`) | **V7** |
-| Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...) | 0.4 no longer exports them | **V7** |
-| The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`) | as in 0.3: a mounted scene keeps its overrides while its author is offline | **V5** |
-| Rows: `packages/shared/src/models/rows.ts` turns a document into the record with today's parent columns and back, for SQLite, the REST answers and the old `/ws` echoes | no converter for stored data; the tap and the tables stay as they are | **V8** |
-| `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents | the model classes don't declare every field yet, and 0.4 types a collection by its class | **V8** (decision 106) |
-| `packages/shared/src/legacyMesh.ts`: 0.3 helpers 0.4 no longer exports, for the object-share relay and the client mesh's clock | those paths run beside the mesh and aren't part of 0.4 | with those paths: W7 of `mesh-sole-channel.md` |
+| Temporary                                                                                                                                                               | Why                                                                                                  | Removed in                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `pnpm.overrides` in the root `package.json` (JSON has no comments, so no marker there)                                                                                  | the phases use mesh fixes that aren't published yet                                                  | the final merge into `dev`                     |
+| `ordered: false` on every model                                                                                                                                         | sibling order is still app data (`orderKey`, `order`, `sort_order`)                                  | **V7**                                         |
+| Local copy of the order-key helpers (`keyBetween`, `compareByOrder` ...)                                                                                                | 0.4 no longer exports them                                                                           | **V7**                                         |
+| The `runtime` channel stays when its writer's link drops (`endsWithWriter: false`)                                                                                      | as in 0.3: a mounted scene keeps its overrides while its author is offline                           | **V5**                                         |
+| `scene` isn't lazy                                                                                                                                                      | the server has no storage loader yet, and a peer without one asks its links for what it doesn't hold | **V8**                                         |
+| Rows: `packages/shared/src/models/rows.ts` turns a document into the record with today's parent columns and back, for SQLite, the REST answers and the old `/ws` echoes | no converter for stored data; the tap and the tables stay as they are                                | **V8**                                         |
+| `typedCollection` and the frontend's own `useCollection` cast a collection to the type of its documents                                                                 | the model classes don't declare every field yet, and 0.4 types a collection by its class             | **V8** (decision 106)                          |
+| `packages/shared/src/legacyMesh.ts`: 0.3 helpers 0.4 no longer exports, for the object-share relay and the client mesh's clock                                          | those paths run beside the mesh and aren't part of 0.4                                               | with those paths: W7 of `mesh-sole-channel.md` |
 
 ## Open
 

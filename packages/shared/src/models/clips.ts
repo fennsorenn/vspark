@@ -1,11 +1,12 @@
 /** Clip document types: track clips, their transport state, and the shared
  *  playback state of video/audio entities. */
+import { SCENE_PARENTS } from './scene.js';
 import { clockField, field, model } from '@fennsorenn/mesh';
 
 /** A clip belongs to its owning node or compose layer, so a scene-subtree
  *  grant covers it cross-type. */
 @model('track_clip', {
-  parents: ['scene_node', 'compose_layer'],
+  parents: [...SCENE_PARENTS, 'compose_layer'],
   ordered: false,
 })
 export class TrackClipModel {
@@ -24,7 +25,7 @@ export class ClipPlaybackModel {
  *  mediaPlayback), hanging off the entity; the backend writes it, every
  *  player follows it. startEpoch is on the writer's clock. */
 @model('media_playback', {
-  parents: ['scene_node', 'compose_layer', 'spawn'],
+  parents: [...SCENE_PARENTS, 'compose_layer', 'spawn'],
   ordered: false,
 })
 export class MediaPlaybackModel {

@@ -342,7 +342,7 @@ export async function commitPromoteLayerToNode(
   if (refusePartMove(RTYPE, layerId)) throw new ReportedError('composite part');
   const nodeCol = collectionOf('scene_node');
   const layerCol = collectionOf(RTYPE);
-  const parent = { rtype: 'scene_node', id: sceneContentRoot(sceneId) };
+  const parent = { rtype: 'scene', id: sceneContentRoot(sceneId) };
   const acks = meshBatch(() => [
     createUnder(nodeCol, node as unknown as Record<string, unknown>, parent)
       .ack,

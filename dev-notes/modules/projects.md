@@ -85,7 +85,10 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
   same check.
 - **Decided** (user, 2026-12-14): project writes (create, delete, the active
   switch) are not undoable (`undo: false`) — they are not edits inside a
-  project, and the tab's undo stack spans pages.
+  project, and the tab's undo stack spans pages. (It is cleared when another
+  project opens.)
+- A tab holds every project's `project` document, but the content of the open
+  project only: see [mesh.md](mesh.md#what-a-tab-holds).
 - Home (`pages/Home.tsx`) lists, creates, edits and deletes projects through the
   collection; a card's name and description edit in place (`EditableName`,
   see [frontend.md § In-place rename](frontend.md#in-place-rename): click the

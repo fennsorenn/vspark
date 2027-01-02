@@ -106,7 +106,7 @@ describe('useWithSpawns', () => {
       hidden: false,
     });
     // At the top of the scene, as `parentId: null` in the overrides says.
-    expect(parentOf(copy)).toEqual({ rtype: 'scene_node', id: 'scene-1' });
+    expect(parentOf(copy)).toEqual({ rtype: 'scene', id: 'scene-1' });
     expect((copy?.components?.transform as Record<string, unknown>).x).toBe(5);
     // The plain list is untouched.
     const plain = renderHook(() => useSceneNodes(), { wrapper }).result.current;

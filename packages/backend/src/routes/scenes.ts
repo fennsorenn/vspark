@@ -188,9 +188,10 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
   // Every document is committed through the mesh store (the persistence tap
   // writes the rows), scene root first so the rest hangs off it in the
   // containment tree. Same document shapes a tab writes.
+  const scenes = getMeshCollection('scene');
   const nodes = getMeshCollection('scene_node');
   const layers = getMeshCollection('compose_layer');
-  if (!nodes || !layers)
+  if (!scenes || !nodes || !layers)
     return res
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
@@ -236,9 +237,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
     ...fields,
   });
 
-  const writes = [
-    putRow(nodes, node({ id, rootSceneNodeId: id, name, kind: 'scene' })),
-  ];
+  const writes = [putRow(scenes, node({ id, rootSceneNodeId: id, name }))];
   if (populate) {
     const camId = randomUUID();
     const composeSceneId = randomUUID();
@@ -373,7 +372,7 @@ router.put('/scenes/:sceneId', (req, res) => {
   // Write through the mesh: the persistence tap stores the row, reloads the
   // scene's runtime settings, and every tab hears it through its
   // subscription (scene roots feed the `scenes` slice).
-  const col = getMeshCollection('scene_node');
+  const col = getMeshCollection('scene');
   if (!col)
     return res
       .status(500)
@@ -450,8 +449,8 @@ router.delete('/scenes/:sceneId', (req, res) => {
     // like any scene, and the mesh drops its share's cached content once no
     // mount points at it. A scene we share keeps its collab links, so an
     // undo reaches its peers again.
-    const nodes = getMeshCollection('scene_node');
-    if (nodes?.get(sceneId)) nodes.remove(sceneId);
+    const scenes = getMeshCollection('scene');
+    if (scenes?.get(sceneId)) scenes.remove(sceneId);
 
     // Safety net for a bare context with no mesh store: drop the rows the
     // removal above would have.

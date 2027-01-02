@@ -1,3 +1,4 @@
+import { withParent } from '@fennsorenn/mesh';
 import { asDoc } from './helpers/mesh.js';
 import { MODELS, typedCollection } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -14,6 +15,7 @@ import { getMeshPeer, resetBackendMesh } from '../src/mesh/index.js';
 import { runtimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import { overrideCollection } from '../src/mesh/runtime.js';
 import {
+  guardClientScene,
   guardClientSceneNode,
   assertSceneInstanceValid,
   SceneNodeInvalid,
@@ -158,22 +160,15 @@ describe('scene-node guards', () => {
 
     it('accepts a client-created scene root in a project of ours', async () => {
       const { projectId } = await seed();
-      const doc = asDoc('scene_node', {
-        id: 'scene-new',
-        rootSceneNodeId: 'scene-new',
-        kind: 'scene',
-        projectId,
-      });
-      expect(() => guardClientSceneNode(doc, store())).not.toThrow();
+      const doc = asDoc('scene', { id: 'scene-new', projectId });
+      expect(() => guardClientScene(doc, store())).not.toThrow();
     });
 
     it('refuses a scene root planted in a project that is not ours', () => {
       expect(() =>
-        guardClientSceneNode(
-          asDoc('scene_node', {
+        guardClientScene(
+          asDoc('scene', {
             id: 'scene-x',
-            rootSceneNodeId: 'scene-x',
-            kind: 'scene',
             projectId: 'not-a-project-here',
           }),
           store()
@@ -181,19 +176,17 @@ describe('scene-node guards', () => {
       ).toThrow(/project on this server/);
     });
 
-    it('refuses a non-scene that claims to be its own root', async () => {
+    it('refuses a node outside any scene', async () => {
       const { projectId } = await seed();
       expect(() =>
         guardClientSceneNode(
-          asDoc('scene_node', {
-            id: 'n',
-            rootSceneNodeId: 'n',
-            kind: 'group',
-            projectId,
-          }),
+          withParent(
+            { id: 'n', kind: 'group' },
+            { rtype: 'project', id: projectId }
+          ),
           store()
         )
-      ).toThrow(/only a scene/);
+      ).toThrow(/not found/);
     });
   });
 

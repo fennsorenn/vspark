@@ -361,7 +361,7 @@ describe('SceneGraph', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() =>
       expect(
-        docsOf<{ id: string; name: string }>('scene_node').find(
+        docsOf<{ id: string; name: string }>('scene').find(
           (d) => d.id === 'scene-1'
         )?.name
       ).toBe('Studio')

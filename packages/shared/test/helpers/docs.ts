@@ -31,7 +31,9 @@ const IN_MEMORY: Record<
   },
   spawn: {
     fields: ['home'],
-    parent: (d) => home(d) ?? at(d.kind as string, d.sceneId),
+    parent: (d) =>
+      home(d) ??
+      at(d.kind === 'scene_node' ? 'scene' : (d.kind as string), d.sceneId),
   },
   server_status: {
     fields: ['of', 'home'],

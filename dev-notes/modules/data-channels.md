@@ -87,7 +87,8 @@ snapshot, so there is no `data_channel_snapshot` message and nothing wired into
 `onClientConnected`. A clear is a document remove; the whole-scope form is one
 remove per field.
 
-A scoped field is created under its entity, which `scope` and `scopeKind` name (and so
+A scoped field is created under its entity, which `scope` and `scopeKind` (`scene`,
+`scene_node` or `compose_layer`) name (and so
 rides existing subtree grants to collab peers and object-share subscribers); a
 GLOBAL field (scope `''`) hangs off the publishing server's home document (see
 [mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); this server's tabs read it
@@ -98,7 +99,7 @@ are deleted.
 [plans/mesh-home-tree.md](../plans/mesh-home-tree.md); **Decided**, user,
 2026-12-23: runtime state a server writes about another home's documents lives
 in the writer's own tree). When a mounting server's graphs `set_data` on a
-mounted node or layer, `DataChannelManager` writes a writer-tree patch instead
+mounted scene, node or layer, `DataChannelManager` writes a writer-tree patch instead
 of the plain document (the scheme below is *inferred*, refinable):
 
 - **Id** `~<writer>:<scope>:<field>` (`dataFieldPatchKey` in
@@ -125,7 +126,7 @@ of the plain document (the scheme below is *inferred*, refinable):
 - **Clear** removes only this server's patches of a mounted scope; `clearAll`
   removes only documents of this server's home, never cached ones.
 - **Cleanup**: when the target entity leaves the writer's replica (the author
-  deletes it, or the cache is dropped), the `scene_node` / `compose_layer`
+  deletes it, or the cache is dropped), the `scene` / `scene_node` / `compose_layer`
   `onCommitted` remove tap removes this server's patches of that scope and
   forgets its cached scope kind. When the writer restarts, its patches are
   gone everywhere (its complete snapshot).

@@ -9,6 +9,7 @@
  * fields. The classes name only the fields every command of a type has; the
  * payloads are typed in ../types.
  */
+import { SCENE_PARENTS } from './scene.js';
 import { field, model } from '@fennsorenn/mesh';
 
 /** Act on the project's OBS connection (add a compose scene to OBS). */
@@ -69,7 +70,7 @@ export const commandMailboxId = (
  *  one under that scene (`soundCueId(sceneId)`). The type is not among those of
  *  a scene's grant (SCENE_TREE_TYPES): a collab link whose sound switch is on
  *  has a grant of its own for it. */
-@model('sound_cue', { message: true, parents: ['project', 'scene_node'] })
+@model('sound_cue', { message: true, parents: ['project', ...SCENE_PARENTS] })
 export class SoundCueModel {
   @field('string') id!: string;
 }

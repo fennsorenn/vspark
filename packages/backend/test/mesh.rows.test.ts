@@ -73,7 +73,7 @@ beforeEach(async () => {
     transports: [lb.b],
     ackTimeoutMs: 500,
   });
-  for (const rtype of ['project', 'scene_node']) {
+  for (const rtype of ['project', 'scene', 'scene_node']) {
     tab.collection(rtype);
     void tab.subscribe({ types: [rtype] });
   }
@@ -83,7 +83,9 @@ beforeEach(async () => {
   }
   for (const id of ['a', 'b'])
     expect(
-      await nodes(tab).create(node(id), { parent: under(sceneId) }).ack
+      await nodes(tab).create(node(id), {
+        parent: { rtype: 'scene', id: sceneId },
+      }).ack
     ).toMatchObject({ status: 'acked' });
 });
 afterEach(() => {
@@ -147,8 +149,9 @@ describe('documents, and the rows they are kept in', () => {
     const other = (await request(app).post('/api/projects').send({ name: 'Q' }))
       .body.data.id as string;
     const s2 = await newScene(other);
-    const out = await nodes(getMeshPeer()!).move('a', { parent: under(s2) })
-      .ack;
+    const out = await nodes(getMeshPeer()!).move('a', {
+      parent: { rtype: 'scene', id: s2 },
+    }).ack;
     expect(out.status).toBe('acked');
     expect(row('a')).toEqual({ parentId: null, root: s2, project: other });
     expect(row('b')).toEqual({ parentId: 'a', root: s2, project: other });

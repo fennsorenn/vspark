@@ -31,12 +31,8 @@ const R = { read: true };
 /** rtype → [table, tab rights, withPrev, hooks], as BINDINGS had them. */
 const BEFORE: Record<string, [string, object, boolean, Hook[]]> = {
   [SHARE_RTYPE]: ['mesh_shares', R, false, []],
-  scene_node: [
-    'scene_nodes',
-    TAB_AUTHORED,
-    false,
-    ['validate', 'onSaved', 'onRemoving'],
-  ],
+  scene: ['scene_nodes', TAB_AUTHORED, false, ['validate', 'onSaved']],
+  scene_node: ['scene_nodes', TAB_AUTHORED, false, ['validate', 'onRemoving']],
   behavior: [
     'behaviors',
     TAB_AUTHORED,

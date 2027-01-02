@@ -3,8 +3,8 @@
  * dev-notes/plans/mesh-home-tree.md, "Cache roots and mounts are documents").
  *
  * Receiving side: the author's grant is an offer, kept by this server's mesh
- * as a share document (persisted in mesh_shares). A mount document — a kind
- * 'scene' scene node of one of our projects with components.remoteRef,
+ * as a share document (persisted in mesh_shares). A mount document — a
+ * scene of one of our projects with components.remoteRef,
  * written by POST /connections/collab/mount — makes the mesh subscribe to
  * the shared scene; its content is cached in the replica and persisted in
  * mesh_cache (not as rows), so it survives a restart while the author is
@@ -54,7 +54,7 @@ import {
   shareOfDoc,
 } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
-import { hearCues, putDoc, removeTree } from './helpers/mesh.js';
+import { hearCues, putDoc, removeTree, sceneOf } from './helpers/mesh.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
@@ -133,7 +133,7 @@ const rowIds = (sceneId: string) =>
 
 /** A tab reads its server's shares, projects and scene nodes. */
 const subscribeAll = (peer: MeshPeer) => {
-  for (const r of ['share', 'project', 'scene_node']) {
+  for (const r of ['share', 'project', 'scene', 'scene_node']) {
     peer.collection(r);
     void peer.subscribe({ types: [r] });
   }
@@ -173,7 +173,14 @@ describe('a scene shared with this server', () => {
       home: AUTHOR,
     });
     const authorNodes = typedCollection<Dto>(author.peer, 'scene_node');
-    for (const d of sceneDocs()) putDoc(authorNodes, d);
+    for (const d of sceneDocs())
+      putDoc(
+        typedCollection<Dto>(
+          author.peer,
+          d.id === SCENE ? 'scene' : 'scene_node'
+        ),
+        d
+      );
     const grantId = author.peer.grants.grant(
       collabSceneGrant(server.id, SCENE, 'Shared')
     );
@@ -205,7 +212,7 @@ describe('a scene shared with this server', () => {
     expect(share).toMatchObject({
       home: AUTHOR,
       holder: x.server.id,
-      root: { rtype: 'scene_node', id: SCENE },
+      root: { rtype: 'scene', id: SCENE },
       offer: { name: 'Shared', kind: 'scene' },
       link: 'up',
     });
@@ -229,9 +236,9 @@ describe('a scene shared with this server', () => {
     expect(contentRootOf(x.server, mountId)).toBe(SCENE);
     expect(shareOfDoc(x.server, 'scene_node', 'inner')?.id).toBe(SHARE);
     expect(x.server.decider.of('scene_node', 'inner')).toBe(AUTHOR);
-    expect(x.server.decider.isSelf('scene_node', mountId)).toBe(true);
+    expect(x.server.decider.isSelf('scene', mountId)).toBe(true);
     // The mount is named after the offer.
-    expect(nodes().get(mountId)?.name).toBe('Shared');
+    expect(sceneOf(getMeshPeer()!, mountId)?.name).toBe('Shared');
     for (const id of [SCENE, mountId]) {
       const res = await request(app).get(`/api/scenes/${id}/nodes`);
       expect((res.body.data as { id: string }[]).map((n) => n.id)).toEqual([
@@ -250,12 +257,19 @@ describe('a scene shared with this server', () => {
       home: AUTHOR,
     });
     const authorNodes = typedCollection<Dto>(author.peer, 'scene_node');
-    for (const d of sceneDocs()) putDoc(authorNodes, d);
+    for (const d of sceneDocs())
+      putDoc(
+        typedCollection<Dto>(
+          author.peer,
+          d.id === SCENE ? 'scene' : 'scene_node'
+        ),
+        d
+      );
     await author.flush();
     const mountId = await mount();
     await author.flush();
     // Named after the scene id until the offer is here.
-    expect(nodes().get(mountId)?.name).toBe(SCENE);
+    expect(sceneOf(getMeshPeer()!, mountId)?.name).toBe(SCENE);
     expect(nodes().get('inner')).toBeUndefined();
     author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
@@ -269,11 +283,11 @@ describe('a scene shared with this server', () => {
     await x.flush();
     await request(app).delete(`/api/scene-nodes/${mountId}`).expect(200);
     await x.flush();
-    expect(nodes().get(mountId)).toBeUndefined();
+    expect(sceneOf(getMeshPeer()!, mountId)).toBeUndefined();
     expect(nodes().get('inner')).toBeUndefined();
     expect(x.tabNodes.get('inner')).toBeUndefined();
     expect(shares().get(SHARE)).toBeTruthy();
-    expect(x.authorNodes.get(SCENE)).toBeTruthy();
+    expect(sceneOf(x.author.peer, SCENE)).toBeTruthy();
     expect(x.authorNodes.get('inner')).toBeTruthy();
 
     x.authorNodes.update('inner', { name: 'Edited by the author' });
@@ -332,9 +346,9 @@ describe('a scene shared with this server', () => {
       .then((r) => r);
     await x.flush();
     expect((await root).status).toBe(403);
-    expect(x.authorNodes.get(SCENE)).toBeTruthy();
+    expect(sceneOf(x.author.peer, SCENE)).toBeTruthy();
     expect(x.authorNodes.get(lamp)).toBeTruthy();
-    expect(nodes().get(SCENE)).toBeTruthy();
+    expect(sceneOf(getMeshPeer()!, SCENE)).toBeTruthy();
   });
 
   it('the author deleting the scene: the mount stays, the content goes', async () => {
@@ -343,9 +357,9 @@ describe('a scene shared with this server', () => {
     await x.flush();
     removeTree(x.author.peer, SCENE);
     await x.flush();
-    expect(nodes().get(SCENE)).toBeUndefined();
+    expect(sceneOf(getMeshPeer()!, SCENE)).toBeUndefined();
     expect(nodes().get('inner')).toBeUndefined();
-    expect(nodes().get(mountId)).toBeTruthy();
+    expect(sceneOf(getMeshPeer()!, mountId)).toBeTruthy();
     expect(rowIds(mountId)).toEqual([mountId]);
   });
 
@@ -360,7 +374,7 @@ describe('a scene shared with this server', () => {
     expect(nodes().get('inner')).toBeUndefined();
     expect(x.tabNodes.get('inner')).toBeUndefined();
     expect(x.tab.peer.collection('share').get(SHARE)).toBeUndefined();
-    expect(nodes().get(mountId)).toBeTruthy();
+    expect(sceneOf(getMeshPeer()!, mountId)).toBeTruthy();
     expect(x.authorNodes.get('inner')).toBeTruthy();
   });
 
@@ -382,9 +396,9 @@ describe('a scene shared with this server', () => {
     // Restart: same database, a fresh mesh peer; the author is not linked.
     resetBackendMesh();
     const server = initBackendMesh();
-    expect(nodes().get(mountId)).toBeTruthy();
+    expect(sceneOf(getMeshPeer()!, mountId)).toBeTruthy();
     expect(nodes().get('inner')?.name).toBe('Edited');
-    expect(nodes().get(SCENE)).toBeTruthy();
+    expect(sceneOf(getMeshPeer()!, SCENE)).toBeTruthy();
     expect(shareOfDoc(server, 'scene_node', 'inner')?.id).toBe(SHARE);
     expect(server.decider.of('scene_node', 'inner')).toBe(AUTHOR);
     expect(rowIds(SCENE)).toEqual([]);
@@ -514,10 +528,10 @@ describe('a scene shared with this server', () => {
       .then((r) => r);
     await x.flush();
     expect((await put).status).toBe(200);
-    expect(x.authorNodes.get(SCENE)?.properties).toMatchObject({
+    expect(sceneOf(x.author.peer, SCENE)?.properties).toMatchObject({
       broadcastTickHz: 30,
     });
-    expect(nodes().get(mountId)?.properties).toEqual({});
+    expect(sceneOf(getMeshPeer()!, mountId)?.properties).toEqual({});
   });
 
   it('two mounts in two projects: one subscription, and sound cues play in both', async () => {
@@ -536,13 +550,13 @@ describe('a scene shared with this server', () => {
     // The author lets us hear the scene's sounds, and plays one there.
     x.author.peer.grants.grant({
       grantee: x.server.id,
-      root: { rtype: 'scene_node', id: SCENE },
+      root: { rtype: 'scene', id: SCENE },
       types: ['sound_cue'],
       rights: { read: true },
     });
     const box = x.author.peer.mailboxes.create('sound_cue', {
       id: soundCueId(SCENE),
-      parent: { rtype: 'scene_node', id: SCENE },
+      parent: { rtype: 'scene', id: SCENE },
       timeoutMs: 5000,
     });
     await x.flush();
@@ -586,11 +600,11 @@ describe('a scene this server shares', () => {
     await mounter.flush();
     const mounted = typedCollection<Dto>(mounter.peer, 'scene_node');
     void mounter.peer.subscribe({
-      root: { rtype: 'scene_node', id: sceneId },
+      root: { rtype: 'scene', id: sceneId },
       types: SCENE_TREE_TYPES,
     });
     await mounter.flush();
-    expect(mounted.get(sceneId)).toBeTruthy();
+    expect(sceneOf(mounter.peer, sceneId)).toBeTruthy();
     const grantsTo = () =>
       server.grants
         .list()
@@ -611,7 +625,7 @@ describe('a scene this server shares', () => {
     expect(del.status).toBe(200);
     await mounter.flush();
 
-    expect(mounted.get(sceneId)).toBeUndefined();
+    expect(sceneOf(mounter.peer, sceneId)).toBeUndefined();
     expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
     expect(grantsTo()).toHaveLength(1);
   });
@@ -636,7 +650,7 @@ describe('a scene this server shares', () => {
     await mounter.flush();
     expect((await root).status).toBe('rejected');
     expect(rowIds(sceneId)).toContain(sceneId);
-    expect(mounted.get(sceneId)).toBeTruthy();
+    expect(sceneOf(mounter.peer, sceneId)).toBeTruthy();
   });
 
   it("a scene share offers editing the scene but its grant can't delete the scene", async () => {
@@ -660,7 +674,7 @@ describe('a scene this server shares', () => {
     const tabNodes = typedCollection<Dto>(tab.peer, 'scene_node');
     subscribeAll(tab.peer);
     await tab.flush();
-    expect(tabNodes.get(sceneId)).toBeTruthy();
+    expect(sceneOf(tab.peer, sceneId)).toBeTruthy();
     const flush = async () => {
       for (let i = 0; i < 3; i++) {
         await tab.flush();
@@ -671,12 +685,12 @@ describe('a scene this server shares', () => {
     const acks = removeTree(tab.peer, sceneId).ack;
     await flush();
     expect((await acks).status).toBe('acked');
-    expect(mounted.get(sceneId)).toBeUndefined();
+    expect(sceneOf(mounter.peer, sceneId)).toBeUndefined();
 
     expect(tab.peer.undo()).toBe(true);
     await flush();
     expect(rowIds(sceneId)).toContain(sceneId);
-    expect(mounted.get(sceneId)).toBeTruthy();
+    expect(sceneOf(mounter.peer, sceneId)).toBeTruthy();
     expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
     expect(grantsTo()).toHaveLength(1);
   });

@@ -49,6 +49,7 @@ export function testPeer(): MeshPeer {
 /** What a stub sits under, and its fields. */
 const STUB_PROJECT = { rtype: 'project', id: 'stub-project' };
 const STUB_PARENT: Record<string, NodeRef> = {
+  scene_node: { rtype: 'scene', id: 'stub-scene' },
   track_clip: { rtype: 'scene_node', id: 'stub-node' },
   behavior: { rtype: 'scene_node', id: 'stub-node' },
 };
@@ -80,28 +81,40 @@ export const hold = (rtype: string, id: string): void =>
   ensureHeld(testPeer(), { rtype, id });
 
 /** The types that make up a scene: what names the scene root in a record, and
- *  the kind of a root. */
-const IN_SCENE: Record<string, { root: string; kind: string }> = {
-  scene_node: { root: 'rootSceneNodeId', kind: 'scene' },
-  compose_layer: { root: 'rootComposeSceneId', kind: 'compose_scene' },
-};
+ *  the type and (if it has one) kind of a root. */
+const IN_SCENE: Record<string, { root: string; rtype: string; kind?: string }> =
+  {
+    scene_node: { root: 'rootSceneNodeId', rtype: 'scene' },
+    compose_layer: {
+      root: 'rootComposeSceneId',
+      rtype: 'compose_layer',
+      kind: 'compose_scene',
+    },
+  };
 
 /** The scene root a flat element record is under, held in the peer: the one it
  *  names, else one stub scene per project. */
 function heldRoot(peer: MeshPeer, rtype: string, d: Record<string, any>) {
-  const { root, kind } = IN_SCENE[rtype]!;
+  const { root, kind, rtype: of } = IN_SCENE[rtype]!;
   const parent = d.projectId
     ? { rtype: 'project', id: d.projectId as string }
     : STUB_PROJECT;
   const id = d[root] && d[root] !== d.id ? d[root] : `stub-scene:${parent.id}`;
   ensureHeld(peer, parent);
-  const col = peer.collection(rtype) as Collection<any>;
+  const col = peer.collection(of) as Collection<any>;
   if (!col.get(id))
     col.put(
-      { id, name: '', kind, components: {}, properties: {}, stub: true },
+      {
+        id,
+        name: '',
+        ...(kind ? { kind } : {}),
+        components: {},
+        properties: {},
+        stub: true,
+      },
       { v: { t: 0, c: 0, n: 'stub' }, place: { parent, order: '' } }
     );
-  return { rtype, id: id as string };
+  return { rtype: of, id: id as string };
 }
 
 /** Where a flat record says it sits (or a document carries), held in the peer.
@@ -110,11 +123,19 @@ function parentFor(peer: MeshPeer, rtype: string, doc: object): NodeRef {
   const d = doc as Record<string, any>;
   const carried = parentOf(doc);
   // An element's parent nobody seeded (yet): a stub scene of its project.
-  if (carried?.rtype === rtype && !peer.collection(rtype).get(carried.id))
+  if (
+    IN_SCENE[rtype] &&
+    (carried?.rtype === rtype || carried?.rtype === 'scene') &&
+    !peer.collection(carried.rtype).get(carried.id)
+  )
     return heldRoot(peer, rtype, { ...d, [IN_SCENE[rtype]!.root]: carried.id });
-  if (!carried && IN_SCENE[rtype] && d.kind !== IN_SCENE[rtype]!.kind) {
+  if (
+    !carried &&
+    IN_SCENE[rtype] &&
+    !(d.kind && d.kind === IN_SCENE[rtype]!.kind)
+  ) {
     const root = heldRoot(peer, rtype, d);
-    if (!d.parentId) return root;
+    if (!d.parentId || d.parentId === root.id) return root;
     const col = peer.collection(rtype) as Collection<any>;
     if (!col.get(d.parentId))
       col.put(
@@ -123,7 +144,12 @@ function parentFor(peer: MeshPeer, rtype: string, doc: object): NodeRef {
       );
     return { rtype, id: d.parentId };
   }
-  const at = carried ?? placeIn(rtype, doc);
+  const named0 = carried ?? placeIn(rtype, doc);
+  // A record names a scene as a node.
+  const at =
+    named0?.rtype === 'scene_node' && peer.collection('scene').get(named0.id)
+      ? { ...named0, rtype: 'scene' }
+      : named0;
   const named =
     at && peer.collection('spawn').get(at.id) ? { ...at, rtype: 'spawn' } : at;
   const allowed = peer.collection(rtype).cfg.parents;
@@ -175,12 +201,12 @@ export function resetTestPeer(): void {
 /** Editor-state keys that are mesh documents now, by the collection holding
  *  them. */
 const MESH_SLICES: Record<string, string> = {
+  scenes: 'scene',
   behaviors: 'behavior',
   cameraEffects: 'camera_effect',
   composeLayers: 'compose_layer',
   composeScenes: 'compose_layer',
   nodes: 'scene_node',
-  scenes: 'scene_node',
   themes: 'theme',
   looks: 'look',
 };
@@ -199,8 +225,7 @@ let seedClock = 0;
 /**
  * Seed editor state the way the app holds it: the keys that are mesh documents
  * (MESH_SLICES) go into the test peer — hydrated, so they are not on the undo
- * stack — and everything else into the zustand store. A scene (`scenes`) is a
- * `kind: 'scene'` root node; documents without a `projectId` get the open
+ * stack — and everything else into the zustand store. Documents without a `projectId` get the open
  * project's (one is opened if none is).
  */
 export function seedEditor(state: Record<string, unknown>): void {
@@ -219,9 +244,6 @@ export function seedEditor(state: Record<string, unknown>): void {
       docs = docs.map((sc) => ({
         id: sc.id,
         name: sc.name,
-        kind: 'scene',
-        rootSceneNodeId: sc.id,
-        parentId: null,
         components: {},
         properties: sc.runtimeSettings ?? {},
         projectId: sc.projectId ?? projectId,
@@ -295,7 +317,7 @@ export function seedClip(clip: Parameters<typeof clipDoc>[0]): void {
 }
 
 /** Put a share document into the test peer, as the mesh makes one on our
- *  server from the grant `home` delivered on scene node `rootId`. */
+ *  server from the grant `home` delivered on scene or scene node `rootId`. */
 export function seedShare(s: {
   home: string;
   rootId: string;
@@ -307,8 +329,11 @@ export function seedShare(s: {
     id: shareIdFor(s.home, s.rootId),
     holder: 'test-server',
     home: s.home,
-    root: { rtype: 'scene_node', id: s.rootId },
-    types: ['scene_node'],
+    root: {
+      rtype: s.offer?.kind === 'scene' ? 'scene' : 'scene_node',
+      id: s.rootId,
+    },
+    types: ['scene', 'scene_node'],
     rights: s.rights ?? { read: true },
     grants: [],
     ...(s.offer ? { offer: s.offer } : {}),
