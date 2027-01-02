@@ -628,6 +628,15 @@ them.
      decision 106), then V1b builds on it. Rejected: views with computed old field names
      at vspark's read entry points, and passing the tree to every helper.
 
+108. **V1b reviewed** (supervising session, delegated, 2027-01-02): no mesh document names
+     its parent in a field; code reads `parentOf(doc)`; tests use `asDoc` around
+     `withParent`. The home stamps (`home`, `server`, `of`) went too, ahead of V2. SQLite
+     columns, REST answers and the old `/ws` messages keep the parent columns until V8
+     (`models/rows.ts`). Mounted scene nodes answer `project_id: null` over REST. e2e
+     213/214 (the known red), e2e:mp failed once in eight runs on the direct tab-to-tab
+     link. Merge into vspark dev once the bundle and coverage are rerun and that failure
+     is shown to predate V1b (10 runs on dev against 10 on the branch).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
