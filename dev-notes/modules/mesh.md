@@ -12,7 +12,9 @@ the rest.
 **Mesh 0.4:** parts V1a (the switch from 0.3) and V1b (no document names its
 parent in a field) are in `dev` (`75855db5`), on the 0.5 packages. V2 (ids and
 removal), V3 (scenes as a type of their own, a tab holds the open project) and V4
-(grants) are on the integration branch `feature/mesh-vspark`. V5 to V8 are planned. What stays in place only for a while is listed in
+(grants) are on the integration branch `feature/mesh-vspark`. V6 (write outcomes) is
+implemented on `feature/mesh-0.4-messages`, built before V5. V5, V7 and V8 are
+planned. What stays in place only for a while is listed in
 [Mesh 0.4: phases and temporary parts](#mesh-04-phases-and-temporary-parts).
 
 This document covers **vspark's side**: where the packages come from, the
@@ -88,7 +90,7 @@ are in [plans/mesh-0.4-switch.md](../plans/mesh-0.4-switch.md).
 | V3 | implemented (`feature/mesh-vspark`) | scenes are a type of their own (`scene`); a tab subscribes to its server's own documents and the open project |
 | V4 | implemented (`feature/mesh-vspark`) | tab rights are one table; collab and object shares are stored grant documents ([Grants](#grants)) |
 | V5 | planned | runtime values as layers of their document |
-| V6 | planned | one observer for write outcomes (its mailbox half was done in V1a) |
+| V6 | implemented (`feature/mesh-0.4-messages`) | one observer for write outcomes ([Write outcomes](#write-outcomes-are-visible)); its mailbox half was done in V1a |
 | V7 | planned | sibling order kept by the mesh |
 | V8 | planned | the mesh's storage adapter replaces the persistence tap |
 
@@ -357,8 +359,8 @@ its parent (in a symbol slot, so a spread keeps it and JSON drops it).
   `createUnder(col, doc, parent)` in a tab, `putDoc(col, doc, { parent })` on the
   backend.
 - **A changed parent is always a move**, never a field write:
-  `moveElement(rtype, id, parentId, patch)` (and `commitMove`, which also reports a
-  refusal) moves a node or layer and writes the fields that change with it in one
+  `moveElement(rtype, id, parentId, patch)` (and `commitMove`, the same as an
+  action of its own) moves a node or layer and writes the fields that change with it in one
   undo step. The editor calls `commitNodeMove` (`mesh/writes.ts`) and
   `commitLayerMove` (`mesh/layerWrites.ts`), which also keep a composite's parts in
   place; a look moves with `moveLook` (`mesh/looks.ts`).
@@ -1238,8 +1240,9 @@ directly.
 channel, throttled to one per 33ms per field), `patchDoc` (merge-patch, one
 undo step), `createDoc`, `putDoc`, `createUnder`, `moveElement`, `commitMove`
 (see [Homes and the tree](#homes-and-the-tree)), `removeDoc` (the doc and
-everything contained in it, one `col.remove`, one undo action). Refusals are reported through
-`writeFeedback.ts`.
+everything contained in it, one `col.remove`, one undo action). They don't report
+refusals themselves: the peer's observer does
+([Write outcomes](#write-outcomes-are-visible)).
 
 **Writes** — `mesh/writes.ts` (scenes and nodes), `layerWrites.ts`, `clipWrites.ts`,
 `logicWrites.ts`, `effectWrites.ts`, `behaviorWrites.ts`, `playbackWrites.ts`;
@@ -1469,21 +1472,30 @@ the pre-write state. So a rejected edit reads as a field reverting on its own,
 which is indistinguishable from a bug.
 
 `frontend/src/mesh/writeFeedback.ts` is the one place an outcome becomes a
-message, and the write helpers call it so no call site has to remember:
+message. One observer on the tab's peer, `observeOutcomes(peer)` (registered in
+`mesh/peer.ts`, on the mesh's `peer.onOutcome`), hears of every write of this tab
+that doesn't stand, undo and redo included. A new write needs no wiring to be reported.
 
-- `settled(outcome, subject)` where the outcome is already awaited;
-- `watch(handle.ack, subject)` for a fire-and-forget write — the bound-field
-  path cannot await, since a control commits synchronously from the UI's side;
-- `reportRejected` / `reportFailed` at the sites that still throw, called
-  _before_ the throw so a caller's `catch` cannot swallow the notice. Those
-  sites throw a `ReportedError` (`isReported(err)`), which the UI's
-  `notifyError` skips, so the caller's `catch` does not raise a second toast
+- **Reported:** `rejected` (refused, with the reason if there is one) and `reverted`
+  (its home never answered). `corrected` is not: the home changed the value and the
+  document shows it. An accepted write says nothing.
+- **One notice per action.** Outcomes that arrive together and ended the same way
+  (status, reason, undo / redo) become one toast. It names the kind of document if
+  there was only one kind (`misc:write.subject.<rtype>`), otherwise "the change".
+- **Callers that need the result** ask `stands(outcome)` or `await allStand(acks)`;
+  both are false for `rejected` and `reverted`, and neither shows anything. A helper that
+  throws then throws a `ReportedError`, which the UI's `notifyError` skips, so the
+  caller's `catch` raises no second toast
   ([frontend.md § Error and notice feedback](frontend.md#error-and-notice-feedback--libnotifyts)).
+- **Writes the user didn't ask for** pass the mesh's `quiet: true` write option, and the
+  observer isn't told about them. Example: `commitEnded` in `playbackWrites.ts` (a clip
+  reaching its end, written by every tab), as opposed to `commitStop` (the stop button).
 
-Only refusals surface. An accepted write says nothing (a toast per
-keystroke-commit would be worse than silence), and a **preview-channel write is
-unguarded by construction** — its outcome is never `rejected`, so a gesture never
-raises one.
+A preview write waits for no home's decision, so it normally ends `unguarded`, which is
+not reported. The mesh does refuse one on the spot when the tab has no right to write
+there (`denied`); that is reported like any other refusal.
+
+Tests: `packages/frontend/test/writeFeedback.test.ts`.
 
 ## Integration history
 
