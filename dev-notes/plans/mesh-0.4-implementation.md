@@ -644,6 +644,18 @@ them.
      10/10 on old dev and 10/10 on the branch but failed once in 18 branch runs, trace
      lost: open, and every later e2e:mp run keeps a failing test's trace.
 
+110. **Develop the rest against a linked mesh, release once at the end** (user, 2027-01-02:
+     "I wanna avoid a republish for every step for minor changes"). Mesh fixes go to
+     `feature/mesh-next` (worktree `~/projects/mesh-wt/next`, from mesh dev with the
+     mesh-react missed-change fix and the 0.5.1 bump). vspark phases V2–V8 branch from and
+     merge into the integration branch `feature/mesh-vspark`, which points the mesh packages
+     at that worktree through `pnpm.overrides` with `link:` (one React copy via
+     `resolve.dedupe`). vspark dev stays on mesh 0.5.0 until the end; then the user
+     publishes mesh once, the override goes, and the integration branch merges into dev
+     after the full gates. Reason for a separate branch: a `link:` path works only on this
+     machine and from one folder depth, so it cannot be on dev (CI, release workflow, the
+     user's checkout).
+
 **Open:**
 
 - Signing in both directions: settled, decision 54.
